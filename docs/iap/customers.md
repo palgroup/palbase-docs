@@ -85,10 +85,10 @@ Support moves a subscription's renewal later, refunds it or turns its renewal of
 | | App Store | Google Play | Web (Stripe) |
 |---|---|---|---|
 | **Extend** (1–90 days, for free) | Apple's renewal-date extension: a paid, active subscription, at most twice a year | The next renewal deferred | The next charge moved later |
-| **Refund** (the latest payment, in full or what is left of its period) | Apple decides: `409 store_decides_refunds` | Revoked, refunded | Refunded, the subscription cancelled |
+| **Refund** (the latest payment, in full or what is left of its period) | Apple decides: `409 store_decides_refunds` | Revoked, refunded | Not from here yet: `409 refund_unavailable`. Refund the payment at Stripe; the subscription's end is told from there |
 | **Turn the renewal off** | The customer's, in their Apple account: `409 customer_cancels` | Cancelled at the period's end | Cancelled at the period's end |
 
-A refund ends the subscription and the customer's access as it answers; turning the renewal off leaves them the period they paid for.
+A refund in the App Store or on Google Play ends the subscription and the customer's access as it answers; turning the renewal off leaves them the period they paid for. A web subscription's payment is refunded at its payment provider for now: the refund and the subscription's end reach the customer's record from there.
 
 ```sh
 palbase iap:customer:get <user id> -E production            # the subscription's id
@@ -191,7 +191,7 @@ await palbase.iap.updateSettings({
 |---|---|---|
 | `sandbox_access` | `everyone` | Whether test purchases — the App Store's sandbox (where TestFlight and App Review buy), Xcode's, Google Play's license testers', Stripe's test mode — open entitlements and credits: for `everyone`, only the customers on `sandbox_allowlist` (`allowlist`, 1,000 at most), or `nobody`. App Review buys in the sandbox: limit them only while no build of the app is in review against this environment. |
 | `web_tax` | `none` | How the web's sales are taxed: `none`, no tax worked out, or `managed`, through Stripe Managed Payments, Stripe the merchant of record ([Web › Tax](https://palbase.studio/docs/iap/web#tax)). |
-| `cancel_on_delete` | `true` | Whether a deleted user's renewing web subscriptions stop renewing. |
+| `cancel_on_delete` | `true` | Whether a deleted user's renewing web subscriptions stop renewing. They are Payments' subscriptions: Payments' own `cancel_on_delete` (on by default) stops every subscription of a deleted user, these among them, whatever this says. With Payments' turned off, this one still stops the ones bought through IAP, whichever of the two hears of the deletion first: their subscription stays in Payments without a `customer_id` until the provider ends it. |
 | `time_zone` | `UTC` | Where the quotas' calendar days and months begin: an IANA name such as `Europe/Istanbul`. |
 | `reporting_currency`, `store_commission`, `web_fee_bps`, `web_fee_fixed_micros`, `web_fee_fixed_currency`, `app_store_link_fee_bps`, `app_store_link_attribution_days` | `USD`, `standard`, 2.9% + 0.30 USD, 0%, 7 days | How the charts count money: see [Charts › Settings](https://palbase.studio/docs/iap/charts#settings). |
 

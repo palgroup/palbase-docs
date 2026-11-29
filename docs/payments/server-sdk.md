@@ -82,8 +82,8 @@ Subscribe to any of the 15 `payments.*` webhook events in Studio (**Settings ›
 | `payments.refund.succeeded` | A refund settled to the original card or instantly to a closed-loop wallet. |
 | `payments.dispute.opened` | A provider chargeback or dispute opened against a payment. |
 | `payments.dispute.closed` | A provider dispute closed (`won` or `lost`), applying chargeback debits or reversals. |
-| `payments.subscription.changed` | A recurring subscription started, renewed, entered `past_due`, or changed status. |
-| `payments.subscription.canceled` | A recurring subscription was canceled (immediately or at period end). |
+| `payments.subscription.changed` | A recurring subscription started, renewed, was not charged, or moved on (its period, its status): `change` says which. |
+| `payments.subscription.canceled` | A recurring subscription's renewal was turned off (`cancel_at_period_end`), or it ended (`status` `canceled`, `ended_at`). |
 | `payments.wallet.balance_changed` | A customer's closed-loop wallet balance changed (also delivered over Realtime). |
 | `payments.wallet.hold_changed` | A two-phase wallet hold was created, committed, released, or expired. |
 | `payments.wallet.vested` | A pending wallet credit vested and moved into available balance. |

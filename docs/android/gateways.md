@@ -122,7 +122,7 @@ What the user does in the chat (a message, a yes or a no, stop) is the gateway's
 |---|---|
 | `items` | The conversation in order: `PBChat.Item.Message`, `.Response`, `.Goal` (a word of the chat's goal) and `.Voice` (the chat's voice began or ended). Each has a stable `key`. |
 | `messages` | Each member's (or the server's) message: `text`, `author` (`null`: the server), `authorName`, `status` (pending until the agent has it, then delivered or failed), `kind` (text, or voice for a line said in the chat's voice), `attachments`, and `mine`. |
-| `responses` | Every answer, a subagent's too, as it began. An answer's `parts` split its text at its tools (`PBChat.Part.Tool`), its subagents (`.Agent`) and the model's reasoning (`.Thinking`). |
+| `responses` | Every answer, a subagent's too, as it began. An answer's `parts` split its text at its tools (`PBChat.Part.Tool`), its subagents (`.Agent`) and the model's reasoning (`.Thinking`). Every step says when it happened, as the platform's journal took it (RFC 3339 in UTC to the microsecond, the same from the channel and from a page of the past): a `Tool` and an `Agent` carry `times`, each state they came to and when, and `at`, the time of the state they are in — a call's `times["completed"]` minus its `times["running"]` is how long it ran, its wait for a yes apart; a `Thinking` has `startedAt` and `endedAt`; an answer's `times`, `startedAt` and `endedAt` time the turn. |
 | `turn` | The last turn: its `status`, and its `error` or what it is `waiting` on. |
 | `waiting` | What waits for the signed-in user: `approvals`, tool calls of their own turns waiting for their yes, and `outputs`, client tools waiting for the app's answer. |
 | `goal` | The chat's goal, once one was set. |

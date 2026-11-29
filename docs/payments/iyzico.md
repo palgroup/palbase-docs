@@ -2,7 +2,7 @@
 
 # iyzico
 
-Connect **iyzico** (Sandbox or Live) to accept Turkish cards with mandatory 3D Secure, BIN-based installment tables, saved cards, recurring subscriptions, same-day cancellations, partial refunds, and signed webhook verification.
+Connect **iyzico** (Sandbox or Live) to accept Turkish cards with mandatory 3D Secure, BIN-based installment tables, recurring subscriptions, same-day cancellations, partial refunds, and signed webhook verification.
 
 ## Connecting iyzico
 
@@ -26,7 +26,7 @@ palbase payments:channels:check iyzico_tr
 
 ## Turkish installments (BIN lookup)
 
-When routing to an iyzico channel, query installment counts and monthly totals from the card's first 6–8 digits (BIN) or a saved card ID via `POST /payments/installments`:
+When routing to an iyzico channel, query installment counts and monthly totals from the card's first 6–8 digits (BIN) via `POST /payments/installments`:
 
 ```ts
 import { createClient } from "palbase/web";
@@ -79,6 +79,19 @@ iyzico risk rules require buyer contact and billing address metadata (`name`, `s
 - **Mandatory 3DS**: Set `three_ds_threshold: 0` in project settings to enforce 3D Secure on every Turkish card payment.
 - **Callback & webhooks**: iyzico posts 3DS results to `POST /payments/callback/{provider}/{attempt_id}` and async lifecycle notifications to `POST /payments/webhooks/iyzico`.
 - **Signature & Retrieve**: Palbase verifies the webhook HMAC signature when present and always performs an authoritative Retrieve call against iyzico before marking any PaymentIntent or refund as succeeded.
+
+## No saved cards
+
+An iyzico channel keeps no card for your project. A card a buyer saves on iyzico's payment page goes to the buyer's own iyzico wallet, and iyzico hands the merchant no card token for it; a merchant can keep a card only by sending its number through its own server, which Palbase never sees. So on an iyzico channel:
+
+- `GET /payments/capabilities` reports `saved_cards: false`, and the web PaymentSheet (`palbase/web/payments-ui`) shows no "save card" checkbox.
+- Adding a card (`POST /payments/me/methods`, `POST /payments/customers/{customer_id}/methods`) answers `422 setup_only_unsupported` before iyzico is asked anything: nothing is opened and nothing is charged.
+- A payment confirmed with `save_method: true` goes through as any other, and its `method_save` reads `unsupported`.
+- No card is charged with its holder away: a confirm with `off_session: true` answers `422 off_session_unsupported`.
+
+A buyer's Masterpass cards are the buyer's own wallet's, not the project's: on a channel with Masterpass connected they are linked and listed, and each payment with one takes the buyer's one-time code.
+
+To keep a customer's or a company's cards and charge them later, route those payments to a [Stripe](https://palbase.studio/docs/payments/stripe) channel.
 
 ## Same-day cancel vs refund
 

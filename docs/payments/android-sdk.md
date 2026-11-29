@@ -38,7 +38,7 @@ class CheckoutActivity : ComponentActivity() {
 | Discovery | `capabilities(currency, channel)`, `installments(amount, currency, bin, methodId, channel)` | Reads active channel capabilities and Turkish BIN installment tables. |
 | Checkout | `intent(intentId, clientSecret)`, `confirm(intentId, request, idempotencyKey)`, `submitOtp(intentId, challengeId, otp, clientSecret, saveMethod)`, `present(intent, activity, handlers, timeoutMs)` | Confirms server-created PaymentIntents, executes canonical `NextAction` (`redirect`, `embed`, `otp`), and awaits settlement over `payment_intent:<ref>:<id>` with zero polling. |
 | Return links | `handleRedirectIntent(intent)`, `handleRedirectUrl(url)`, `parsePaymentReturnUrl(...)` | Delivers Custom Tab / deep-link callbacks to active `present(...)` flows. |
-| Saved cards | `savedMethods()`, `addSavedMethod(request)`, `deleteSavedMethod(methodId)` | Lists, vaults (Stripe and iyzico), and removes tokenized cards. |
+| Saved cards | `savedMethods()`, `addSavedMethod(request)`, `deleteSavedMethod(methodId)` | Lists, vaults (on a Stripe channel), and removes tokenized cards. |
 | Billing profile | `profile()`, `updateProfile(buyer)` | Reads and updates buyer identity and address fields required by Turkish card processors. |
 | Wallets & QR | `walletState`, `walletUpdates`, `wallets()`, `topUpWallet(...)`, `createSpendToken(walletKey, maxAmount, ttlSeconds)` | `StateFlow<WalletState>` kept live over `payments:<ref>:<uid>`, card-to-wallet top-ups, and single-use `pst_...` QR spend tokens. |
 | Subscriptions | `subscriptions(limit, cursor)`, `cancelSubscription(subscriptionId)`, `billingPortal(returnUrl, channel)` | Lists/cancels recurring subscriptions and opens a self-service billing portal URL. |

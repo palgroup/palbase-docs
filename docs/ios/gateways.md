@@ -152,7 +152,7 @@ What `state` holds:
 |---|---|
 | `items` | The conversation in order, an `Item` each: `.message(Message)`, `.response(Response)`, `.goal(GoalEvent)` and `.voice(VoiceEvent)`. Each has an `id` for `ForEach`. A subagent's answer is a part of its parent's. |
 | `messages` | Each member's (or the server's) message: `clientId`, `id`, `text`, `author` (`nil`: the server), `authorName`, `status` (`.pending` until the agent has it, then `.delivered`, or `.failed` with its `error`), `kind` (`.text`, or `.voice` for a line said in the chat's voice), `attachments`, `metadata`, `createdAt`, and `mine`. |
-| `responses` | Each answer, the subagents' too: `id`, `status` (`running`, `waiting`, `completed`, `failed`, `canceled`, `timed_out`, `budget_exceeded`), `end` and `error` once it ended, `text` so far, `parts`, `thinking`, `goal`, `startedBy`, and `mine`. |
+| `responses` | Each answer, the subagents' too: `id`, `status` (`running`, `waiting`, `completed`, `failed`, `canceled`, `timed_out`, `budget_exceeded`), `end` and `error` once it ended, `text` so far, `parts`, `thinking`, `goal`, `startedBy`, `mine`, and when it happened: `times` (each status it came to, and when), `startedAt` and `endedAt`. |
 | `turn` | The last turn's state: its `status`, and in `waiting.reason` what it waits for: `approval`, `tool_output`, `subagents` or `message`. |
 | `waiting` | What waits for the signed-in user: `approvals`, the tool calls of their own turns waiting for their yes, and `outputs`, their client tool calls waiting for the app's answer. |
 | `goal` | The chat's goal once one was set: `objective`, `status`, its stop code and reason, and its `events`. |
@@ -160,6 +160,8 @@ What `state` holds:
 | `forkedFrom` | A fork's: the `chatId` it was forked from and the message it was cut before. |
 
 An answer's `parts` are its pieces in order: `.text(String)`, `.tool(Tool)` (a tool call: `callId`, `name`, `status`, `input`, `output`, and `approvalId` while it waits for a yes), `.agent(Agent)` (a subagent handed work) and `.thinking(Thinking)` (a step's reasoning, when the agent shows it). A tool call's `output` is its last 16 KiB, `omittedBytes` how much came before; `pb.chatToolCall(chatId:callId:)` reads the whole answer.
+
+Every step says when it happened, as the platform's journal took it: RFC 3339 in UTC to the microsecond (`2026-11-28T06:36:15.321369Z`), the same whether the channel or a page of the past told it. A `Tool` and an `Agent` carry `times`, each state they came to and when, and `at`, the time of the state they are in: a call's `times["completed"]` minus its `times["running"]` is how long it ran, its wait for a yes apart. A `Thinking` has `startedAt` and `endedAt`; a `Response`'s `times`, `startedAt` and `endedAt` time the turn. A step whose time is on a page not read yet has none until `loadOlder` reads it.
 
 A picture or a file a message carries is read back with `pb.chatAttachment(chatId:message:_:)`, as `Data` of the attachment's `contentType`. A file is attached by your backend, which sends the message naming it. Both reads go with the member's own session, as `loadOlder(pb, chatId:)` does.
 

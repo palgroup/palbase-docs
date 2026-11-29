@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.77.0",
+    "palbase": "^0.78.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.77.0"
+    "palbase": "^0.78.0"
   }
 }
 ```
@@ -1062,7 +1062,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.77.0"
+    "palbase": "^0.78.0"
   }
 }
 ```
@@ -1805,7 +1805,7 @@ The answer comes from these docs and from what the environment shows you: its ma
 
 # CLI reference
 
-Every command of `palbase` 0.77.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.78.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
 558 commands in 41 groups.
 
@@ -15254,7 +15254,7 @@ export class RepliesController {
 }
 ```
 
-`usage()` lists the project's uses of models and what each cost. Each use carries its labels (`metadata`): the caller's, and for a chat's turn, the chat's labels and the chat. `usage({ metadata: { product: "p1" } })` lists only the uses that carry those labels, such as a product's spend or a task's. This works after the chat is deleted too. `connectProvider(provider, key)` sends the project's calls to a provider with the project's own key from then on.
+`usage()` lists the project's uses of models and what each cost. Each use carries its labels (`metadata`): the caller's, and for a chat's turn, the chat's labels and the chat. The web searches a turn ran carry the turn's labels, and a chat's voice carries its chat's labels and the chat. `usage({ metadata: { product: "p1" } })` lists only the uses that carry those labels, such as a product's spend or a task's. This works after the chat is deleted too. A machine's minutes belong to its workspace, which serves many turns, so they carry no labels. `connectProvider(provider, key)` sends the project's calls to a provider with the project's own key from then on.
 
 ## What it costs
 
@@ -15538,7 +15538,7 @@ export class SupportController {
 
 **Pictures and files.** A message carries files of the project's storage. `images: [{ bucket, path }]` are pictures the model is shown with it: up to 4 (as many as the model is shown at once), up to 5 MiB each, png, jpeg, webp or gif. A picture's type is read from its bytes, not its label, and anything else is `415 unsupported_image`. `files: [{ bucket, path, filename, contentType }]` are given to the agent with the message, up to 8, up to 50 MB each, by what their bytes are. A PDF is given to the model whole: every page as its text and as a picture, so a scanned page reads as well as a typed one. A picture is shown, while the message shows fewer than 4. A Word, Excel or PowerPoint file (`.docx`, `.xlsx`, `.pptx`), or a text file such as a CSV, is given as its text, drawn out by Palbase: up to 400,000 bytes of it, each sheet of a workbook with its rows and dates. A chat that works in a workspace also has each file in it before the agent reads the message, at `.palbase/attachments/<message id>/<filename>`, to read further with its tools: a long workbook in Python, a PDF's pages as pictures. A chat that works in no workspace refuses a file its agent would be given nothing of, such as a zip, an old `.doc`, or a fifth picture (`415`, `413` or `422 unreadable_attachment`). The agent is told what each file is, how it was given and where. `filename` defaults to the path's last segment, and `contentType` to what storage says. A PDF is read by Claude and GPT models. A model reached through another provider's endpoint is told the PDF is there and that it cannot read it, and is given the other files' text as words. Each one is copied for the chat as the message is written, so the agent reads what was sent whatever later happens to the file, and the copy is deleted with the chat. The same bytes are kept once, and an object named twice (a picture that is also a file) is read once. Your server attaches any file of the project's storage, writing `as` a member or not: the decision is yours. A client, a member with their own session, attaches only a public bucket's files; a private bucket's file, even their own (`owner_id`), is attached by your server. Any other is `404 attachment_not_found`, the same answer as for a file that is not there. A message shows what it carries as `attachments` (images first): `kind` (`image` or `file`), `bucket`, `path`, `name`, `contentType`, `size`, `sha256`, and a file's `workspacePath` in a chat that has a workspace. The chat's members, and your server, read each one back at `GET /ai/chats/{id}/messages/{messageId}/attachments/{position}`. A fork begins with copies of what its history's messages carried, and its first turn shows the model the history's 4 newest pictures again.
 
-**Budgets.** `send(id, { text, budget: { maxCostUsd: 0.5 } })` bounds what the turn that message starts may cost, its subagents' calls counted. Past it the turn stops and ends `budget_exceeded`. A message into a turn already running takes that turn's budget.
+**Budgets.** `send(id, { text, budget: { maxCostUsd: 0.5 } })` bounds what the turn that message starts may cost, its subagents' calls and its web searches counted. Past it the turn stops and ends `budget_exceeded`. A message into a turn already running takes that turn's budget.
 
 **Settings.** `Palbase.ai.settings.put({ … })` sets what the project allows its chats: `userMessagesPerMinute` (1 to 600, 20 unless set), and `historyLimitBytes`, the chat history the project keeps: a free project at most 500 MiB, less if it says so; a project with paid rights keeps all of it (`historyLimitBytes` is `null`) unless it says a limit of its own, up to 1 TiB. Past it, a message is refused (`409 history_full`) until chats are deleted. `settings.get()` also says how much is kept now. `clients`, off unless set, lets a user's own session read and write the chats they are in at the project's address. The app SDKs read through it what a gateway does not carry — a chat's older history (`loadOlder`), a tool call's whole answer (`chatToolCall`), a workspace file or an attachment. A chat's live messages come through its gateway, or, for a chat left on its own channel, to the member's SDK itself ([A chat with no gateway](#a-chat-with-no-gateway)).
 
@@ -15555,6 +15555,8 @@ A turn the model's provider refused for good ends `provider_rejected`, and its m
 | **The request itself** | `Anthropic refused the request itself …` | `retryable: false`. The same request is refused again. Change what it sends: its model, its tools, its attachments, its size. |
 
 A refusal is neither a rate limit nor a provider's outage. Those are retried by the platform while the turn runs, and a turn that still cannot reach the provider ends with an error whose `retryable` says asking again may help. Raw upstream error text is withheld to avoid leaking request content. A turn that spent its budget ends `budget_exceeded`, and one past its deadline `timed_out`. The project's refusals of its own — its limit, its plan — are in [Refusals](#refusals).
+
+A tool call whose arguments are not a JSON object does not end the turn. That is usually a call cut at the model's output limit, in a call with a large input. No tool runs for it and no person is asked to approve it. The model is answered a tool error that says the arguments did not parse and, when the step reached its output limit, that the call was cut, and the turn goes on. In the chat such a call shows as a tool call that failed, and a subagent's as one that was refused. What it carries as its input is not the tool's own, wherever a call is read (`input` on the chat's tool part and at `GET /ai/chats/{id}/tool-calls/{callId}`, `arguments` in a turn's tool calls): it is `{"palbase_unparsed_arguments": {"bytes": …, "cut": …, "note": …}}`, how many bytes arrived and whether the output limit cut them, so an app that draws a tool's calls from their input checks for that key first. A turn whose model makes nothing but such calls three steps in a row ends `failed` with the code `model_output_invalid`, and `retryable: false`: the same turn asked again draws the same call. Ask for less in one call, or select a model with a larger output limit. The count is of one model writing the same call again, so it starts again when the turn's model is switched, and after a message sent to the turn: a step of such calls that a message is to be read after is not counted. `context_length_exceeded` (the conversation is past the model's window) and `tool_error_budget_exhausted` (the model kept calling a tool that kept refusing) end a turn with `retryable: false` too. A goal whose work turn ends with one of the three pauses at once instead of trying the turn again.
 
 ## Voice
 
@@ -15638,7 +15640,7 @@ A workspace's machine is `ai.workspaces` on the bill: $0.09681 an hour of the ti
 
 A chat reaches its members through a gateway declared with `chat: true`. When its first member joins, the gateway pipes the chat into its channel. From then on the **platform** writes the chat there itself: the members' messages, each answer as it is written, the tool calls, the approvals, the subagents' work and the advisor's readings. The backend is not in the stream. The channel keeps the chat a day (or what `durable` says), so a member who joins later, or was away, has all of it. What a member does in the chat (a message, a yes or a no, a client tool's answer, stop) comes to the gateway as one of its messages, and the backend does it **as them**.
 
-The channel keeps a day of the chat. A chat opened later is read back at `GET /ai/chats/{id}/parts?limit=&cursor=`, a page at a time from its newest end back: the same parts the stream told, in their order, each under the id the channel told it (`part_id`). A client that holds the channel's parts and pages of these keeps each one once. An answer's text is placed by its offset, as in the stream. The last page reaches the chat's start and begins where a fork began. A client that already holds the channel's day passes the `id` of the oldest part it holds as `before=<id>`, and the first page starts just before that part, so the day is not read twice. Each page after it is read by its `next_cursor`. A call with both `cursor` and `before` is refused (`400`). A page reads `limit` of the chat's events (1 to 1000, 300 by default), or, with `turns=<n>` (1 to 20), back to where the chat's n-th turn before the cursor opens: `?turns=1` is the last turn whole, its opening first (a goal's turn opens at the goal's `turn_started`, any other at its start, the messages that began it right after), and `?turns=1&cursor=` of its `next_cursor` the turn before. Such a page says how many turns open in it (`turns`). One that would read more than 5000 events ends there with fewer, and its `next_cursor` reads on. A call with both `limit` and `turns` is refused (`400`). From a server, `Palbase.ai.chats.parts(id, { turns: 1, before })` reads the same page. A voice's end is in the pages under the id the channel told it (`vclosed:<voice>`). For a voice the engine lost, whose end its journal never says, it comes right after the voice's last part. Reading a page changes nothing. A client's `loadOlder()` reads the page before the oldest it holds, and `loadOlder({ turns: 1 })` the turn before it.
+The channel keeps a day of the chat. A chat opened later is read back at `GET /ai/chats/{id}/parts?limit=&cursor=`, a page at a time from its newest end back: the same parts the stream told, in their order, each under the id the channel told it (`part_id`) and at the time it happened (`at`: when the platform's journal took it, RFC 3339 in UTC to the microsecond, `2026-11-28T06:36:15.321369Z`, the same as the channel told it, so a tool part's end minus its start is how long the call ran; a fork's history has none). A client that holds the channel's parts and pages of these keeps each one once. An answer's text is placed by its offset, as in the stream. The last page reaches the chat's start and begins where a fork began. A client that already holds the channel's day passes the `id` of the oldest part it holds as `before=<id>`, and the first page starts just before that part, so the day is not read twice. Each page after it is read by its `next_cursor`. A call with both `cursor` and `before` is refused (`400`). A page reads `limit` of the chat's events (1 to 1000, 300 by default), or, with `turns=<n>` (1 to 20), back to where the chat's n-th turn before the cursor opens: `?turns=1` is the last turn whole, its opening first (a goal's turn opens at the goal's `turn_started`, any other at its start, the messages that began it right after), and `?turns=1&cursor=` of its `next_cursor` the turn before. Such a page says how many turns open in it (`turns`). One that would read more than 5000 events ends there with fewer, and its `next_cursor` reads on. A call with both `limit` and `turns` is refused (`400`). From a server, `Palbase.ai.chats.parts(id, { turns: 1, before })` reads the same page. A voice's end is in the pages under the id the channel told it (`vclosed:<voice>`). For a voice the engine lost, whose end its journal never says, it comes right after the voice's last part. Reading a page changes nothing. A client's `loadOlder()` reads the page before the oldest it holds, and `loadOlder({ turns: 1 })` the turn before it.
 
 A tool call's answer is in the stream by its end: its last 16 KiB, with `omitted_bytes` saying what was left out. A build's log ends with what failed. A member who opens the call reads it whole at `GET /ai/chats/{id}/tool-calls/{callId}`, with secrets masked as the stream masks them. Your server reads a turn's tool calls as the engine committed them, arguments and results as they were, a page at a time, at `GET /ai/chats/{id}/tool-calls?turn=<responseId>&limit=&cursor=`. That is what a diff of the files the turn wrote is made of. A subagent's calls are read by its response (an agent part's `response_id`). A call the agent's harness ran itself on a machine of yours (`origin: "harness"`, see [AI on Your Own Machines](/docs/backend/ai-machines)) is read the same way; its answer is kept by its end, and `omitted_bytes` of the whole read says what was not kept. A project reads two of these, or of a chat's past pages, at once (`429 too_many_reads`).
 
@@ -15729,7 +15731,7 @@ A chat has a channel of its own, `chat:<chat_id>`, and the platform writes its s
 
 Where the project lets its users reach their chats (`settings.clients`), a member joins the chat's own channel with their own session and no channel rule of yours: realtime asks the AI module at the join, and only the chat's members are let in, to read. The answer is trusted for a minute and asked again. A member taken out of the chat, a stream put into another channel, and `clients` turned off are told to realtime as they happen, which drops those joins then; a chat deleted ends its channel. A join that could not be decided again — the word lost, a client that stopped answering — is sent nothing more within two minutes of its last yes. Nothing is written there by a member: a chat's parts on its own channel are the platform's alone to say, and a stream is not put into another chat's own channel (`400 invalid_topic`). What they do goes to the chat's own routes, as themselves: a message (`POST /ai/chats/{id}/messages`), a yes or a no to their own turn's approval (`…/approvals/{approvalId}`), a client tool's answer (`…/tool-outputs/{callId}`), stop (`…/stop`).
 
-The channel keeps nothing: a member reads the chat's past at `GET /ai/chats/{id}/parts` and then hears it live, each part once (a part's `id`, an answer's text by its offset). The native SDKs do both in one call: `pb.ai.chats.stream(chatId)` on [iOS](/docs/ios/gateways#a-chat-with-no-gateway) and [Android](/docs/android/gateways#a-chat-with-no-gateway) tells the latest turn whole, then every part as it is told, and after a drop reads what it missed before it goes on.
+The channel keeps nothing: a member reads the chat's past at `GET /ai/chats/{id}/parts` and then hears it live, each part once (a part's `id`, an answer's text by its offset). Each part of the journal carries `at`, when it happened, the same on the channel and on a page; the answer's text the channel tells as it is written has none, and the `seen` part after it (`offset`, `bytes`) says when the journal took those bytes. The native SDKs do both in one call: `pb.ai.chats.stream(chatId)` on [iOS](/docs/ios/gateways#a-chat-with-no-gateway) and [Android](/docs/android/gateways#a-chat-with-no-gateway) tells the latest turn whole, then every part as it is told, and after a drop reads what it missed before it goes on.
 
 | | A gateway (`chat: true`) | The chat's own channel |
 |---|---|---|
@@ -15996,7 +15998,7 @@ From then **every turn of that chat runs on that machine**, whoever writes: anot
 | Another member of a chat that runs on it | Its name and whether it is online, in `GET /ai/chats/{chat_id}/execution` (`machine_name`, `machine_status`: `online` or `offline`) and in the chat's summary (`machine_name`, `machine_online`, and `compute`: `mac` or `linux`, the kind of machine). No `harnesses`, and a paused machine reads `offline`. |
 | Anyone else | Nothing. The machine is `404`, and it is in no list of theirs. |
 
-A turn that fails on a person's machine tells the chat its error's code and one fixed sentence, "the turn failed on the machine this chat runs on; its owner sees why on that machine": the machine's own words — a CLI that is missing or too old, its version, a path — would say what is installed there. The owner reads them in the agent's log on the machine, and your server reads the engine's own detail on the response (`GET /ai/responses/{id}`).
+A turn that fails on a person's machine tells the chat its error's code and one fixed sentence, "the turn failed on the machine this chat runs on": the machine's own words — a CLI that is missing or too old, its version, a path — would say what is installed there. A turn that ran there keeps that sentence in the chat's history after the chat has moved to another target. Your server reads the engine's own detail on the response (`GET /ai/responses/{id}`), and the owner reads which CLIs are installed and ready on the machine in their own list (`harnesses`).
 
 The chat's channel tells its members when the machine changes, as it does for any machine: `session.machine_status` with `chat_id`, `machine_id` and `status` (`online`, `offline`, or `removed`), and `failover_at` when the chat moves by itself after a time offline. Every member of the chat hears it, the owner or not, so it says no more than the second row.
 
@@ -16079,6 +16081,8 @@ A harness works as the chat's agent. It is given, at each turn:
 
   A package's install script that writes one of these fails the turn like any other: husky sets `core.hooksPath` when `npm install` runs it, so a setup script that installs packages sets `HUSKY=0` for that command, or installs with `--ignore-scripts`.
 - **What the agent's variables may not say.** A harness starts programs of its own outside its sandbox: git, and the ssh, editor and pager git starts; ripgrep; a shell. Each takes orders from the environment, so the variables that give them are not set, whichever harness runs: every `GIT_…` and `SSH_…` name, `RIPGREP_CONFIG_PATH`, a shell's (`SHELL`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `PROMPT_COMMAND`), `EDITOR`, `VISUAL`, `PAGER`, `LESSOPEN`, and an interpreter's start-up (`PERL5OPT`, `PERL5LIB`, `PYTHONSTARTUP`, `PYTHONPATH`, `RUBYOPT`, `RUBYLIB`, `JAVA_TOOL_OPTIONS`), beside what loads code into the harness or sends its requests elsewhere (`NODE_OPTIONS`, `NODE_PATH`, `DYLD_…`, `LD_…`, the proxy variables). Each one left out is named to the harness with why. A command that needs one sets it for itself (`PYTHONPATH=src pytest`).
+
+**A message sent while a harness works is read when its turn ends.** A harness asks Palbase for no step, so there is none to give the message at: `"next"` and `"now"` are the same for it, and neither cuts its work. The turn ends at the harness's answer, and the message begins the chat's next turn, with any other sent meanwhile, as a message a stopped turn had not read does (`chats.stop`).
 
 **The harness reads the turn's configuration and not the machine owner's.** Its sign-in stays the owner's own. Beyond that:
 
@@ -16171,6 +16175,7 @@ Whoever starts the agent on a machine says what a session may reach of it beside
   "hosts": ["github.com", "*.githubusercontent.com", "api.myapp.example"],
   "simulators": false,
   "local_network": false,
+  "own_web": false,
   "confined_only": false
 }
 ```
@@ -16182,9 +16187,10 @@ Whoever starts the agent on a machine says what a session may reach of it beside
 | `hosts` | Reach these hosts: a name, or `*.name` for every name under one | What a build fetches from: GitHub, the package registries of npm, Yarn (and `repo.yarnpkg.com`, where Corepack fetches Yarn itself), Maven, Gradle, CocoaPods, Swift, Cargo, Go, PyPI and RubyGems, and Apple's downloads |
 | `simulators` | Use the simulators (`simctl`, a build that runs in one), on Claude Code | Shut: `xcrun simctl` is refused, and a build for the Mac itself still passes |
 | `local_network` | Listen on a port of the machine, and reach the machine's own ports | Shut |
+| `own_web` | Nothing more of a command: with `true`, Claude Code's own `WebSearch` runs unasked, at Anthropic, on its owner's own subscription. No page is fetched from the machine: `WebFetch` reaches the hosts above alone either way | Shut: Claude Code's `WebSearch` is refused. Codex searches OpenAI's index by its own default either way, which opens no page |
 | `confined_only` | Nothing more: with `true`, a CLI the machine does not confine (Gemini CLI on a Mac; any CLI on a Linux machine with no boundary of the agent's) is not started | `false`: every installed CLI is started, and `harnesses` says which are not confined |
 
-The last two open more than they name. What runs in a simulator, a repository's own code among it, runs under the simulator's launcher: outside the sandbox, with the owner's files and every host. A command that reaches the machine's own ports reaches every service that listens there, a database or a development server of the owner's. A machine that turns one on has it said under `harnesses` (`simulators_open`, `local_network_open`).
+`simulators`, `local_network` and `own_web` open more than they name. What runs in a simulator, a repository's own code among it, runs under the simulator's launcher: outside the sandbox, with the owner's files and every host. A command that reaches the machine's own ports reaches every service that listens there, a database or a development server of the owner's. A search runs at the CLI's provider with whatever words a model writes into it, so a machine whose code must not leave keeps `own_web` shut. A page is never opened from the machine past the hosts above: an address a model asks for carries what it writes into it, and a session's commands can read the keys its git is given. A machine that turns one on has it said under `harnesses` (`simulators_open`, `local_network_open`, `own_web_open`).
 
 A machine nobody configured is not a machine with no network, since an agent that cannot fetch a dependency builds nothing; and it does not reach every host, since an agent that does can send the code to any of them. The hosts it does reach take uploads too (above): a machine whose code must not leave names fewer. `"hosts": []` allows none at all: the hosts of the turn's own secrets do not join it either.
 
@@ -18420,7 +18426,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.77.0"
+    "palbase": "^0.78.0"
   }
 }
 ```
@@ -20807,7 +20813,7 @@ What `state` holds:
 |---|---|
 | `items` | The conversation in order, each one of six types: `{ type: "message", message }`, `{ type: "response", response }`, `{ type: "goal", goal }` (a word of the chat's goal: set, changed, a turn of it begun, judged or checked, its status, cleared), `{ type: "voice", voice }` (the chat's voice began or ended), `{ type: "handoff", handoff }` (the session moved to a new execution target and generation) and `{ type: "compaction", compaction }` (earlier history compacted into a summary). A subagent's answer is a part of its parent's. |
 | `messages` | Each member's (or the server's) message: `clientId`, `text`, `author` (`null`: the server), `authorName`, `status` (`pending` until the agent has it, then `delivered`, or `failed` with its `error`), `kind` (`text`, or `voice` for a line said in the chat's voice), `attachments` (its pictures and files), `metadata`, `createdAt`, and `mine`. |
-| `responses` | Each answer, the subagents' too: `id`, `status` (`running`, `waiting`, `completed`, `failed`, `canceled`, `timed_out`, `budget_exceeded`), `end` and `error` once it ended, `text` so far, `parts`, `thinking` (the model's reasoning step by step, when the agent shows it), `goal` (the goal's turn it is, or `null`), `startedBy`, and `mine`. |
+| `responses` | Each answer, the subagents' too: `id`, `status` (`running`, `waiting`, `completed`, `failed`, `canceled`, `timed_out`, `budget_exceeded`), `end` and `error` once it ended, `text` so far, `parts`, `thinking` (the model's reasoning step by step, when the agent shows it), `goal` (the goal's turn it is, or `null`), `startedBy`, `mine`, and when it happened: `times` (each status it came to, and when), `startedAt` and `endedAt`. |
 | `turn` | The last turn's state, and what it waits for: `approval`, `tool_output`, `subagents` or `message`. |
 | `waiting` | What waits for the signed-in user: `approvals`, the tool calls of their own turns waiting for their yes, and `outputs`, their own turns' client tool calls waiting for their app's answer. Another member's turn is theirs. |
 | `goal` | The chat's goal once one was set: `objective`, `status` (`active`, `paused`, `blocked`, `budget_limited`, `achieved`, or `cleared`), its stop code and reason, and its `events`. `null` without one. |
@@ -20816,6 +20822,8 @@ What `state` holds:
 | `execution` | Live execution state folded from stream parts: `target`, `generation`, `workspaceSeq`, `machineId`, `machineStatus` (`online`, `offline`, or `removed` once the machine was deleted), `failoverAt`, `lastHandoff`, `compactions`, and `offloads`. |
 
 An answer's `parts` are its pieces in order, each one of four types: `{ type: "text", text }`; `{ type: "tool", tool }`, a tool call; `{ type: "agent", agent }`, a subagent handed work (or refused it, `status: "denied"` with its `reason`); and `{ type: "thinking", thinking }`, a step's reasoning (`text`, or `unavailable: true` with the provider's `reason` when the agent shows its reasoning and the provider gave none). A render that leaves a type out leaves that piece of the conversation out.
+
+Every step says when it happened, as the platform's journal took it: RFC 3339 in UTC to the microsecond (`2026-11-28T06:36:15.321369Z`), the same whether the channel or a page of the past told it. A tool's and a subagent's part carry `times`, each state they came to and when (`awaiting_approval`, `running`, `completed`…), and `tool.at`, the time of the state it is in. A call's `times.completed` minus its `times.running` is how long it ran, its wait for a yes apart. A step's reasoning has `startedAt` and `endedAt`. An answer's `times`, `startedAt` and `endedAt` time the turn. A step whose time is on a page not read yet has none until `loadOlder` reads it.
 
 `mine` is the signed-in user's: a message they wrote, an answer to a turn they began. A tool call (a `tool` part, or one of `waiting`) has `call_id`, `name`, `status`, `input`, `output` and, while it waits for a yes, `approval_id`. Its `output` is the answer's last 16 KiB: `omittedBytes` says how much came before it, and `pb.chatToolCall(chatId, callId)` reads the whole answer. To keep a sidebar of chats live without polling, subscribe with `pb.watchSessions(listener, { userId?, all? })`, which listens for `session.summary.v1` broadcasts on `ai:sessions:<userId>` (or `ai:sessions` with `{ all: true }`) and returns the unsubscribe.
 
@@ -21831,7 +21839,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.27.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.28.0")
 ```
 
 | Product | What it is |
@@ -22832,7 +22840,7 @@ What `state` holds:
 |---|---|
 | `items` | The conversation in order, an `Item` each: `.message(Message)`, `.response(Response)`, `.goal(GoalEvent)` and `.voice(VoiceEvent)`. Each has an `id` for `ForEach`. A subagent's answer is a part of its parent's. |
 | `messages` | Each member's (or the server's) message: `clientId`, `id`, `text`, `author` (`nil`: the server), `authorName`, `status` (`.pending` until the agent has it, then `.delivered`, or `.failed` with its `error`), `kind` (`.text`, or `.voice` for a line said in the chat's voice), `attachments`, `metadata`, `createdAt`, and `mine`. |
-| `responses` | Each answer, the subagents' too: `id`, `status` (`running`, `waiting`, `completed`, `failed`, `canceled`, `timed_out`, `budget_exceeded`), `end` and `error` once it ended, `text` so far, `parts`, `thinking`, `goal`, `startedBy`, and `mine`. |
+| `responses` | Each answer, the subagents' too: `id`, `status` (`running`, `waiting`, `completed`, `failed`, `canceled`, `timed_out`, `budget_exceeded`), `end` and `error` once it ended, `text` so far, `parts`, `thinking`, `goal`, `startedBy`, `mine`, and when it happened: `times` (each status it came to, and when), `startedAt` and `endedAt`. |
 | `turn` | The last turn's state: its `status`, and in `waiting.reason` what it waits for: `approval`, `tool_output`, `subagents` or `message`. |
 | `waiting` | What waits for the signed-in user: `approvals`, the tool calls of their own turns waiting for their yes, and `outputs`, their client tool calls waiting for the app's answer. |
 | `goal` | The chat's goal once one was set: `objective`, `status`, its stop code and reason, and its `events`. |
@@ -22840,6 +22848,8 @@ What `state` holds:
 | `forkedFrom` | A fork's: the `chatId` it was forked from and the message it was cut before. |
 
 An answer's `parts` are its pieces in order: `.text(String)`, `.tool(Tool)` (a tool call: `callId`, `name`, `status`, `input`, `output`, and `approvalId` while it waits for a yes), `.agent(Agent)` (a subagent handed work) and `.thinking(Thinking)` (a step's reasoning, when the agent shows it). A tool call's `output` is its last 16 KiB, `omittedBytes` how much came before; `pb.chatToolCall(chatId:callId:)` reads the whole answer.
+
+Every step says when it happened, as the platform's journal took it: RFC 3339 in UTC to the microsecond (`2026-11-28T06:36:15.321369Z`), the same whether the channel or a page of the past told it. A `Tool` and an `Agent` carry `times`, each state they came to and when, and `at`, the time of the state they are in: a call's `times["completed"]` minus its `times["running"]` is how long it ran, its wait for a yes apart. A `Thinking` has `startedAt` and `endedAt`; a `Response`'s `times`, `startedAt` and `endedAt` time the turn. A step whose time is on a page not read yet has none until `loadOlder` reads it.
 
 A picture or a file a message carries is read back with `pb.chatAttachment(chatId:message:_:)`, as `Data` of the attachment's `contentType`. A file is attached by your backend, which sends the message naming it. Both reads go with the member's own session, as `loadOlder(pb, chatId:)` does.
 
@@ -23052,7 +23062,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.27.0 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.28.0 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -23284,10 +23294,10 @@ When the person signs out, what the phone kept of their conversations is dropped
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.27.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.28.0")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.27.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.28.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -24327,7 +24337,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.27.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.28.0")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -24553,7 +24563,7 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, iap, payments) is an artifact of its own that hangs off the same client, as `pb.flags`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.22.0**.
+The version on this page is **0.23.0**.
 
 ## Requirements
 
@@ -24598,7 +24608,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.22.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.23.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -24785,7 +24795,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.22.0` (`PalbaseClient.VERSION`).
+Requests also carry `X-Palbase-SDK: android/0.23.0` (`PalbaseClient.VERSION`).
 
 ### Observable state
 
@@ -25148,7 +25158,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.22.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.23.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -25456,7 +25466,7 @@ What the user does in the chat (a message, a yes or a no, stop) is the gateway's
 |---|---|
 | `items` | The conversation in order: `PBChat.Item.Message`, `.Response`, `.Goal` (a word of the chat's goal) and `.Voice` (the chat's voice began or ended). Each has a stable `key`. |
 | `messages` | Each member's (or the server's) message: `text`, `author` (`null`: the server), `authorName`, `status` (pending until the agent has it, then delivered or failed), `kind` (text, or voice for a line said in the chat's voice), `attachments`, and `mine`. |
-| `responses` | Every answer, a subagent's too, as it began. An answer's `parts` split its text at its tools (`PBChat.Part.Tool`), its subagents (`.Agent`) and the model's reasoning (`.Thinking`). |
+| `responses` | Every answer, a subagent's too, as it began. An answer's `parts` split its text at its tools (`PBChat.Part.Tool`), its subagents (`.Agent`) and the model's reasoning (`.Thinking`). Every step says when it happened, as the platform's journal took it (RFC 3339 in UTC to the microsecond, the same from the channel and from a page of the past): a `Tool` and an `Agent` carry `times`, each state they came to and when, and `at`, the time of the state they are in — a call's `times["completed"]` minus its `times["running"]` is how long it ran, its wait for a yes apart; a `Thinking` has `startedAt` and `endedAt`; an answer's `times`, `startedAt` and `endedAt` time the turn. |
 | `turn` | The last turn: its `status`, and its `error` or what it is `waiting` on. |
 | `waiting` | What waits for the signed-in user: `approvals`, tool calls of their own turns waiting for their yes, and `outputs`, client tools waiting for the app's answer. |
 | `goal` | The chat's goal, once one was set. |
@@ -25744,7 +25754,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.22.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.23.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // pushes: the FCM token, and the service that draws them
     implementation("studio.palbase:palbase-messaging")  // pb.messaging
@@ -25957,7 +25967,7 @@ The phone's copy is kept in the app's own SQLite, in files not backed up. When t
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.22.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.23.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // the FCM token, and the service a ring arrives through
     implementation("studio.palbase:palbase-calls")      // pb.calls
@@ -26385,7 +26395,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.22.0"
+    id("studio.palbase") version "0.23.0"
 }
 ```
 
@@ -30591,7 +30601,7 @@ Each channel declares its live capabilities (`GET /payments/capabilities`), whic
 
 - `three_ds`: 3D Secure authentication support
 - `installments`: BIN-based Turkish installment tables (`POST /payments/installments`)
-- `saved_cards`: PCI-safe tokenized card vault (`GET /payments/me/methods`)
+- `saved_cards`: The provider keeps cards for your project (`GET /payments/me/methods`). `true` on Stripe, `false` on iyzico
 - `subscriptions`: Native recurring billing (`POST /payments/subscriptions`)
 - `manual_capture`: Separate authorization and capture (`POST /payments/intents/{intent_id}/capture`)
 - `customer_portal`: Provider-hosted self-service billing portal (`POST /payments/me/portal`)
@@ -30648,7 +30658,7 @@ Project-wide payment guardrails live at `GET /payments/settings` and `PUT /payme
 | `three_ds_threshold` | `0` | Minor-unit threshold at or above which 3DS is enforced (`0` = always enforce 3DS). |
 | `velocity_max_failures` / `velocity_window_seconds` | `5` / `300` | Sliding failure rate limit per IP/customer before card attempts are throttled. |
 | `allow_client_payments` | `false` | Opt-in switch. Keep `false` so only servers with the secret key can create PaymentIntents. |
-| `cancel_on_delete` | `true` | Automatically cancels active recurring subscriptions when a user is deleted in Auth. |
+| `cancel_on_delete` | `true` | When a user is deleted in Auth, their subscriptions stop renewing at the provider (at the period's end) and their saved cards are taken off the provider's vault. With `false` both stay at the provider. Either way the profile written on the provider's customer record is taken off it. Where the provider refuses the channel's keys nothing can be taken off there: the user is erased all the same, and what stays at the provider is yours to end there. Subscriptions sold through [IAP](/docs/iap/customers) on the web stop with the rest, whatever IAP's own `cancel_on_delete` says. |
 
 ## Related
 
@@ -30726,7 +30736,7 @@ palbase payments:sandbox:verify
 
 # iyzico
 
-Connect **iyzico** (Sandbox or Live) to accept Turkish cards with mandatory 3D Secure, BIN-based installment tables, saved cards, recurring subscriptions, same-day cancellations, partial refunds, and signed webhook verification.
+Connect **iyzico** (Sandbox or Live) to accept Turkish cards with mandatory 3D Secure, BIN-based installment tables, recurring subscriptions, same-day cancellations, partial refunds, and signed webhook verification.
 
 ## Connecting iyzico
 
@@ -30750,7 +30760,7 @@ palbase payments:channels:check iyzico_tr
 
 ## Turkish installments (BIN lookup)
 
-When routing to an iyzico channel, query installment counts and monthly totals from the card's first 6–8 digits (BIN) or a saved card ID via `POST /payments/installments`:
+When routing to an iyzico channel, query installment counts and monthly totals from the card's first 6–8 digits (BIN) via `POST /payments/installments`:
 
 ```ts
 import { createClient } from "palbase/web";
@@ -30803,6 +30813,19 @@ iyzico risk rules require buyer contact and billing address metadata (`name`, `s
 - **Mandatory 3DS**: Set `three_ds_threshold: 0` in project settings to enforce 3D Secure on every Turkish card payment.
 - **Callback & webhooks**: iyzico posts 3DS results to `POST /payments/callback/{provider}/{attempt_id}` and async lifecycle notifications to `POST /payments/webhooks/iyzico`.
 - **Signature & Retrieve**: Palbase verifies the webhook HMAC signature when present and always performs an authoritative Retrieve call against iyzico before marking any PaymentIntent or refund as succeeded.
+
+## No saved cards
+
+An iyzico channel keeps no card for your project. A card a buyer saves on iyzico's payment page goes to the buyer's own iyzico wallet, and iyzico hands the merchant no card token for it; a merchant can keep a card only by sending its number through its own server, which Palbase never sees. So on an iyzico channel:
+
+- `GET /payments/capabilities` reports `saved_cards: false`, and the web PaymentSheet (`palbase/web/payments-ui`) shows no "save card" checkbox.
+- Adding a card (`POST /payments/me/methods`, `POST /payments/customers/{customer_id}/methods`) answers `422 setup_only_unsupported` before iyzico is asked anything: nothing is opened and nothing is charged.
+- A payment confirmed with `save_method: true` goes through as any other, and its `method_save` reads `unsupported`.
+- No card is charged with its holder away: a confirm with `off_session: true` answers `422 off_session_unsupported`.
+
+A buyer's Masterpass cards are the buyer's own wallet's, not the project's: on a channel with Masterpass connected they are linked and listed, and each payment with one takes the buyer's one-time code.
+
+To keep a customer's or a company's cards and charge them later, route those payments to a [Stripe](/docs/payments/stripe) channel.
 
 ## Same-day cancel vs refund
 
@@ -31112,10 +31135,58 @@ export async function startSubscription(customerId: string, planRef: string) {
 | `trialing` | Active in a free trial window (`trial_end`). |
 | `active` | Paid and renewing automatically until canceled. |
 | `past_due` | Renewal charge failed; provider retry schedule is active. |
-| `canceled` | Canceled and no longer renewing. |
+| `paused` | Collection is paused at the provider. |
+| `canceled` | Ended (`ended_at` says when): it gives nothing more. One only set not to renew stays `active`, with `cancel_at_period_end`. |
 | `expired` | Ended without renewal. |
 
-Every state transition emits `payments.subscription.changed` (or `payments.subscription.canceled` on cancellation).
+A subscription is `pending` until its first payment is made; from then on its row names the provider's subscription (`provider_sub_id`) and follows it — whoever changes it: your server, support, or the customer in the provider's portal.
+
+## Events
+
+Each change of a subscription is told once, to the project's webhooks and to a `palbase/backend` app's `@On` handlers ([Webhooks](/docs/server/webhooks)):
+
+| Type | Sent when |
+|---|---|
+| `payments.subscription.changed` | It started, a period was paid for, a renewal was not charged, or something else of it moved: `change` says which. |
+| `payments.subscription.canceled` | Its renewal was turned off — it keeps the period paid for (`cancel_at_period_end`) — or it ended (`status` `canceled`, `ended_at`). |
+
+Two things at once are two events — a period's payment, then the cancellation that came with it. Both carry the subscription as it stands: `subscription_id`, `customer_id`, `provider`, `provider_sub_id`, `channel_key`, `livemode`, `status`, `cancel_at_period_end`, `current_period_start`, `current_period_end`, `trial_end`, `amount`, `currency`, `interval` and `interval_count`.
+
+| `change` | What it tells |
+|---|---|
+| `started` | The first payment was made. The payment itself is `payments.payment.succeeded`, which carries the period it paid for. |
+| `renewed` | A period's payment: `transaction` holds the provider's invoice (`id`), `amount_paid`, `tax_amount`, and the period it pays for (`period_start`, `period_end`). |
+| `payment_failed` | A renewal was not charged: `status` is `past_due`, with the `invoice_id` and the `amount_due`. The provider tries again on its own schedule. |
+| `canceled` | Its renewal was turned off, or it ended. |
+| `updated` | Anything else: the period moved on, a failed charge was made after all, the renewal was turned back on. |
+
+```ts
+// src/modules/billing/subscription-events.ts
+import { Log, On, type PlatformEvent } from "palbase/backend";
+
+export class SubscriptionEvents {
+  @On("payments.subscription.changed")
+  changed(event: PlatformEvent<"payments.subscription.changed">): void {
+    const { subscription_id, customer_id, status, current_period_end } = event.data;
+    Log.info("subscription changed", { subscription_id, customer_id, status, current_period_end });
+  }
+
+  @On("payments.subscription.canceled")
+  canceled(event: PlatformEvent<"payments.subscription.canceled">): void {
+    const { subscription_id, status, cancel_at_period_end, current_period_end } = event.data;
+    // status "canceled": it has ended. Otherwise it runs until current_period_end and does not renew.
+    Log.info("subscription canceled", { subscription_id, status, cancel_at_period_end, current_period_end });
+  }
+}
+```
+
+A plan bought through [In-App Purchases' web checkout](/docs/iap/web) is a subscription here as well — listed, canceled and extended like any other — and its events carry `iap_context` (the catalog's `product_key` and `plan_key`). What the customer has by it is In-App Purchases' to say: read [`CustomerInfo`](/docs/iap/entitlements), not these events.
+
+A subscription a buyer with no account bought that way is nobody's here: its `customer_id` is empty, it is listed without a `customer_id` filter, and its events are told all the same. Whoever redeems the purchase has it in In-App Purchases — their [`CustomerInfo`](/docs/iap/entitlements) — while the subscription here stays without a customer, managed from your server.
+
+When a user is deleted, their subscriptions stop renewing at the provider, at the period's end, before their record is erased; with [`cancel_on_delete`](/docs/payments/channels#project-settings-3ds--velocity-controls) turned off they stay at the provider as they are, yours to end there. One bought through In-App Purchases stops when either setting says so — this one or IAP's own [`cancel_on_delete`](/docs/iap/customers#settings) — and its subscription stays listed here, without a `customer_id`, until the provider ends it.
+
+A renewal or an end the provider told of and that did not arrive is found again. A subscription whose period is over and of which nothing was heard is asked about at its provider, within the hour. A renewal's payment is read from its invoice: a provider charges a renewal some time after the period turns (Stripe about an hour after), so a renewal whose payment was not told is asked about from an hour and a half after the turn, and its `payments.subscription.changed` (`change: "renewed"`) follows then — hourly for a day, then daily, while the provider still tries the charge. A subscription the provider no longer knows by the channel's keys — the channel was connected to another account, or moved from test to live — stays listed as it was: nothing says it ended, so it is not told as canceled. Canceling it from your server ends it here — the answer carries `provider_unknown: true` — and changes nothing at the provider: end it there if it still renews in the other account. A customer's own cancel of such a subscription is refused (`409 subscription_unknown_at_provider`): only your server ends it here.
 
 ## Operator & support actions
 
@@ -31569,7 +31640,7 @@ struct CheckoutScreen: View {
 | Discovery | `capabilities(currency:channel:)`, `installments(amount:currency:bin:methodId:channel:)` | Reads active channel feature flags and Turkish BIN installment tables. |
 | Checkout | `getIntent(_:clientSecret:)`, `confirm(_:options:)`, `submitOtp(_:challengeId:otp:clientSecret:saveMethod:)`, `present(_:options:)`, `waitForIntent(_:clientSecret:timeout:)` | Confirms server-created PaymentIntents, executes canonical `NextAction` (`redirect`, `embed`, `otp`), and awaits settlement over `payment_intent:<ref>:<id>` with zero polling. |
 | Return links | `handleReturnURL(_:)`, `Payments.parseReturnURL(_:)` | Resumes in-flight `ASWebAuthenticationSession` or deep-link redirects. |
-| Saved cards | `methods.list()`, `methods.add(channel:vault:phone:returnURL:cancelURL:)`, `methods.remove(_:)` | Lists, vaults (Stripe and iyzico), and removes tokenized cards. |
+| Saved cards | `methods.list()`, `methods.add(channel:vault:phone:returnURL:cancelURL:)`, `methods.remove(_:)` | Lists, vaults (on a Stripe channel), and removes tokenized cards. |
 | Billing profile | `profile.get()`, `profile.update(_:)` | Reads and updates buyer identity and address fields required by Turkish card processors. |
 | Wallets & QR | `wallet.state`, `wallet.balances()`, `wallet.balance(_:)`, `wallet.topUp(_:)`, `wallet.createSpendToken(walletKey:maxAmount:ttlSeconds:)`, `wallet.balancesUpdates` | `@Observable` live balances over `payments:<ref>:<uid>`, card-to-wallet top-ups, and single-use `pst_...` QR spend tokens. |
 | Subscriptions | `subscriptions.list(limit:cursor:)`, `subscriptions.cancel(_:)`, `portal(returnURL:channel:)` | Lists/cancels recurring subscriptions and opens a self-service billing portal session. |
@@ -31668,7 +31739,7 @@ class CheckoutActivity : ComponentActivity() {
 | Discovery | `capabilities(currency, channel)`, `installments(amount, currency, bin, methodId, channel)` | Reads active channel capabilities and Turkish BIN installment tables. |
 | Checkout | `intent(intentId, clientSecret)`, `confirm(intentId, request, idempotencyKey)`, `submitOtp(intentId, challengeId, otp, clientSecret, saveMethod)`, `present(intent, activity, handlers, timeoutMs)` | Confirms server-created PaymentIntents, executes canonical `NextAction` (`redirect`, `embed`, `otp`), and awaits settlement over `payment_intent:<ref>:<id>` with zero polling. |
 | Return links | `handleRedirectIntent(intent)`, `handleRedirectUrl(url)`, `parsePaymentReturnUrl(...)` | Delivers Custom Tab / deep-link callbacks to active `present(...)` flows. |
-| Saved cards | `savedMethods()`, `addSavedMethod(request)`, `deleteSavedMethod(methodId)` | Lists, vaults (Stripe and iyzico), and removes tokenized cards. |
+| Saved cards | `savedMethods()`, `addSavedMethod(request)`, `deleteSavedMethod(methodId)` | Lists, vaults (on a Stripe channel), and removes tokenized cards. |
 | Billing profile | `profile()`, `updateProfile(buyer)` | Reads and updates buyer identity and address fields required by Turkish card processors. |
 | Wallets & QR | `walletState`, `walletUpdates`, `wallets()`, `topUpWallet(...)`, `createSpendToken(walletKey, maxAmount, ttlSeconds)` | `StateFlow<WalletState>` kept live over `payments:<ref>:<uid>`, card-to-wallet top-ups, and single-use `pst_...` QR spend tokens. |
 | Subscriptions | `subscriptions(limit, cursor)`, `cancelSubscription(subscriptionId)`, `billingPortal(returnUrl, channel)` | Lists/cancels recurring subscriptions and opens a self-service billing portal URL. |
@@ -31832,8 +31903,8 @@ Subscribe to any of the 15 `payments.*` webhook events in Studio (**Settings ›
 | `payments.refund.succeeded` | A refund settled to the original card or instantly to a closed-loop wallet. |
 | `payments.dispute.opened` | A provider chargeback or dispute opened against a payment. |
 | `payments.dispute.closed` | A provider dispute closed (`won` or `lost`), applying chargeback debits or reversals. |
-| `payments.subscription.changed` | A recurring subscription started, renewed, entered `past_due`, or changed status. |
-| `payments.subscription.canceled` | A recurring subscription was canceled (immediately or at period end). |
+| `payments.subscription.changed` | A recurring subscription started, renewed, was not charged, or moved on (its period, its status): `change` says which. |
+| `payments.subscription.canceled` | A recurring subscription's renewal was turned off (`cancel_at_period_end`), or it ended (`status` `canceled`, `ended_at`). |
 | `payments.wallet.balance_changed` | A customer's closed-loop wallet balance changed (also delivered over Realtime). |
 | `payments.wallet.hold_changed` | A two-phase wallet hold was created, committed, released, or expired. |
 | `payments.wallet.vested` | A pending wallet credit vested and moved into available balance. |
@@ -34009,10 +34080,10 @@ Support moves a subscription's renewal later, refunds it or turns its renewal of
 | | App Store | Google Play | Web (Stripe) |
 |---|---|---|---|
 | **Extend** (1–90 days, for free) | Apple's renewal-date extension: a paid, active subscription, at most twice a year | The next renewal deferred | The next charge moved later |
-| **Refund** (the latest payment, in full or what is left of its period) | Apple decides: `409 store_decides_refunds` | Revoked, refunded | Refunded, the subscription cancelled |
+| **Refund** (the latest payment, in full or what is left of its period) | Apple decides: `409 store_decides_refunds` | Revoked, refunded | Not from here yet: `409 refund_unavailable`. Refund the payment at Stripe; the subscription's end is told from there |
 | **Turn the renewal off** | The customer's, in their Apple account: `409 customer_cancels` | Cancelled at the period's end | Cancelled at the period's end |
 
-A refund ends the subscription and the customer's access as it answers; turning the renewal off leaves them the period they paid for.
+A refund in the App Store or on Google Play ends the subscription and the customer's access as it answers; turning the renewal off leaves them the period they paid for. A web subscription's payment is refunded at its payment provider for now: the refund and the subscription's end reach the customer's record from there.
 
 ```sh
 palbase iap:customer:get <user id> -E production            # the subscription's id
@@ -34115,7 +34186,7 @@ await palbase.iap.updateSettings({
 |---|---|---|
 | `sandbox_access` | `everyone` | Whether test purchases — the App Store's sandbox (where TestFlight and App Review buy), Xcode's, Google Play's license testers', Stripe's test mode — open entitlements and credits: for `everyone`, only the customers on `sandbox_allowlist` (`allowlist`, 1,000 at most), or `nobody`. App Review buys in the sandbox: limit them only while no build of the app is in review against this environment. |
 | `web_tax` | `none` | How the web's sales are taxed: `none`, no tax worked out, or `managed`, through Stripe Managed Payments, Stripe the merchant of record ([Web › Tax](/docs/iap/web#tax)). |
-| `cancel_on_delete` | `true` | Whether a deleted user's renewing web subscriptions stop renewing. |
+| `cancel_on_delete` | `true` | Whether a deleted user's renewing web subscriptions stop renewing. They are Payments' subscriptions: Payments' own `cancel_on_delete` (on by default) stops every subscription of a deleted user, these among them, whatever this says. With Payments' turned off, this one still stops the ones bought through IAP, whichever of the two hears of the deletion first: their subscription stays in Payments without a `customer_id` until the provider ends it. |
 | `time_zone` | `UTC` | Where the quotas' calendar days and months begin: an IANA name such as `Europe/Istanbul`. |
 | `reporting_currency`, `store_commission`, `web_fee_bps`, `web_fee_fixed_micros`, `web_fee_fixed_currency`, `app_store_link_fee_bps`, `app_store_link_attribution_days` | `USD`, `standard`, 2.9% + 0.30 USD, 0%, 7 days | How the charts count money: see [Charts › Settings](/docs/iap/charts#settings). |
 

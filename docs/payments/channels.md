@@ -30,7 +30,7 @@ Each channel declares its live capabilities (`GET /payments/capabilities`), whic
 
 - `three_ds`: 3D Secure authentication support
 - `installments`: BIN-based Turkish installment tables (`POST /payments/installments`)
-- `saved_cards`: PCI-safe tokenized card vault (`GET /payments/me/methods`)
+- `saved_cards`: The provider keeps cards for your project (`GET /payments/me/methods`). `true` on Stripe, `false` on iyzico
 - `subscriptions`: Native recurring billing (`POST /payments/subscriptions`)
 - `manual_capture`: Separate authorization and capture (`POST /payments/intents/{intent_id}/capture`)
 - `customer_portal`: Provider-hosted self-service billing portal (`POST /payments/me/portal`)
@@ -87,7 +87,7 @@ Project-wide payment guardrails live at `GET /payments/settings` and `PUT /payme
 | `three_ds_threshold` | `0` | Minor-unit threshold at or above which 3DS is enforced (`0` = always enforce 3DS). |
 | `velocity_max_failures` / `velocity_window_seconds` | `5` / `300` | Sliding failure rate limit per IP/customer before card attempts are throttled. |
 | `allow_client_payments` | `false` | Opt-in switch. Keep `false` so only servers with the secret key can create PaymentIntents. |
-| `cancel_on_delete` | `true` | Automatically cancels active recurring subscriptions when a user is deleted in Auth. |
+| `cancel_on_delete` | `true` | When a user is deleted in Auth, their subscriptions stop renewing at the provider (at the period's end) and their saved cards are taken off the provider's vault. With `false` both stay at the provider. Either way the profile written on the provider's customer record is taken off it. Where the provider refuses the channel's keys nothing can be taken off there: the user is erased all the same, and what stays at the provider is yours to end there. Subscriptions sold through [IAP](https://palbase.studio/docs/iap/customers) on the web stop with the rest, whatever IAP's own `cancel_on_delete` says. |
 
 ## Related
 

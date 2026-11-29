@@ -218,7 +218,7 @@ From then **every turn of that chat runs on that machine**, whoever writes: anot
 | Another member of a chat that runs on it | Its name and whether it is online, in `GET /ai/chats/{chat_id}/execution` (`machine_name`, `machine_status`: `online` or `offline`) and in the chat's summary (`machine_name`, `machine_online`, and `compute`: `mac` or `linux`, the kind of machine). No `harnesses`, and a paused machine reads `offline`. |
 | Anyone else | Nothing. The machine is `404`, and it is in no list of theirs. |
 
-A turn that fails on a person's machine tells the chat its error's code and one fixed sentence, "the turn failed on the machine this chat runs on; its owner sees why on that machine": the machine's own words — a CLI that is missing or too old, its version, a path — would say what is installed there. The owner reads them in the agent's log on the machine, and your server reads the engine's own detail on the response (`GET /ai/responses/{id}`).
+A turn that fails on a person's machine tells the chat its error's code and one fixed sentence, "the turn failed on the machine this chat runs on": the machine's own words — a CLI that is missing or too old, its version, a path — would say what is installed there. A turn that ran there keeps that sentence in the chat's history after the chat has moved to another target. Your server reads the engine's own detail on the response (`GET /ai/responses/{id}`), and the owner reads which CLIs are installed and ready on the machine in their own list (`harnesses`).
 
 The chat's channel tells its members when the machine changes, as it does for any machine: `session.machine_status` with `chat_id`, `machine_id` and `status` (`online`, `offline`, or `removed`), and `failover_at` when the chat moves by itself after a time offline. Every member of the chat hears it, the owner or not, so it says no more than the second row.
 
@@ -301,6 +301,8 @@ A harness works as the chat's agent. It is given, at each turn:
 
   A package's install script that writes one of these fails the turn like any other: husky sets `core.hooksPath` when `npm install` runs it, so a setup script that installs packages sets `HUSKY=0` for that command, or installs with `--ignore-scripts`.
 - **What the agent's variables may not say.** A harness starts programs of its own outside its sandbox: git, and the ssh, editor and pager git starts; ripgrep; a shell. Each takes orders from the environment, so the variables that give them are not set, whichever harness runs: every `GIT_…` and `SSH_…` name, `RIPGREP_CONFIG_PATH`, a shell's (`SHELL`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `PROMPT_COMMAND`), `EDITOR`, `VISUAL`, `PAGER`, `LESSOPEN`, and an interpreter's start-up (`PERL5OPT`, `PERL5LIB`, `PYTHONSTARTUP`, `PYTHONPATH`, `RUBYOPT`, `RUBYLIB`, `JAVA_TOOL_OPTIONS`), beside what loads code into the harness or sends its requests elsewhere (`NODE_OPTIONS`, `NODE_PATH`, `DYLD_…`, `LD_…`, the proxy variables). Each one left out is named to the harness with why. A command that needs one sets it for itself (`PYTHONPATH=src pytest`).
+
+**A message sent while a harness works is read when its turn ends.** A harness asks Palbase for no step, so there is none to give the message at: `"next"` and `"now"` are the same for it, and neither cuts its work. The turn ends at the harness's answer, and the message begins the chat's next turn, with any other sent meanwhile, as a message a stopped turn had not read does (`chats.stop`).
 
 **The harness reads the turn's configuration and not the machine owner's.** Its sign-in stays the owner's own. Beyond that:
 
@@ -393,6 +395,7 @@ Whoever starts the agent on a machine says what a session may reach of it beside
   "hosts": ["github.com", "*.githubusercontent.com", "api.myapp.example"],
   "simulators": false,
   "local_network": false,
+  "own_web": false,
   "confined_only": false
 }
 ```
@@ -404,9 +407,10 @@ Whoever starts the agent on a machine says what a session may reach of it beside
 | `hosts` | Reach these hosts: a name, or `*.name` for every name under one | What a build fetches from: GitHub, the package registries of npm, Yarn (and `repo.yarnpkg.com`, where Corepack fetches Yarn itself), Maven, Gradle, CocoaPods, Swift, Cargo, Go, PyPI and RubyGems, and Apple's downloads |
 | `simulators` | Use the simulators (`simctl`, a build that runs in one), on Claude Code | Shut: `xcrun simctl` is refused, and a build for the Mac itself still passes |
 | `local_network` | Listen on a port of the machine, and reach the machine's own ports | Shut |
+| `own_web` | Nothing more of a command: with `true`, Claude Code's own `WebSearch` runs unasked, at Anthropic, on its owner's own subscription. No page is fetched from the machine: `WebFetch` reaches the hosts above alone either way | Shut: Claude Code's `WebSearch` is refused. Codex searches OpenAI's index by its own default either way, which opens no page |
 | `confined_only` | Nothing more: with `true`, a CLI the machine does not confine (Gemini CLI on a Mac; any CLI on a Linux machine with no boundary of the agent's) is not started | `false`: every installed CLI is started, and `harnesses` says which are not confined |
 
-The last two open more than they name. What runs in a simulator, a repository's own code among it, runs under the simulator's launcher: outside the sandbox, with the owner's files and every host. A command that reaches the machine's own ports reaches every service that listens there, a database or a development server of the owner's. A machine that turns one on has it said under `harnesses` (`simulators_open`, `local_network_open`).
+`simulators`, `local_network` and `own_web` open more than they name. What runs in a simulator, a repository's own code among it, runs under the simulator's launcher: outside the sandbox, with the owner's files and every host. A command that reaches the machine's own ports reaches every service that listens there, a database or a development server of the owner's. A search runs at the CLI's provider with whatever words a model writes into it, so a machine whose code must not leave keeps `own_web` shut. A page is never opened from the machine past the hosts above: an address a model asks for carries what it writes into it, and a session's commands can read the keys its git is given. A machine that turns one on has it said under `harnesses` (`simulators_open`, `local_network_open`, `own_web_open`).
 
 A machine nobody configured is not a machine with no network, since an agent that cannot fetch a dependency builds nothing; and it does not reach every host, since an agent that does can send the code to any of them. The hosts it does reach take uploads too (above): a machine whose code must not leave names fewer. `"hosts": []` allows none at all: the hosts of the turn's own secrets do not join it either.
 
