@@ -34,7 +34,7 @@ A healthy environment returns `{ ok: true, transactions_checked, accounts_checke
 
 ## Cashflow summary
 
-Aggregate card gross, provider fees, tax, refunds, net settlement, wallet top-ups, wallet spends, instant wallet refunds, promotional rewards, transfers, and chargeback debits grouped by currency via `GET /payments/audit/cashflow`:
+Aggregate card gross, provider fees, tax, refunds, net settlement, wallet top-ups, wallet spends, instant wallet refunds, promotional rewards, transfers, and chargeback debits grouped by currency via `GET /payments/audit/cashflow`. A subscription's renewals and seats charged within a period are in it, each the day it was paid ([a subscription's charges are payments](https://palbase.studio/docs/payments/subscriptions#a-subscriptions-charges-are-payments)); one paid before charges were payments is counted once a refund, a dispute or a support refund asks after it. Such a charge is counted as the card paid it — tax inside its gross, none beside it — and with no provider fee: Stripe's fee of an invoice's payment is not read, so its net is before that fee. A subscription's first payment is counted at its price, with the tax Stripe added on top beside it:
 
 ```ts
 import { createServer } from "palbase/server";

@@ -93,6 +93,12 @@ A buyer's Masterpass cards are the buyer's own wallet's, not the project's: on a
 
 To keep a customer's or a company's cards and charge them later, route those payments to a [Stripe](https://palbase.studio/docs/payments/stripe) channel.
 
+## Subscriptions
+
+A recurring subscription on iyzico needs iyzico's subscription add-on on the merchant account: iyzico turns it on at the merchant's asking. On an account without it `POST /payments/subscriptions` answers `422 subscriptions_not_enabled`, opens nothing and charges nothing. (It was once sold as an ordinary payment there: charged once, and never renewed.)
+
+An iyzico subscription is of one: iyzico's plans have no quantity. A `quantity` above one, and `POST /payments/subscriptions/{subscription_id}/quantity`, answer `422 quantity_not_supported`; the channel's capabilities say `subscription_quantity: false`. Sell [seats](https://palbase.studio/docs/payments/subscriptions#seats) on a Stripe channel.
+
 ## Same-day cancel vs refund
 
 iyzico distinguishes same-day void (`cancel`) from post-settlement `refund`. When you call `POST /payments/refunds` with `destination: "original"`, Palbase automatically selects the appropriate provider operation (`cancel` vs `refund`) and records `provider_op` on the refund record. For instant customer retention, pass `destination: "wallet"` to credit the customer's TRY wallet immediately.

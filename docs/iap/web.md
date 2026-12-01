@@ -59,7 +59,7 @@ With a customer signed in — a guest too — the purchase is theirs once the pa
 
 | Refusal | Why |
 |---|---|
-| `409 already_entitled` | The customer already has the product, or a subscription of its group, from any store. Nothing is charged twice; the error's body names the `store` it is managed in. Credits can always be bought again. |
+| `409 already_entitled` | The customer already has the product, or a subscription of its group, from any store. Nothing is charged twice; the error's body names the `store` it is managed in — and, for a web subscription, its `payments_subscription_id`. Credits can always be bought again. |
 | `429 too_many_checkouts` | Checkouts are limited per address and per project with the publishable key alone, per customer and per address with a session. |
 
 A free trial is given once per customer, across every channel — and on the web not to a guest, nor to a buyer with no account.
@@ -109,15 +109,81 @@ export async function redeem(link: string): Promise<string> {
 
 `redemptionLink` keeps the key it needs in the tab's `sessionStorage` from the checkout on; the redirect to Stripe and back keeps it. Each call makes a new link, ten at most within an hour of the payment; past it, the email's is the one. Your server can make one for a buyer whose email went astray, with the secret key (`createCheckoutRedemption`, any time).
 
+## Selling by the seat
+
+A plan can be sold by the seat — a team's plan, a company's. Its catalog entry says how many seats one subscription may be of, and its price is one seat's:
+
+```json
+{ "key": "monthly", "period": "P1M", "max_quantity": 500, "price": { "currency": "USD", "amount": 2000 } }
+```
+
+A plan of several seats is sold on the web alone: the App Store and Google Play sell a subscription as one, and `validate` says so on their channel (`quantity_web_only`). It needs a payment channel whose [capabilities](https://palbase.studio/docs/payments/channels#capabilities-matrix) say `subscription_quantity` (Stripe); on another, a checkout of more than one seat is refused with `422 quantity_not_supported`. So is an [offer's discount](https://palbase.studio/docs/iap/offers) where the channel's capabilities do not say `subscription_discount`: `422 discount_not_supported` — the buyer is never charged the full price of a plan shown at a discount. At a discount Stripe takes the percentage of the whole — five seats of 9.99 at 33 % off are 33.47, not five of 6.69 (33.45) — so show a total of seats as the percentage of their sum.
+
+Your server opens the checkout, with its secret key, for the customer the seats are for — the team, not the person who clicked:
+
+```http
+POST /iap/checkout
+
+{
+  "product": "team",
+  "plan": "monthly",
+  "customer_id": "team_42",
+  "quantity": 5,
+  "success_url": "https://app.example.com/billing?paid=1",
+  "cancel_url": "https://app.example.com/billing"
+}
+```
+
+| Field | What it is |
+|---|---|
+| `quantity` | How many seats: 1 when left out, at most the plan's `max_quantity` (`400 invalid_quantity`). The subscription is charged the plan's price times the seats, each period. |
+| `customer_id` | The customer the purchase is for. They become a customer if they were not one, and the purchase is theirs once paid: there is nothing to redeem. Only your secret key may name one (`403 customer_id_not_allowed` otherwise): a signed-in customer buys for themselves. |
+
+Once paid, the customer has the plan's entitlement — one, however many seats: who sits on a seat is your app's own rule — and their subscription says its seats ([What a customer has](https://palbase.studio/docs/iap/entitlements#what-a-customer-has)):
+
+```json
+{
+  "product": "team", "plan": "monthly", "store": "web", "state": "active",
+  "quantity": 5, "unit_amount": 2000, "currency": "USD", "interval": "month", "interval_count": 1,
+  "payments_subscription_id": "8d3a…"
+}
+```
+
+More or fewer seats are a change of that subscription, not another purchase: [`POST /payments/subscriptions/{payments_subscription_id}/quantity`](https://palbase.studio/docs/payments/subscriptions#changing-the-quantity). Seats added are charged for the days left of the period; fewer stay until the period's end, and `renewal_quantity` says how many the next renewal bills. A second checkout of the plan is refused with `409 already_entitled`, whose body carries the same `payments_subscription_id`.
+
+The team's billing page is the provider's portal, opened by your server for the customer it names:
+
+```http
+POST /iap/portal
+
+{ "customer_id": "team_42", "return_url": "https://app.example.com/billing" }
+```
+
+It answers the portal's `url`: send whoever manages the team's billing there. Whoever holds that link manages the customer's subscriptions and cards at the provider, so it is your secret key's to ask for — never an environment token's (`403 token_out_of_scope`). Seats are not changed there: leave quantity changes off in the provider's portal settings (Stripe's are off unless you turn them on), and change them with the quantity call.
+
 ## Tax
 
 By default Checkout charges a plan's price as it is and works out no tax: collecting and filing VAT or sales tax is yours. Set the environment's `web_tax` to `managed` and it sells through [Stripe Managed Payments](https://docs.stripe.com/payments/managed-payments): Stripe is the merchant of record — it works out, collects, files and remits the tax of the buyer's country, sends them the invoice, and takes their refunds, disputes and fraud. Stripe charges 3.5% for it on top of its payment fees.
 
-1. **Turn it on at Stripe.** In the Stripe Dashboard, **Settings › Managed Payments**. Stripe reviews a live account before it sells this way; try it in a sandbox first.
-2. **Give every web product a tax code.** The catalog's `channels.web.tax_code`: one of [Stripe's tax codes](https://docs.stripe.com/tax/tax-codes) that Managed Payments takes — `txcd_10103000` is software as a service for personal use. Applying the catalog writes it on the product at Stripe.
-3. **Set it.** Studio's **Purchases › Settings › Tax on web sales**, or `PUT /iap/settings` with the secret key and `{"web_tax": "managed"}`. While a product sold on the web has no tax code it is refused, `409 tax_code_missing`, naming them.
+1. **Connect Stripe with a restricted key.** Managed Payments does not work through Stripe Connect, which is what the [Stripe App](https://palbase.studio/docs/payments/stripe) connects with: the channel web checkouts go to is one connected with `palbase payments:stripe:grant`. While web checkouts go to the App's channel, or to one not Stripe's — the default, or the first routing rule that takes them — `web_tax` managed is refused, and while it is managed a write that would send them to one is too: the default, the routing rules, a channel connected; all `409 managed_payments_needs_key`. A project that takes its other payments elsewhere keeps doing so: a rule of `payment_kind` `iap_web` and no currency to the key's channel, before the rest, sends every web checkout there.
+2. **Turn it on at Stripe.** In the Stripe Dashboard, **Settings › Managed Payments**. Stripe reviews a live account before it sells this way; try it in a sandbox first. Stripe's API does not say whether it is on: `palbase iap:doctor` reminds you of it.
+3. **Give every web product a tax code.** The catalog's `channels.web.tax_code`: one of [Stripe's tax codes](https://docs.stripe.com/tax/tax-codes) that Managed Payments takes — `txcd_10103000` is software as a service for personal use. It goes with every checkout of the product.
+4. **Set it.** `palbase iap:settings:set --web-tax managed`, Studio's **IAP › Settings › Tax on web sales**, or `PUT /iap/settings` with the secret key and `{"web_tax": "managed"}`. While a product sold on the web has no tax code it is refused, `409 tax_code_missing`, naming them.
 
-From then on every Checkout session sells through Managed Payments. Stripe refuses one it cannot — Managed Payments not on for the account, a product without an eligible tax code — and the checkout answers `422 stripe_refused` with Stripe's reason. What a buyer paid in tax is in the ledger, a credit pack's as well as a subscription's, so the [charts](https://palbase.studio/docs/iap/charts) take it off the revenue; add Managed Payments' 3.5% to Stripe's fee in the [charts' settings](https://palbase.studio/docs/iap/charts#settings) for their proceeds.
+From then on every Checkout session sells through Managed Payments. A checkout that meets a channel that cannot is refused before Stripe is asked (`409 managed_payments_needs_key`); one Stripe refuses — Managed Payments not on for the account, a product without an eligible tax code — answers with Stripe's reason. What a buyer paid in tax is in the ledger, a credit pack's as well as a subscription's, so the [charts](https://palbase.studio/docs/iap/charts) take it off the revenue; add Managed Payments' 3.5% to Stripe's fee in the [charts' settings](https://palbase.studio/docs/iap/charts#settings) for their proceeds.
+
+### Whether a price holds the tax
+
+A web price says whether its amount holds the tax (`inclusive`: the buyer pays the amount) or the tax is added to it (`exclusive`: the buyer pays the amount and the tax) — for every currency of the price with `tax_behavior`, or one currency at a time with `tax_behaviors`. Studio's product sheet asks it of each plan sold on the web (**Tax on the web**); in the catalog:
+
+```json
+"price": { "currency": "USD", "amount": 2900, "overrides": { "TRY": 83250 },
+           "tax_behavior": "exclusive", "tax_behaviors": { "TRY": "exclusive" } }
+```
+
+A price that says neither is taxed as the Stripe account's **Include tax in prices** says — its default, **Automatic**, adds tax to USD and CAD prices and **includes it in every other currency**: a TRY 832.50 price is then 832.50 with the VAT inside, not 832.50 plus VAT. The offerings carry both fields, so an app shows the total a buyer will pay, and `palbase iap:catalog:plan` lists the web's prices, each currency apart, with their tax behavior. With `web_tax` none no tax is worked out, and the amount is charged as it is whatever the price says.
+
+`palbase iap:doctor` checks the web too — the channels web checkouts go to, asked at Stripe now, `web_tax` against them, the tax codes, Stripe's events — and says an App Store that the catalog does not sell in as not applicable.
 
 ## What the customer has
 

@@ -32,13 +32,15 @@ Each channel declares its live capabilities (`GET /payments/capabilities`), whic
 - `installments`: BIN-based Turkish installment tables (`POST /payments/installments`)
 - `saved_cards`: The provider keeps cards for your project (`GET /payments/me/methods`). `true` on Stripe, `false` on iyzico
 - `subscriptions`: Native recurring billing (`POST /payments/subscriptions`)
+- `subscription_quantity`: A subscription can be of several seats, and the count changed within a period ([Seats](https://palbase.studio/docs/payments/subscriptions#seats)). `true` on Stripe, `false` on iyzico
+- `subscription_discount`: A subscription can begin at a percentage off, for its first charge or for some months: how an [In-App Purchases offer](https://palbase.studio/docs/iap/offers)'s discount is sold on the web. `true` on Stripe, `false` on iyzico, where a checkout with such an offer is refused (`422 discount_not_supported`) rather than sold at the full price.
 - `manual_capture`: Separate authorization and capture (`POST /payments/intents/{intent_id}/capture`)
 - `customer_portal`: Provider-hosted self-service billing portal (`POST /payments/me/portal`)
 - `currencies`: Supported ISO 4217 currency codes
 
 ## Deterministic routing rules
 
-When `POST /payments/intents` runs without an explicit `channel` override, Palbase evaluates your environment's routing rules (`GET /payments/routing-rules`, `PUT /payments/routing-rules`) in ascending `priority` order (lowest integer first). The first enabled rule whose non-null `currency`, `country`, and `payment_kind` match selects the channel; otherwise the default active channel is used.
+When `POST /payments/intents` runs without an explicit `channel` override, Palbase evaluates your environment's routing rules (`GET /payments/routing-rules`, `PUT /payments/routing-rules`) in ascending `priority` order (lowest integer first). The first enabled rule whose non-null `currency`, `country`, and `payment_kind` match selects the channel; otherwise the default active channel is used. `payment_kind` is `payment`, `top_up`, `subscription_initial` or `iap_web` (In-App Purchases' web checkout). A subscription's charges after its first (`subscription_charge`) are never routed: they are charged on their subscription's own channel.
 
 ```sh
 # Inspect active routing rules

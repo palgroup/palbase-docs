@@ -132,7 +132,7 @@ A gateway is a provider like any other: its module lists it in `providers`, it t
 | `durable` | Keeps what it sends: `true` for a day, or `{ keepSeconds }` from 1 to 604800 (a week). See [Durable gateways](#durable-gateways). | not kept |
 | `graceMs` | How long the channel is held after its last member left before it is empty (`@OnEmpty`), in milliseconds. | 60000 |
 | `publish` | Its members may broadcast to one another on the channel. A gateway with no method only: one with methods takes its members' messages itself (`@Subscribe`). | `false` |
-| `chat` | It carries a chat of the project's agents: its event `chat` is the platform's, and every generated client holds the chat's state. Kept a day unless `durable` says how long. See [AI](https://palbase.studio/docs/backend/ai#a-chat-in-an-app). | `false` |
+| `chat` | It carries a chat of the project's agents: its event `chat` is the platform's, each part of the chat `{type, id?, at?, data}` (`at`: when it happened, as the platform's journal took it; a text the channel tells ahead of the journal has none), and every generated client holds the chat's state. Kept a day unless `durable` says how long. See [AI](https://palbase.studio/docs/backend/ai#a-chat-in-an-app). | `false` |
 
 Who may join is said once: `access` or an `@Authorize` method, never both and never neither. The boot refuses either mistake by name.
 

@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.78.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.82.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-558 commands in 41 groups.
+560 commands in 41 groups.
 
 ## Global flags
 
@@ -3869,15 +3869,17 @@ palbase payments:channels:disconnect <channel key>
 Mint a one-time link to install Palbase's Stripe App with one click (no API key pasted)
 
 ```sh
-palbase payments:stripe:install [--channel <key>] [--live]
+palbase payments:stripe:install [--channel <key>] [--sandbox | --live]
 ```
 
 Opens the one-click Stripe App installation flow; works once for 30 minutes.
-Use --live to install in Stripe live mode (test mode otherwise).
+Use --sandbox to install in a Stripe sandbox, --live in Stripe live mode (test mode otherwise): choose the same place on the page Stripe opens.
+While the App is in Stripe's review a live link is refused: connect the live account with a restricted key (payments:stripe:grant).
 
 ```text
       --channel <key>  target channel key (default: stripe)
       --live           install the Stripe App in live mode (test mode otherwise)
+      --sandbox        install the Stripe App in a Stripe sandbox
 ```
 
 ### `palbase payments:stripe:grant`
@@ -4362,6 +4364,43 @@ palbase promotions:redemptions
 
 ## `iap`
 
+### `palbase iap:settings`
+
+The module's settings: how the web's sales are taxed, what test purchases open, a deleted user's subscriptions, the quotas' time zone and the charts' money
+
+```sh
+palbase iap:settings
+```
+
+Changed with palbase iap:settings:set.
+
+### `palbase iap:settings:set`
+
+Change the module's settings — the ones the flags name, the rest as they are — asked about first on a production environment
+
+```sh
+palbase iap:settings:set [--web-tax none|managed] [--sandbox-access everyone|allowlist|nobody] [--sandbox-allowlist <id,…>] [--cancel-on-delete true|false] [--time-zone <IANA>] [--currency <code>] [--commission standard|small_business] [--web-percent <n>] [--web-fixed <amount>] [--web-fixed-currency <code>] [--app-store-link-percent <n>] [--app-store-link-days <n>]
+```
+
+--web-tax managed is Stripe's Managed Payments: Stripe is the merchant of record and works out, collects and files the tax. It is refused while a channel web checkouts go to cannot sell with it — the Stripe App's (connect a restricted key: palbase payments:stripe:grant) or one not Stripe's — and while a web product has no tax code; turn it on in the Stripe Dashboard (Settings › Managed Payments) too.
+--sandbox-access is what a store's test purchases open (the App Store's sandbox — App Review and TestFlight buy there — Google Play's test cards, Xcode): everyone, the allowlist alone, or nobody.
+The charts' settings (--currency … --app-store-link-days) are those of palbase iap:charts:settings.
+
+```text
+      --web-tax <tax>               none or managed
+      --sandbox-access <who>        everyone, allowlist or nobody
+      --sandbox-allowlist <ids>     the customers, comma-separated, whose test purchases open entitlements under allowlist ("" for none)
+      --cancel-on-delete <bool>     whether a deleted user's renewing web subscriptions stop renewing
+      --time-zone <zone>            where the quotas' days and months begin: Europe/Istanbul
+      --currency <code>             the reporting currency
+      --commission <commission>     standard (30%) or small_business (15%)
+      --web-percent <n>             web payment provider share of a payment, in percent (2.9)
+      --web-fixed <amount>          web payment provider fixed fee per payment (0.30)
+      --web-fixed-currency <code>   currency of the web fixed fee (USD)
+      --app-store-link-percent <n>  the App Store's share of a web purchase linked out of the iOS app, in percent
+      --app-store-link-days <n>     for how many days after the link a purchase owes it
+```
+
 ### `palbase iap:catalog:get`
 
 The environment's catalog: its newest revision, the products it sells and what they give
@@ -4779,13 +4818,14 @@ palbase iap:google:disconnect
 
 ### `palbase iap:doctor`
 
-Whether the environment sells in the App Store now, check by check — the App Store Connect side and the iap side — with the fix of each that fails
+Whether the environment sells where its catalog sells — the App Store (App Store Connect and iap) and the web (its payment channels, tax, events) — check by check, with the fix of each that fails
 
 ```sh
 palbase iap:doctor [--app <app>]
 ```
 
-Apple is asked now: the keys, the agreements, the app's App Store Connect record, where the App Store reports, the sandbox testers, each product's state, the catalog's last confirmation; and whether Xcode's purchases are taken.
+The App Store: Apple is asked now — the keys, the agreements, the app's App Store Connect record, where the App Store reports, the sandbox testers, each product's state, the catalog's last confirmation; and whether Xcode's purchases are taken. A catalog that sells nothing there is told so, and none of it counts.
+The web: each payment channel web checkouts go to is asked at its provider now (a call that changes nothing) — whether it takes its key, and whether the key may do what checkout and the customer portal need; web_tax against those channels (Managed Payments works on a Stripe channel connected with a restricted key, not through the Stripe App); with web_tax managed, each web product's tax code; Stripe's events' endpoint and when the last came. A catalog that sells nothing on the web is told so.
 It exits 1 while a check that is not informational fails: run it again until every line is ✓.
 
 ```text

@@ -69,6 +69,26 @@ export async function handlePaymentsWebhook(rawBody: string, signature: string |
 }
 ```
 
+## Seats
+
+A subscription sold by the seat changes its seats from your server, never from Stripe's billing portal: your app's own seat screen asks, and `server.payments.changeSubscriptionQuantity` does it. More seats are charged at once for the days left (`proration: "charge_now"`, the default), off session; a card that declines adds nothing (`402 seat_payment_failed`). Fewer seats keep the ones paid for until the period's end and renew with fewer (`renewal_quantity`). The answer's `charged_now` is what the change charged at once, in minor units.
+
+```ts
+import { createServer } from "palbase/server";
+
+const server = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+export async function setSeats(subscriptionId: string, seats: number) {
+  const { data } = await server.payments.changeSubscriptionQuantity({
+    path: { subscription_id: subscriptionId },
+    body: { quantity: seats },
+  });
+  return { seats: data.quantity, fromNextRenewal: data.renewal_quantity, chargedNow: data.charged_now };
+}
+```
+
+See [Subscriptions](https://palbase.studio/docs/payments/subscriptions) for every way the money moves.
+
 ## Webhook events
 
 Subscribe to any of the 15 `payments.*` webhook events in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
@@ -79,10 +99,11 @@ Subscribe to any of the 15 `payments.*` webhook events in Studio (**Settings ›
 | `payments.payment.failed` | A payment attempt failed with a canonical `decline_code`. |
 | `payments.payment.canceled` | A PaymentIntent was canceled and any split wallet hold released. |
 | `payments.payment.requires_capture` | A manual-capture PaymentIntent was authorized and awaits capture or cancel. |
+| `payments.payment.charge_returned` | Money a provider took on a payment that was closed by then — canceled, expired, or paid by another of its attempts — or that did not match its payment, was given back (a hold voided or the charge refunded in full, `status: succeeded`), waits on you to mend the channel's keys (`status: pending`, told once), or could not be and is yours to give back (`status: failed`). The payment is not made paid by it, and none of its refunds counts it. |
 | `payments.refund.succeeded` | A refund settled to the original card or instantly to a closed-loop wallet. |
 | `payments.dispute.opened` | A provider chargeback or dispute opened against a payment. |
 | `payments.dispute.closed` | A provider dispute closed (`won` or `lost`), applying chargeback debits or reversals. |
-| `payments.subscription.changed` | A recurring subscription started, renewed, was not charged, or moved on (its period, its status): `change` says which. |
+| `payments.subscription.changed` | A recurring subscription started, renewed, was not charged, was charged for seats added within its period (`change: "charged"`), or moved on (its period, its status, its seats): `change` says which. |
 | `payments.subscription.canceled` | A recurring subscription's renewal was turned off (`cancel_at_period_end`), or it ended (`status` `canceled`, `ended_at`). |
 | `payments.wallet.balance_changed` | A customer's closed-loop wallet balance changed (also delivered over Realtime). |
 | `payments.wallet.hold_changed` | A two-phase wallet hold was created, committed, released, or expired. |

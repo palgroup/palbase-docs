@@ -49,7 +49,7 @@ A guest merged into an account reads as the account. A user never seen here read
 
 ## What happened to them
 
-Their **History**, the newest first, a page at a time: each payment and renewal, a refund (and its kind: refund, chargeback, family sharing), the subscription's renewal turned off or back on, a failed charge, its end, the grants given and taken back, the credits given, taken back, expired and forgiven, the purchases that moved to or from them, what support did at a store (`extension`, `refund_issued`, `cancel_requested`, with its days, the expiry it left, the refund's kind and support's note), and a refund they asked the App Store for (`refund_requested`, with what Apple was told: `answer`) — each with when, who did it (`store`, `customer`, the developer whose Studio or CLI call it was as `developer:…`, or the key as `key:…`) and why. Credits spent are the credits' own entries (**Credits** on the record, or `GET …/credits/entries`).
+Their **History**, the newest first, a page at a time: each payment and renewal (and seats added to a web subscription within its period, by what they were charged), a refund (and its kind: refund, chargeback, family sharing), the subscription's renewal turned off or back on, a failed charge, its end, the grants given and taken back, the credits given, taken back, expired and forgiven, the purchases that moved to or from them, what support did at a store (`extension`, `refund_issued`, `cancel_requested`, with its days, the expiry it left, the refund's kind and support's note), and a refund they asked the App Store for (`refund_requested`, with what Apple was told: `answer`) — each with when, who did it (`store`, `customer`, the developer whose Studio or CLI call it was as `developer:…`, or the key as `key:…`) and why. Credits spent are the credits' own entries (**Credits** on the record, or `GET …/credits/entries`).
 
 ```sh
 palbase iap:customer:history <user id> -E production
@@ -85,15 +85,17 @@ Support moves a subscription's renewal later, refunds it or turns its renewal of
 | | App Store | Google Play | Web (Stripe) |
 |---|---|---|---|
 | **Extend** (1–90 days, for free) | Apple's renewal-date extension: a paid, active subscription, at most twice a year | The next renewal deferred | The next charge moved later |
-| **Refund** (the latest payment, in full or what is left of its period) | Apple decides: `409 store_decides_refunds` | Revoked, refunded | Not from here yet: `409 refund_unavailable`. Refund the payment at Stripe; the subscription's end is told from there |
+| **Refund** (the latest payment, in full or what is left of its period) | Apple decides: `409 store_decides_refunds` | Revoked, refunded | The newest payment for a period — the last renewal's, or the first payment when it never renewed — refunded in full at Stripe, then the subscription ended at once. In full only (`409 refund_in_full_only` for `prorated`); one nothing was charged for yet, a free trial, `409 nothing_to_refund`: cancel it. On iyzico, refunded at iyzico: `409 refund_unavailable` |
 | **Turn the renewal off** | The customer's, in their Apple account: `409 customer_cancels` | Cancelled at the period's end | Cancelled at the period's end |
 
-A refund in the App Store or on Google Play ends the subscription and the customer's access as it answers; turning the renewal off leaves them the period they paid for. A web subscription's payment is refunded at its payment provider for now: the refund and the subscription's end reach the customer's record from there.
+A refund ends the subscription and the customer's access as it answers; turning the renewal off leaves them the period they paid for. A web subscription's refund is the payment of the period the customer is in, as RevenueCat's web billing does it: seats added within the period are not that payment, and asked again — its answer lost — it finds the refund made and gives nothing back twice. Asked again after the subscription could not be ended, and a renewal was paid in between, that renewal's payment is refunded in full too: the subscription ends before the customer has any of that period.
+
+A web subscription's payment refunded or lost to a dispute at Stripe itself — from its dashboard — reaches the customer's record too, renewals and seats added within a period as well as the first payment: the money is taken back from the purchase it paid for (the charts count it), and the customer loses access when it was the payment of the period they are in, in full. A renewal before the latest, a part of a payment, or seats added within the period take the money back and leave the access as it was. Stripe keeps the subscription running after a refund at its dashboard: what it tells of it after gives no access back, and its next renewal, paid, does.
 
 ```sh
 palbase iap:customer:get <user id> -E production            # the subscription's id
 palbase iap:customer:extend <user id> <subscription id> --days 7 --reason service_issue --note "Outage of the 21st" -E production
-palbase iap:customer:refund <user id> <subscription id> --mode prorated -E production
+palbase iap:customer:refund <user id> <subscription id> --mode prorated -E production   # a web subscription's: --mode full
 palbase iap:customer:cancel <user id> <subscription id> -E production
 ```
 

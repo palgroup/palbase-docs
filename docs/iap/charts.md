@@ -39,6 +39,8 @@ console.log(data);
 | Subscriptions | `active_subscriptions`, `active_subscriptions_movement`, `active_trials`, `active_trials_movement`, `new_trials`, `paid_subscriptions`, `churn`, `subscription_status`, `subscription_retention` |
 | Customers | `new_customers`, `active_customers`, `initial_conversion`, `conversion_to_paying`, `trial_conversion`, `realized_ltv_per_customer`, `realized_ltv_per_paying_customer`, `cohort_explorer` |
 
+A subscription sold by the seat counts what was charged: its first period and its renewals for all their seats, and seats added within a paid period by what they were charged at once — in `revenue` (its `seats` measure), not as a subscription begun, renewed or changed.
+
 A **flow** counts what happened in a period; a **snapshot** is the state at its end (now, for the period now is in); a **ratio** divides its measures; a **cohort** follows what began in a period over its ages. A period marked `*` in the CLI is not over: its value may still change.
 
 ## Reading a chart

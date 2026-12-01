@@ -195,9 +195,10 @@ A limit's `window` is `calendar_month` or `calendar_day` — from midnight in th
 | Field | What it is |
 |---|---|
 | `key` | Its key. |
-| `price` | `{ "currency": "USD", "amount": 999 }`: the amount in the currency's minor units (999 is 9.99). Each store prices the other currencies its own way; `overrides` (`{ "EUR": 999 }`) sets amounts by hand. |
+| `price` | `{ "currency": "USD", "amount": 999 }`: the amount in the currency's minor units (999 is 9.99). Each store prices the other currencies its own way; `overrides` (`{ "EUR": 999 }`) sets amounts by hand. On the web, `tax_behavior` (`inclusive` or `exclusive`) says whether the amount holds the tax, and `tax_behaviors` (`{ "TRY": "exclusive" }`) says it for one currency; unsaid, the Stripe account's default decides ([Tax](https://palbase.studio/docs/iap/web#tax)). |
 | `period` | A subscription's billing period, ISO 8601: `P1W`, `P1M`, `P2M`, `P3M`, `P6M`, `P1Y` in every store; Google Play also sells `P4W`, `P4M`, `P8M`; Stripe bills at most once a year. |
 | `duration` | A non-renewing product's: how long it lasts (`P1M`). |
+| `max_quantity` | How many seats a customer may buy the plan with at checkout, for an app [sold by the seat](https://palbase.studio/docs/iap/web#selling-by-the-seat): `price` is one seat's. `1` when left out. A subscription's alone, and sold on the web alone. A later change of seats (`POST /payments/subscriptions/{id}/quantity`) is held to 1–100,000, not to it: your app's seat screen holds the plan's limit, as it is when the change is asked. |
 | `intro` | A subscription plan's introductory offer, once per customer across every channel: `mode` `free_trial`, `pay_as_you_go` (a `price` for a number of `periods`) or `pay_up_front` (one `price` for the whole `duration`; the web sells the plan without it). The App Store's free trials last `P3D`, `P1W`, `P2W`, `P1M`, `P2M`, `P3M`, `P6M` or `P1Y`. |
 
 ### A channel
@@ -231,8 +232,8 @@ In Studio, the product's **iOS** tab uploads it (**Review screenshot › Upload*
 
 | Store | Its rules |
 |---|---|
-| The App Store | A name of 2 to 30 characters, a description of 45 at most; no emoji or symbols in a subscription's name; the six periods above; every subscription in a group. |
-| Google Play | A name of 55 characters at most, a description of 200, 4 benefits of 40 characters each. |
+| The App Store | A name of 2 to 30 characters, a description of 45 at most; no emoji or symbols in a subscription's name; the six periods above; every subscription in a group; a subscription is sold as one, so no plan of several seats (`max_quantity`). |
+| Google Play | A name of 55 characters at most, a description of 200, 4 benefits of 40 characters each; a subscription is sold as one, so no plan of several seats (`max_quantity`). |
 | Stripe | A period of a year at most; a pay-up-front introductory offer is left out on the web (a warning). |
 
 When the shared text is too long for one store, give that channel its own (`"ios": { "locales": { "en": { "name": "Pro Family" } } }`): the other channels keep the full text.

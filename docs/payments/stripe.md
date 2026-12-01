@@ -10,18 +10,27 @@ Connect your environment's own Stripe account to accept international cards, 3D 
 
 Install Palbase's Stripe App with OAuth — no API key is created or pasted manually.
 
-- **In Studio**: Open **Payments › Channels**, click **Connect Stripe App**, choose test mode or live mode, and open the one-time install link.
+- **In Studio**: Open **Payments › Channels**, click **Connect Stripe App**, choose where to install it — a **Sandbox**, an account's **Test mode**, or **Live** — and open the one-time install link. Choose the same place on Stripe's page: select the account, then at the end of the page click its mode next to its name and pick the sandbox (or test mode) the link was made for. A link for a sandbox does not connect test mode.
 - **In the CLI**:
 
 ```sh
 # Test mode (default)
 palbase payments:stripe:install
 
+# A sandbox
+palbase payments:stripe:install --sandbox --channel stripe_sandbox
+
 # Live mode (real payments)
 palbase payments:stripe:install --live --channel stripe_global
 ```
 
-Under the hood, Palbase calls `POST /payments/stripe/app/grants`, mints a single-use 30-minute link, and registers managed webhooks automatically once Stripe completes OAuth.
+Under the hood, Palbase calls `POST /payments/stripe/app/grants`, mints a single-use 30-minute link, and receives the connected account's events once Stripe completes OAuth.
+
+While the App is in Stripe's review, a live install answers `409 stripe_app_in_review`: connect a live account with a restricted key (below). Sandboxes and test mode connect through the App meanwhile.
+
+A Stripe account the App is already installed for in another Palbase project is refused. A member of that project is told which one — its name, its environment, the channel — and the command that disconnects it there (`palbase payments:channels:disconnect <channel> -P <ref>`); anyone else is told it belongs to a project they are not a member of, and that the account's owner can remove the Palbase app in the Stripe Dashboard (**Settings › Installed apps**).
+
+The App calls Stripe through Stripe Connect, which [Managed Payments](https://docs.stripe.com/payments/managed-payments) does not support: to sell In-App Purchases' web checkouts with `web_tax` managed ([Tax](https://palbase.studio/docs/iap/web#tax)), connect the account with a restricted key (Option 2). While `web_tax` is managed, an App channel is not made the default, a routing rule's or installed where web checkouts would go to it (`409 managed_payments_needs_key`); behind a rule that sends them to a key's channel, it may.
 
 ### Option 2: Restricted API key
 
@@ -31,7 +40,7 @@ If you prefer a restricted key (`rk_test_...` or `rk_live_...`), grant it access
 palbase payments:stripe:grant --channel stripe_global
 ```
 
-`POST /payments/channels/grants` returns a single-use browser form (`GET /payments/connect`) hosted directly by your environment's Payments module so your key never passes through Studio. The link names its channel. One made with an [environment token](https://palbase.studio/docs/getting-started/access-tokens) sets up a project's first channel only: where a channel was connected before — still connected or not — it answers `409 channel_exists`, and a person signed in to Studio adds the next one or changes a channel's keys.
+`POST /payments/channels/grants` returns a single-use browser form (`GET /payments/connect`) hosted directly by your environment's Payments module so your key never passes through Studio. The page asks for its provider's fields alone — a Stripe link for the restricted key (test or live is read from the key), an iyzico link (`kind: iyzico_key`) for its API and secret keys and the mode — and answers with a page naming the channel it connected and its mode, or why nothing was, with its code and a way back while the link lasts; a program that posts the form with `Accept: application/json` is answered the channel as JSON. The link names its channel. One made with an [environment token](https://palbase.studio/docs/getting-started/access-tokens) sets up a project's first channel only: where a channel was connected before — still connected or not — it answers `409 channel_exists`, and a person signed in to Studio adds the next one or changes a channel's keys.
 
 ## Webhooks & authoritative verification
 

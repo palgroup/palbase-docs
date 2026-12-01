@@ -14,7 +14,7 @@ A **coupon** is a code that opens an offer to whoever types it: a code many shar
 
 ## Offers are part of the catalog
 
-An offer is written in the catalog's `offers`, and goes to the stores with the rest of it when a plan is confirmed ([Catalog](https://palbase.studio/docs/iap/catalog#bringing-the-stores-to-the-catalog)): a discount or a trial becomes the App Store's **promotional offer**, Google Play's **developer-determined offer** (tagged `palbase`) and a **Stripe coupon**, each by the offer's key. In Studio, **Purchases › Offers** adds and edits them, and shows how many customers were shown each and took it, by store.
+An offer is written in the catalog's `offers`, and goes to the stores with the rest of it when a plan is confirmed ([Catalog](https://palbase.studio/docs/iap/catalog#bringing-the-stores-to-the-catalog)): a discount or a trial becomes the App Store's **promotional offer** and Google Play's **developer-determined offer** (tagged `palbase`), each by the offer's key. On the web a trial is the checkout's trial days, and a discount a **Stripe coupon** of its terms — `palbase-<percent>pct-once`, or `palbase-<percent>pct-<months>m` — made at the first checkout that takes it and used again by every checkout of the same terms. In Studio, **Purchases › Offers** adds and edits them, and shows how many customers were shown each and took it, by store.
 
 ```json
 {
@@ -46,7 +46,7 @@ An offer is written in the catalog's `offers`, and goes to the stores with the r
 | `audience` | The id of the analytics audience whose members are given it — those who allowed personalization; none, everyone. |
 | `starts_at`, `ends_at` | When it is first given, and when it no longer is. |
 
-On a product sold on the web, a discount of more than one period is one Stripe coupon, which lasts whole months: every plan it is on must bill by whole months, and by the same number of them — make one offer per plan length.
+On a product sold on the web, a discount of more than one period is a Stripe coupon, which lasts whole months: every plan it is on must bill by whole months (`stripe_months` otherwise). It lasts the offer's periods by each plan's months — three periods are 3 months on a monthly plan and 36 on a yearly one. Under a coupon id of its terms the module uses only a coupon it made itself; where the id holds one made otherwise it takes the next (`-2` to `-9`), and a checkout is refused with `409 discount_coupon_ids_taken` when all are taken, or `422 discount_coupon_not_permitted` when the channel's Stripe key may not make coupons.
 
 ## Taking an offer in the app
 
@@ -119,7 +119,7 @@ await palbase.iap.createCoupon({
 | Field | What it is |
 |---|---|
 | `kind` | `palbase`: Palbase takes the code. `apple`: an App Store offer code, made in App Store Connect on one `plan` of the offer's product and redeemed in the App Store's own sheet. |
-| `code`, `max_redemptions` | A code many share, 3 to 32 letters and digits, and how many times it is taken. On the web, a shared code of a discount is the Stripe promotion code of the offer's coupon too. |
+| `code`, `max_redemptions` | A code many share, 3 to 32 letters and digits, and how many times it is taken. On the web, a code of a discount is redeemed through Palbase like any other, and the discount is then bought with `checkout({ …, offer })`: no Stripe promotion code is made. |
 | `one_time_codes` | Instead of `code`: how many codes of one use each to make, 1 to 25,000. |
 | `signed_in_only` | A guest cannot redeem it. |
 | `expires_at` | When it ends. An App Store batch's codes must end. |
