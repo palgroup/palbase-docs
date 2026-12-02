@@ -30,11 +30,13 @@ While the App is in Stripe's review, a live install answers `409 stripe_app_in_r
 
 A Stripe account the App is already installed for in another Palbase project is refused. A member of that project is told which one — its name, its environment, the channel — and the command that disconnects it there (`palbase payments:channels:disconnect <channel> -P <ref>`); anyone else is told it belongs to a project they are not a member of, and that the account's owner can remove the Palbase app in the Stripe Dashboard (**Settings › Installed apps**).
 
+The App asks for invoice write access, so that a channel it connects makes [invoices](https://palbase.studio/docs/payments/invoices): an account that installed an earlier version of the App accepts the new permission in its Stripe Dashboard (**Settings › Installed apps**, where Stripe asks it), and until then the channel answers an invoice with `409 invoice_permission_required`.
+
 The App calls Stripe through Stripe Connect, which [Managed Payments](https://docs.stripe.com/payments/managed-payments) does not support: to sell In-App Purchases' web checkouts with `web_tax` managed ([Tax](https://palbase.studio/docs/iap/web#tax)), connect the account with a restricted key (Option 2). While `web_tax` is managed, an App channel is not made the default, a routing rule's or installed where web checkouts would go to it (`409 managed_payments_needs_key`); behind a rule that sends them to a key's channel, it may.
 
 ### Option 2: Restricted API key
 
-If you prefer a restricted key (`rk_test_...` or `rk_live_...`), grant it access to Customers, Checkout Sessions, PaymentIntents, Charges, Subscriptions, Invoices, SetupIntents, and Webhook Endpoints, then hand it directly to the Payments module:
+If you prefer a restricted key (`rk_test_...` or `rk_live_...`), grant it access to Customers, Checkout Sessions, PaymentIntents, Charges, Subscriptions, Invoices, SetupIntents, and Webhook Endpoints (write access to Invoices for a channel that makes [invoices](https://palbase.studio/docs/payments/invoices): with read access alone an invoice answers `409 invoice_permission_required`), then hand it directly to the Payments module:
 
 ```sh
 palbase payments:stripe:grant --channel stripe_global

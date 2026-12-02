@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.82.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.83.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-560 commands in 41 groups.
+575 commands in 41 groups.
 
 ## Global flags
 
@@ -4129,6 +4129,156 @@ palbase payments:reconcile [--from <iso>] [--to <iso>]
       --to <iso>    exclusive RFC 3339 end timestamp for cash-flow window
 ```
 
+### `palbase payments:payers`
+
+Show a payer's billing profile: a user, or a company or team your server names
+
+```sh
+palbase payments:payers <customer-id>
+```
+
+### `palbase payments:payers:put`
+
+Write a payer's billing profile whole (name, email, billing address, tax id) from a JSON file or stdin
+
+```sh
+palbase payments:payers:put <customer-id> [--file <profile.json>]
+```
+
+```text
+      --file <path>  the profile as JSON (default: stdin)
+```
+
+### `palbase payments:payers:delete`
+
+Forget a payer: its records at the providers first (its cards with them), then its profile and cards here
+
+```sh
+palbase payments:payers:delete <customer-id>
+```
+
+### `palbase payments:payers:cards`
+
+List a payer's saved cards, each channel's default first
+
+```sh
+palbase payments:payers:cards <customer-id>
+```
+
+### `palbase payments:payers:cards:add`
+
+Open the provider's page that saves a card for a payer, nothing charged, and print its address
+
+```sh
+palbase payments:payers:cards:add <customer-id> --return-url <url> [--channel <key>] [--default] [--billing-address]
+```
+
+```text
+      --return-url <url>  where the page sends the card holder back to (an allowed URL)
+      --channel <key>     the channel to save the card on (default: routing)
+      --default           make the card the payer's default on its channel once saved
+      --billing-address   ask the billing address on the page and keep it in the payer's profile
+```
+
+### `palbase payments:payers:cards:default`
+
+Make one of a payer's saved cards the default on its channel
+
+```sh
+palbase payments:payers:cards:default <customer-id> <method-id>
+```
+
+### `palbase payments:payers:cards:remove`
+
+Take one of a payer's saved cards off the provider's vault and the list
+
+```sh
+palbase payments:payers:cards:remove <customer-id> <method-id>
+```
+
+### `palbase payments:payers:portal`
+
+Open the provider's billing portal for a payer and print its address
+
+```sh
+palbase payments:payers:portal <customer-id> --return-url <url> [--channel <key>]
+```
+
+```text
+      --return-url <url>  where the portal sends the payer back to (an allowed URL)
+      --channel <key>     the channel whose provider hosts the portal
+```
+
+### `palbase payments:invoices`
+
+List a payer's invoices, newest first
+
+```sh
+palbase payments:invoices <customer-id> [--limit <n>] [--cursor <token>]
+```
+
+```text
+      --limit <n>       maximum invoices to return (default 50, at most 100)
+      --cursor <token>  pagination cursor from the previous page
+```
+
+### `palbase payments:invoices:create`
+
+Invoice a payer at Stripe (lines, currency, tax) from a JSON file or stdin, charged to a saved card unless it says otherwise
+
+```sh
+palbase payments:invoices:create <customer-id> [--file <invoice.json>] [--card <method-id>]
+```
+
+```text
+      --file <path>       the invoice as JSON: currency, lines, and optional collection_method, pay… (default: stdin)
+      --card <method-id>  the saved card to charge (default: the payer's default card on the channel)
+```
+
+### `palbase payments:invoices:get`
+
+Show an invoice: its status, totals, tax, what was paid and refunded, its page
+
+```sh
+palbase payments:invoices:get <invoice-id>
+```
+
+### `palbase payments:invoices:pay`
+
+Charge an open or uncollectible invoice again, with the card named or the invoice's own
+
+```sh
+palbase payments:invoices:pay <invoice-id> [--card <method-id>]
+```
+
+```text
+      --card <method-id>  the saved card to charge (default: the invoice's card, or the payer's default)
+```
+
+### `palbase payments:invoices:send`
+
+Have Stripe e-mail an invoice collected by e-mail (send_invoice) to the payer
+
+```sh
+palbase payments:invoices:send <invoice-id>
+```
+
+### `palbase payments:invoices:void`
+
+Void an open invoice: nothing more is owed on it
+
+```sh
+palbase payments:invoices:void <invoice-id>
+```
+
+### `palbase payments:invoices:uncollectible`
+
+Mark an open invoice uncollectible (it can still be paid)
+
+```sh
+palbase payments:invoices:uncollectible <invoice-id>
+```
+
 ## `commerce`
 
 ### `palbase commerce:settings:get`
@@ -4379,7 +4529,7 @@ Changed with palbase iap:settings:set.
 Change the module's settings — the ones the flags name, the rest as they are — asked about first on a production environment
 
 ```sh
-palbase iap:settings:set [--web-tax none|managed] [--sandbox-access everyone|allowlist|nobody] [--sandbox-allowlist <id,…>] [--cancel-on-delete true|false] [--time-zone <IANA>] [--currency <code>] [--commission standard|small_business] [--web-percent <n>] [--web-fixed <amount>] [--web-fixed-currency <code>] [--app-store-link-percent <n>] [--app-store-link-days <n>]
+palbase iap:settings:set [--web-tax none|managed] [--sandbox-access everyone|allowlist|nobody] [--sandbox-allowlist <id,…>] [--time-zone <IANA>] [--currency <code>] [--commission standard|small_business] [--web-percent <n>] [--web-fixed <amount>] [--web-fixed-currency <code>] [--app-store-link-percent <n>] [--app-store-link-days <n>]
 ```
 
 --web-tax managed is Stripe's Managed Payments: Stripe is the merchant of record and works out, collects and files the tax. It is refused while a channel web checkouts go to cannot sell with it — the Stripe App's (connect a restricted key: palbase payments:stripe:grant) or one not Stripe's — and while a web product has no tax code; turn it on in the Stripe Dashboard (Settings › Managed Payments) too.
@@ -4390,7 +4540,6 @@ The charts' settings (--currency … --app-store-link-days) are those of palbase
       --web-tax <tax>               none or managed
       --sandbox-access <who>        everyone, allowlist or nobody
       --sandbox-allowlist <ids>     the customers, comma-separated, whose test purchases open entitlements under allowlist ("" for none)
-      --cancel-on-delete <bool>     whether a deleted user's renewing web subscriptions stop renewing
       --time-zone <zone>            where the quotas' days and months begin: Europe/Istanbul
       --currency <code>             the reporting currency
       --commission <commission>     standard (30%) or small_business (15%)

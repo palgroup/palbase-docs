@@ -91,7 +91,7 @@ See [Subscriptions](https://palbase.studio/docs/payments/subscriptions) for ever
 
 ## Webhook events
 
-Subscribe to any of the 15 `payments.*` webhook events in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
+Subscribe to any of the 23 `payments.*` webhook events in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
 
 | Event | When it fires |
 |---|---|
@@ -101,6 +101,12 @@ Subscribe to any of the 15 `payments.*` webhook events in Studio (**Settings ›
 | `payments.payment.requires_capture` | A manual-capture PaymentIntent was authorized and awaits capture or cancel. |
 | `payments.payment.charge_returned` | Money a provider took on a payment that was closed by then — canceled, expired, or paid by another of its attempts — or that did not match its payment, was given back (a hold voided or the charge refunded in full, `status: succeeded`), waits on you to mend the channel's keys (`status: pending`, told once), or could not be and is yours to give back (`status: failed`). The payment is not made paid by it, and none of its refunds counts it. |
 | `payments.refund.succeeded` | A refund settled to the original card or instantly to a closed-loop wallet. |
+| `payments.invoice.finalized` | An [invoice](https://palbase.studio/docs/payments/invoices) was made at the provider: its number and hosted page are set. |
+| `payments.invoice.paid` | An invoice was paid in full: by a card your server named, on the provider's hosted page, or in parts. |
+| `payments.invoice.payment_failed` | A charge of an invoice was declined; the invoice stays `open` and can be paid with another card. |
+| `payments.invoice.voided` | An open invoice was voided: nothing more is owed on it. |
+| `payments.invoice.uncollectible` | An open invoice was marked uncollectible; it can still be paid. |
+| `payments.invoice.refunded` | Money of a paid invoice was given back: the invoice's `refunded_amount` grew. |
 | `payments.dispute.opened` | A provider chargeback or dispute opened against a payment. |
 | `payments.dispute.closed` | A provider dispute closed (`won` or `lost`), applying chargeback debits or reversals. |
 | `payments.subscription.changed` | A recurring subscription started, renewed, was not charged, was charged for seats added within its period (`change: "charged"`), or moved on (its period, its status, its seats): `change` says which. |
@@ -111,6 +117,7 @@ Subscribe to any of the 15 `payments.*` webhook events in Studio (**Settings ›
 | `payments.split.approved` | A marketplace split item was approved for seller payout release. |
 | `payments.split.refunded` | A marketplace split item was refunded (with card refund and/or seller clawback). |
 | `payments.sub_merchant.updated` | A marketplace sub-merchant onboarding or payout profile changed status. |
+| `payments.customer.left_at_provider` | A deleted user's erasure left something at a channel's provider — subscriptions that go on renewing, saved cards, or their profile on the provider's customer record — because [`cancel_on_delete`](https://palbase.studio/docs/payments/channels#project-settings-3ds--velocity-controls) is off, or the provider could not be made to end or remove it (`reason`). Each item is told once, with the provider's ids (`provider_customer`, `provider_subscriptions`, `provider_checkouts`, `cards`): nothing in Palbase names them afterwards, so end them at the provider's dashboard. |
 
 ## Related
 

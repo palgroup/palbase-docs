@@ -193,11 +193,12 @@ await palbase.iap.updateSettings({
 |---|---|---|
 | `sandbox_access` | `everyone` | Whether test purchases — the App Store's sandbox (where TestFlight and App Review buy), Xcode's, Google Play's license testers', Stripe's test mode — open entitlements and credits: for `everyone`, only the customers on `sandbox_allowlist` (`allowlist`, 1,000 at most), or `nobody`. App Review buys in the sandbox: limit them only while no build of the app is in review against this environment. |
 | `web_tax` | `none` | How the web's sales are taxed: `none`, no tax worked out, or `managed`, through Stripe Managed Payments, Stripe the merchant of record ([Web › Tax](https://palbase.studio/docs/iap/web#tax)). |
-| `cancel_on_delete` | `true` | Whether a deleted user's renewing web subscriptions stop renewing. They are Payments' subscriptions: Payments' own `cancel_on_delete` (on by default) stops every subscription of a deleted user, these among them, whatever this says. With Payments' turned off, this one still stops the ones bought through IAP, whichever of the two hears of the deletion first: their subscription stays in Payments without a `customer_id` until the provider ends it. |
 | `time_zone` | `UTC` | Where the quotas' calendar days and months begin: an IANA name such as `Europe/Istanbul`. |
 | `reporting_currency`, `store_commission`, `web_fee_bps`, `web_fee_fixed_micros`, `web_fee_fixed_currency`, `app_store_link_fee_bps`, `app_store_link_attribution_days` | `USD`, `standard`, 2.9% + 0.30 USD, 0%, 7 days | How the charts count money: see [Charts › Settings](https://palbase.studio/docs/iap/charts#settings). |
 
 `getSettings` reads them; a change touches only the fields it gives.
+
+What becomes of a deleted user's renewing web subscriptions is not an IAP setting: they are Payments' subscriptions, and Payments' [`cancel_on_delete`](https://palbase.studio/docs/payments/channels#project-settings-3ds--velocity-controls) decides for every one of them, those bought under a guest's name later merged into the user too. When IAP erases the user it has Payments forget the guests merged into them, their saved cards included, and tells it of each web subscription.
 
 ## Related
 

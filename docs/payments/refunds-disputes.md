@@ -2,7 +2,7 @@
 
 # Refunds & Disputes
 
-Palbase supports full and partial refunds either back to the **original payment method** or **instantly to the customer's closed-loop wallet**, plus automated double-entry chargeback protection when a provider dispute opens or closes.
+Palbase supports full and partial refunds either back to the **original payment method** or **instantly to the customer's closed-loop wallet**, plus double-entry wallet accounting for the disputes Stripe tells Palbase of.
 
 ## Issuing refunds
 
@@ -49,17 +49,24 @@ Settled refunds update `intent.refunded_amount` and emit `payments.refund.succee
 
 A refund made at Stripe's dashboard of a subscription's payment — its first payment, a renewal, seats charged within a period ([a subscription's charges are payments](https://palbase.studio/docs/payments/subscriptions#a-subscriptions-charges-are-payments)) — is read from Stripe when it tells of it (`charge.refunded`), written on the payment once, and emitted as `payments.refund.succeeded` with `actor: "provider"`. One that Palbase itself asked Stripe for is not written twice: while its answer is not written yet, Stripe's word of it waits and is taken again. A refund made at the dashboard of any other payment is not read yet: refund those with `POST /payments/refunds`.
 
-## Disputes & automated wallet chargeback accounting
+## Disputes & wallet chargeback accounting
 
-When Stripe or iyzico reports a chargeback or dispute via webhook, Palbase verifies the dispute with the provider, persists it under `GET /payments/disputes` (visible in Studio under **Payments › Disputes**), and emits `payments.dispute.opened`. A dispute of a subscription's renewal or of seats charged within a period is that charge's payment's, named by its `invoice_id`.
+Palbase hears of a dispute from Stripe. When Stripe tells of one (`charge.dispute.*`), Palbase reads it again from Stripe, writes it under `GET /payments/disputes` (visible in Studio under **Payments › Disputes**) and emits `payments.dispute.opened` when it opens and `payments.dispute.closed` when it is won or lost. A dispute moved to review (`under_review`) emits nothing: read it from the list. A status told again is told once. A dispute's `status` is `opened` (any status of Stripe's other than these three), `under_review`, `won` or `lost`. A dispute of a subscription's renewal or of seats charged within a period is that charge's payment's, named by its `invoice_id`.
 
-If the disputed PaymentIntent funded a closed-loop wallet top-up, Palbase automatically protects your balance sheet:
+If the disputed payment was a wallet top-up, the wallet follows the dispute:
 
-1. **Dispute opened (`needs_response` / `under_review`)**: Posts a balanced double-entry `chargeback_debit` against the customer's wallet. If the customer has already spent the funds, the uncovered portion becomes wallet `debt` and the wallet is automatically set to `frozen: true` so no further spending or transfers can occur.
-2. **Dispute closed — Won (`won`)**: Emits `payments.dispute.closed`, posts a balanced `chargeback_reversal` ledger transaction, reduces `debt`, and unfreezes the wallet once debt reaches zero.
-3. **Dispute closed — Lost (`lost`)**: Emits `payments.dispute.closed` and retains the `chargeback_debit` (and freeze if debt remains unpaid).
+1. **Opened (`opened`, `under_review`)**: the wallet is not touched. The top-up's money stays spendable while the dispute is open.
+2. **Lost (`lost`)**: Palbase posts one `chargeback_debit` of the dispute's amount. Money in the wallet whose time has ended is let go first; the wallet's money is taken; what it cannot cover becomes `debt`, the wallet is set `frozen: true` (its spends, holds and transfers are refused, top-ups still land) and `payments.wallet.debt_created` is emitted.
+3. **Won after it was lost (`won`)**: Palbase gives back exactly what the loss took, once, as a `chargeback_reversal`. Like any money in, it pays the wallet's `debt` first; once the debt is zero the wallet is unfrozen.
+4. **Won with nothing taken (`won`)**: a dispute won before it was ever lost moves nothing.
 
-Submit evidence directly in your Stripe or iyzico merchant dashboard before `evidence_due_at`.
+A status told twice, or by two deliveries at once, changes the wallet once: each effect is keyed by its dispute. While the wallet is busy, Stripe is answered `503` and tells it again. A dispute of a charge Palbase gave back as no money of its payment's ([money a closed payment receives](#money-a-closed-payment-receives-goes-back-by-itself)) is written and told with `returned_charge: true`, and takes nothing from the wallet.
+
+Submit evidence in your Stripe dashboard before `evidence_due_at`.
+
+### iyzico chargebacks are not told to Palbase
+
+iyzico tells Palbase of no chargeback: its webhooks carry none, and Palbase has no route that writes one, so `GET /payments/disputes` lists none of iyzico's. When a cardholder disputes an iyzico payment, iyzico contacts you itself and you answer it by [iyzico's chargeback procedure](https://www.iyzico.com/assets/uploads/pdf/iyzico-ters-ibraz-chargeback-proseduru.pdf). Palbase takes nothing from the wallet of an iyzico top-up so disputed: when iyzico tells you of one, stop that wallet yourself with `PUT /payments/wallets/customers/{customer_id}/{wallet_key}/freeze` and `{"frozen": true}` (its spends, holds and transfers are refused); `{"frozen": false}` lifts it. A wallet frozen by hand that also carries chargeback `debt` is unfrozen when money in pays that debt to zero.
 
 ## Related
 

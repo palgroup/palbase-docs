@@ -93,6 +93,10 @@ A buyer's Masterpass cards are the buyer's own wallet's, not the project's: on a
 
 To keep a customer's or a company's cards and charge them later, route those payments to a [Stripe](https://palbase.studio/docs/payments/stripe) channel.
 
+## No invoices
+
+iyzico has no invoices of its own: an invoice for a payer ([Payers & Invoices](https://palbase.studio/docs/payments/invoices)) asked of an iyzico channel answers `422 invoices_not_supported`, and `GET /payments/channels` reports `capabilities.invoices: false` for it. In Türkiye an invoice is the merchant's own document (e-Fatura or e-Arşiv, through its integrator); Palbase makes invoices on Stripe channels alone.
+
 ## Subscriptions
 
 A recurring subscription on iyzico needs iyzico's subscription add-on on the merchant account: iyzico turns it on at the merchant's asking. On an account without it `POST /payments/subscriptions` answers `422 subscriptions_not_enabled`, opens nothing and charges nothing. (It was once sold as an ordinary payment there: charged once, and never renewed.)

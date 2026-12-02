@@ -10,7 +10,7 @@ Palbase separates direct payment rails from app-store entitlements into two clea
 
 | Module | What it owns | SDK surface |
 |---|---|---|
-| **Payments** (`/payments/*`) | Direct card checkout (Stripe and iyzico), deterministic routing, 1:N attempts, closed-loop double-entry wallets, two-phase holds, QR spend tokens, recurring subscriptions, refunds (original card or instant wallet), disputes and audit ledger. | `pb.payments`, `palbase/web/payments-ui`, `PalbasePayments`/`PalbasePaymentsUI`, `palbase-payments`/`palbase-payments-ui`, `createServer().payments`, `Palbase.payments` |
+| **Payments** (`/payments/*`) | Direct card checkout (Stripe and iyzico), deterministic routing, 1:N attempts, closed-loop double-entry wallets, two-phase holds, QR spend tokens, recurring subscriptions, payers your server names with their saved cards and taxed Stripe invoices, refunds (original card or instant wallet), disputes and audit ledger. | `pb.payments`, `palbase/web/payments-ui`, `PalbasePayments`/`PalbasePaymentsUI`, `palbase-payments`/`palbase-payments-ui`, `createServer().payments`, `Palbase.payments` |
 | **In-App Purchases** (`/iap/*`) | App Store StoreKit 2, Google Play Billing, unified product catalog, paywalls, placements, A/B experiments, offers, coupons, customer entitlements, credits and quotas. | `pb.iap`, `palbase/web/paywall`, `PalbaseIAP`/`PalbaseIAPUI`, `palbase-iap`, `createServer().iap`, `Palbase.iap` |
 
 When a customer buys a catalog product on the web through [In-App Purchases](https://palbase.studio/docs/iap/web), the `iap` module delegates payment collection cleanly to your connected **Payments** channels over internal RPC — so you connect Stripe or iyzico once under **Payments › Channels** and use it everywhere.
@@ -32,6 +32,6 @@ When a customer buys a catalog product on the web through [In-App Purchases](htt
 ## Next steps
 
 - [Channels & Routing](https://palbase.studio/docs/payments/channels) · [Stripe](https://palbase.studio/docs/payments/stripe) · [iyzico](https://palbase.studio/docs/payments/iyzico)
-- [Checkout & PaymentSheet](https://palbase.studio/docs/payments/checkout) · [Wallets & QR Spend Tokens](https://palbase.studio/docs/payments/wallet-qr) · [Subscriptions](https://palbase.studio/docs/payments/subscriptions)
+- [Checkout & PaymentSheet](https://palbase.studio/docs/payments/checkout) · [Wallets & QR Spend Tokens](https://palbase.studio/docs/payments/wallet-qr) · [Subscriptions](https://palbase.studio/docs/payments/subscriptions) · [Payers & Invoices](https://palbase.studio/docs/payments/invoices)
 - [Refunds & Disputes](https://palbase.studio/docs/payments/refunds-disputes) · [Ledger, Drift & Audit Export](https://palbase.studio/docs/payments/audit)
 - [Web SDK](https://palbase.studio/docs/payments/web-sdk) · [iOS SDK](https://palbase.studio/docs/payments/ios-sdk) · [Android SDK](https://palbase.studio/docs/payments/android-sdk) · [Server & Backend SDK](https://palbase.studio/docs/payments/server-sdk)

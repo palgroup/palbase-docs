@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.82.0",
+    "palbase": "^0.83.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.82.0"
+    "palbase": "^0.83.0"
   }
 }
 ```
@@ -1062,7 +1062,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.82.0"
+    "palbase": "^0.83.0"
   }
 }
 ```
@@ -1805,9 +1805,9 @@ The answer comes from these docs and from what the environment shows you: its ma
 
 # CLI reference
 
-Every command of `palbase` 0.82.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.83.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-560 commands in 41 groups.
+575 commands in 41 groups.
 
 ## Global flags
 
@@ -5932,6 +5932,156 @@ palbase payments:reconcile [--from <iso>] [--to <iso>]
       --to <iso>    exclusive RFC 3339 end timestamp for cash-flow window
 ```
 
+### `palbase payments:payers`
+
+Show a payer's billing profile: a user, or a company or team your server names
+
+```sh
+palbase payments:payers <customer-id>
+```
+
+### `palbase payments:payers:put`
+
+Write a payer's billing profile whole (name, email, billing address, tax id) from a JSON file or stdin
+
+```sh
+palbase payments:payers:put <customer-id> [--file <profile.json>]
+```
+
+```text
+      --file <path>  the profile as JSON (default: stdin)
+```
+
+### `palbase payments:payers:delete`
+
+Forget a payer: its records at the providers first (its cards with them), then its profile and cards here
+
+```sh
+palbase payments:payers:delete <customer-id>
+```
+
+### `palbase payments:payers:cards`
+
+List a payer's saved cards, each channel's default first
+
+```sh
+palbase payments:payers:cards <customer-id>
+```
+
+### `palbase payments:payers:cards:add`
+
+Open the provider's page that saves a card for a payer, nothing charged, and print its address
+
+```sh
+palbase payments:payers:cards:add <customer-id> --return-url <url> [--channel <key>] [--default] [--billing-address]
+```
+
+```text
+      --return-url <url>  where the page sends the card holder back to (an allowed URL)
+      --channel <key>     the channel to save the card on (default: routing)
+      --default           make the card the payer's default on its channel once saved
+      --billing-address   ask the billing address on the page and keep it in the payer's profile
+```
+
+### `palbase payments:payers:cards:default`
+
+Make one of a payer's saved cards the default on its channel
+
+```sh
+palbase payments:payers:cards:default <customer-id> <method-id>
+```
+
+### `palbase payments:payers:cards:remove`
+
+Take one of a payer's saved cards off the provider's vault and the list
+
+```sh
+palbase payments:payers:cards:remove <customer-id> <method-id>
+```
+
+### `palbase payments:payers:portal`
+
+Open the provider's billing portal for a payer and print its address
+
+```sh
+palbase payments:payers:portal <customer-id> --return-url <url> [--channel <key>]
+```
+
+```text
+      --return-url <url>  where the portal sends the payer back to (an allowed URL)
+      --channel <key>     the channel whose provider hosts the portal
+```
+
+### `palbase payments:invoices`
+
+List a payer's invoices, newest first
+
+```sh
+palbase payments:invoices <customer-id> [--limit <n>] [--cursor <token>]
+```
+
+```text
+      --limit <n>       maximum invoices to return (default 50, at most 100)
+      --cursor <token>  pagination cursor from the previous page
+```
+
+### `palbase payments:invoices:create`
+
+Invoice a payer at Stripe (lines, currency, tax) from a JSON file or stdin, charged to a saved card unless it says otherwise
+
+```sh
+palbase payments:invoices:create <customer-id> [--file <invoice.json>] [--card <method-id>]
+```
+
+```text
+      --file <path>       the invoice as JSON: currency, lines, and optional collection_method, pay… (default: stdin)
+      --card <method-id>  the saved card to charge (default: the payer's default card on the channel)
+```
+
+### `palbase payments:invoices:get`
+
+Show an invoice: its status, totals, tax, what was paid and refunded, its page
+
+```sh
+palbase payments:invoices:get <invoice-id>
+```
+
+### `palbase payments:invoices:pay`
+
+Charge an open or uncollectible invoice again, with the card named or the invoice's own
+
+```sh
+palbase payments:invoices:pay <invoice-id> [--card <method-id>]
+```
+
+```text
+      --card <method-id>  the saved card to charge (default: the invoice's card, or the payer's default)
+```
+
+### `palbase payments:invoices:send`
+
+Have Stripe e-mail an invoice collected by e-mail (send_invoice) to the payer
+
+```sh
+palbase payments:invoices:send <invoice-id>
+```
+
+### `palbase payments:invoices:void`
+
+Void an open invoice: nothing more is owed on it
+
+```sh
+palbase payments:invoices:void <invoice-id>
+```
+
+### `palbase payments:invoices:uncollectible`
+
+Mark an open invoice uncollectible (it can still be paid)
+
+```sh
+palbase payments:invoices:uncollectible <invoice-id>
+```
+
 ## `commerce`
 
 ### `palbase commerce:settings:get`
@@ -6182,7 +6332,7 @@ Changed with palbase iap:settings:set.
 Change the module's settings — the ones the flags name, the rest as they are — asked about first on a production environment
 
 ```sh
-palbase iap:settings:set [--web-tax none|managed] [--sandbox-access everyone|allowlist|nobody] [--sandbox-allowlist <id,…>] [--cancel-on-delete true|false] [--time-zone <IANA>] [--currency <code>] [--commission standard|small_business] [--web-percent <n>] [--web-fixed <amount>] [--web-fixed-currency <code>] [--app-store-link-percent <n>] [--app-store-link-days <n>]
+palbase iap:settings:set [--web-tax none|managed] [--sandbox-access everyone|allowlist|nobody] [--sandbox-allowlist <id,…>] [--time-zone <IANA>] [--currency <code>] [--commission standard|small_business] [--web-percent <n>] [--web-fixed <amount>] [--web-fixed-currency <code>] [--app-store-link-percent <n>] [--app-store-link-days <n>]
 ```
 
 --web-tax managed is Stripe's Managed Payments: Stripe is the merchant of record and works out, collects and files the tax. It is refused while a channel web checkouts go to cannot sell with it — the Stripe App's (connect a restricted key: palbase payments:stripe:grant) or one not Stripe's — and while a web product has no tax code; turn it on in the Stripe Dashboard (Settings › Managed Payments) too.
@@ -6193,7 +6343,6 @@ The charts' settings (--currency … --app-store-link-days) are those of palbase
       --web-tax <tax>               none or managed
       --sandbox-access <who>        everyone, allowlist or nobody
       --sandbox-allowlist <ids>     the customers, comma-separated, whose test purchases open entitlements under allowlist ("" for none)
-      --cancel-on-delete <bool>     whether a deleted user's renewing web subscriptions stop renewing
       --time-zone <zone>            where the quotas' days and months begin: Europe/Istanbul
       --currency <code>             the reporting currency
       --commission <commission>     standard (30%) or small_business (15%)
@@ -11480,7 +11629,7 @@ Your own code is the only authorisation left inside it, so check the caller's ri
 
 ## Connections and drivers
 
-On a machine, the app may hold `PALBASE_DB_CONNECTIONS` connections — its share of what the database's size allows, counted across every copy of every machine given the database. Told nothing (a laptop), it holds 31. A third of the pool serves requests' first transactions and two thirds their further ones (`$asService`, `$atomic`), so an admitted request never waits for a connection only another request can free. A request that finds the queue full, or waits in it past about a second, answers `429` with Retry-After.
+On a machine, the app may hold `PALBASE_DB_CONNECTIONS` connections — its share of what the database's size allows, counted across every copy of every machine given the database. Told nothing (a laptop), it holds 31. A request may hold three connections at once — its own transaction, `$asService`'s and an `$atomic` beside them — and the pool keeps them for each request it admits, so an admitted request never waits for a connection only another request can free: on the pooled port's twelve (one kept to cancel with), three such requests run at once. A route, cron, task or event whose requests have ended three times in a row with one transaction at a time is learned as one: its requests take one connection each, nine at once there — a screen's burst of parallel reads, or a route that does all its work through `$asService()`. One of them that opens another transaction all the same waits for its three first, ahead of requests not yet begun, and its route is held to three for its next hundred requests. A request that finds the queue full, or waits in it past about a second, answers `429` with Retry-After; nothing of it ran, and its handler may ask again in the same request — the next statement waits its turn again.
 
 The default driver is Bun's built-in SQL, which is why the examples' images run the app under Bun. Off Bun there is no built-in SQL client, so give one: `db: { schemas, driver }`, with postgres.js created with `{ types: POSTGRES_JS_TYPES }` and its engine `postgresJsDriver(pool, control)`, both from `palgres`. `db.url` overrides `PALBASE_DB_URL`, for a test database of your own.
 
@@ -15576,7 +15725,7 @@ export class SupportController {
 
 **Events.** Every turn of a chat is an event of the project's: `ai.response.started` as it begins, whoever opened it (a member's message, the server's, the chat's goal), and `ai.response.completed` or `ai.response.failed` as it ends. A turn's event carries the chat (`chat_id`, its labels as `metadata`), the member it ran for (`user_id`, `null` for the server's), the labels of the message that opened it (`message_metadata`), whether it was the goal's (`goal_turn`, `goal_id`), and how it ended: `completed`, `failed` (its `error`: a `code`, a `message`, and whether asking again may help, `retryable`), `stopped`, or `budget_exceeded`. A turn that was `stopped` says who stopped it in `stopped_by`: `{ kind: "member", user_id }` for a member, themselves or your server acting as them (`as`); `{ kind: "server" }` for your server; `{ kind: "palbase", reason }` for a stop Palbase made itself: `handoff` (the chat was handed to another target `now`), `owner_left` (the owner of the machine it ran on left the chat), `goal_lapsed`, `permit_unbound` (its start could not be given its permit), and `chat_deleted` or `project_deleted` (seen only by a reader of the turn's end before the chat or project went: a deleted chat's turn has no event). A stop that met a tool's effect whose outcome is not known ends `failed_with_uncertain_side_effect` (an `ai.response.failed` with that code) and says who stopped it all the same. A stop from before Palbase kept who asked carries none. Take them with `@On("ai.response.completed")` ([Event Hooks](/docs/backend/hooks)). The chat's stream says the same on the turn's last part (`end`, `error`, `stopped_by`).
 
-**Pictures and files.** A message carries files of the project's storage. `images: [{ bucket, path }]` are pictures the model is shown with it: up to 4 (as many as the model is shown at once), up to 5 MiB each, png, jpeg, webp or gif. A picture's type is read from its bytes, not its label, and anything else is `415 unsupported_image`. `files: [{ bucket, path, filename, contentType }]` are given to the agent with the message, up to 8, up to 50 MB each, by what their bytes are. A PDF is given to the model whole: every page as its text and as a picture, so a scanned page reads as well as a typed one. A picture is shown, while the message shows fewer than 4. A Word, Excel or PowerPoint file (`.docx`, `.xlsx`, `.pptx`), or a text file such as a CSV, is given as its text, drawn out by Palbase: up to 400,000 bytes of it, each sheet of a workbook with its rows and dates. A chat that works in a workspace also has each file in it before the agent reads the message, at `.palbase/attachments/<message id>/<filename>`, to read further with its tools: a long workbook in Python, a PDF's pages as pictures. A chat that works in no workspace refuses a file its agent would be given nothing of, such as a zip, an old `.doc`, or a fifth picture (`415`, `413` or `422 unreadable_attachment`). The agent is told what each file is, how it was given and where. `filename` defaults to the path's last segment, and `contentType` to what storage says. A PDF is read by Claude and GPT models. A model reached through another provider's endpoint is told the PDF is there and that it cannot read it, and is given the other files' text as words. Each one is copied for the chat as the message is written, so the agent reads what was sent whatever later happens to the file, and the copy is deleted with the chat. The same bytes are kept once, and an object named twice (a picture that is also a file) is read once. Your server attaches any file of the project's storage, writing `as` a member or not: the decision is yours. A client, a member with their own session, attaches only a public bucket's files; a private bucket's file, even their own (`owner_id`), is attached by your server. Any other is `404 attachment_not_found`, the same answer as for a file that is not there. A message shows what it carries as `attachments` (images first): `kind` (`image` or `file`), `bucket`, `path`, `name`, `contentType`, `size`, `sha256`, and a file's `workspacePath` in a chat that has a workspace. The chat's members, and your server, read each one back at `GET /ai/chats/{id}/messages/{messageId}/attachments/{position}`. A fork begins with copies of what its history's messages carried, and its first turn shows the model the history's 4 newest pictures again.
+**Pictures and files.** A message carries files of the project's storage. `images: [{ bucket, path }]` are pictures the model is shown with it: up to 4 (as many as the model is shown at once), up to 5 MiB each, png, jpeg, webp or gif. A picture's type is read from its bytes, not its label, and anything else is `415 unsupported_image`. `files: [{ bucket, path, filename, contentType }]` are given to the agent with the message, up to 8, up to 50 MB each, by what their bytes are. A picture is shown, while the message shows fewer than 4. A chat that works in a workspace has each file in it before the agent reads the message, at `.palbase/attachments/<message id>/<filename>`, and gives its agent a file as Claude Code is given one's path: what the model sees itself comes with the message too (a picture, and a PDF of up to 10 pages, whole: every page as its text and as a picture), and everything else (a longer PDF, a Word, Excel or PowerPoint file, a CSV, a log, a zip) is read with the agent's tools as it needs: a log's end, a sheet's formulas, the pages of a PDF it is after. Nothing is drawn out into the conversation, where it would ride every step. A chat that works in no workspace has nothing else to read a file with: a PDF is given whole, and a Word, Excel or PowerPoint file (`.docx`, `.xlsx`, `.pptx`), or a text file such as a CSV, as its text, drawn out by Palbase: up to 400,000 bytes of it, each sheet of a workbook with its rows and dates. It refuses a file its agent would be given nothing of, such as a zip, an old `.doc`, or a fifth picture (`415`, `413` or `422 unreadable_attachment`). A message that carries pictures or files may have no words (`text: ""`): only one with neither is refused. The agent is told what each file is, how it was given and where. `filename` defaults to the path's last segment, and `contentType` to what storage says. A PDF is read by Claude and GPT models. A model reached through another provider's endpoint is told the PDF is there and that it cannot read it, and is given the other files' text as words. Each one is copied for the chat as the message is written, so the agent reads what was sent whatever later happens to the file, and the copy is deleted with the chat. The same bytes are kept once, and an object named twice (a picture that is also a file) is read once. Your server attaches any file of the project's storage, writing `as` a member or not: the decision is yours. A client, a member with their own session, attaches only a public bucket's files; a private bucket's file, even their own (`owner_id`), is attached by your server. Any other is `404 attachment_not_found`, the same answer as for a file that is not there. A message shows what it carries as `attachments` (images first): `kind` (`image` or `file`), `bucket`, `path`, `name`, `contentType`, `size`, `sha256`, and a file's `workspacePath` in a chat that has a workspace. The chat's members, and your server, read each one back at `GET /ai/chats/{id}/messages/{messageId}/attachments/{position}`. A fork begins with copies of what its history's messages carried, and its first turn shows the model the history's 4 newest pictures again.
 
 **Budgets.** `send(id, { text, budget: { maxCostUsd: 0.5 } })` bounds what the turn that message starts may cost, its subagents' calls and its web searches counted. Past it the turn stops and ends `budget_exceeded`. A message into a turn already running takes that turn's budget.
 
@@ -18511,7 +18660,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.82.0"
+    "palbase": "^0.83.0"
   }
 }
 ```
@@ -30626,7 +30775,7 @@ Palbase separates direct payment rails from app-store entitlements into two clea
 
 | Module | What it owns | SDK surface |
 |---|---|---|
-| **Payments** (`/payments/*`) | Direct card checkout (Stripe and iyzico), deterministic routing, 1:N attempts, closed-loop double-entry wallets, two-phase holds, QR spend tokens, recurring subscriptions, refunds (original card or instant wallet), disputes and audit ledger. | `pb.payments`, `palbase/web/payments-ui`, `PalbasePayments`/`PalbasePaymentsUI`, `palbase-payments`/`palbase-payments-ui`, `createServer().payments`, `Palbase.payments` |
+| **Payments** (`/payments/*`) | Direct card checkout (Stripe and iyzico), deterministic routing, 1:N attempts, closed-loop double-entry wallets, two-phase holds, QR spend tokens, recurring subscriptions, payers your server names with their saved cards and taxed Stripe invoices, refunds (original card or instant wallet), disputes and audit ledger. | `pb.payments`, `palbase/web/payments-ui`, `PalbasePayments`/`PalbasePaymentsUI`, `palbase-payments`/`palbase-payments-ui`, `createServer().payments`, `Palbase.payments` |
 | **In-App Purchases** (`/iap/*`) | App Store StoreKit 2, Google Play Billing, unified product catalog, paywalls, placements, A/B experiments, offers, coupons, customer entitlements, credits and quotas. | `pb.iap`, `palbase/web/paywall`, `PalbaseIAP`/`PalbaseIAPUI`, `palbase-iap`, `createServer().iap`, `Palbase.iap` |
 
 When a customer buys a catalog product on the web through [In-App Purchases](/docs/iap/web), the `iap` module delegates payment collection cleanly to your connected **Payments** channels over internal RPC — so you connect Stripe or iyzico once under **Payments › Channels** and use it everywhere.
@@ -30648,7 +30797,7 @@ When a customer buys a catalog product on the web through [In-App Purchases](/do
 ## Next steps
 
 - [Channels & Routing](/docs/payments/channels) · [Stripe](/docs/payments/stripe) · [iyzico](/docs/payments/iyzico)
-- [Checkout & PaymentSheet](/docs/payments/checkout) · [Wallets & QR Spend Tokens](/docs/payments/wallet-qr) · [Subscriptions](/docs/payments/subscriptions)
+- [Checkout & PaymentSheet](/docs/payments/checkout) · [Wallets & QR Spend Tokens](/docs/payments/wallet-qr) · [Subscriptions](/docs/payments/subscriptions) · [Payers & Invoices](/docs/payments/invoices)
 - [Refunds & Disputes](/docs/payments/refunds-disputes) · [Ledger, Drift & Audit Export](/docs/payments/audit)
 - [Web SDK](/docs/payments/web-sdk) · [iOS SDK](/docs/payments/ios-sdk) · [Android SDK](/docs/payments/android-sdk) · [Server & Backend SDK](/docs/payments/server-sdk)
 
@@ -30745,7 +30894,7 @@ Project-wide payment guardrails live at `GET /payments/settings` and `PUT /payme
 | `three_ds_threshold` | `0` | Minor-unit threshold at or above which 3DS is enforced (`0` = always enforce 3DS). |
 | `velocity_max_failures` / `velocity_window_seconds` | `5` / `300` | Sliding failure rate limit per IP/customer before card attempts are throttled. |
 | `allow_client_payments` | `false` | Opt-in switch. Keep `false` so only servers with the secret key can create PaymentIntents. |
-| `cancel_on_delete` | `true` | When a user is deleted in Auth, their subscriptions stop renewing at the provider (at the period's end) and their saved cards are taken off the provider's vault. With `false` both stay at the provider. Either way the profile written on the provider's customer record is taken off it. Where the provider refuses the channel's keys nothing can be taken off there: the user is erased all the same, and what stays at the provider is yours to end there. Subscriptions sold through [IAP](/docs/iap/customers) on the web stop with the rest, whatever IAP's own `cancel_on_delete` says. |
+| `cancel_on_delete` | `true` | The one setting for what becomes of a deleted user at the providers. On: when a user is deleted in Auth, their subscriptions stop renewing at the provider (at the period's end) and their saved cards are taken off the provider's vault; subscriptions sold through [IAP](/docs/iap/customers) on the web are among them, and what was bought or saved under a guest's name later merged into the user. Off: both stay at the provider, while the user's records here are erased all the same: what stayed is managed only from the provider's own dashboard, and the [`payments.customer.left_at_provider`](/docs/payments/server-sdk#webhook-events) event tells you what it is, channel by channel, with the provider's ids. Either way the profile written on the provider's customer record is taken off it. Where the provider refuses the channel's keys nothing can be taken off there: the user is erased all the same, and what stays is told the same way. |
 
 ## Related
 
@@ -30786,11 +30935,13 @@ While the App is in Stripe's review, a live install answers `409 stripe_app_in_r
 
 A Stripe account the App is already installed for in another Palbase project is refused. A member of that project is told which one — its name, its environment, the channel — and the command that disconnects it there (`palbase payments:channels:disconnect <channel> -P <ref>`); anyone else is told it belongs to a project they are not a member of, and that the account's owner can remove the Palbase app in the Stripe Dashboard (**Settings › Installed apps**).
 
+The App asks for invoice write access, so that a channel it connects makes [invoices](/docs/payments/invoices): an account that installed an earlier version of the App accepts the new permission in its Stripe Dashboard (**Settings › Installed apps**, where Stripe asks it), and until then the channel answers an invoice with `409 invoice_permission_required`.
+
 The App calls Stripe through Stripe Connect, which [Managed Payments](https://docs.stripe.com/payments/managed-payments) does not support: to sell In-App Purchases' web checkouts with `web_tax` managed ([Tax](/docs/iap/web#tax)), connect the account with a restricted key (Option 2). While `web_tax` is managed, an App channel is not made the default, a routing rule's or installed where web checkouts would go to it (`409 managed_payments_needs_key`); behind a rule that sends them to a key's channel, it may.
 
 ### Option 2: Restricted API key
 
-If you prefer a restricted key (`rk_test_...` or `rk_live_...`), grant it access to Customers, Checkout Sessions, PaymentIntents, Charges, Subscriptions, Invoices, SetupIntents, and Webhook Endpoints, then hand it directly to the Payments module:
+If you prefer a restricted key (`rk_test_...` or `rk_live_...`), grant it access to Customers, Checkout Sessions, PaymentIntents, Charges, Subscriptions, Invoices, SetupIntents, and Webhook Endpoints (write access to Invoices for a channel that makes [invoices](/docs/payments/invoices): with read access alone an invoice answers `409 invoice_permission_required`), then hand it directly to the Payments module:
 
 ```sh
 palbase payments:stripe:grant --channel stripe_global
@@ -30922,6 +31073,10 @@ An iyzico channel keeps no card for your project. A card a buyer saves on iyzico
 A buyer's Masterpass cards are the buyer's own wallet's, not the project's: on a channel with Masterpass connected they are linked and listed, and each payment with one takes the buyer's one-time code.
 
 To keep a customer's or a company's cards and charge them later, route those payments to a [Stripe](/docs/payments/stripe) channel.
+
+## No invoices
+
+iyzico has no invoices of its own: an invoice for a payer ([Payers & Invoices](/docs/payments/invoices)) asked of an iyzico channel answers `422 invoices_not_supported`, and `GET /payments/channels` reports `capabilities.invoices: false` for it. In Türkiye an invoice is the merchant's own document (e-Fatura or e-Arşiv, through its integrator); Palbase makes invoices on Stripe channels alone.
 
 ## Subscriptions
 
@@ -31354,7 +31509,7 @@ A plan bought through [In-App Purchases' web checkout](/docs/iap/web) is a subsc
 
 A subscription a buyer with no account bought that way is nobody's here: its `customer_id` is empty, it is listed without a `customer_id` filter, and its events are told all the same. Whoever redeems the purchase has it in In-App Purchases — their [`CustomerInfo`](/docs/iap/entitlements) — while the subscription here stays without a customer, managed from your server.
 
-When a user is deleted, their subscriptions stop renewing at the provider, at the period's end, before their record is erased; with [`cancel_on_delete`](/docs/payments/channels#project-settings-3ds--velocity-controls) turned off they stay at the provider as they are, yours to end there. One bought through In-App Purchases stops when either setting says so — this one or IAP's own [`cancel_on_delete`](/docs/iap/customers#settings) — and its subscription stays listed here, without a `customer_id`, until the provider ends it.
+When a user is deleted, their subscriptions stop renewing at the provider, at the period's end, before their record is erased; with [`cancel_on_delete`](/docs/payments/channels#project-settings-3ds--velocity-controls) turned off they stay at the provider as they are, yours to end there from its dashboard, and [`payments.customer.left_at_provider`](/docs/payments/server-sdk#webhook-events) names each by the provider's id. One bought through In-App Purchases follows the same setting, whichever module hears of the deletion first, and its subscription stays listed here, without a `customer_id`, until the provider ends it.
 
 A renewal or an end the provider told of and that did not arrive is found again. A subscription whose period is over and of which nothing was heard is asked about at its provider, within the hour. A renewal's payment is read from its invoice: a provider charges a renewal some time after the period turns (Stripe about an hour after), so a renewal whose payment was not told is asked about from an hour and a half after the turn, and its `payments.subscription.changed` (`change: "renewed"`) follows then — hourly for a day, then daily, while the provider still tries the charge. A subscription the provider no longer knows by the channel's keys — the channel was connected to another account, or moved from test to live — stays listed as it was: nothing says it ended, so it is not told as canceled. Canceling it from your server ends it here — the answer carries `provider_unknown: true` — and changes nothing at the provider: end it there if it still renews in the other account. A customer's own cancel of such a subscription is refused (`409 subscription_unknown_at_provider`): only your server ends it here.
 
@@ -31409,11 +31564,153 @@ void manageMyBilling;
 
 
 
+<!-- ===== payments/invoices ===== -->
+
+# Payers & Invoices
+
+Your server can bill a payer it names itself — a company, a team, a workspace — not only a signed-in user: save their cards, charge one with nobody at the screen, and send them a taxed invoice. Every call here takes the project's secret key (`createServer().payments` in `palbase/server`, `Palbase.payments` in `palbase/backend`); who may manage which payer's cards is your app's rule.
+
+## Payers
+
+A payer is any `customer_id`: a user's id, or a name of 1 to 128 characters your server gives a company or a team. `updateCustomer` (its profile) or `addCustomerMethod` (its first card) makes it; until then every other call about it answers `404 customer_not_found`.
+
+```ts
+import { createServer } from "palbase/server";
+
+const server = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+await server.payments.updateCustomer({
+  path: { customer_id: "acme" },
+  body: {
+    name: "Acme GmbH",
+    email: "billing@acme.example",
+    billing_address: { line1: "Unter den Linden 1", city: "Berlin", postal_code: "10117", country: "DE" },
+    tax_id: "DE123456789",
+    tax_id_type: "eu_vat",
+  },
+});
+```
+
+The profile is kept whole, as given. On a Stripe channel it is written on the payer's Stripe customer — name, email, phone, billing address and, with `tax_id_type`, the tax number — and Stripe prints it on their invoices. A tax number or an address Stripe refuses answers `tax_id_invalid` or `billing_address_invalid`, and the profile is not changed. Before the payer has a Stripe customer, the profile is kept and Stripe's refusal comes with the call that makes it (`addCustomerMethod`, or an invoice). `getCustomer` reads it back; `deleteCustomer` forgets the payer (their Stripe customer and cards go first; a payer with an invoice still open is not deleted: `409 customer_has_open_invoices`).
+
+## Saved cards
+
+`addCustomerMethod` opens Stripe's own page that saves a card, nothing charged, and answers it as a [NextAction](/docs/payments/checkout) to send whoever holds the card to. The card is listed once Stripe tells it saved.
+
+```ts
+import { createServer } from "palbase/server";
+
+const server = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+const { data: next } = await server.payments.addCustomerMethod({
+  path: { customer_id: "acme" },
+  body: { return_url: "https://app.example.com/billing", make_default: true, collect_billing_address: true },
+});
+// next.next_action.url: Stripe's page for the card holder
+```
+
+| Call | What it does |
+|---|---|
+| `listCustomerMethods` | The payer's active cards: each channel's default first, then the newest. Each carries `is_default` and the card's `fingerprint`. |
+| `setCustomerDefaultMethod` | Makes a card the default on its channel. The first card saved is the default; when the default is removed, the oldest card left takes its place. |
+| `deleteCustomerMethod` | Takes the card off Stripe's vault and the list. |
+| `createCustomerPortal` | Opens Stripe's billing portal for the payer. For a day after, the list follows what the payer adds or removes there; the default stays Palbase's. |
+
+iyzico keeps no card for the project: on an iyzico channel `addCustomerMethod` answers `setup_only_unsupported` ([iyzico](/docs/payments/iyzico)).
+
+A saved card is charged with nobody at the screen by a PaymentIntent your server confirms with `off_session: true` and the card's `method_id`: a bank that asks its holder to confirm declines it with its own code, and nothing waits on them ([Checkout](/docs/payments/checkout)).
+
+## Invoices
+
+`createCustomerInvoice` makes the payer an invoice at Stripe — Stripe's own: its number, its page, its PDF and its e-mail are Stripe's — and charges it to a saved card. Each line's net amount is its `quantity` times its `unit_amount`; with `automatic_tax` (the default) [Stripe Tax](https://docs.stripe.com/tax) computes the tax on top, from the payer's billing address.
+
+```ts
+import { createServer } from "palbase/server";
+
+const server = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+const { data: invoice } = await server.payments.createCustomerInvoice({
+  path: { customer_id: "acme" },
+  body: {
+    currency: "EUR",
+    lines: [
+      { description: "Pro plan, November", unit_amount: 9500, tax_code: "txcd_10103001" },
+      { description: "Card fee", unit_amount: 500 },
+    ],
+    // method_id: a saved card; the payer's default card on the channel when left out
+  },
+});
+// invoice.status "paid", invoice.tax 1900, invoice.total 11900, invoice.number, invoice.hosted_url
+```
+
+| Field | What it says |
+|---|---|
+| `lines` | 1 to 50: `description`, `unit_amount` (the net price of one, in minor units), `quantity` (1), `tax_code` (Stripe Tax's `txcd_…`; the account's default when left out). |
+| `collection_method` | `charge_automatically` (the default): a saved card is charged. `send_invoice`: the payer pays on its page within `days_until_due` (30); `sendInvoice` has Stripe e-mail it to them. |
+| `pay` | `false` leaves a card's invoice open, to pay later. |
+| `automatic_tax` | `false` makes it without tax. |
+| `description`, `footer`, `reference`, `metadata` | Yours: shown on it, or kept with it. |
+
+An invoice is `creating`, then `draft`, while it is made, then `open`, then `paid`, `void` or `uncollectible`; `refused` is one Stripe refused to make: nothing is owed on it, and it is not listed. A declined card answers `402` with the card's decline code, and the invoice stays `open` beside the error: `payInvoice` charges it again — with another card when you name its `method_id` — and Palbase counts each charge in `attempt_count`. Running through the payer's cards in turn is your app's call.
+
+| Call | What it does |
+|---|---|
+| `getInvoice` / `listCustomerInvoices` | Read one, or the payer's, newest first. |
+| `payInvoice` | Charges an open or uncollectible invoice, with nobody at the screen. A `send_invoice` invoice needs a `method_id` named (`422 method_required`), or is paid on its page. |
+| `sendInvoice` | Has Stripe e-mail an open or uncollectible `send_invoice` invoice to the payer (a card's invoice: `409 invoice_status_conflict`). |
+| `voidInvoice` | Nothing more is owed on an open or uncollectible invoice (a paid one is refunded instead: `409 invoice_status_conflict`). |
+| `markInvoiceUncollectible` | Marks an open invoice as not expected to be paid; it can still be paid. |
+
+What the payer pays on the invoice's page, or in parts at Stripe's dashboard, is read back: `amount_paid`, and `paid` once it is all paid. The invoice's payment is a payment of kind `invoice` (`payment_intent_id`): refund it like any payment ([Refunds](/docs/payments/refunds-disputes)), and the invoice's `refunded_amount` and `payments.invoice.refunded` follow. An invoice paid in parts is refunded charge by charge: a refund larger than one charge holds answers `409 refund_spans_payments`. A dispute of its charge names the invoice (`payer_invoice_id`) and the card (`card_fingerprint`).
+
+Its events are `payments.invoice.finalized`, `.paid`, `.payment_failed`, `.voided`, `.uncollectible` and `.refunded` ([Webhook events](/docs/payments/server-sdk#webhook-events)).
+
+## Where invoices are made
+
+Invoices are made on Stripe channels alone; `listChannels` says whose provider makes them (`capabilities.invoices`). A Stripe channel without the permission below still answers `409 invoice_permission_required`. An iyzico channel answers `422 invoices_not_supported`: iyzico has no invoices of its own.
+
+- A Stripe channel connected with a restricted key needs **Invoices: Write** on the key.
+- A channel connected through Palbase's [Stripe App](/docs/payments/stripe) needs the app's invoice permission: an account that installed the app before it asked for it accepts the new permission in its Stripe dashboard. Until then the channel answers `409 invoice_permission_required`.
+- With `automatic_tax`, Stripe Tax must be set up on the account, with a registration where the payer is taxed; an address Stripe cannot place answers `billing_address_invalid`.
+
+## From the CLI
+
+The same calls, for an operator at a terminal (the environment's developer role, asked about first on a production environment):
+
+```sh
+palbase payments:payers acme                                   # the profile
+palbase payments:payers:put acme --file profile.json           # write it whole
+palbase payments:payers:cards acme                             # its cards, defaults first
+palbase payments:payers:cards:add acme --return-url https://app.example.com/billing --default
+palbase payments:payers:cards:default acme <method-id>         # make a card the default
+palbase payments:payers:cards:remove acme <method-id>
+palbase payments:payers:portal acme --return-url https://app.example.com/billing
+palbase payments:invoices:create acme --file invoice.json --card <method-id>
+palbase payments:invoices acme                                 # its invoices, newest first
+palbase payments:invoices:get <invoice-id>
+palbase payments:invoices:pay <invoice-id> --card <method-id>  # charge again, with another card
+palbase payments:invoices:send <invoice-id>                    # e-mail a send_invoice invoice
+palbase payments:invoices:void <invoice-id>
+palbase payments:invoices:uncollectible <invoice-id>
+palbase payments:payers:delete acme                            # forget the payer
+```
+
+`invoice.json` is the body of `createCustomerInvoice` (`currency`, `lines`, and the rest of the fields above); `--card` names the card in place of a `method_id` in it.
+
+## Related
+
+- [Checkout & PaymentSheet](/docs/payments/checkout) — PaymentIntents and `off_session`
+- [Refunds & Disputes](/docs/payments/refunds-disputes)
+- [Stripe](/docs/payments/stripe) — keys, the Stripe App, and permissions
+- [Server & Backend SDK](/docs/payments/server-sdk)
+
+
+
 <!-- ===== payments/refunds-disputes ===== -->
 
 # Refunds & Disputes
 
-Palbase supports full and partial refunds either back to the **original payment method** or **instantly to the customer's closed-loop wallet**, plus automated double-entry chargeback protection when a provider dispute opens or closes.
+Palbase supports full and partial refunds either back to the **original payment method** or **instantly to the customer's closed-loop wallet**, plus double-entry wallet accounting for the disputes Stripe tells Palbase of.
 
 ## Issuing refunds
 
@@ -31460,17 +31757,24 @@ Settled refunds update `intent.refunded_amount` and emit `payments.refund.succee
 
 A refund made at Stripe's dashboard of a subscription's payment — its first payment, a renewal, seats charged within a period ([a subscription's charges are payments](/docs/payments/subscriptions#a-subscriptions-charges-are-payments)) — is read from Stripe when it tells of it (`charge.refunded`), written on the payment once, and emitted as `payments.refund.succeeded` with `actor: "provider"`. One that Palbase itself asked Stripe for is not written twice: while its answer is not written yet, Stripe's word of it waits and is taken again. A refund made at the dashboard of any other payment is not read yet: refund those with `POST /payments/refunds`.
 
-## Disputes & automated wallet chargeback accounting
+## Disputes & wallet chargeback accounting
 
-When Stripe or iyzico reports a chargeback or dispute via webhook, Palbase verifies the dispute with the provider, persists it under `GET /payments/disputes` (visible in Studio under **Payments › Disputes**), and emits `payments.dispute.opened`. A dispute of a subscription's renewal or of seats charged within a period is that charge's payment's, named by its `invoice_id`.
+Palbase hears of a dispute from Stripe. When Stripe tells of one (`charge.dispute.*`), Palbase reads it again from Stripe, writes it under `GET /payments/disputes` (visible in Studio under **Payments › Disputes**) and emits `payments.dispute.opened` when it opens and `payments.dispute.closed` when it is won or lost. A dispute moved to review (`under_review`) emits nothing: read it from the list. A status told again is told once. A dispute's `status` is `opened` (any status of Stripe's other than these three), `under_review`, `won` or `lost`. A dispute of a subscription's renewal or of seats charged within a period is that charge's payment's, named by its `invoice_id`.
 
-If the disputed PaymentIntent funded a closed-loop wallet top-up, Palbase automatically protects your balance sheet:
+If the disputed payment was a wallet top-up, the wallet follows the dispute:
 
-1. **Dispute opened (`needs_response` / `under_review`)**: Posts a balanced double-entry `chargeback_debit` against the customer's wallet. If the customer has already spent the funds, the uncovered portion becomes wallet `debt` and the wallet is automatically set to `frozen: true` so no further spending or transfers can occur.
-2. **Dispute closed — Won (`won`)**: Emits `payments.dispute.closed`, posts a balanced `chargeback_reversal` ledger transaction, reduces `debt`, and unfreezes the wallet once debt reaches zero.
-3. **Dispute closed — Lost (`lost`)**: Emits `payments.dispute.closed` and retains the `chargeback_debit` (and freeze if debt remains unpaid).
+1. **Opened (`opened`, `under_review`)**: the wallet is not touched. The top-up's money stays spendable while the dispute is open.
+2. **Lost (`lost`)**: Palbase posts one `chargeback_debit` of the dispute's amount. Money in the wallet whose time has ended is let go first; the wallet's money is taken; what it cannot cover becomes `debt`, the wallet is set `frozen: true` (its spends, holds and transfers are refused, top-ups still land) and `payments.wallet.debt_created` is emitted.
+3. **Won after it was lost (`won`)**: Palbase gives back exactly what the loss took, once, as a `chargeback_reversal`. Like any money in, it pays the wallet's `debt` first; once the debt is zero the wallet is unfrozen.
+4. **Won with nothing taken (`won`)**: a dispute won before it was ever lost moves nothing.
 
-Submit evidence directly in your Stripe or iyzico merchant dashboard before `evidence_due_at`.
+A status told twice, or by two deliveries at once, changes the wallet once: each effect is keyed by its dispute. While the wallet is busy, Stripe is answered `503` and tells it again. A dispute of a charge Palbase gave back as no money of its payment's ([money a closed payment receives](#money-a-closed-payment-receives-goes-back-by-itself)) is written and told with `returned_charge: true`, and takes nothing from the wallet.
+
+Submit evidence in your Stripe dashboard before `evidence_due_at`.
+
+### iyzico chargebacks are not told to Palbase
+
+iyzico tells Palbase of no chargeback: its webhooks carry none, and Palbase has no route that writes one, so `GET /payments/disputes` lists none of iyzico's. When a cardholder disputes an iyzico payment, iyzico contacts you itself and you answer it by [iyzico's chargeback procedure](https://www.iyzico.com/assets/uploads/pdf/iyzico-ters-ibraz-chargeback-proseduru.pdf). Palbase takes nothing from the wallet of an iyzico top-up so disputed: when iyzico tells you of one, stop that wallet yourself with `PUT /payments/wallets/customers/{customer_id}/{wallet_key}/freeze` and `{"frozen": true}` (its spends, holds and transfers are refused); `{"frozen": false}` lifts it. A wallet frozen by hand that also carries chargeback `debt` is unfrozen when money in pays that debt to zero.
 
 ## Related
 
@@ -31571,7 +31875,7 @@ Palbase **Payments** supports multi-seller marketplaces natively across **iyzico
 ## BDDK 6493 Safeguards & Double-Entry Seller Ledger
 
 - **No Unlicensed Fiat Float**: `allow_marketplace_fiat_wallet` defaults to `false` — marketplace split orders refuse closed-loop fiat wallet funding (`422`) unless explicitly enabled for a licensed entity.
-- **Seller Accounts & Debt Offset**: Every seller gets a double-entry seller ledger account tracking escrow, pending payouts, commission, withholding tax, and negative balances from post-payout refunds/chargebacks (automatically offset against future earnings).
+- **Seller Accounts & Debt Offset**: Every seller gets a double-entry seller ledger account tracking escrow, pending payouts, commission, withholding tax, and negative balances from post-payout refunds/chargebacks. The books are kept by sale: a refund takes back the seller's share of that sale's own escrow and platform top-up. On iyzico, the seller's share of what iyzico does not give back itself — a refund to the buyer's wallet, or one you gave outside the platform — comes off the item before its seller is paid; an item iyzico will not lower (one that had a card refund) pays its seller whole, and that share is their debt. A debt is set against a later approval only by what that approval truly withholds — the platform's top-up — and otherwise stays owed, as the provider pays the seller what it pays.
 - **Zero-Drift Audit**: `palbase payments:audit:drift` verifies balanced double-entry accounting across both customer wallets and seller split ledgers.
 
 ## Server Usage
@@ -31596,10 +31900,10 @@ console.log(sellers.data.sub_merchants.length);
 { "amount": 4000, "destination": "original", "reason": "return" }
 ```
 
-- **Where it goes** — to the card first, as far as the card paid this split and was not given back, the rest to the wallet; `"destination": "wallet"` sends all of it to the buyer's wallet.
+- **Where it goes** — to the card first, as far as the card paid this split and was not given back, the rest to the wallet; `"destination": "wallet"` sends all of it to the buyer's wallet. `"destination": "outside"` is money you gave the buyer yourself — a card refund the provider refused for good: the provider is asked for nothing, the payment is not counted given back, and the seller's share is taken back all the same, held to what is left of the split.
 - **Who gives it back** — the seller, your commission, the tax withheld and your own discount each give back the share of their whole that the split's refunds so far are of what the buyer paid. A split refunded in parts gives back exactly its own amounts: 4,000 of a 10,000 split with a 1,000 commission and 8,900 for the seller reverses 400 of the commission and takes 3,560 back from the seller.
 
-A server that keeps its own books sends the amounts by name instead (`card_refund_amount`, `wallet_refund_amount`, `seller_clawback_amount`, `platform_fee_reversed_amount`, `withholding_tax_reversed_amount`, `subsidy_reversed_amount`); the two ways together answer `400 invalid_refund`. Either way a refund is held to what is left of the split and of its payment. Asked again under the same `Idempotency-Key` for the same amount, it answers the refund it wrote and the provider is not asked again; for another amount it answers `409 idempotency_key_reused`. A payment with splits is given back through them, not through `POST /payments/refunds`.
+A server that keeps its own books sends the amounts by name instead (`card_refund_amount`, `wallet_refund_amount`, `seller_clawback_amount`, `platform_fee_reversed_amount`, `withholding_tax_reversed_amount`, `subsidy_reversed_amount`); the two ways together answer `400 invalid_refund`. Sent by name, an iyzico item is not lowered: the seller's share of what iyzico does not give back is paid with the item, and is their debt. Either way a refund is held to what is left of the split and of its payment. Asked again under the same `Idempotency-Key` for the same amount, it answers the refund it wrote and the provider is not asked again; for another amount it answers `409 idempotency_key_reused`. A payment with splits is given back through them, not through `POST /payments/refunds`.
 
 Two refusals are worth knowing. `422 marketplace_fiat_wallet_forbidden`: `"destination": "wallet"` and the wallet is of money (`kind: fiat`) — a marketplace payment does not fill one unless you allow it (`allow_marketplace_fiat_wallet`), at payment and at refund alike. `409 refund_failed`: the provider did not make the refund, and nothing was written. A refund the provider refused is asked for again as a new request: Stripe keeps a key's first answer for a day, a refusal too, so the same request sent again once the cause is gone — your balance topped up — goes to Stripe under a key of its own.
 
@@ -31613,7 +31917,7 @@ curl -X POST "https://<ref>.palbase.studio/payments/intents/$INTENT_ID/pending-r
 
 `made: true` and the same request, sent again under its key, writes the refund without asking the provider; `made: false` and the key is let go, the payment refunded as before. On Stripe the same request sent again still goes under its own key: had Stripe made the refund after all, it answers with that refund, and none is made twice. The same request is the return completed again, or the same cancellation made again, in Commerce — or, when the order has changed since and the cancellation cannot be made the same, the refund itself sent to payments under that key and for that amount (`POST /payments/splits/{split_id}/refund`, or `POST /payments/refunds` for a payment with no splits). The answer to the settling names the key. Commerce does not learn of a refund written straight at payments: the cancellation it was the money of was never written there, so its units stay uncanceled, and canceling them in Commerce later gives their money back a second time — payments holds a refund to what is left of the store's whole order, not of those units.
 
-On Stripe, what a transfer already sent the seller is taken back with the refund — whatever its destination — up to what was sent; what is not taken back that way comes out of what you still owe the seller, and past that is their debt, set against what they earn next. A split refunded in part before it is approved is approved for what is left of it.
+On Stripe, what a transfer already sent the seller is taken back with the refund — whatever its destination — up to what was sent; what is not taken back that way is their debt, shown on their account and set against a later approval only by the platform's top-up it withholds. A split refunded in part before it is approved is approved for what is left of it. A split pulled back (`/disapprove`) and approved again is another approval, and its transfer another: send each approval and disapproval its own `Idempotency-Key`, or none — one that was another approval or disapproval of the split answers `409 idempotency_key_reused` before the provider is asked. An approval its provider does not answer answers `503 provider_unavailable`; one cut short so, or after its provider was asked, is made whole by the next request of the split, of what was done of the split since — that request answers `409 approval_pending` while the provider does not answer: ask again. An answer that asks you to ask again (`409 approval_pending`, `409 refund_in_progress`, `409 refund_pending`) is not kept against its `Idempotency-Key`: ask again under the same key.
 
 Commerce does this for you when a return is completed or a paid order is canceled.
 
@@ -32099,7 +32403,7 @@ See [Subscriptions](/docs/payments/subscriptions) for every way the money moves.
 
 ## Webhook events
 
-Subscribe to any of the 15 `payments.*` webhook events in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
+Subscribe to any of the 23 `payments.*` webhook events in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
 
 | Event | When it fires |
 |---|---|
@@ -32109,6 +32413,12 @@ Subscribe to any of the 15 `payments.*` webhook events in Studio (**Settings ›
 | `payments.payment.requires_capture` | A manual-capture PaymentIntent was authorized and awaits capture or cancel. |
 | `payments.payment.charge_returned` | Money a provider took on a payment that was closed by then — canceled, expired, or paid by another of its attempts — or that did not match its payment, was given back (a hold voided or the charge refunded in full, `status: succeeded`), waits on you to mend the channel's keys (`status: pending`, told once), or could not be and is yours to give back (`status: failed`). The payment is not made paid by it, and none of its refunds counts it. |
 | `payments.refund.succeeded` | A refund settled to the original card or instantly to a closed-loop wallet. |
+| `payments.invoice.finalized` | An [invoice](/docs/payments/invoices) was made at the provider: its number and hosted page are set. |
+| `payments.invoice.paid` | An invoice was paid in full: by a card your server named, on the provider's hosted page, or in parts. |
+| `payments.invoice.payment_failed` | A charge of an invoice was declined; the invoice stays `open` and can be paid with another card. |
+| `payments.invoice.voided` | An open invoice was voided: nothing more is owed on it. |
+| `payments.invoice.uncollectible` | An open invoice was marked uncollectible; it can still be paid. |
+| `payments.invoice.refunded` | Money of a paid invoice was given back: the invoice's `refunded_amount` grew. |
 | `payments.dispute.opened` | A provider chargeback or dispute opened against a payment. |
 | `payments.dispute.closed` | A provider dispute closed (`won` or `lost`), applying chargeback debits or reversals. |
 | `payments.subscription.changed` | A recurring subscription started, renewed, was not charged, was charged for seats added within its period (`change: "charged"`), or moved on (its period, its status, its seats): `change` says which. |
@@ -32119,6 +32429,7 @@ Subscribe to any of the 15 `payments.*` webhook events in Studio (**Settings ›
 | `payments.split.approved` | A marketplace split item was approved for seller payout release. |
 | `payments.split.refunded` | A marketplace split item was refunded (with card refund and/or seller clawback). |
 | `payments.sub_merchant.updated` | A marketplace sub-merchant onboarding or payout profile changed status. |
+| `payments.customer.left_at_provider` | A deleted user's erasure left something at a channel's provider — subscriptions that go on renewing, saved cards, or their profile on the provider's customer record — because [`cancel_on_delete`](/docs/payments/channels#project-settings-3ds--velocity-controls) is off, or the provider could not be made to end or remove it (`reason`). Each item is told once, with the provider's ids (`provider_customer`, `provider_subscriptions`, `provider_checkouts`, `cards`): nothing in Palbase names them afterwards, so end them at the provider's dashboard. |
 
 ## Related
 
@@ -32171,7 +32482,7 @@ Signed-in sellers open a session-pinned portal handle with `pb.commerce.seller(s
 
 A checkout's `payment_method` is `card` (the default) or `wallet`, paid through one of the project's payment channels, or one of the ways an order is made with nothing paid yet: `cod` (on delivery) and `bank_transfer`. A buyer picks one of those two only where the project sells that way — name them in the commerce settings' `offline_payment_methods` (`PUT /commerce/settings`); until then a buyer's checkout with one is refused (`403 payment_method_not_allowed`). `net_terms` is credit, and your server's to give: a checkout with the secret key takes it, and any of the others.
 
-An order sent before it is paid — on delivery — is marked paid when the money is in (`POST /commerce/orders/{order_id}/mark-paid`): it is paid as any order is — its stock taken, its promotions used, its sellers' shares held, `commerce.order.paid` emitted — and stays where its shipping brought it. A line your server prices (`custom_unit_amount`, with the secret key) keeps the quantity your server gave it.
+An order sent before it is paid — on delivery — is marked paid when the money is in (`POST /commerce/orders/{order_id}/mark-paid`): it is paid as any order is — its stock taken, its promotions used, its sellers' shares held, `commerce.order.paid` emitted — and stays where its shipping brought it. An order whose card payment is still open is paid by hand only once that payment is closed — Palbase closes it first, so the buyer cannot pay twice: one the buyer paid already answers `409 order_paid_by_payment` (the payment marks the order paid), and one that cannot be closed right now `409 order_payment_open` (ask again). A line your server prices (`custom_unit_amount`, with the secret key) keeps the quantity your server gave it.
 
 ## How money goes back
 
@@ -32183,9 +32494,9 @@ A return is of an order that was paid, and an order's returns and cancellations 
 
 When payments does not make the refund — nothing is left of the payment, say — the answer is `409` with payments' code, and the return stays as it was. A return asked to the buyer's wallet, in a project whose wallet is of money and may not be filled from a marketplace payment (`allow_marketplace_fiat_wallet`), is given back the way the order was paid, and its `refund_destination` says so. A return completed for a part of its line leaves the rest of the line its store's. Completing a return twice gives the money once; a second call while the first is at work answers `409 return_in_progress`.
 
-A store **turns a return down** with `POST /commerce/stores/{store_id}/returns/{return_id}/reject` and a `note` the buyer reads on the return (`rejection_note`); `commerce.return.rejected` is emitted. Who runs the marketplace has the last word: your server approves a return its store turned down (`POST /commerce/returns/{return_id}/approve`), and the buyer may ask for another. Not both for the same units: a return turned down is opened again only while its lines still have what it asks for — when the buyer has asked again for those units since, the approval answers `409 return_replaced`. A return that was refunded is not moved again; one turned down is moved by your server's approval alone; and one whose completion asked for its money is not turned down until payments says for certain that nothing was given (`409 return_state`): complete it. Payments answering `409 refund_in_progress` or `409 refund_pending`, or not answering at all, is not that certainty: a refund its provider did not answer waits for your server to say what the provider did (`POST /payments/intents/{intent_id}/pending-refund`, see [Marketplace Payments](/docs/payments/marketplace)), and the return is completed after.
+A store **turns a return down** with `POST /commerce/stores/{store_id}/returns/{return_id}/reject` and a `note` the buyer reads on the return (`rejection_note`); `commerce.return.rejected` is emitted. Who runs the marketplace has the last word: your server approves a return its store turned down (`POST /commerce/returns/{return_id}/approve`), and the buyer may ask for another. Not both for the same units: a return turned down is opened again only while its lines still have what it asks for — when the buyer has asked again for those units since, the approval answers `409 return_replaced`. A return that was refunded is not moved again; one turned down is moved by your server's approval alone; and one whose completion asked for its money is not turned down until payments says for certain that nothing was given (`409 return_state`): complete it. Payments answering `409 refund_in_progress`, `409 refund_pending` or `409 approval_pending` (an approval of the store's split cut short, not made whole yet), or not answering at all, is not that certainty: a refund its provider did not answer waits for your server to say what the provider did (`POST /payments/intents/{intent_id}/pending-refund`, see [Marketplace Payments](/docs/payments/marketplace)), and the return is completed after.
 
-**Canceling** what was not sent yet (`POST /commerce/stores/{store_id}/orders/{store_order_id}/cancel`) gives back what the buyer paid for the canceled units as the cancellation is made — and the shipping, when nothing of the order is left — the same way a return does. `refund_amount` in the answer is what was given back; an order nobody paid for gives back 0. A cancellation gives back no more than its line has left after what its returns gave, and units of a line whose open return asks for the money they would give back wait for that return to be completed or turned down (`409 line_has_open_return`; `order_line_ids` names every line that waits); a line named that is no line of the store order is `404 order_line_not_found`, in a cancellation as in a return. An order given back whole is `refunded`, and a bundle is given back by its parts — in a return as in a cancellation, the line that names the bundle gives nothing more. A cancellation that gives money back emits `commerce.order.refunded` with its `cancellation_id`, and a line canceled whole loses the entitlement it granted. A shipment sends units a line still has to send (`422 invalid_fulfillment_quantity` otherwise), and keeps the units it sent. It moves on along its way — `pending`, `label_created`, `ready_for_pickup`, `shipped`, `in_transit`, `out_for_delivery`, `delivered` — to any state further on; one that `failed` or was `returned_to_sender` is delivered at last, sent on, or canceled, and `delivered` and `canceled` are where it ends (`409 invalid_fulfillment_transition`). A shipment not delivered may be canceled: its units are the order's again, to send or to cancel with their money — but not units a return asks back (`409 fulfillment_units_returned`). A store's share of an order is let go **7 days after the order is delivered** unless the store (`escrow_hold_days`) or the project (`default_escrow_hold_days`, Commerce settings) names other days, from 0 to 90 — a week is the common reserve after delivery, the window a buyer most often returns in.
+**Canceling** what was not sent yet (`POST /commerce/stores/{store_id}/orders/{store_order_id}/cancel`) gives back what the buyer paid for the canceled units as the cancellation is made — and the shipping, when nothing of the order is left — the same way a return does. `refund_amount` in the answer is what was given back; an order nobody paid for gives back 0. The canceled units go back in stock; units that are not there to sell — broken, or never found — are kept out of it with `restock: false`, for the request or for one of its `items`. An order canceled whole before it was paid is `canceled`: what it held is let go and its payment is closed, and money that comes all the same goes back by itself. One canceled in part is paid whole by its buyer, who is given the canceled units' price back when the payment goes through. When payments cannot say yet whether a refund was made, the units stay canceled and the cancellation waits for its money: the same request again settles it, or Palbase does, once; another cancellation of the order meanwhile answers `409 cancellation_in_progress`. Send an `Idempotency-Key`: under it a request is one cancellation however often it is sent, and under another key it is another. All of an order canceled again answers the cancellation that was made. An order whose payment is still being asked for is not canceled yet (`409 order_being_placed`: ask again). A cancellation gives back no more than its line has left after what its returns gave, and units of a line whose open return asks for the money they would give back wait for that return to be completed or turned down (`409 line_has_open_return`; `order_line_ids` names every line that waits); a line named that is no line of the store order is `404 order_line_not_found`, in a cancellation as in a return. An order given back whole is `refunded`, and a bundle is given back by its parts — in a return as in a cancellation, the line that names the bundle gives nothing more. A store order is read with its `cancellations`, where the money of each stands (`refund_state`) and how many times payments was asked for it. One that owes money for an order paid outside the platform (`outside`) is ended by whoever gave the money back there: `{"cancellation_id": "…", "refunded_outside": true}` to the same route, which cancels nothing. One payments refused to give back (`refused`, with its `refused_code`) is not asked again by itself: from your server, ask again with `{"cancellation_id": "…", "retry": true}`, or give the buyer the money yourself and say so with `refunded_outside: true`. Of a marketplace store, payments is then told it was given outside: nothing goes back through the platform, and the seller's share of the canceled units is taken back from what the seller is paid, or owed by the seller once paid — the refund is the seller's, whichever way the buyer got the money. When payments does not answer the word, Palbase tells it again by itself until it does; meanwhile asking again with `retry` answers `409 cancellation_in_progress`. `retry` answers 200 once payments gives the money, and payments' refusal (409) when it refuses again. A store's member can say neither (`403 refund_outside_forbidden`, `403 refund_retry_forbidden`): the project may have given the money outside meanwhile; a debt payments has not refused is `409 refund_not_refused`, one payments gave `409 refund_given`, and one being settled `409 cancellation_in_progress`; a `cancellation_id` of no cancellation of the store order is `404 cancellation_not_found`. A bundle is canceled and sent by its line, and its parts with it (`422 bundle_part` for a part named alone); an `Idempotency-Key` sent the same day with other units is `422 idempotency_key_reused`. A cancellation that gives money back emits `commerce.order.refunded` with its `cancellation_id`, and a line canceled whole loses the entitlement it granted. A shipment sends units a line still has to send (`422 invalid_fulfillment_quantity` otherwise), and keeps the units it sent. It moves on along its way — `pending`, `label_created`, `ready_for_pickup`, `shipped`, `in_transit`, `out_for_delivery`, `delivered` — to any state further on; one that `failed` or was `returned_to_sender` is delivered at last, sent on, or canceled, and `delivered` and `canceled` are where it ends (`409 invalid_fulfillment_transition`). A shipment not delivered may be canceled: its units are the order's again, to send or to cancel with their money — but not units a return asks back (`409 fulfillment_units_returned`). A store order canceled whole after it was paid sends nothing: what its payment split holds is let go at once — given back whole, its lines are closed. A store's share of an order is let go **7 days after the order is delivered** unless the store (`escrow_hold_days`) or the project (`default_escrow_hold_days`, Commerce settings) names other days, from 0 to 90 — a week is the common reserve after delivery, the window a buyer most often returns in.
 
 ## Blocking Extension Hooks (`palbase/server`)
 
@@ -34463,11 +34774,12 @@ await palbase.iap.updateSettings({
 |---|---|---|
 | `sandbox_access` | `everyone` | Whether test purchases — the App Store's sandbox (where TestFlight and App Review buy), Xcode's, Google Play's license testers', Stripe's test mode — open entitlements and credits: for `everyone`, only the customers on `sandbox_allowlist` (`allowlist`, 1,000 at most), or `nobody`. App Review buys in the sandbox: limit them only while no build of the app is in review against this environment. |
 | `web_tax` | `none` | How the web's sales are taxed: `none`, no tax worked out, or `managed`, through Stripe Managed Payments, Stripe the merchant of record ([Web › Tax](/docs/iap/web#tax)). |
-| `cancel_on_delete` | `true` | Whether a deleted user's renewing web subscriptions stop renewing. They are Payments' subscriptions: Payments' own `cancel_on_delete` (on by default) stops every subscription of a deleted user, these among them, whatever this says. With Payments' turned off, this one still stops the ones bought through IAP, whichever of the two hears of the deletion first: their subscription stays in Payments without a `customer_id` until the provider ends it. |
 | `time_zone` | `UTC` | Where the quotas' calendar days and months begin: an IANA name such as `Europe/Istanbul`. |
 | `reporting_currency`, `store_commission`, `web_fee_bps`, `web_fee_fixed_micros`, `web_fee_fixed_currency`, `app_store_link_fee_bps`, `app_store_link_attribution_days` | `USD`, `standard`, 2.9% + 0.30 USD, 0%, 7 days | How the charts count money: see [Charts › Settings](/docs/iap/charts#settings). |
 
 `getSettings` reads them; a change touches only the fields it gives.
+
+What becomes of a deleted user's renewing web subscriptions is not an IAP setting: they are Payments' subscriptions, and Payments' [`cancel_on_delete`](/docs/payments/channels#project-settings-3ds--velocity-controls) decides for every one of them, those bought under a guest's name later merged into the user too. When IAP erases the user it has Payments forget the guests merged into them, their saved cards included, and tells it of each web subscription.
 
 ## Related
 

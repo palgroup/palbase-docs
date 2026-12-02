@@ -171,6 +171,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Checkout & PaymentSheet](https://palbase.studio/docs/payments/checkout)
 - [Wallets & QR Spend Tokens](https://palbase.studio/docs/payments/wallet-qr)
 - [Subscriptions](https://palbase.studio/docs/payments/subscriptions)
+- [Payers & Invoices](https://palbase.studio/docs/payments/invoices)
 - [Refunds & Disputes](https://palbase.studio/docs/payments/refunds-disputes)
 - [Ledger, Drift & Audit Export](https://palbase.studio/docs/payments/audit)
 - [Marketplace Payments](https://palbase.studio/docs/payments/marketplace)
