@@ -8,7 +8,7 @@ Use **Storage** ([Storage](https://palbase.studio/docs/backend/storage)) for use
 
 ## Quick example
 
-Create a workspace from a `palbase/backend` controller, seed `.palbasesync`, mint a scoped sync token for a machine, and coordinate exclusive steps with an advisory lock:
+Create a workspace from a `palbase/backend` controller, give one of its folders sync rules of its own (a `.palbasesync` in that folder), mint a scoped sync token for a machine, and coordinate exclusive steps with an advisory lock:
 
 ```ts
 // src/modules/builds/builds.controller.ts
@@ -31,8 +31,8 @@ export class BuildsController {
 
     await Palbase.workspaces.putWorkspaceFile({
       path: { id: ws.data.id },
-      query: { path: ".palbasesync" },
-      body: "DerivedData/\nnode_modules/\nbuild/\n",
+      query: { path: "ios/.palbasesync" },
+      body: "DerivedData/\nPods/\n",
       contentType: "text/plain; charset=utf-8",
     });
 
@@ -71,9 +71,9 @@ Key sync capabilities:
 
 - **Inline fast path:** Files up to 128 KiB travel inline in `POST /workspaces/sync/publish` and `GET /workspaces/sync/changes`, avoiding extra object-store round-trips for source edits.
 - **Chunked large files:** Files larger than 64 MiB are split into content-addressed chunks and transferred directly to object storage through presigned grants (`POST /workspaces/sync/blobs/upload-grants` and `POST /workspaces/sync/blobs/download-grants`).
-- **`.palbasesync` ignore rules:** Every new workspace is seeded with a `.palbasesync` template using gitignore-style patterns. Edit it from Studio, the API, or any synced machine.
+- **`.palbasesync` ignore rules:** What stays out of the sync is said by the workspace's `.palbasesync` files (gitignore syntax: the root one, and one in any folder for that folder), and by nothing else. No `.gitignore` is read, and everything the rules do not name syncs, a `.git` folder too. Edit them from Studio, the API, an S3 client or any synced machine. A machine takes the workspace's rules before it publishes anything, so they hold from its first file.
+- **Keys and files that run where they land stay out by default:** every new workspace's root `.palbasesync` holds lines that keep them out of the sync both ways, never uploaded from a machine and never written onto one: `.env` and `.env.*`, private keys and certificates (`*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.p8`, `*.mobileprovision`, `*.jks`, `*.keystore`, `*.keychain`, `*.keychain-db`, `*.ppk`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `id_dsa*`), credential folders and files (`.ssh/`, `.aws/`, `.azure/`, `.gnupg/`, `.config/gcloud/`, `.docker/config.json`, `.kube/config`, `.cargo/credentials*`, `.gem/credentials`, `.bundle/config`, `.pypirc`, `.pgpass`, `.yarnrc.yml`, `.netrc`, `.npmrc`, `.git-credentials`, `auth.json`, `credentials.json`, `service-account*.json`), Terraform state and variables (`*.tfstate`, `*.tfstate.backup`, `*.tfvars`, `*.tfvars.json`), and the files that run on the machine that receives them (`.husky/`, `.envrc`, `.vscode/tasks.json` and `.vscode/settings.json`, `lefthook*` and `.lefthook*` configurations, `.pre-commit-config.yaml` and `.yml`, and of a `.git` folder its hooks and its settings: `.git/hooks/`, `.git/config`, `.git/config.worktree`, a submodule's and a linked worktree's own hooks and settings under `.git/modules/` and `.git/worktrees/`, and any `commondir` or `gitdir` under a `.git` folder, the files git follows to another git directory; the rest of a `.git` folder syncs). Each matches wherever the name sits. They are lines like any other: remove one and that file syncs. A repository's config holds its remotes, and also what kind of repository it is (its format version and extensions: a SHA-256 repository, a partial clone's promisor remote): a machine that receives a repository without it has to set those itself, as a fresh `git remote add` does for a remote. To sync it, remove the line `**/.git/config`; to sync VS Code's settings for the folder, remove `**/.vscode/settings.json`. The lines have a version: a workspace made before a version was given the lines of it its file lacked once, at the top of the file, under the header that names them; a line removed since is not given again. The lines guard against a file leaving a machine or landing on one by accident, not against someone who can already write the workspace: such a writer can change `.palbasesync` itself. Some things are never written onto a machine, whatever the lines say: a `.git` that is a file (a gitlink, as a submodule's or a linked worktree's checkout has; run `git submodule update` or `git worktree add` on the machine instead), a link named `.git`, in a `.git` folder or leading into one, and a `commondir` or `gitdir` under a `.git` folder. A bare repository planted in a folder still syncs: a coding CLI's git on a Palbase machine takes none it was not pointed at (`safe.bareRepository=explicit`), and your own git does the same if you set it in your git config. Every one of these guards is the machine's agent's: what is never written onto a machine, a batch of changes that carries a rule file applied after the rule file, and on a Mac or Windows (whose disk does not tell `.ENVRC` from `.envrc`) a line that holds in every spelling. On Linux a line holds as written, also on a folder or a mounted disk that does not tell cases apart (a case-insensitive ext4 folder, FAT, SMB): there `.ENVRC` syncs unless a line names it so. Update `palbase-agent` (run its install command again): an older agent keeps syncing as before, without these guards. A file a machine synced before a line named it stays where it is, on that machine and in the workspace, and is no longer synced either way: delete it from the workspace (`DELETE /workspaces/{id}/files?path=…`) if it should not be there.
 - **Barrier synchronization:** Use `--flush` on a writer machine to wait until all local edits are published, and `--wait <seq>` on a build host (for example before running `xcodebuild`) to ensure the local tree has caught up to that exact sequence number.
-- **Execution guard:** Pass `--deny-exec` on untrusted build receivers to strip execute bits from synced files.
 
 ## S3 Gateway (`s3.palbase.studio`)
 

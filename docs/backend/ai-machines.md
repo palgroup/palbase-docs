@@ -58,7 +58,7 @@ When `enroll` has a `server_name`, add `--server-name <server_name>`. When it ha
 
 A session's files are kept on the machine under the agent's own state directory (`~/.local/state/palbase-agent/workspaces` on Linux, `~/Library/Application Support/Palbase Agent/workspaces` on macOS).
 
-On macOS the sessions of one machine are **not isolated from each other**: one session's commands can reach another's files. On Linux each session runs in a sandbox of its own. Put a machine into a pool only for work that may share it.
+On a Mac, every command of a session runs in a sandbox of the session's workspace, whatever runs the agent: Palbase's own executor and a coding CLI alike. It reads the workspace, the session's own folders, the system and the build's toolchains, and nothing of the account's home, `/Users`, `/Volumes` or another session's workspace; it writes the workspace and the session's own folders alone ([what it reads and writes](#a-harness-is-confined-to-its-workspace)). A Mac that cannot make that sandbox for a turn (its session policy does not read, its session folder cannot be kept) does not start the turn: it ends `failed` with Palbase's sentence for it — `machine_unconfined` for a turn of Palbase's own executor, `harness_unavailable` for a coding CLI's — and the machine's owner reads why in its `last_error`. A Mac whose `palbase-agent` is older than this release would run Palbase's own executor's commands as the machine's account, with the home open, so it is given no turn of Palbase's own executor: the turn ends `failed` with `machine_unconfined`, and its owner reads in the machine's `last_error` to update `palbase-agent` (run its install command again). A coding CLI's turn on such a Mac is not affected by this. A background task a turn of Palbase's own executor starts runs on in the sandbox after the turn, as on Linux, so the session's next turn still reaches the server it started; it is ended before a coding CLI's turn starts on that workspace, and before a turn of another session given the same folder, and a turn whose workspace still has one that cannot be ended ends `machine_unconfined`. Before a coding CLI's turn, every process of the machine's account whose working folder is in the session's workspace is ended too, a terminal opened there included: asked to end first, and made to a second later. On Linux each session runs in a sandbox of its own. What a sandbox does not stop is below: put a machine into a pool only for work that may share it.
 
 On a Mac, what a repository runs (a session's command, or a filter in the commit tool's sandbox below) can also read the environment of every process of the machine's account: macOS lets a process of an account read another's, and no sandbox profile refuses it. A session's open secrets are in its commands' environment for its turn, so a session on a shared Mac reads another session's open secrets while that one's turn runs. A sealed secret never enters an environment, and a Mac is given none. The agent itself keeps no secret in its environment or on its command line. The token of a turn's own tool server is in the environment of Codex alone, which takes it from nowhere else, and the agent tells Codex to leave it out of the commands it runs (Codex otherwise hands them every variable it has); Claude Code reads it from a file of the turn's own, and Gemini CLI from its session's start.
 
@@ -213,33 +213,65 @@ People's machines join a pool Palbase opens by itself for each type, named `user
 | `pool_id`, `os`, `arch` | Its pool and its type. |
 | `agent_version` | The `palbase-agent` build it runs, as it said at its last connect; `null` until it has said one. |
 | `last_error` | For its owner alone: why its coding CLI last refused a turn, in the CLI's own words (`code`, `message`, `at`; [below](#when-the-cli-ends-a-turn)). Left out for your server, and where there is none. |
+| `cli_records` | For its owner alone, and only while one waits: the coding CLI's own records of chats that were deleted and are still on the machine (`pending`, `state`, `message`; [below](#a-deleted-chat-takes-its-cli-record-off-the-machine)). |
 
 Your server reads one user's with `GET /ai/machines?owner=usr_…`, and every machine of the project by its id.
 
-The list changes without a call. Palbase tells the user's own realtime channel, `ai_machines:<ref>:<user id>`, the broadcast `machines.changed.v1` whenever one of their machines enrols, comes online, goes offline, is paused, resumed or removed, or reports other CLIs. It carries no data: read the list again. Only that user joins the channel and only Palbase writes on it. The client SDKs do both for you and hand your app the list each time it changes ([Web](https://palbase.studio/docs/web/gateways#a-persons-own-machines), [iOS](https://palbase.studio/docs/ios/gateways#a-persons-own-machines), [Android](https://palbase.studio/docs/android/gateways#a-persons-own-machines)). A machine that stops without a word is told offline within about two minutes.
+The list changes without a call. Palbase tells the user's own realtime channel, `ai_machines:<ref>:<user id>`, the broadcast `machines.changed.v1` whenever one of their machines enrols, comes online, goes offline, is paused, resumed or removed, or reports other CLIs. It carries no data: read the list again. Only that user joins the channel and only Palbase writes on it, and what it tells is not counted as your project's realtime messages. The client SDKs do both for you and hand your app the list each time it changes ([Web](https://palbase.studio/docs/web/gateways#a-persons-own-machines), [iOS](https://palbase.studio/docs/ios/gateways#a-persons-own-machines), [Android](https://palbase.studio/docs/android/gateways#a-persons-own-machines)). A machine that stops without a word is told offline within about two minutes.
 
 ### Running a chat on it
 
 A chat runs on a person's machine when its `target` names it: `{"compute": {"kind": "machine", "machine_id": "rnr_…"}, "executor": {"kind": "palbase"}}`, or an `acp` executor for the owner's own CLI. Your server gives the target when it starts the chat or hands it over (`POST /ai/chats/{chat_id}/handoff`). The owner hands a chat they are a member of to their own machine themselves, and takes it off again, back to Palbase's own machines, with the same call: nothing but owning the machine is asked of them. Nobody else names it. Another member of the same chat who asks is refused, with the answer a machine that does not exist gets.
 
-From then **every turn of that chat runs on that machine**, whoever writes: another member's message too, in the owner's workspace and, with an `acp` executor, on the owner's own subscription. Bind a chat to someone's machine only when its members may work there.
+**A chat on a person's machine answers its owner alone.** Only what the owner writes runs there: their own message, or one your server writes as them (`as`). It runs in the owner's workspace and, with an `acp` executor, on the owner's own subscription to the CLI, which its provider means for its holder's own work.
 
-- **The owner leaves the chat**, or your server takes them out: a turn running on their machine is stopped first, and the chat goes back to Palbase's own machines before they are gone.
-- **A fork** keeps the machine only when the owner is a member of the fork.
+- **Anyone else's message is held.** Another member's message is written to the chat, and nothing of it is given to the agent on the machine: `POST /ai/chats/{chat_id}/messages` answers `202` with `status: "held"` and, in `error`, a sentence your app can show as it is: "this chat is on Alice's Mac right now: only its owner's messages run there. Yours waits in the chat and is answered once the chat moves off it." Your server's own message, one it writes as another member, and a trigger's are held the same way. Every member reads the held message, with its sentence, in the chat's messages.
+- **The owner moves the chat off the machine** in one step, a handoff to the default target, and the held messages are answered there: one at a time, the oldest first, each in a turn of its own and from its writer's allowance (your server's from nobody's). A message whose writer has left the chat by then is not answered, and says so. The chat can go back onto the machine afterwards.
+- **A chat holds 20 messages.** One more is written, marked `failed` with a sentence that says so, and its `POST` answers `409 too_many_held`. A trigger that fires into a chat on someone's Mac for days does not become a long row of turns on the day the chat moves: each firing past the bound is that trigger run's failure.
+- **A goal** runs on a person's machine only when it was set as the owner (`as`). One set as your server, or as another member, is paused before the chat moves onto the machine, with a reason that says why. Setting or resuming a goal there as anyone but the owner is `409 machine_owner_only`, and so is a message to a subagent at work there.
+- **The owner leaves the chat**, or your server takes them out: a turn running on their machine is stopped first, and the chat goes back to Palbase's own machines before they are gone. What was held is answered there.
+- **A fork** keeps the machine only when its owner is the fork's one member. A fork with others in it runs on the default target, and its owner hands it onto their machine themselves.
 - **Your variables on it.** A session's commands get the project's variables that are no secret, as on any machine. They get your open secrets only while app users' work may use them (`open_secrets_for_app_users`), whoever started the turn — your server's turn too: what reaches a person's machine, that person reads. A Mac is given no sealed secret.
+
+### The owner's word
+
+A chat with others in it goes onto a person's machine only once that person has read what it means for their subscription. The personal plans of Claude Code, Codex and Gemini CLI are, by their providers' terms, for their holder's own work: running someone else's request on a person's plan can get that person's account restricted or closed. Palbase runs only the owner's own messages there, and asks the owner to confirm they know.
+
+When the owner hands a chat with others in it onto their own machine, the answer is `409 consent_required`, with the sentence to show them (`text`) and its `version`:
+
+```json
+{
+  "error": "consent_required",
+  "status": 409,
+  "version": "mac-shared-2026-12-02",
+  "text": "Others are in this chat. Only your messages run on your Mac, on your CLI subscription; theirs do not run here — they are answered in the cloud when you move the chat there. Using your subscription for someone else's work may break the provider's terms and get your account closed. Continue?"
+}
+```
+
+Show the sentence as it is. When they confirm, send the handoff again with `"consent_version"` set to that `version`: the chat moves, and Palbase keeps their word with the chat, the version and the time. It is asked for again only when the sentence changes. A chat that is the owner's alone asks for nothing.
+
+- **Your server cannot give it for them.** Its handoff of a chat with others in it onto a person's machine, and a failover policy onto one (`PATCH /ai/chats/{chat_id}/execution`), are `409 consent_required` until that owner's word is kept for the chat.
+- **A chat with others in it is not started on a person's machine**: no word can be kept for a chat that does not exist yet. Start it without that target, and let its owner hand it over.
+- **Putting another member in a chat that already runs on its owner's machine** asks for the same word: `PUT /ai/chats/{chat_id}/members/{user_id}` is `409 consent_required`, and nobody is added. The owner gives it with a handoff onto the machine the chat is already on, naming `consent_version`: the word is kept and nothing moves. Then add the member.
 
 ### Who is told what
 
 | Who asks | What they read of the machine |
 | --- | --- |
-| Its owner | Everything: `name`, `state`, `last_seen_at`, `agent_version`, `harnesses`, and `last_error`. |
-| Your server | Everything but `last_error`. |
+| Its owner | Everything: `name`, `state`, `last_seen_at`, `agent_version`, `harnesses`, `last_error` and `cli_records`. |
+| Your server | Everything but `last_error` and `cli_records`. |
 | Another member of a chat that runs on it | Its name and whether it is online, in `GET /ai/chats/{chat_id}/execution` (`machine_name`, `machine_status`: `online` or `offline`) and in the chat's summary (`machine_name`, `machine_online`, and `compute`: `mac` or `linux`, the kind of machine). No `harnesses`, and a paused machine reads `offline`. |
 | Anyone else | Nothing. The machine is `404`, and it is in no list of theirs. |
 
 A turn that fails on a person's machine tells the chat its error's code and one fixed sentence, "the turn failed on the machine this chat runs on" (a turn its coding CLI ended has a code and a sentence of its own: [below](#when-the-cli-ends-a-turn)): the machine's own words — a CLI that is missing or too old, its version, a path — would say what is installed there. A turn that ran there keeps that sentence in the chat's history after the chat has moved to another target. Your server reads the engine's own detail on the response (`GET /ai/responses/{id}`), and the owner reads which CLIs are installed and ready on the machine in their own list (`harnesses`).
 
 The chat's channel tells its members when the machine changes, as it does for any machine: `session.machine_status` with `chat_id`, `machine_id` and `status` (`online`, `offline`, or `removed`), and `failover_at` when the chat moves by itself after a time offline. Every member of the chat hears it, the owner or not, so it says no more than the second row.
+
+### A deleted chat takes its CLI record off the machine
+
+When a chat whose turns ran through Claude Code, Codex or Gemini CLI on a machine is deleted, the delete also removes that CLI's own record of the chat's session from the machine: Claude Code's transcript and its folder, Codex's rollout files and its entries in Codex's thread list, Gemini CLI's session file. Only the record of that chat's session goes; the CLI's other sessions, its settings and its prompt history are not touched, and the machine's agent decides where each CLI keeps its records: the request names only the CLI and the session.
+
+A machine that is off keeps the work until it connects, then does it once. A machine whose `palbase-agent` is older than this release is not asked (an agent that old would end its connection on a request it does not know): the work waits until it is updated, and `cli_records` on the machine says so (`state` `waiting_for_agent_update`). If the agent could not remove a record, Palbase asks again with a growing wait and the machine's `cli_records` (`state` `failing`) carries the agent's own words in `message`. `waiting_for_machine` is a machine that is off. A machine that is deleted takes its waiting work with it.
 
 ### Pausing and removing
 
@@ -411,7 +443,7 @@ Three things follow from a session not writing the account's temporary folder:
 
 `harnesses` says which holds for each CLI of a machine: `confinement` is `workspace` (the CLI's own sandbox, as above), `runner` (the agent's boundary on Linux) or `none`, and `confinement_gaps` says what that leaves open, and `not_started_unconfined` beside a CLI that is not confined on a machine that starts only what it confines.
 
-The harness itself is started by its whole path, found once as the turn starts. A CLI installed in a folder a session can write (the workspace, the session's own folders, Claude Code's temporary folder), or an agent whose `PATH` has such a folder in it, starts nothing: the turn ends with the sentence that names the folder. The agent does not ask such a CLI its version either: `harnesses` reports it as not installed. An agent whose `PATH` has such a folder, or an entry that is no whole path (`~/.dotnet/tools`, as a shell profile writes it), reports each of its CLIs `unsafe_path`: no turn starts on any of them until the owner takes it off, and the refused turn's `last_error` names the folder. Claude Code is given a temporary folder of the session's own under `/tmp`, in place of the one every Claude Code of the account shares. So does a workspace whose path has a character a sandbox reads as a pattern (`* ? [ ] { }`).
+The harness itself is started by its whole path, found once as the turn starts. A CLI installed in a folder a session can write (the workspace, the session's own folders, Claude Code's temporary folder) starts nothing: the turn ends with the sentence that names the folder. The agent does not ask such a CLI its version either: `harnesses` reports it as not installed. A folder of the agent's `PATH` that a session can write, or an entry that is no whole path (`~/.dotnet/tools`, as a shell profile writes it), does not stop a turn: the agent leaves it off the `PATH` the CLI and its commands are given, says so once in its log, and the turn runs. (An agent older than 2026-12-06 refused every turn on such a `PATH` and reported its CLIs `unsafe_path`; update it by running its install command again.) Claude Code is given a temporary folder of the session's own under `/tmp`, in place of the one every Claude Code of the account shares. So does a workspace whose path has a character a sandbox reads as a pattern (`* ? [ ] { }`).
 
 Whoever starts the agent on a machine says what a session may reach of it besides its workspace, in `session-policy.json` in the agent's state directory (the folder of its `agent.json`; an app that embeds the agent gives that folder with `--state-dir`). The file is the owner's alone (mode `0600`) and is read as each turn starts:
 
@@ -466,6 +498,7 @@ A CLI on the machine can end a turn on its own side: its account is signed out, 
 | `harness_path_unsafe` | `palbase-agent` would start the CLI from, or give it, a folder a session can write: one on its `PATH`, the CLI installed in one, or its own files kept in one | Once the owner moves it |
 | `harness_unavailable` | The CLI cannot be started: not installed, too old, not confined where the machine starts only what it confines, or `palbase-agent` on the machine older than this release | Once the owner fixes it (updates `palbase-agent` by running its install command again) |
 | `harness_read_only_unheld` | A read-only chat on a CLI or an agent that cannot be held to reading | With Claude Code or Codex, on an updated agent |
+| `machine_unconfined` | The machine cannot hold the turn's commands to its workspace, so it starts no part of the turn. For a turn of Palbase's own executor: its session policy does not read, its session folder cannot be kept, the sandbox cannot be made, or the Mac's `palbase-agent` is older than this release. For any turn, a coding CLI's too: a background task another session left running in the workspace cannot be ended (a coding CLI's turn whose own sandbox cannot be made ends `harness_unavailable`) | Once the owner fixes what `last_error` names |
 
 A failure that may pass on its own (the CLI's model service erring or overloaded, a connection that broke) is a failed attempt, tried again as any is. So is a failure Palbase does not recognise as one of the above: it is tried again, and its words are the machine's `last_error`, with the code `harness_refused`.
 

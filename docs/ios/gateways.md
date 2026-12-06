@@ -155,7 +155,7 @@ What `state` holds:
 | `responses` | Each answer, the subagents' too: `id`, `status` (`running`, `waiting`, `completed`, `failed`, `canceled`, `timed_out`, `budget_exceeded`), `end` and `error` once it ended, `text` so far, `parts`, `thinking`, `goal`, `startedBy`, `mine`, and when it happened: `times` (each status it came to, and when), `startedAt` and `endedAt`. |
 | `turn` | The last turn's state: its `status`, and in `waiting.reason` what it waits for: `approval`, `tool_output`, `subagents`, `message` or `capacity` (no machine has taken it yet). |
 | `waiting` | What waits for the signed-in user: `approvals`, the tool calls of their own turns waiting for their yes, and `outputs`, their client tool calls waiting for the app's answer. |
-| `goal` | The chat's goal once one was set: `objective`, `status`, its stop code and reason, and its `events`. |
+| `goal` | The chat's goal once one was set: `objective`, `status`, its stop code and reason, and its `events`. It names no dollar amount: a goal its budget stopped has the code `budget_spent` and the reason "The goal's budget is spent."; the budget is your server's to read. |
 | `voice` | The chat's live voice, the last that began, live or ended: `status` (`started`, `closed`), `mine`, `seconds`, `closeReason`. See [Voice](https://palbase.studio/docs/ios/voice). |
 | `forkedFrom` | A fork's: the `chatId` it was forked from and the message it was cut before. |
 
@@ -169,36 +169,57 @@ A picture or a file a message carries is read back with `pb.chatAttachment(chatI
 
 ## A chat with no gateway
 
-A chat left on its own channel is followed by the member's own session, with no gateway and no backend route ([AI](https://palbase.studio/docs/backend/ai#a-chat-with-no-gateway)). Link `PalbaseAI`. `pb.ai.chats.stream(_:)` tells the latest turn whole, then every part as the platform tells it; after a drop it joins the channel again and reads what it missed first, so each part, and each byte of an answer, comes once.
+A chat left on its own channel is followed by the member's own session, with no gateway and no backend route ([AI](https://palbase.studio/docs/backend/ai#a-chat-with-no-gateway)). Link `PalbaseAI`. `pb.ai.chats.open(_:)` returns a handle once the chat's newest turn is read: its state is the same `PBChat` a gateway gives, kept current from the channel, and what the member does in the chat is the handle's own.
 
 <!-- given: chatId: String -->
 ```swift
 import Palbase
 import PalbaseAI
 
-for try await part in pb.ai.chats.stream(chatId) {
-    switch part.type {
-    case "text": print(part.text ?? "", terminator: "")            // the answer, placed by part.offset
-    case "turn" where part.endsItsTurn: print("\n— \(part.status ?? "")")
-    default: break                                                  // message, tool, agent, goal, voice…
-    }
+let chat = try await pb.ai.chats.open(chatId)
+for await state in chat.updates {
+    print(state.items.count, state.turn?.status.rawValue ?? "-")
 }
 ```
 
-A part is its `type`, its `data` as the stream says it, and `seq`, the chat's own numbering of it (an answer's text has none: it is placed by `offset` in the answer of `responseId`). Follow again from a part you hold with `stream(_:afterSeq:)`; `live: false` reads the past and ends. The channel keeps the last ten minutes: after a drop the stream rejoins after the last number it was sent and is given what it missed, in order and once; what is older, and a part told live without being kept (the project's chat log budget for the hour spent, or the platform's log full) before the join was answered, is read from the chat's past, which the stream does after each join. The stream looks for what was dropped in the chat's past — after each join, a moment after an answer's text comes with a gap before it, at a turn's end once it saw a loss in that turn, when a turn at work goes silent — and tells what it finds then: place an answer's text by `offset` and order the parts you keep by `seq`, never by when they came. A `reset` cuts the answer back to its `offset`. A part dropped with nothing missing around it may not be told: a screen that must hold a turn whole reads it once it ended, with `pb.ai.api.listChatParts(chatId:turns:)`. The stream throws `join_refused` for one who is not a member of the chat (at once, or later, when they are taken out of it), and `no_channel` for a chat whose stream your backend put into a gateway's channel: that one is followed through its gateway, above.
+After every join of the channel — the first, and each after a drop of the connection — the handle reads the chat's newest turn from its pages and folds it where it belongs; what the channel told meanwhile is taken after it, each part once. A long time away does not leave a hole in the middle: when the newest pages do not reach what the handle holds, it starts over from them. `state` is read at once, `updates` gives it again each time it changes, `hasOlder` and `loadOlder(limit:turns:)` read the turns before. In SwiftUI, hold `chat.chat` as a `PBChatModel`, as a gateway's chat is held above. `close()` lets the channel go. The handle ends — `updates` finishes, `failure` says why when the server took the member out of the chat (`join_refused`) — when the user signs out. `open` throws `join_refused` for one who is not a member, 404 for a chat that is not theirs, and `no_channel` for a chat whose stream your backend put into a gateway's channel: that one is followed through its gateway, above.
 
-What the member does goes to the chat itself, as them:
+What the member does goes through the handle, as them:
+
+<!-- given: chat: AIChatHandle, approvalId: String, callId: String -->
+```swift
+let sent = try await chat.send("Ship it")
+let stopped = try await chat.stop()                       // the turn it stopped; nil when none was at work
+try await chat.approve(approvalId)                        // or chat.deny(approvalId)
+try await chat.answer(callId, text: "42")                 // a tool the app runs itself
+let runsAt = try await chat.execution()                  // where it runs; state.execution says it live
+```
+
+`handoff(to:executor:when:graceSeconds:idempotencyKey:)` moves the chat to a machine, a pool or Palbase's cloud, where the project lets its users. `models()` lists what the chat's owner may pick for it (no price; `canChange` says whether the reader may), `setModel(to:)` and `setEffort(to:)` pick from the next answer (`""` goes back to the agent's own), and `goal()` reads the chat's goal without a budget. Each refusal is one error that says what to do, its code kept: `owner_required`, `model_change_disabled`, `effort_change_disabled`, `model_not_offered`, `effort_not_offered`. `pb.ai.chats.delete(_:)` deletes the chat for everyone where the project lets members (`member_delete_disabled` otherwise). `pb.ai.api` has every call the AI module serves an app, as its contract names them.
+
+### The person's chats
+
+`pb.ai.chats.list(_:limit:cursor:)` reads a page of the signed-in person's chats, and `watch(_:)` keeps the first page current. A row says its status as Palbase keeps it — `runStatus` is `idle`, `running` or `waiting` (on a person: `waiting` says `reason` — `approval`, `paused`, `machine`, `limit_reached` — and Palbase's sentence in `message`) — when its last turn did not complete and was not stopped, why (`unfinishedTurn`, until a new message), its `lastActivityAt` and whether the person archived it.
 
 <!-- given: chatId: String -->
 ```swift
-let sent = try await pb.ai.chats.send(chatId, text: "Ship it")
-let stopped = try await pb.ai.chats.stop(chatId)      // the turn it stopped; nil when none was at work
-let chat = try await pb.ai.chats.get(chatId)          // its title, members, where it runs
+import Palbase
+import PalbaseAI
+
+// Chats waiting on someone, newest activity first, kept current.
+for try await chats in pb.ai.chats.watch(AIChatFilter(status: .waiting)) {
+    for chat in chats {
+        print(chat.title, chat.waiting?.message ?? "")
+    }
+}
+
+try await pb.ai.chats.rename(chatId, to: "Release notes")   // where the project lets members name chats
+try await pb.ai.chats.archive(chatId)                       // the person's own list; a new message brings it back
 ```
 
-`approve(_:approvalId:approved:reason:)` answers an approval of the member's own turn, and `pb.ai.sessions.execution(_:)` reads where the chat runs. `pb.ai.api` has every call the AI module serves an app, as its contract names them: a chat's messages and parts by page, a tool call's whole answer, a client tool's answer.
+`AIChatFilter` takes `status` (`all`, `active` — running or waiting —, `running`, `waiting`, `idle`), `startedByMe`, `archived` (`false`, the default, `true`, `all`), `sort` (`activity`, the default, or `created`) and `metadata` labels. `watch` follows the person's own channel, which tells which chat changed, and reads that chat's row again; it reads the list whole after each join and once a minute whatever the channel does, gives a list only when it differs from the last one, and ends with `not_signed_in` when the person signs out or someone else signs in. `rename` is the owner's, or any member's where the project lets (`member_rename_off`, `owner_required`), and `archive` is where the project lets members (`member_archive_off`).
 
-`PBChat` folds a chat's parts into its state, and a gateway gives one. A chat followed this way gives the parts themselves.
+`PBChat` folds a chat's parts into its state, and a gateway gives one, as the handle does.
 
 ## A person's own machines
 

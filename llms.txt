@@ -84,6 +84,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Messaging](https://palbase.studio/docs/web/messaging)
 - [Calls](https://palbase.studio/docs/web/calls)
 - [Gateways](https://palbase.studio/docs/web/gateways)
+- [A person's chats](https://palbase.studio/docs/web/chats)
 - [Analytics](https://palbase.studio/docs/web/analytics)
 - [Consent](https://palbase.studio/docs/web/consent)
 - [Notifications](https://palbase.studio/docs/web/notifications)
@@ -123,6 +124,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Notifications](https://palbase.studio/docs/android/notifications)
 - [Storage](https://palbase.studio/docs/android/storage)
 - [In-App Purchases](https://palbase.studio/docs/android/iap)
+- [AI Chats](https://palbase.studio/docs/android/ai)
 - [Voice](https://palbase.studio/docs/android/voice)
 - [Debug Console](https://palbase.studio/docs/android/debug-console)
 
@@ -172,6 +174,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Wallets & QR Spend Tokens](https://palbase.studio/docs/payments/wallet-qr)
 - [Subscriptions](https://palbase.studio/docs/payments/subscriptions)
 - [Payers & Invoices](https://palbase.studio/docs/payments/invoices)
+- [Moving from Stripe](https://palbase.studio/docs/payments/adopt)
 - [Refunds & Disputes](https://palbase.studio/docs/payments/refunds-disputes)
 - [Ledger, Drift & Audit Export](https://palbase.studio/docs/payments/audit)
 - [Marketplace Payments](https://palbase.studio/docs/payments/marketplace)

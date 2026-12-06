@@ -108,6 +108,7 @@ fun Support(support: ChatGatewayHandle<SupportGatewayEvent, SupportGatewaySend>)
                 is PBChat.Item.Response -> Text(item.response.text)
                 is PBChat.Item.Goal -> Text(item.event.kind.value)
                 is PBChat.Item.Voice -> Text(item.event.status.value)
+                else -> Unit
             }
         }
     }
@@ -120,12 +121,12 @@ What the user does in the chat (a message, a yes or a no, stop) is the gateway's
 
 | Member of `PBChat.State` | What it is |
 |---|---|
-| `items` | The conversation in order: `PBChat.Item.Message`, `.Response`, `.Goal` (a word of the chat's goal) and `.Voice` (the chat's voice began or ended). Each has a stable `key`. |
+| `items` | The conversation in order: `PBChat.Item.Message`, `.Response`, `.Goal` (a word of the chat's goal), `.Voice` (the chat's voice began or ended), `.HandedOff` (the chat moved to another place), `.Compacted` (its context was compacted) and `.Skipped` (a part the channel could not carry, standing in its place until the state has read it): a `when` over them ends with `else`. Each has a stable `key`. |
 | `messages` | Each member's (or the server's) message: `text`, `author` (`null`: the server), `authorName`, `status` (pending until the agent has it, then delivered or failed), `kind` (text, or voice for a line said in the chat's voice), `attachments`, and `mine`. |
 | `responses` | Every answer, a subagent's too, as it began. An answer's `parts` split its text at its tools (`PBChat.Part.Tool`), its subagents (`.Agent`) and the model's reasoning (`.Thinking`). Every step says when it happened, as the platform's journal took it (RFC 3339 in UTC to the microsecond, the same from the channel and from a page of the past): a `Tool` and an `Agent` carry `times`, each state they came to and when, and `at`, the time of the state they are in — a call's `times["completed"]` minus its `times["running"]` is how long it ran, its wait for a yes apart; a `Thinking` has `startedAt` and `endedAt`; an answer's `times`, `startedAt` and `endedAt` time the turn. |
 | `turn` | The last turn: its `status`, and its `error` or what it is `waiting` on. |
 | `waiting` | What waits for the signed-in user: `approvals`, tool calls of their own turns waiting for their yes, and `outputs`, client tools waiting for the app's answer. |
-| `goal` | The chat's goal, once one was set. |
+| `goal` | The chat's goal, once one was set. It names no dollar amount: a goal its budget stopped has the code `budget_spent` and the reason "The goal's budget is spent."; the budget is your server's to read. |
 | `voice` | The chat's voice, the last that began in it, live or ended. See [Voice](https://palbase.studio/docs/android/voice). |
 | `forkedFrom` | A fork's: the chat it was forked from, and the message it was cut before. |
 

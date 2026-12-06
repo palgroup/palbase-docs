@@ -71,6 +71,8 @@ Every field is checked against the values that will be in force together, so a m
 palbase auth:settings:set signups_enabled=false
 ```
 
+`invitations_by_provider_sign_in` (default `false`) lets a Google sign-in take up an [invitation](https://palbase.studio/docs/auth/users#inviting-someone) not yet taken up, at an address Google vouches for (Gmail, or a Google Workspace domain), whether sign-ups are open or closed: the person invited may sign up with Google from the invitation's link instead of choosing a password. Off, an invitation is taken up by its link, or another way that proves the address (a password reset, a sign-in link).
+
 ### Passwords and email
 
 | Key | Default | What it says |

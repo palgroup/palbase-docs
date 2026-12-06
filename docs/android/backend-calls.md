@@ -14,7 +14,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.23.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.24.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }

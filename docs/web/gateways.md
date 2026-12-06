@@ -274,7 +274,7 @@ What `state` holds:
 | `responses` | Each answer, the subagents' too: `id`, `status` (`running`, `waiting`, `completed`, `failed`, `canceled`, `timed_out`, `budget_exceeded`), `end` and `error` once it ended, `text` so far, `parts`, `thinking` (the model's reasoning step by step, when the agent shows it), `goal` (the goal's turn it is, or `null`), `startedBy`, `mine`, and when it happened: `times` (each status it came to, and when), `startedAt` and `endedAt`. |
 | `turn` | The last turn's state, and what it waits for: `approval`, `tool_output`, `subagents`, `message` or `capacity` (no machine has taken it yet). |
 | `waiting` | What waits for the signed-in user: `approvals`, the tool calls of their own turns waiting for their yes, and `outputs`, their own turns' client tool calls waiting for their app's answer. Another member's turn is theirs. |
-| `goal` | The chat's goal once one was set: `objective`, `status` (`active`, `paused`, `blocked`, `budget_limited`, `achieved`, or `cleared`), its stop code and reason, and its `events`. `null` without one. |
+| `goal` | The chat's goal once one was set: `objective`, `status` (`active`, `paused`, `blocked`, `budget_limited`, `achieved`, or `cleared`), its stop code and reason, and its `events`. `null` without one. It names no dollar amount: a goal its budget stopped has the code `budget_spent` and the reason "The goal's budget is spent."; the budget and what it spent are your server's to read (`GET /ai/chats/{chat_id}/goal`). |
 | `voice` | The chat's voice, the last that began in it, live or ended: `status` (`started`, `closed`), `mine`, `seconds` and `closeReason` once it closed. `null` without one. |
 | `forkedFrom` | A fork's: `{ chatId, beforeMessage }`, the chat it was forked from. `null` for a chat of its own. |
 | `execution` | Live execution state folded from stream parts: `target`, `generation`, `workspaceSeq`, `machineId`, `machineStatus` (`online`, `offline`, or `removed` once the machine was deleted), `failoverAt`, `lastHandoff`, `compactions`, and `offloads`. |
@@ -283,7 +283,7 @@ An answer's `parts` are its pieces in order, each one of four types: `{ type: "t
 
 Every step says when it happened, as the platform's journal took it: RFC 3339 in UTC to the microsecond (`2026-11-28T06:36:15.321369Z`), the same whether the channel or a page of the past told it. A tool's and a subagent's part carry `times`, each state they came to and when (`awaiting_approval`, `running`, `completed`…), and `tool.at`, the time of the state it is in. A call's `times.completed` minus its `times.running` is how long it ran, its wait for a yes apart. A step's reasoning has `startedAt` and `endedAt`. An answer's `times`, `startedAt` and `endedAt` time the turn. A step whose time is on a page not read yet has none until `loadOlder` reads it.
 
-`mine` is the signed-in user's: a message they wrote, an answer to a turn they began. A tool call (a `tool` part, or one of `waiting`) has `call_id`, `name`, `status`, `input`, `output` and, while it waits for a yes, `approval_id`. Its `output` is the answer's last 16 KiB: `omittedBytes` says how much came before it, and `pb.chatToolCall(chatId, callId)` reads the whole answer. To keep a sidebar of chats live without polling, subscribe with `pb.watchSessions(listener, { userId?, all? })`, which listens for `session.summary.v1` broadcasts on `ai:sessions:<userId>` (or `ai:sessions` with `{ all: true }`) and returns the unsubscribe.
+`mine` is the signed-in user's: a message they wrote, an answer to a turn they began. A tool call (a `tool` part, or one of `waiting`) has `call_id`, `name`, `status`, `input`, `output` and, while it waits for a yes, `approval_id`. Its `output` is the answer's last 16 KiB: `omittedBytes` says how much came before it, and `pb.chatToolCall(chatId, callId)` reads the whole answer. To keep a sidebar of chats live without polling, listen on the signed-in user's own channel `ai:sessions:<userId>`: Palbase tells it `session.changed.v1` (`{ chat_id, changed }`) as a chat of theirs changes, and the sidebar reads that chat again (`GET /ai/chats/{id}`), or drops it on `removed` and `deleted`. See [A person's list of chats](https://palbase.studio/docs/backend/ai#a-persons-list-of-chats). `pb.watchSessions(listener, { userId })` joins that channel and hands each of its events to the listener, and returns the unsubscribe. That channel is the user's own: only they join it, with their own id, and only Palbase writes on it. The project's whole list is no channel: your server reads it.
 
 What the member does in the chat goes through the gateway's own messages, and the backend does it as them: `say`, `decide` (an approval's yes or no), `answer` (a client tool's output) and `stop`, in the backend of [AI](https://palbase.studio/docs/backend/ai#a-chat-in-an-app). A refusal is its reason: `not_your_turn`, `too_many_messages`, `history_full`.
 
@@ -371,6 +371,8 @@ function keyOf(item: ChatItem, i: number): string {
       return `h:${item.handoff.seq}:${item.handoff.generation}`;
     case "compaction":
       return `c:${item.compaction.seq}:${i}`;
+    case "skipped":
+      return `s:${item.skipped.partId}`;
   }
 }
 
@@ -397,6 +399,9 @@ function Item({ item }: { item: ChatItem }) {
       return <small>Session handed off (generation {item.handoff.generation}: {item.handoff.reason})</small>;
     case "compaction":
       return <small>Earlier context compacted ({item.compaction.messages_compacted ?? 0} messages)</small>;
+    case "skipped":
+      // A part too large for the channel: the log reads it from the chat's past and puts it here.
+      return <small>…</small>;
   }
 }
 

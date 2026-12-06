@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.83.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.87.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-575 commands in 41 groups.
+583 commands in 42 groups.
 
 ## Global flags
 
@@ -2465,13 +2465,15 @@ palbase ai:settings:get
 Change what the environment allows its chats, and its monthly AI budget: a setting left out is left as it is
 
 ```sh
-palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>]
+palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--deleted-user-messages keep|delete]
 ```
 
 --open-secrets-for-app-users yes lets the work an app's user starts (a member's message, goal or voice) have the environment's open secrets (ai:env:set --open): anyone who signs in to the app can then drive an agent to read them — asked of you wherever it is turned on (-y confirms it). Off (the default), only the work its developers and its server start has them. Said, yes or no, by an owner or an admin of the organization signed in as themselves, never with a key or a token (PALBASE_TOKEN): refused before anything is sent.
 --monthly-budget is the most the environment spends a month on Palbase's models (the platform's provider keys), at what it is billed: past it a call they would serve is refused (ai_budget_reached) until the month turns (UTC) or the budget is raised, and the organization's owners are emailed once. Its own provider keys are not counted: their provider bills them. palbase ai:spend says what is spent.
 Only an owner or an admin of the organization sets it, as themselves: a member's change of it is refused, and so is a key's or a token's — what spends the money does not raise its own limit.
 --user-machines on lets the app's signed-in users enrol a Mac or a Linux box of their own from the app, with their session and no secret key on the device (pb.ai.machines.keys.create); off (the default), such a key is refused (user_machines_disabled) and only the server mints one for a user it names. Turned off, the machines people already enrolled stay theirs and keep serving. --user-machine-limit is how many machines one user holds at most (1–20, 3 by default), a key still waiting for its machine counted as one: a user at it mints no new key (machine_limit_reached); lowered, nobody's machine is taken away.
+What the app's signed-in members do with their own session: --member-agents names the agents a member starts a chat with (comma-separated, empty: no member starts one; it needs --user-daily-limit and --user-monthly-limit above 0); --member-models and --member-efforts what a chat's owner picks its model and effort from (efforts: none, minimal, low, medium, high, xhigh, max; empty offers no effort at all); --member-delete says who deletes a chat for everyone besides the server (off, owner, all); --member-rename who names a chat (off, owner, all); --member-archive whether a member archives a chat from their own list; --user-daily-limit and --user-monthly-limit are the most one person's AI work costs a day and a month, in US dollars (0: no spending; none: no limit); --user-chats-per-hour is the most chats one member starts an hour (1–10000); --user-turns-at-once is the most turns one person has at work at once (1–100, 2 by default): one past it is refused (too_many_turns) until a turn of theirs ends; --member-voice-control on lets a voice's starter wake and put to sleep a manual voice of their own, and any member of the chat put it to sleep (off, the default: the server alone does); --deleted-user-messages is what becomes of a deleted account's messages in the chats others are in: keep (written by "Deleted user") or delete.
+Making any of these wider — an agent, a model or an effort added, delete, rename or archive turned wider, a limit or the chats an hour raised, deleted accounts' messages deleted — is an owner's or an admin's, signed in as themselves, never a key's or a token's (PALBASE_TOKEN); narrowing is anyone's.
 
 ```text
       --clients <on|off>                     the app's users talk to the agents of their chats with their own session
@@ -2481,6 +2483,18 @@ Only an owner or an admin of the organization sets it, as themselves: a member's
       --open-secrets-for-app-users <yes|no>  the work an app's user starts has the environment's open secrets
       --user-machines <on|off>               the app's signed-in users enrol machines of their own
       --user-machine-limit <n>               how many machines one user holds at most (1–20)
+      --member-agents <names|empty>          the agents a member starts a chat with themselves (comma-separated; empty: none)
+      --member-models <models|empty>         the models a chat's owner picks its model from (comma-separated; empty: none)
+      --member-efforts <rungs|empty>         the effort rungs a chat's owner picks from (none, minimal, low, medium, high, xhigh, max; empty: no effort)
+      --member-delete <off|owner|all>        who deletes a chat for everyone besides the server
+      --member-rename <off|owner|all>        who names a chat besides the server
+      --member-archive <on|off>              a member archives a chat from their own list
+      --user-daily-limit <usd|none>          the most one person's AI work costs a day, in US dollars (0: no spending)
+      --user-monthly-limit <usd|none>        the most one person's AI work costs a month, in US dollars (0: no spending)
+      --user-chats-per-hour <n>              the most chats one member starts an hour (1–10000)
+      --user-turns-at-once <n>               the most turns one person has at work at once (1–100)
+      --member-voice-control <on|off>        a voice's starter wakes and sleeps their manual voice; any member of the chat puts it to sleep
+      --deleted-user-messages <keep|delete>  what becomes of a deleted account's messages in chats others are in
 ```
 
 ### `palbase ai:agents:list`
@@ -2990,6 +3004,101 @@ palbase ai:env:hosts:allowances:remove <allowance id>
 ```
 
 A person's alone: an owner or an admin of the organization signed in as themselves, never a key or a token (PALBASE_TOKEN).
+
+### `palbase ai:skills:list`
+
+The environment's skills at their newest versions: every scope's, or those of the scopes named
+
+```sh
+palbase ai:skills:list [--scope <scope>]… [--retired]
+```
+
+```text
+      --scope <scope>  project, or an object of the project's Access (product:p1)
+      --retired        the retired ones too
+```
+
+### `palbase ai:skills:get`
+
+One skill whole: its body (or one of its files) at its newest version, or the one asked
+
+```sh
+palbase ai:skills:get <scope> <name> [--version <n>] [--file <path>]
+```
+
+```text
+      --version <n>  a version it had
+      --file <path>  one of its files (references/review.md) in place of its body
+```
+
+### `palbase ai:skills:versions`
+
+A skill's versions, the newest first: what each said of itself, and where it came from
+
+```sh
+palbase ai:skills:versions <scope> <name>
+```
+
+### `palbase ai:skills:retire`
+
+No turn loads a skill from now on: its versions stay, and a write of it brings it back
+
+```sh
+palbase ai:skills:retire <scope> <name>
+```
+
+### `palbase ai:skills:usage`
+
+What agents loaded, by skill, version and where the agent ran (engine, claude_code, codex): the last thirty days unless said
+
+```sh
+palbase ai:skills:usage [--scope <scope>] [--name <name>] [--since <time>] [--until <time>]
+```
+
+```text
+      --scope <scope>  one scope's skills
+      --name <name>    one skill's
+      --since <time>   from (2026-12-01, or an RFC 3339 time)
+      --until <time>   until
+```
+
+### `palbase ai:skills:push`
+
+A folder of skills into a scope, as the CLI's: each a new version where it changed, and the CLI's that left the folder retired
+
+```sh
+palbase ai:skills:push <folder> --scope <scope> [--watch] [--keep]
+```
+
+The folder holds a folder for each skill (`<folder>/<name>/SKILL.md`, the files it points at beside it), or is one skill's own. Each is held to what the platform takes before anything is sent.
+--watch pushes it again whenever it changes, until Ctrl-C: a turn loads a skill's newest version, so the next load reads the change with nothing to reload.
+A backend's palbase/skills/ needs no push: its machine syncs it into project as it starts.
+
+```text
+      --scope <scope>  project, or an object of the project's Access (product:p1)
+      --watch          push again as the folder changes, until Ctrl-C
+      --keep           retire none of the scope's skills the CLI pushed before that the folder does not hold
+```
+
+## `skills`
+
+### `palbase skills:lint`
+
+A folder of skills held to what the platform takes, and the tools they name to the tools the agents are given
+
+```sh
+palbase skills:lint <folder> [--scope <scope>] [--tools <file>]… [--tool <name>]…
+```
+
+Each skill's folder: its SKILL.md (name as the folder, a description, a body), its files and their sizes, its tier and requires — refused as the platform would refuse them, every reason at once.
+With the agents' tools (--tools, a file: a JSON list, palbase ai:tools --json's answer, or a name a line; --tool, a name): every tool a skill's allowed-tools names, and every `tool_name` its markdown writes of a known tool's family, is one of them.
+Exits 1 on any problem: a check for CI.
+
+```text
+      --scope <scope>  the scope it goes to (default project): a skill of project names its requirement's object
+      --tools <file>   the agents' tools, from a file
+      --tool <name>    an agent's tool
+```
 
 ## `support`
 
@@ -4209,6 +4318,20 @@ palbase payments:payers:portal <customer-id> --return-url <url> [--channel <key>
       --channel <key>     the channel whose provider hosts the portal
 ```
 
+### `palbase payments:payers:adopt`
+
+Bring over a customer the channel's provider already has as a payer: its cards and its default card, nothing charged, its subscriptions left at the provider
+
+```sh
+palbase payments:payers:adopt <customer-id> --channel <key> --provider-customer <id> [--default-card <id>]
+```
+
+```text
+      --channel <key>           the channel whose provider account holds the customer
+      --provider-customer <id>  the provider's id of the customer (Stripe: cus_…)
+      --default-card <id>       the provider's id of the card that becomes the payer's default (Stripe: pm_…; default: the one the provider charges the customer's invoices to, else the oldest)
+```
+
 ### `palbase payments:invoices`
 
 List a payer's invoices, newest first
@@ -4265,7 +4388,7 @@ palbase payments:invoices:send <invoice-id>
 
 ### `palbase payments:invoices:void`
 
-Void an open invoice: nothing more is owed on it
+Void an open or uncollectible invoice: nothing more is owed on it
 
 ```sh
 palbase payments:invoices:void <invoice-id>

@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.83.0",
+    "palbase": "^0.87.1",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.83.0"
+    "palbase": "^0.87.1"
   }
 }
 ```
@@ -1062,7 +1062,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.83.0"
+    "palbase": "^0.87.1"
   }
 }
 ```
@@ -1465,7 +1465,7 @@ Every member of the organization reads it ([Organizations](/docs/getting-started
 | `storage.operations` | The requests storage served |
 | `storage.transforms` | **Image transformations**: a picture made over from an original (resized, cropped, re-encoded); one answered from what was made before is not one |
 | `cache.bytes`, `cache.egress` | **Cache memory**, the month's largest, and **Cache reads**, a part of response traffic ([Cache](/docs/backend/cache)) |
-| `realtime.messages` | **Realtime messages**: each one delivered — a broadcast to ten subscribers is ten |
+| `realtime.messages` | **Realtime messages**: each one delivered — a broadcast to ten subscribers is ten. What Palbase itself tells a signed-in user about their own chats and machines (`ai:sessions:<user id>`, `ai_machines:<ref>:<user id>`) is not counted, and keeps reaching apps already connected when your quota is used up; anything else on those channels is counted |
 | `realtime.connections` | Realtime connections open at once, the month's largest |
 | `messaging.messages` | **Chat messages**: each message the project's people, or its server, sent in its conversations; one sent again with the same client id is one |
 | `messaging.bytes` | **Chat message storage**: total stored size of the project's messages (payload and storage metadata), the month's largest |
@@ -1805,9 +1805,9 @@ The answer comes from these docs and from what the environment shows you: its ma
 
 # CLI reference
 
-Every command of `palbase` 0.83.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.87.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-575 commands in 41 groups.
+583 commands in 42 groups.
 
 ## Global flags
 
@@ -4268,13 +4268,15 @@ palbase ai:settings:get
 Change what the environment allows its chats, and its monthly AI budget: a setting left out is left as it is
 
 ```sh
-palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>]
+palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--deleted-user-messages keep|delete]
 ```
 
 --open-secrets-for-app-users yes lets the work an app's user starts (a member's message, goal or voice) have the environment's open secrets (ai:env:set --open): anyone who signs in to the app can then drive an agent to read them — asked of you wherever it is turned on (-y confirms it). Off (the default), only the work its developers and its server start has them. Said, yes or no, by an owner or an admin of the organization signed in as themselves, never with a key or a token (PALBASE_TOKEN): refused before anything is sent.
 --monthly-budget is the most the environment spends a month on Palbase's models (the platform's provider keys), at what it is billed: past it a call they would serve is refused (ai_budget_reached) until the month turns (UTC) or the budget is raised, and the organization's owners are emailed once. Its own provider keys are not counted: their provider bills them. palbase ai:spend says what is spent.
 Only an owner or an admin of the organization sets it, as themselves: a member's change of it is refused, and so is a key's or a token's — what spends the money does not raise its own limit.
 --user-machines on lets the app's signed-in users enrol a Mac or a Linux box of their own from the app, with their session and no secret key on the device (pb.ai.machines.keys.create); off (the default), such a key is refused (user_machines_disabled) and only the server mints one for a user it names. Turned off, the machines people already enrolled stay theirs and keep serving. --user-machine-limit is how many machines one user holds at most (1–20, 3 by default), a key still waiting for its machine counted as one: a user at it mints no new key (machine_limit_reached); lowered, nobody's machine is taken away.
+What the app's signed-in members do with their own session: --member-agents names the agents a member starts a chat with (comma-separated, empty: no member starts one; it needs --user-daily-limit and --user-monthly-limit above 0); --member-models and --member-efforts what a chat's owner picks its model and effort from (efforts: none, minimal, low, medium, high, xhigh, max; empty offers no effort at all); --member-delete says who deletes a chat for everyone besides the server (off, owner, all); --member-rename who names a chat (off, owner, all); --member-archive whether a member archives a chat from their own list; --user-daily-limit and --user-monthly-limit are the most one person's AI work costs a day and a month, in US dollars (0: no spending; none: no limit); --user-chats-per-hour is the most chats one member starts an hour (1–10000); --user-turns-at-once is the most turns one person has at work at once (1–100, 2 by default): one past it is refused (too_many_turns) until a turn of theirs ends; --member-voice-control on lets a voice's starter wake and put to sleep a manual voice of their own, and any member of the chat put it to sleep (off, the default: the server alone does); --deleted-user-messages is what becomes of a deleted account's messages in the chats others are in: keep (written by "Deleted user") or delete.
+Making any of these wider — an agent, a model or an effort added, delete, rename or archive turned wider, a limit or the chats an hour raised, deleted accounts' messages deleted — is an owner's or an admin's, signed in as themselves, never a key's or a token's (PALBASE_TOKEN); narrowing is anyone's.
 
 ```text
       --clients <on|off>                     the app's users talk to the agents of their chats with their own session
@@ -4284,6 +4286,18 @@ Only an owner or an admin of the organization sets it, as themselves: a member's
       --open-secrets-for-app-users <yes|no>  the work an app's user starts has the environment's open secrets
       --user-machines <on|off>               the app's signed-in users enrol machines of their own
       --user-machine-limit <n>               how many machines one user holds at most (1–20)
+      --member-agents <names|empty>          the agents a member starts a chat with themselves (comma-separated; empty: none)
+      --member-models <models|empty>         the models a chat's owner picks its model from (comma-separated; empty: none)
+      --member-efforts <rungs|empty>         the effort rungs a chat's owner picks from (none, minimal, low, medium, high, xhigh, max; empty: no effort)
+      --member-delete <off|owner|all>        who deletes a chat for everyone besides the server
+      --member-rename <off|owner|all>        who names a chat besides the server
+      --member-archive <on|off>              a member archives a chat from their own list
+      --user-daily-limit <usd|none>          the most one person's AI work costs a day, in US dollars (0: no spending)
+      --user-monthly-limit <usd|none>        the most one person's AI work costs a month, in US dollars (0: no spending)
+      --user-chats-per-hour <n>              the most chats one member starts an hour (1–10000)
+      --user-turns-at-once <n>               the most turns one person has at work at once (1–100)
+      --member-voice-control <on|off>        a voice's starter wakes and sleeps their manual voice; any member of the chat puts it to sleep
+      --deleted-user-messages <keep|delete>  what becomes of a deleted account's messages in chats others are in
 ```
 
 ### `palbase ai:agents:list`
@@ -4793,6 +4807,101 @@ palbase ai:env:hosts:allowances:remove <allowance id>
 ```
 
 A person's alone: an owner or an admin of the organization signed in as themselves, never a key or a token (PALBASE_TOKEN).
+
+### `palbase ai:skills:list`
+
+The environment's skills at their newest versions: every scope's, or those of the scopes named
+
+```sh
+palbase ai:skills:list [--scope <scope>]… [--retired]
+```
+
+```text
+      --scope <scope>  project, or an object of the project's Access (product:p1)
+      --retired        the retired ones too
+```
+
+### `palbase ai:skills:get`
+
+One skill whole: its body (or one of its files) at its newest version, or the one asked
+
+```sh
+palbase ai:skills:get <scope> <name> [--version <n>] [--file <path>]
+```
+
+```text
+      --version <n>  a version it had
+      --file <path>  one of its files (references/review.md) in place of its body
+```
+
+### `palbase ai:skills:versions`
+
+A skill's versions, the newest first: what each said of itself, and where it came from
+
+```sh
+palbase ai:skills:versions <scope> <name>
+```
+
+### `palbase ai:skills:retire`
+
+No turn loads a skill from now on: its versions stay, and a write of it brings it back
+
+```sh
+palbase ai:skills:retire <scope> <name>
+```
+
+### `palbase ai:skills:usage`
+
+What agents loaded, by skill, version and where the agent ran (engine, claude_code, codex): the last thirty days unless said
+
+```sh
+palbase ai:skills:usage [--scope <scope>] [--name <name>] [--since <time>] [--until <time>]
+```
+
+```text
+      --scope <scope>  one scope's skills
+      --name <name>    one skill's
+      --since <time>   from (2026-12-01, or an RFC 3339 time)
+      --until <time>   until
+```
+
+### `palbase ai:skills:push`
+
+A folder of skills into a scope, as the CLI's: each a new version where it changed, and the CLI's that left the folder retired
+
+```sh
+palbase ai:skills:push <folder> --scope <scope> [--watch] [--keep]
+```
+
+The folder holds a folder for each skill (`<folder>/<name>/SKILL.md`, the files it points at beside it), or is one skill's own. Each is held to what the platform takes before anything is sent.
+--watch pushes it again whenever it changes, until Ctrl-C: a turn loads a skill's newest version, so the next load reads the change with nothing to reload.
+A backend's palbase/skills/ needs no push: its machine syncs it into project as it starts.
+
+```text
+      --scope <scope>  project, or an object of the project's Access (product:p1)
+      --watch          push again as the folder changes, until Ctrl-C
+      --keep           retire none of the scope's skills the CLI pushed before that the folder does not hold
+```
+
+## `skills`
+
+### `palbase skills:lint`
+
+A folder of skills held to what the platform takes, and the tools they name to the tools the agents are given
+
+```sh
+palbase skills:lint <folder> [--scope <scope>] [--tools <file>]… [--tool <name>]…
+```
+
+Each skill's folder: its SKILL.md (name as the folder, a description, a body), its files and their sizes, its tier and requires — refused as the platform would refuse them, every reason at once.
+With the agents' tools (--tools, a file: a JSON list, palbase ai:tools --json's answer, or a name a line; --tool, a name): every tool a skill's allowed-tools names, and every `tool_name` its markdown writes of a known tool's family, is one of them.
+Exits 1 on any problem: a check for CI.
+
+```text
+      --scope <scope>  the scope it goes to (default project): a skill of project names its requirement's object
+      --tools <file>   the agents' tools, from a file
+      --tool <name>    an agent's tool
+```
 
 ## `support`
 
@@ -6012,6 +6121,20 @@ palbase payments:payers:portal <customer-id> --return-url <url> [--channel <key>
       --channel <key>     the channel whose provider hosts the portal
 ```
 
+### `palbase payments:payers:adopt`
+
+Bring over a customer the channel's provider already has as a payer: its cards and its default card, nothing charged, its subscriptions left at the provider
+
+```sh
+palbase payments:payers:adopt <customer-id> --channel <key> --provider-customer <id> [--default-card <id>]
+```
+
+```text
+      --channel <key>           the channel whose provider account holds the customer
+      --provider-customer <id>  the provider's id of the customer (Stripe: cus_…)
+      --default-card <id>       the provider's id of the card that becomes the payer's default (Stripe: pm_…; default: the one the provider charges the customer's invoices to, else the oldest)
+```
+
 ### `palbase payments:invoices`
 
 List a payer's invoices, newest first
@@ -6068,7 +6191,7 @@ palbase payments:invoices:send <invoice-id>
 
 ### `palbase payments:invoices:void`
 
-Void an open invoice: nothing more is owed on it
+Void an open or uncollectible invoice: nothing more is owed on it
 
 ```sh
 palbase payments:invoices:void <invoice-id>
@@ -13557,7 +13680,7 @@ Use **Storage** ([Storage](/docs/backend/storage)) for user uploads, public medi
 
 ## Quick example
 
-Create a workspace from a `palbase/backend` controller, seed `.palbasesync`, mint a scoped sync token for a machine, and coordinate exclusive steps with an advisory lock:
+Create a workspace from a `palbase/backend` controller, give one of its folders sync rules of its own (a `.palbasesync` in that folder), mint a scoped sync token for a machine, and coordinate exclusive steps with an advisory lock:
 
 ```ts
 // src/modules/builds/builds.controller.ts
@@ -13580,8 +13703,8 @@ export class BuildsController {
 
     await Palbase.workspaces.putWorkspaceFile({
       path: { id: ws.data.id },
-      query: { path: ".palbasesync" },
-      body: "DerivedData/\nnode_modules/\nbuild/\n",
+      query: { path: "ios/.palbasesync" },
+      body: "DerivedData/\nPods/\n",
       contentType: "text/plain; charset=utf-8",
     });
 
@@ -13620,9 +13743,9 @@ Key sync capabilities:
 
 - **Inline fast path:** Files up to 128 KiB travel inline in `POST /workspaces/sync/publish` and `GET /workspaces/sync/changes`, avoiding extra object-store round-trips for source edits.
 - **Chunked large files:** Files larger than 64 MiB are split into content-addressed chunks and transferred directly to object storage through presigned grants (`POST /workspaces/sync/blobs/upload-grants` and `POST /workspaces/sync/blobs/download-grants`).
-- **`.palbasesync` ignore rules:** Every new workspace is seeded with a `.palbasesync` template using gitignore-style patterns. Edit it from Studio, the API, or any synced machine.
+- **`.palbasesync` ignore rules:** What stays out of the sync is said by the workspace's `.palbasesync` files (gitignore syntax: the root one, and one in any folder for that folder), and by nothing else. No `.gitignore` is read, and everything the rules do not name syncs, a `.git` folder too. Edit them from Studio, the API, an S3 client or any synced machine. A machine takes the workspace's rules before it publishes anything, so they hold from its first file.
+- **Keys and files that run where they land stay out by default:** every new workspace's root `.palbasesync` holds lines that keep them out of the sync both ways, never uploaded from a machine and never written onto one: `.env` and `.env.*`, private keys and certificates (`*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.p8`, `*.mobileprovision`, `*.jks`, `*.keystore`, `*.keychain`, `*.keychain-db`, `*.ppk`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `id_dsa*`), credential folders and files (`.ssh/`, `.aws/`, `.azure/`, `.gnupg/`, `.config/gcloud/`, `.docker/config.json`, `.kube/config`, `.cargo/credentials*`, `.gem/credentials`, `.bundle/config`, `.pypirc`, `.pgpass`, `.yarnrc.yml`, `.netrc`, `.npmrc`, `.git-credentials`, `auth.json`, `credentials.json`, `service-account*.json`), Terraform state and variables (`*.tfstate`, `*.tfstate.backup`, `*.tfvars`, `*.tfvars.json`), and the files that run on the machine that receives them (`.husky/`, `.envrc`, `.vscode/tasks.json` and `.vscode/settings.json`, `lefthook*` and `.lefthook*` configurations, `.pre-commit-config.yaml` and `.yml`, and of a `.git` folder its hooks and its settings: `.git/hooks/`, `.git/config`, `.git/config.worktree`, a submodule's and a linked worktree's own hooks and settings under `.git/modules/` and `.git/worktrees/`, and any `commondir` or `gitdir` under a `.git` folder, the files git follows to another git directory; the rest of a `.git` folder syncs). Each matches wherever the name sits. They are lines like any other: remove one and that file syncs. A repository's config holds its remotes, and also what kind of repository it is (its format version and extensions: a SHA-256 repository, a partial clone's promisor remote): a machine that receives a repository without it has to set those itself, as a fresh `git remote add` does for a remote. To sync it, remove the line `**/.git/config`; to sync VS Code's settings for the folder, remove `**/.vscode/settings.json`. The lines have a version: a workspace made before a version was given the lines of it its file lacked once, at the top of the file, under the header that names them; a line removed since is not given again. The lines guard against a file leaving a machine or landing on one by accident, not against someone who can already write the workspace: such a writer can change `.palbasesync` itself. Some things are never written onto a machine, whatever the lines say: a `.git` that is a file (a gitlink, as a submodule's or a linked worktree's checkout has; run `git submodule update` or `git worktree add` on the machine instead), a link named `.git`, in a `.git` folder or leading into one, and a `commondir` or `gitdir` under a `.git` folder. A bare repository planted in a folder still syncs: a coding CLI's git on a Palbase machine takes none it was not pointed at (`safe.bareRepository=explicit`), and your own git does the same if you set it in your git config. Every one of these guards is the machine's agent's: what is never written onto a machine, a batch of changes that carries a rule file applied after the rule file, and on a Mac or Windows (whose disk does not tell `.ENVRC` from `.envrc`) a line that holds in every spelling. On Linux a line holds as written, also on a folder or a mounted disk that does not tell cases apart (a case-insensitive ext4 folder, FAT, SMB): there `.ENVRC` syncs unless a line names it so. Update `palbase-agent` (run its install command again): an older agent keeps syncing as before, without these guards. A file a machine synced before a line named it stays where it is, on that machine and in the workspace, and is no longer synced either way: delete it from the workspace (`DELETE /workspaces/{id}/files?path=…`) if it should not be there.
 - **Barrier synchronization:** Use `--flush` on a writer machine to wait until all local edits are published, and `--wait <seq>` on a build host (for example before running `xcodebuild`) to ensure the local tree has caught up to that exact sequence number.
-- **Execution guard:** Pass `--deny-exec` on untrusted build receivers to strip execute bits from synced files.
 
 ## S3 Gateway (`s3.palbase.studio`)
 
@@ -14863,7 +14986,7 @@ Your backend never subscribes: `palbase/server` has no socket. What a client sen
 
 ## Channel names
 
-A channel is `:`-separated segments: `orders:<user_id>`, `board:7f3a`, `game:42:chat`, 255 bytes at most. The namespaces `roles:`, `flags:`, `messaging:`, `calls:` and `debug:` are the platform's — flags' live updates travel on `flags:<ref>` and `flags:<ref>:<user_id>`, a user's permission set on `roles:<ref>:<user_id>`. A channel the declaration does not match belongs to no one, and no client may join it.
+A channel is `:`-separated segments: `orders:<user_id>`, `board:7f3a`, `game:42:chat`, 255 bytes at most. The namespaces `roles:`, `flags:`, `iap:`, `payments:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `ai_machines:`, `ai:sessions` and `debug:` are the platform's — flags' live updates travel on `flags:<ref>` and `flags:<ref>:<user_id>`, a user's permission set on `roles:<ref>:<user_id>`. A channel the declaration does not match belongs to no one, and no client may join it.
 
 ## The `Realtime` service
 
@@ -15039,7 +15162,7 @@ A pattern is `:`-separated segments, as a channel's name is. A segment written `
 | `room:{roomId}` | `room:42` | `room`, `room:42:chat` |
 | `game:{gameId}:team:{team}` | `game:7:team:red` | `game:7:team` |
 
-A pattern is 255 bytes at most, has no `/` and no control character, and names each `{param}` once. The namespaces `roles:`, `flags:`, `messaging:`, `calls:` and `debug:` are the platform's. A pattern that breaks one of these rules is refused when its class is declared.
+A pattern is 255 bytes at most, has no `/` and no control character, and names each `{param}` once. The namespaces `roles:`, `flags:`, `iap:`, `payments:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `ai_machines:`, `ai:sessions` and `debug:` are the platform's. A pattern that breaks one of these rules is refused when its class is declared.
 
 When two of an app's patterns match one channel, the more specific one decides it: a named segment beats a `{param}`, from the left, so `lobby:staff` decides `lobby:staff` and `lobby:{id}` every other lobby. Two gateways of the same channels (`room:{roomId}` and `room:{id}`) are refused at boot. Two of the project's machines that declare the same channels have neither: the channel is refused until one of them gives it up.
 
@@ -15323,15 +15446,16 @@ Put the narrow patterns before the wide ones: written the other way round, `room
 
 ## The platform's channels
 
-Five namespaces are the platform's and cannot be declared: `roles:`, `flags:`, `messaging:`, `calls:` and `debug:`. Of them, clients join:
+These namespaces are the platform's and cannot be declared: `roles:`, `flags:`, `iap:`, `payments:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `ai_machines:`, `ai:sessions` (with every name under it) and `debug:`. A pattern in one is refused when it is declared, and a declaration a project made before a namespace became the platform's decides nothing there. Of them, clients join:
 
 | Channel | Who | What it carries |
 |---|---|---|
 | `flags:<ref>` | Any client of the project, signed in or not. | The notice that the project's flags changed ([Flags](/docs/backend/flags)). |
 | `flags:<ref>:<user_id>` | That user. | The notice that their own values changed. |
 | `roles:<ref>:<user_id>` | That user. | Their permission set. |
+| `ai:sessions:<user_id>` | That user. | Which of their chats changed (`session.changed.v1`; read that chat again), for a live sidebar. |
 
-All three are read-only: only the platform writes them.
+All four are read-only: only the platform writes them. `ai:sessions` itself, the project's whole list, is no channel: its join is refused `server_only`. Your server reads the project's sessions.
 
 One more channel is the platform's to decide only where the project declared nothing for it: `chat:<chat_id>`, a chat's own channel, where the AI module writes the chat's stream ([A chat with no gateway](/docs/backend/ai#a-chat-with-no-gateway)). The chat's members join it and read it, and no member writes on it. It keeps the last ten minutes of the chat's parts, given back to a member that rejoins after its number (not counted as realtime messages the first time); older parts, and any told live without being kept when the chats' log budget for the hour is spent or the platform's log is full or out of reach (one told before a member's join took hold is not sent to that member), are read from `GET /ai/chats/{id}/parts`. `chat:` is not a reserved namespace: a pattern of yours that matches (`chat:{room}`) decides the channel instead, as any declared channel is decided — whoever your rule lets in then reads the streams of the chats written there. One thing holds whatever the rule says: on a channel named `chat:<chat_id>` a client's broadcast of the event `chat` is refused (`forbidden`), since that is how the platform tells a chat's parts.
 
@@ -15460,7 +15584,11 @@ Kimi K3.1 Pro (`kimi:kimi-k3.1-pro`, Moonshot AI) is answered only when a projec
 - **A call stopped before finishing** (a turn stopped, a stream cancelled): when a provider does not report final token counts for an interrupted call, reasoning output is estimated conservatively and marked `estimated` (Studio: **Estimate**).
 - **Each piece of AI work is billed once.** If a call is retried automatically after a transient failure, you are not double-billed for the repeat; spend, budgets, `/ai/usage`, and turn cost reflect a single call ([Billing](/docs/getting-started/billing#what-is-charged)). A turn you stop manually is billed for what it used before stopping.
 
+- **A turn that ends in Palbase's own fault is asked once more, and if it ends so again it is not billed.** When a turn on Palbase's machines ends `machine_restarted`, `no_machine_available`, `database_unavailable`, `database_connection_lost`, `machine_not_reserved` or `machine_out_of_service`, or `internal_error` from a failure in Palbase's own running of the turn that nobody classed (when in doubt, the cause may be Palbase's, and you are not billed for it), Palbase runs it once more by itself. A turn that fails on its own work — a tool that failed, a model's output that was refused, what your request asked for — is billed, whatever code it reads. If the second try ends the same way, the turn is covered: what it spent is not billed to your project, not counted against its monthly budget or free dollar, and not taken from the allowance of the person whose turn it was. `GET /ai/usage` lists its uses with `covered: true` and `billing_note: "Palbase covered"`, beside the cost the provider charged; `chats.turnCost` keeps reading what the provider charged, billed or not. A project is covered at most 20 times, and 50 dollars, an hour: a turn Palbase's fault ends after that is billed as any other. Only the calls that began before the turn was covered are covered with it, and a call is covered whole or billed whole; a call that begins after is billed, however soon. The 50 dollars counts every meter the covering takes (model tokens, searches, voice seconds...) at the same fallback rates the person's allowance uses. A turn that ended in a cause nobody classed (its last attempt lost, no reason recorded) is covered only when no attempt of the turn executed a tool call or touched a workspace or a machine: a pure model turn cannot be steered into a lost attempt, so losing it is Palbase's. A turn that touched a tool or a machine anywhere, or whose earlier attempt (the retry's included) failed in a tool or in a machine departure a command could cause, is billed, whatever else its end reads — typed classes included (a model that took its machine away can make the next attempt find no machine free); only Palbase's own drain close and its own database's failures are beyond it. Coverage comes only from typed classes (a lease that expired, no machine free, a reservation that failed, its own close), never from words in an error's text. A cause nobody classed on a turn that touched a tool or a machine is billed and counted in the operators' alarm, so the cause is found and typed; a turn that is covered is retried once first. The 50 dollars an hour counts what the hour already covered and the turn's own cost. The cap is per project; the operators' alarm on every covered ending, which fires on the volume across projects, is what watches for more. Opening more projects buys no more covered turns, because every cause a model or a prompt can drive is billed before the cap is reached; the causes left cannot be produced by one, and the alarm watches their volume. A cut is Palbase's only when Palbase itself closes the machine's connection: when a rollout of Palbase's own engine runs out of its drain time, it closes the leases it still holds and says why, and the turn that cut is asked once more, and covered if it ends so again. A cut of a machine by a rollout of the machine itself, or the loss of the host it runs on, is billed until the platform drives those drains the same way. What a machine or its runner says of itself decides nothing. A turn whose machine goes while a command or tool is at work, or whose engine's connection, process or heartbeat is cut by anything but Palbase's own close, is billed and ends `tool_failed`, never covered: a command can take its own sandbox away, and nothing tells that from a killed process. A turn that was waiting on something when it ended is billed unless a class names Palbase's fault. A turn is asked once more once in its life: if it was retried and, hours later, is cut again by Palbase's fault, it ends covered at once. What a covered turn spent is not counted against a goal's budget or a turn's cost limit either, so a goal near its end goes on. A workspace machine's hours are billed as they always were: they are metered by how long the workspace is up, across all its turns, not by turn, so no turn's cover can carve them out. A turn that ends `provider_error` (the provider's own fault, including a stream it left silent), a model call that timed out (a deadline or a read that timed out) is billed too, on any turn: how long a generation runs is your prompt's doing, and the tokens produced until the cut were spent. A model call cut by a connection reset or an end of stream, which no prompt can cause, is Palbase's. or any turn on a machine of your project's own, is billed as it always was.
+
 `GET /ai/spend` says the month's spend at what it is billed, what is left of a Free project's dollar, the budget, and whether Palbase's models serve the project now (and if not, why). Studio shows the same on **AI › Models & keys**.
+
+**A member never reads an amount of money.** The refusals above, as a chat message keeps them (its `error`) and as a voice or a member is told them, are told in words with no figure: which limit it is and what serves the project again, never the budget, what was spent or what is left. So is a turn a cost limit stopped (`run_cost_ceiling_exhausted`), a goal its budget stopped (`budget_spent`), and what a voice says of either. The figures are the project's server's: `GET /ai/spend`, a person's allowance, a turn's cost and a goal read with the project's key.
 
 ### Whose work it is
 
@@ -15469,6 +15597,9 @@ Each piece of AI work in a project is one person's, or the project's alone — w
 - **A turn is the work of the member who wrote the message that opens it**, with their own session. Another member who answers an approval or writes into the turn while it works does not make it theirs. A turn the project's server starts is the project's alone: its own message, a message it writes as a member (`as`), a goal, a trigger, an automation. A voice is the work of the member who started it; one the server starts is the project's. A template call is its user's, unless your server made it.
 - **What counts.** What Palbase bills in the person's work, on Palbase's models and on the project's own provider key alike. A person's own Mac answering with their own CLI subscription costs the project nothing, so nothing of it is counted. A workspace's machine time belongs to no person.
 - **Blocked, or a limit of 0, means AI is off for that person** (`PUT /ai/users/{user_id}/quota`: `blocked`, or `max_usd_day` / `max_usd_month` set to 0). Their messages, their messages to a subagent, the voices they start and their template calls are refused with `403 user_ai_blocked` ("AI is off for you in this project"), and so is a message of theirs written before and not yet given to the agent. A message the project's server writes as them is not their work, and goes. A template call your server makes for a user is refused when the user's own limits block them or set 0 (it would count on their counters); the project's default for its people does not apply to your server's calls.
+- **When a person's allowance runs out, their work waits; it is not lost.** A turn is checked before each step it asks of a model: a step already answering is never cut, and the next one, when the person has spent their day's or month's limit (UTC) — or the project blocked them or set their limit to 0 while the turn worked — waits instead (`waiting`, reason `limit_reached`). It goes on by itself from where it stopped when the window renews, when the project raises the limit or unblocks them (`PUT /ai/users/{user_id}/quota`, or the project's default for its people), or when another member who has room writes into the chat: the turn then goes on with their message, paid from their allowance from that moment, and what the first person spent stays theirs. A member with no room left writes into it all the same; the message goes with the turn when it goes on, still on the first person's allowance. A message the project's server writes, as a member or not, changes nothing. A waiting turn holds none of the project's places for turns at work, and goes on only when one is free and its payer is under their turns at once. After 35 days of waiting, or when the account of the person it waits for is deleted, the turn ends — its subagents with it — with the error `limit_reached`; what it did is kept.
+- **A person's turns at once and the live ones.** One person has at most `user_turns_at_once` turns at work in a project (default 2, `PUT /ai/settings`; raising it is a person's, an owner or an admin signed in): a turn that waits on their allowance still counts as theirs, so a person at the limit cannot pile up more. Their next message is refused `429 too_many_turns`. A voice is held to the same allowance: it is not opened for a person who has no room (`429 ai_limit_reached`) and a live one closes with `ai_limit_reached` as their room runs out. Web search follows the payer too: with no room the search is refused (the model is told so), and the turn waits at its next step. A template call is held to the allowance as well: it counts what the person's chats and voices spent, holds its share while it runs, and past the limit is answered `429 user_ai_limit_reached` at once; it never waits.
+- **The member is told at 80%, and reads only a percentage.** When a day's or a month's spend reaches 80% of the person's limit they are told once for that window: on their own live channel `ai:sessions:<their id>` (event `allowance.warning.v1`) and in the project's event `ai.allowance.warning`, both with the window (`day` or `month`), the percent spent and when it renews, and never a dollar figure. A member reads their own allowance at `GET /ai/allowance` (`day_percent`, `month_percent`, `day_renews_at`, `month_renews_at`, `working`, `renews_at`). Your server reads a person's in dollars at `GET /ai/users/{user_id}/allowance`, and every person's spend split by templates, chats and voice at `GET /ai/people/spend?period=day|month`.
 - **Deleting a chat does not lower what a person spent**: the cost stays on the project's usage. When a person's account is deleted, their limits and counters go; their cost stays, named for no one; a session of theirs that has not expired yet starts nothing more, and a template call your server makes for them is refused (`403 user_ai_blocked`).
 
 ## Tools
@@ -15559,6 +15690,7 @@ A tool is made once, at a module's top level: the framework serves every tool it
 - **What it answers.** A string, an object (said to the agent as JSON), pictures (`{ mediaType, bytes }`) or a list of them, 4 MiB at most in all.
 - **When it fails.** A `ToolError`'s message is what the agent and the chat's members are told. Anything else thrown is told as "The tool failed", and the error is in the app's log.
 - **`approval: true`.** Every call waits for a person's yes: the member whose message began the turn, or the server.
+- **`requires`.** Only a person who holds a permission of the project's Access is given the tool: [What a tool or a skill requires](#what-a-tool-or-a-skill-requires).
 
 An HTTPS tool is any server's route. The platform calls it with `POST {tool, call_id, input, context}`, signed with the endpoint's secret in `Palbase-Signature`, and it answers `{ output, is_error }`. An endpoint put with `"workspace": true`, a tool of your own, is told the chat's workspace: in a chat that works in one, `context.workspace` names the tree the agent last wrote, and a tool that writes the workspace answers `workspace_tree` so the agent's next command sees it. Any other is told the turn's `chat_id` and nothing of the workspace ([Workspaces](/docs/backend/workspaces)). `endpoints.put` answers that secret once (`signing_secret`), and putting the endpoint again makes a new one. Keep it in the project's [secrets](/docs/backend/secrets):
 
@@ -15622,6 +15754,9 @@ The agent is your build's: the build writes it into its contract (`x-palbase-age
 | `thinking` | `visible` shows the model's reasoning in the chat's stream as `thinking` parts. `hidden` does not ask for it. When the model's provider will not give it, the turn says so once: a `thinking` part with `unavailable: true`, the `model` and the provider's `reason`. One cause is an OpenAI organization not verified for reasoning summaries; Anthropic's models (`claude-sonnet-5-5`) and Kimi show theirs. |
 | `toolOutputs` | When what a tool answered leaves what the model reads. `aged`, the default: once an output past 4 KiB is four messages old it is cut to its first three and last five lines, and the turn says where the whole of it is kept. A coding turn's prompts stay small. `window`: none is cut until the conversation nears the turn's window (`contextWindow`), the mark at which the platform compacts it, about three quarters of the window; past it they are cut before anything is summarised. It is for an agent that reads material and reproduces it: what it read stays before the model as it was read, and every step's prompt is billed for it. A subagent takes the agent's unless it says its own. |
 | `advisor` | A second model that reads the agent's work and holds it to your rules: [The advisor](#the-advisor). |
+| `scopes` | Where its turns find the project's [skills](#skills), in order: `project` and objects of the project's Access (`product:p1`), 16 at most. A later scope's skill shadows an earlier one of its name. |
+| `skills` | Its own skills, given whole, 32 at most: after every scope's. |
+| `requiresOn`, `actsAs` | The object a tool's or a skill's `requires` is asked on when it names none, and the person it is asked for: [What a tool or a skill requires](#what-a-tool-or-a-skill-requires). |
 
 ### The advisor
 
@@ -15691,6 +15826,118 @@ A kept agent is given the same tools a backend's is. A backend or client tool na
 
 A subagent has the tools its own entry names and no others: no shell and no workspace files — those are the agent's, which hands it the text it needs and takes back its answer. It runs on no machine of the workspace's: its tools run where they always do (your backend's, an MCP server's, HTTPS). The agent hands work to several subagents at once and goes on while they work: 4 at a time, and a subagent's own subagents one level down at most. `chats.sendToSubagent` messages one at work, and `chats.turnCost` counts what each spent.
 
+## Skills
+
+A **skill** is something an agent knows how to do: a `SKILL.md` — its `name` and `description` above its body — and the files beside it that the body points at. The project keeps its skills by **scope**: `project`, or an object of the project's Access (`product:p1`). Each change is a version that never changes after. An agent's definition names the scopes its turns read, in order, and may give skills of its own:
+
+```ts
+// src/modules/builder/builder.tools.ts
+import { Palbase, z } from "palbase/backend";
+
+// Given only to a person who holds code.write on the turn's object; asked again at every call.
+export const openPullRequest = Palbase.ai.tool({
+  name: "open_pull_request",
+  description: "Opens the session branch's pull request.",
+  input: z.object({ title: z.string() }),
+  requires: "code.write",
+  run: ({ title }) => `Opened: ${title}`,
+});
+```
+
+```ts
+// src/modules/builder/builder.agent.ts
+import { Palbase } from "palbase/backend";
+import { openPullRequest } from "./builder.tools";
+
+export const builder = Palbase.ai.agent("builder", () => ({
+  model: "gpt-6-luna",
+  instructions: "You build the product's app from its design.",
+  tools: [openPullRequest],
+  // The project's skills, then product p1's: one of p1's shadows a project skill of its name.
+  scopes: ["project", "product:p1"],
+  // What a tool or a skill requires without naming its object is asked on p1.
+  requiresOn: "product:p1",
+  skills: [
+    {
+      name: "commit-messages",
+      description: "How this team writes a commit message. Use before every commit.",
+      body: "Write the subject as a line people read: what changed for them, in the present tense.",
+    },
+  ],
+}));
+```
+
+A skill's folder:
+
+```markdown
+---
+name: release-notes
+description: Writes a version's What's New from its changes. Use when a version is cut.
+metadata:
+  tier: listed
+  requires: release.prepare
+---
+
+Read each change's pull request, then write one line a person reads for each.
+The house style is in references/style.md.
+```
+
+- **Its tier says how the agent is told of it.** `always`: its body is in every turn's instructions. `listed`, the default: its description is in the list the agent loads from, with `palbase.skills.load`. `pool`: the agent finds it with `palbase.skills.search` alone, for a project with many.
+- **Nothing reloads.** The agent loads a skill when it needs it, and a load reads its newest version: a skill changed in Studio, with the CLI or by the API is what the next load reads, in the turn that is running too. A skill the agent loaded comes back to it after its conversation is summarised.
+- **The same skill on a machine.** A harness on a [machine](/docs/backend/ai-machines) (Claude Code, Codex) is given the turn's skills where its CLI reads its own, and loads them its own way: 64 skills and 4 MiB at most, the rest named in its instructions for `palbase.skills.load`.
+- **Each load is in the chat's stream**, a `skill` part: `{ scope, name, version, path, via, call_id }` — `path` when it read one of its files, `via` where the agent ran (`engine`, `claude_code`, `codex`). `palbase/web`'s `ChatLog` shows it with the call that loaded it, as that tool item's `skill`.
+- **Its limits.** A name of lowercase letters, digits and single hyphens, at most 64; a description of 1 to 1024 bytes; a body of 64 KiB and 500 lines at most; 64 files beside it, 256 KiB each and 1 MiB in all, none a folder of another or two that differ in letter case alone.
+
+A skill is written, read and measured with `Palbase.ai.skills`:
+
+```ts
+import { Palbase } from "palbase/backend";
+
+// A new version only where it says another thing than its newest (created).
+const { version, created } = await Palbase.ai.skills.put("product:p1", "release-notes", {
+  description: "Writes a version's What's New from its changes. Use when a version is cut.",
+  body: "Read each change's pull request, then write one line a person reads for each.",
+  requires: "release.prepare",
+});
+
+// What agents loaded since the 1st, by skill, version and where the agent ran.
+for (const u of await Palbase.ai.skills.usage({ scope: "product:p1", since: "2026-12-01" })) {
+  console.log(`${u.name} v${u.version} via ${u.via}: ${u.loads} loads in ${u.turns} turns`);
+}
+```
+
+| Call | What it does |
+|---|---|
+| `skills.list({ scope, retired })`, `skills.get(scope, name, { version })` | The skills at their newest versions, without their bodies; and one whole, at a version. |
+| `skills.put(scope, name, skill)`, `skills.versions(scope, name)` | Writes a skill, and lists its versions, the newest first. |
+| `skills.retire(scope, name)` | No turn loads it from now on. Its versions stay, and a write of it brings it back. |
+| `skills.sync({ scope, source, skills, replace })` | A scope's skills from one source, whole (`code`, `import`, `cli`): each folder a new version where it changed. A sync replaces only what its own source brought. |
+| `skills.usage({ scope, name, since, until })` | What agents loaded: by skill, version and `via`, with its loads, turns and chats. A load is the skill's body read, wherever the agent runs; one of its files is none. The last thirty days unless said. |
+
+**A backend's `palbase/skills/` is the project's.** Its machine syncs it into `project` as it starts (`source: "code"`), and the build's check fails on a skill the platform would refuse. A machine of an older build does not take them back (`409 stale_build`).
+
+**From a folder, with the CLI.** Push a folder of skills into a scope, and again at each change while you write them:
+
+```sh
+palbase ai:skills:push ./skills --scope product:p1 --watch
+palbase ai:skills:usage --scope product:p1
+```
+
+Hold one to what the platform takes before it goes anywhere — in CI, too. Given the agents' tools, every tool a skill's `allowed-tools` names, and every tool its body writes of, is one they are given. It exits 1 on any problem, each said at once:
+
+```sh
+palbase ai:tools --json > tools.json
+palbase skills:lint ./skills --scope product:p1 --tools tools.json
+```
+
+### What a tool or a skill requires
+
+A tool or a skill can say what the person a turn acts as must hold: `requires: "code.write"` — a permission of the project's [Access](/docs/access/overview), on the object the definition's `requiresOn` names — or `"code.write on product:p1"`, `{ permission, on }`. Backend, client, HTTPS and MCP tools take it; the platform's own and the advisor's do not.
+
+- **As a turn begins**, the platform asks your backend who holds what (`POST /_palbase/ai/access`, signed). A person who does not hold it is not given the tool or the skill: it is not listed, and a call to it is refused with why. It is asked again at every call and every load, so a permission taken meanwhile holds at once.
+- **Whom it asks for.** `actsAs` in the definition, else the member whose message began the turn, while they are in the chat. A turn of no member — the server's, or one in a chat of several — holds none: what requires a permission is withheld. A one-shot answer acts as no one.
+- **Who answers.** The framework answers from your Access schema, as the service. An app whose rules are its own answers with `Palbase.ai.access((subject, checks) => …)`, one `true` or `false` a check, declared once at a module's top level.
+
 ## Chats
 
 A chat is the project server's. Only your backend starts one (a user's own call is refused `403 server_only`), and it names the chat's members:
@@ -15716,7 +15963,7 @@ export class SupportController {
 | Call | What it does |
 |---|---|
 | `chats.create({ agent, members, title, metadata, workspace })` | Starts a chat with a named agent (or `definition`). 64 members at most, each `{ userId, name, owner }`: `name` is how the agent and the others are told who wrote. |
-| `chats.get(id)`, `chats.list({ member })`, `chats.delete(id)` | Reads a chat, lists them (a member's, or all), deletes one. A turn still running is stopped. |
+| `chats.get(id)`, `chats.list({ member })`, `chats.delete(id)` | Reads a chat, lists them (a member's, or all), deletes one for everyone, for good. A turn still running is stopped. |
 | `chats.members.put(id, userId, { name, owner })`, `chats.members.delete(id, userId)` | Adds or changes a member, removes one. |
 | `chats.send(id, { text, clientId, delivery, as, budget, images, files })` | A message for the agent: a turn of its own when none runs. |
 | `chats.messages(id)` | What was written, newest first, a page at a time. |
@@ -15728,7 +15975,29 @@ export class SupportController {
 | `chats.turnCost(id, responseId)` | What a turn cost so far, its subagents counted: tokens, `costNanoUsd` (and `usd`), and `final` once nothing more of it is settled. `runs` breaks it down run by run: the turn's own and each subagent's, by name, model and state. `advisor` says what the agent's [advisor](#the-advisor) spent of it. A turn still at work is read as it spends. |
 | `chats.events(id)` | The chat as a source a gateway pipes into its channel. See [A chat in an app](#a-chat-in-an-app). |
 
-`send` keys a message on its `clientId`: the same id sent again, a retry, is the same message, delivered once. One is made when you give none. `delivery` is for a message that comes while the agent works: `"next"` (the default) gives it the message at its next step, `"now"` cuts the step it is in.
+### A person's list of chats
+
+A chat's status is the engine's: `GET /ai/chats` and `GET /ai/chats/{id}` work it out from the engine's runs as you read, and Palbase keeps no copy of it. A list filtered by status is cut before its page, so a page is never short of what it could hold.
+
+- **`run_status`** is `idle`, `running` or `waiting`. Waiting means waiting on a person. The app's own tool, a subagent and a background task count as work, so they read `running`. The set is open: read a value you do not know as `running`.
+- **`waiting`** says why, and on whom, in Palbase's words for the person reading. `reason` is `approval` (a person's yes on a tool call), `paused`, `machine` (a person's machine, or a pool of the project's, to come online) or `limit_reached` (an AI allowance to renew or be raised). `user_id` is the person it waits on, where the reader may know it: an allowance's payer is named only to themself and to your server. `since` is when it began. `message` is the sentence to show, such as "Waiting for Ayşe's approval." or "Waiting for your approval.", and it never names an amount.
+- **`unfinished_turn`** stays on the chat until a new message comes, when its last turn did not complete and was not stopped. It holds `response_id`, `code`, `message` and `retryable`: the turn's own code and sentence, as its stream told it.
+- **`last_activity_at`** is when a person last wrote, or a turn began or ended. A run waiting, a step of a turn and a new name do not move it.
+- **`archived`** is the reader's own. Your server reads none.
+- **`target_summary.compute`** of a person's machine is `mac` or `linux` only to its owner and your server; anyone else reads `machine`, with its name and whether it is online. A machine or pool of the project's own reads `mac` or `linux` to everyone.
+
+`GET /ai/chats` filters before it cuts the page, so a page is short only when it is the last:
+
+- `status`: `all`, `active` (running or waiting), `running`, `waiting`, `idle`.
+- `started_by`: the chats a person started themselves: `me` for a signed-in user; your server names a user. A chat your server starts names no one.
+- `archived`: `false` (the default), `true`, `all`. It reads the person's own archive, or a member's for your server's `member=`.
+- `sort`: `activity` (last activity first, a signed-in user's default) or `created` (your server's default).
+
+`PATCH /ai/chats/{id}` with `{ "title" }` names a chat for everyone. Your server always may. A member may as `settings.member_rename` says: `off` (no member), `owner` (the chat's owner, `403 owner_required` for anyone else) or `all`; with `off` a member is refused `403 member_rename_off`. `{ "archived": true }` hides the chat from the caller's own list alone, when `settings.member_archive` is on (`403 member_archive_off` otherwise). A new message, or the agent waiting on that person, brings it back. A new project starts with `member_rename: owner` and `member_archive: true`, and so does a project that has never written its AI settings. A project whose settings were written before 5 December 2026 started with `off` and `false`, as it behaved then. Turning either wider is for an owner or admin of the project, signed in as themselves (`PUT /ai/settings` with their own token); a key's write is refused, and anyone may narrow them.
+
+A person's list is live on their own channel, `ai:sessions:<user id>`. They alone join it, and Palbase alone writes it. Each change is a `session.changed.v1` broadcast with `{ chat_id, changed }`. `changed` lists what moved, any of `status`, `title`, `archived`, `members`, `machine`, `created`, `removed` and `deleted`. It carries no row: read the chat again, or drop it on `removed` and `deleted`. A person's changes to one chat are told together, a moment after they happen. These broadcasts, and a person's machines channel's, are not counted as your project's realtime messages, and they keep reaching apps already connected when your project's realtime is used up.
+
+A start sent with `client_id` (`POST /ai/chats`) is answered, sent again, with the chat it made, never a second one. A chat started with no title is named by the first words of the first message written to it, 60 characters at most. `send` keys a message on its `clientId`: the same id sent again, a retry, is the same message, delivered once. One is made when you give none. `delivery` is for a message that comes while the agent works: `"next"` (the default) gives it the message at its next step, `"now"` cuts the step it is in.
 
 **Writing as a member.** Without `as`, the server writes as itself, and decides any approval or tool call. With `as: userId`, it writes as that member and is held to their rules. The message is theirs and counts toward their messages a minute (`429 too_many_messages`). A turn another member began is theirs alone to decide or answer (`403 not_your_turn`). A user who is not a member is refused (`403 not_a_member`). A gateway does all of a member's work this way, as the member who sent the message.
 
@@ -15739,6 +16008,19 @@ export class SupportController {
 **Budgets.** `send(id, { text, budget: { maxCostUsd: 0.5 } })` bounds what the turn that message starts may cost, its subagents' calls and its web searches counted. Past it the turn stops and ends `budget_exceeded`. A message into a turn already running takes that turn's budget.
 
 **Settings.** `Palbase.ai.settings.put({ … })` sets what the project allows its chats: `userMessagesPerMinute` (1 to 600, 20 unless set), and `historyLimitBytes`, the chat history the project keeps: a free project at most 500 MiB, less if it says so; a project with paid rights keeps all of it (`historyLimitBytes` is `null`) unless it says a limit of its own, up to 1 TiB. Past it, a message is refused (`409 history_full`) until chats are deleted. `settings.get()` also says how much is kept now. `clients`, off unless set, lets a user's own session read and write the chats they are in at the project's address. The app SDKs read through it what a gateway does not carry — a chat's older history (`loadOlder`), a tool call's whole answer (`chatToolCall`), a workspace file or an attachment. A chat's live messages come through its gateway, or, for a chat left on its own channel, to the member's SDK itself ([A chat with no gateway](#a-chat-with-no-gateway)).
+
+**What members do themselves.** Each of these is a setting of the project's (`PUT /ai/settings`): the agents, models and efforts lists are empty and `member_delete` is `off` in a new project, `member_rename` is `owner` and `member_archive` on. Turning one wider (a name added to a list, delete or rename widened, archive turned on, a per-person amount or the chats an hour raised or taken away, a deleted account's messages deleted) is a person's: an owner or an admin signed in to Studio, or the CLI signed in as themselves. The project's secret key, or any token, is refused `403 person_required`; turning one down is anyone's. Studio's **AI › Settings** has a section for all of them, and the CLI sets each: `palbase ai:settings:set --member-agents support,sales --member-models gpt-6-luna --member-efforts low,high --member-delete owner --member-rename all --member-archive on --user-daily-limit 2.5 --user-monthly-limit 40 --user-chats-per-hour 30 --user-turns-at-once 4 --member-voice-control on --deleted-user-messages keep` (`empty` empties a list, `none` takes a limit away; `palbase ai:settings:get` reads them).
+
+| Setting | What a member does with it |
+|---|---|
+| `member_models`, `member_efforts` | The chat's **owner** picks its model and effort rung from these lists, for the whole chat from its next answer: `PATCH /ai/chats/{id}/execution` with `{ model, effort }`. Another member is refused `403 owner_required`; with nothing offered `403 model_change_disabled` (`effort_change_disabled`); a model or rung the project does not offer `403 model_not_offered` (`effort_not_offered`). The list holds on a person's own Mac too: they pick from it what their coding CLI runs, and a handoff to their machine names its model from the same list. Every member reads what may be picked at `GET /ai/chats/{id}/models`: names, display names and rungs, no price (`can_change` says whether the reader is the one who picks). An owner may also go back to the agent's own (`""`) from a pick of a member's, never from what your server named. A rung is checked, as it is picked, against the model the chat runs, its own or its agent's, and a model picked alone against the rung the chat thinks at. A name alone on the list (`gpt-6-luna`) offers that model on any connection, one named on its connection (`openai:gpt-6-luna`) only there: a pick is kept as the list spelled it, so a pick of the name alone gives way when the list names the model on one connection instead. A model of a provider that is not answering just now is still taken. A pick the project takes off its list gives way to the agent's own as the list is saved, and the chat's next turn part says so (`not_offered`). A turn already at work, or one the agent begins of messages that came while it worked, may still run the old pick; the turn after says what gave way. A handoff moves the chat, never its model: the model and rung go with it where the target runs them (Palbase's executor a model of the catalogue, a coding CLI a model of its vendor and a rung it is started with), and a handoff to a target that does not is refused (`409 model_not_run_there` / `effort_not_run_there`) — the owner picks one that runs there, or your server moves it. The owner's own handoff may leave the owner's pick behind, never what your server named. A chat taken off a machine because its owner left the chat keeps its model where the default target runs it. On a coding CLI the owner picks only a rung the CLI is started with (`low` to `max` for Claude Code and Codex). A goal keeps the model and rung it was set with until it is set again. A goal at work running a member's pick the project takes off its list is paused as the list is saved, its reason naming the model; it is not resumed (`409 goal_lapsed`) but set again, and then runs the chat's model as it is then. On a person's Mac a goal's turns run the chat's model as the chat names it at each turn: the owner's pick reaches it, and a pick that gives way gives way for it too; handed off the Mac, it runs what it was set with again, and is paused the same way. While the model catalogue cannot be read, a model is taken as named and the turn says what its provider refuses. What your server names is never held to the list. |
+| `user_turns_at_once` | Not a member's action but their limit: the most turns one person has at work at once (1 to 100, default 2); a turn waiting on their allowance counts, and a message past it is refused `429 too_many_turns`. Raising it is a person's. |
+| `member_delete` | Who deletes a chat for everyone besides your server: `off` (nobody; a member leaves it instead), `owner`, or `all`. Deleting is for good: a turn still running is stopped and its use billed first, then its messages, turns, files and workspace go. A project that already had AI settings when `member_delete` came keeps `owner`, the rule it had. |
+| `member_agents` | The agents a member starts a chat with themselves: `POST /ai/chats` with their own session and `{ agent, title, client_id, live }`, nothing else. An app reads which ones at `GET /ai/chats/agents`: each agent that can be started now (a version published), in your order, by its name and description alone, and `can_start`, false for a guest account, a member whose AI is off, or an empty list. Naming one needs a per-person amount for a day and a month above 0 (`user_daily_limit_usd`, `user_monthly_limit_usd`; `400 user_limits_required` without them). With none named, a member's start is refused `403 member_start_disabled`; an agent off the list `403 agent_not_allowed`. The chat is theirs alone: they are its one member and its owner, it talks to the version the agent publishes, on the project's default target. A place, a pool, a definition, a version, metadata or members of theirs is `400`: those are your server's to say. The agent reads them by the name your server last gave them in a chat of its own, never one they send. A guest account starts none (`403 guest_not_allowed`), nor does a member whose AI is off (`403 user_ai_blocked`). A person starts at most `user_chats_per_hour` chats an hour (20 unless you set another, 1 to 10000, raised by a person like the amounts; `429 too_many_chats`, with `Retry-After` for when the count falls); a chat deleted since counts no more, so where members may delete their chats the count is a pace, not a total. A start sent again with its `client_id` is the chat it made; once they have left that chat, `409 client_id_used`. Every message in it is the member's own, paid from their allowance. Your server is told: `ai.chat.started` carries `{ chat_id, agent, title, started_by, created_at }`. |
+
+**When an account is deleted** (`user.deleted`). The chats that were the person's alone are deleted, through the same delete as any other (a turn still running is stopped and its use billed, the engine's session and its files go). In the chats others are in the person is taken out; their messages stay, written by "Deleted user" with no id of theirs left on them, or are deleted when the project sets `deleted_user_messages` to `delete` (only a person turns that on, as the other widenings). The agent's answers to those messages stay in the chat either way. The engine's own journal of the chat keeps the author's user id on the turns they began: once the account is gone that id no longer resolves to a person, and the name the chat shows comes from the module's rows, which read "Deleted user". The chat's starter, the model and rung they picked (which give way to the agent's own), the goals and voices marked as theirs lose their id. The tokens they gave tool servers, their allowance counters and limits go with the account, and the project's server cannot put the account back into a chat (`409 user_deleted`), and the cost rows of what they used stay, named for no one. The platform does it in the minutes after the event, and again after a failure until it is done. Measured on a project of 400,000 messages in 50,000 chats, rewriting or deleting one account's 80 messages took 8 to 310 ms, by the existing index on the author, and the scans of the chats' starter, solo user and model and rung picks took 1 to 22 ms: nothing a member's write waits on for more than a fraction of a second.
+
+A member of a chat reads its goal (`GET /ai/chats/{id}/goal`) without a dollar amount: no budget and no cost, and a goal its budget stopped says so by its code, `budget_spent`, in words that name no amount. Your server reads it whole.
 
 ### When a turn fails
 
@@ -15765,8 +16047,10 @@ A turn that ended on Palbase's side says why with one code: in its response, its
 | `machine_not_enrolled` | The project's own machine the chat runs on is not one the project may use: its owner enrolls it again. On Palbase's machines a turn says `no_machine_available` | No |
 | `machine_out_of_service` | The project's own machine the chat runs on was taken out of service: its owner brings it back. On Palbase's machines a turn says `no_machine_available` | No |
 | `time_limit_exceeded` | The turn ran past its time limit of 12 hours; asked again it ends the same | No |
-| `out_of_memory` | The turn ran out of memory; asked again it ends the same. A process stopped for any other reason ends `machine_restarted` | No |
+| `out_of_memory` | The turn ran out of memory; asked again it ends the same. A process stopped on Palbase's side that Palbase saw itself (a lease that expired) ends `machine_restarted` | No |
 | `model_output_invalid` | The model kept writing a tool call that could not be read | No |
+| `tool_failed` | A tool of the turn failed, or its machine or engine went while it worked (a command can take its own machine away, and a machine that goes with no word from its host is told as that): the turn is billed as your own work | No |
+| `parked_run_ended` | A turn that was waiting on something ended with no class naming why: billed as the turn's own work, never covered | Yes |
 | `internal_error` | A cause nobody classed | Yes |
 
 A turn's model call ends `provider_error` only when the provider is the cause: an error it answered, a stream it left silent for five minutes, or a provider Palbase could not reach. A call whose answer was cut off with no word from the provider, or one Palbase cancelled, ends `machine_restarted`: it is on Palbase's side, since a cut like that cannot be told apart from Palbase restarting. So does a turn that waited on a part of Palbase that did not answer in time, or whose worker on Palbase's side stopped on every try. A turn's code is that of its last try.
@@ -15973,6 +16257,10 @@ The channel keeps the last ten minutes of the chat's parts. A member reads the c
 | 409 | `history_full` | The project keeps as much chat history as it may. Delete chats to write again. |
 | 409 | `attachment_changed` | A file changed while it was attached. Send the message again. |
 | 409 | `too_many_members` | A chat holds 64 members. |
+| 409 | `consent_required` | A chat with others in it was to be bound to a person's own machine, or another member put in a chat that runs on one, without that owner's word. The answer carries the sentence to show them (`text`) and its `version` ([The owner's word](/docs/backend/ai-machines#the-owners-word)). |
+| 409 | `machine_owner_only` | On a chat that runs on a person's own machine, a goal was set or resumed, or a subagent written to, as anyone but that machine's owner. |
+| 409 | `too_many_held` | A chat on a person's own machine already holds 20 messages for later. This one was written and marked failed: send it again once the chat has moved. |
+| 409 | `chat_moved` | The chat was handed to another target while the call was made. Make it again. |
 | 409 | `too_many_endpoints` | A project holds 32 endpoints. |
 | 413 | `attachment_too_large` | A message's picture is over 5 MiB, or its file over 50 MB. |
 | 413, 415, 422 | `unreadable_attachment` | A chat that works in no workspace was sent a file its agent would be given nothing of: one that is not a PDF, a picture, a Word, Excel or PowerPoint file or text (415), a picture past the 4 a message shows (413), or a file whose text cannot be read (422). |
@@ -15986,7 +16274,7 @@ Each arrives as a `PalbaseError` with its `status` and `code`, its message said 
 
 - [Gateways](/docs/backend/gateways): the channel a chat reaches its members on
 - [Web Gateways](/docs/web/gateways): a chat's state in the browser
-- [Event Hooks](/docs/backend/hooks): `ai.response.started`, `ai.response.completed` and `ai.response.failed` (a background response's end, and every chat turn's start and end), `ai.goal.updated`, `ai.voice.started`, `ai.voice.closed`, `ai.voice.delegated`, `ai.secret_host_requested`, plus `workspace.published`, `workspace.conflict`, `workspace.deleted`
+- [Event Hooks](/docs/backend/hooks): `ai.response.started`, `ai.response.completed` and `ai.response.failed` (a background response's end, and every chat turn's start and end), `ai.chat.started` (a member started a chat themselves), `ai.allowance.warning` (a person's allowance reached 80% of a window), `ai.goal.updated`, `ai.voice.started`, `ai.voice.closed`, `ai.voice.delegated`, `ai.secret_host_requested`, plus `workspace.published`, `workspace.conflict`, `workspace.deleted`
 - [Workspaces](/docs/backend/workspaces): standalone encrypted workspaces, sync, S3 gateway and webhook events
 - [AI on Your Own Machines](/docs/backend/ai-machines): runner pools of your own Macs and Linux machines, key rotation, environment variables and setup scripts
 - [AI Variables & Secrets](/docs/backend/ai-env): the variables and secrets its sessions have, the hosts a secret may go to, a sealed value's rules, the hosts it asked for and who allows them
@@ -16055,7 +16343,7 @@ When `enroll` has a `server_name`, add `--server-name <server_name>`. When it ha
 
 A session's files are kept on the machine under the agent's own state directory (`~/.local/state/palbase-agent/workspaces` on Linux, `~/Library/Application Support/Palbase Agent/workspaces` on macOS).
 
-On macOS the sessions of one machine are **not isolated from each other**: one session's commands can reach another's files. On Linux each session runs in a sandbox of its own. Put a machine into a pool only for work that may share it.
+On a Mac, every command of a session runs in a sandbox of the session's workspace, whatever runs the agent: Palbase's own executor and a coding CLI alike. It reads the workspace, the session's own folders, the system and the build's toolchains, and nothing of the account's home, `/Users`, `/Volumes` or another session's workspace; it writes the workspace and the session's own folders alone ([what it reads and writes](#a-harness-is-confined-to-its-workspace)). A Mac that cannot make that sandbox for a turn (its session policy does not read, its session folder cannot be kept) does not start the turn: it ends `failed` with Palbase's sentence for it — `machine_unconfined` for a turn of Palbase's own executor, `harness_unavailable` for a coding CLI's — and the machine's owner reads why in its `last_error`. A Mac whose `palbase-agent` is older than this release would run Palbase's own executor's commands as the machine's account, with the home open, so it is given no turn of Palbase's own executor: the turn ends `failed` with `machine_unconfined`, and its owner reads in the machine's `last_error` to update `palbase-agent` (run its install command again). A coding CLI's turn on such a Mac is not affected by this. A background task a turn of Palbase's own executor starts runs on in the sandbox after the turn, as on Linux, so the session's next turn still reaches the server it started; it is ended before a coding CLI's turn starts on that workspace, and before a turn of another session given the same folder, and a turn whose workspace still has one that cannot be ended ends `machine_unconfined`. Before a coding CLI's turn, every process of the machine's account whose working folder is in the session's workspace is ended too, a terminal opened there included: asked to end first, and made to a second later. On Linux each session runs in a sandbox of its own. What a sandbox does not stop is below: put a machine into a pool only for work that may share it.
 
 On a Mac, what a repository runs (a session's command, or a filter in the commit tool's sandbox below) can also read the environment of every process of the machine's account: macOS lets a process of an account read another's, and no sandbox profile refuses it. A session's open secrets are in its commands' environment for its turn, so a session on a shared Mac reads another session's open secrets while that one's turn runs. A sealed secret never enters an environment, and a Mac is given none. The agent itself keeps no secret in its environment or on its command line. The token of a turn's own tool server is in the environment of Codex alone, which takes it from nowhere else, and the agent tells Codex to leave it out of the commands it runs (Codex otherwise hands them every variable it has); Claude Code reads it from a file of the turn's own, and Gemini CLI from its session's start.
 
@@ -16210,33 +16498,65 @@ People's machines join a pool Palbase opens by itself for each type, named `user
 | `pool_id`, `os`, `arch` | Its pool and its type. |
 | `agent_version` | The `palbase-agent` build it runs, as it said at its last connect; `null` until it has said one. |
 | `last_error` | For its owner alone: why its coding CLI last refused a turn, in the CLI's own words (`code`, `message`, `at`; [below](#when-the-cli-ends-a-turn)). Left out for your server, and where there is none. |
+| `cli_records` | For its owner alone, and only while one waits: the coding CLI's own records of chats that were deleted and are still on the machine (`pending`, `state`, `message`; [below](#a-deleted-chat-takes-its-cli-record-off-the-machine)). |
 
 Your server reads one user's with `GET /ai/machines?owner=usr_…`, and every machine of the project by its id.
 
-The list changes without a call. Palbase tells the user's own realtime channel, `ai_machines:<ref>:<user id>`, the broadcast `machines.changed.v1` whenever one of their machines enrols, comes online, goes offline, is paused, resumed or removed, or reports other CLIs. It carries no data: read the list again. Only that user joins the channel and only Palbase writes on it. The client SDKs do both for you and hand your app the list each time it changes ([Web](/docs/web/gateways#a-persons-own-machines), [iOS](/docs/ios/gateways#a-persons-own-machines), [Android](/docs/android/gateways#a-persons-own-machines)). A machine that stops without a word is told offline within about two minutes.
+The list changes without a call. Palbase tells the user's own realtime channel, `ai_machines:<ref>:<user id>`, the broadcast `machines.changed.v1` whenever one of their machines enrols, comes online, goes offline, is paused, resumed or removed, or reports other CLIs. It carries no data: read the list again. Only that user joins the channel and only Palbase writes on it, and what it tells is not counted as your project's realtime messages. The client SDKs do both for you and hand your app the list each time it changes ([Web](/docs/web/gateways#a-persons-own-machines), [iOS](/docs/ios/gateways#a-persons-own-machines), [Android](/docs/android/gateways#a-persons-own-machines)). A machine that stops without a word is told offline within about two minutes.
 
 ### Running a chat on it
 
 A chat runs on a person's machine when its `target` names it: `{"compute": {"kind": "machine", "machine_id": "rnr_…"}, "executor": {"kind": "palbase"}}`, or an `acp` executor for the owner's own CLI. Your server gives the target when it starts the chat or hands it over (`POST /ai/chats/{chat_id}/handoff`). The owner hands a chat they are a member of to their own machine themselves, and takes it off again, back to Palbase's own machines, with the same call: nothing but owning the machine is asked of them. Nobody else names it. Another member of the same chat who asks is refused, with the answer a machine that does not exist gets.
 
-From then **every turn of that chat runs on that machine**, whoever writes: another member's message too, in the owner's workspace and, with an `acp` executor, on the owner's own subscription. Bind a chat to someone's machine only when its members may work there.
+**A chat on a person's machine answers its owner alone.** Only what the owner writes runs there: their own message, or one your server writes as them (`as`). It runs in the owner's workspace and, with an `acp` executor, on the owner's own subscription to the CLI, which its provider means for its holder's own work.
 
-- **The owner leaves the chat**, or your server takes them out: a turn running on their machine is stopped first, and the chat goes back to Palbase's own machines before they are gone.
-- **A fork** keeps the machine only when the owner is a member of the fork.
+- **Anyone else's message is held.** Another member's message is written to the chat, and nothing of it is given to the agent on the machine: `POST /ai/chats/{chat_id}/messages` answers `202` with `status: "held"` and, in `error`, a sentence your app can show as it is: "this chat is on Alice's Mac right now: only its owner's messages run there. Yours waits in the chat and is answered once the chat moves off it." Your server's own message, one it writes as another member, and a trigger's are held the same way. Every member reads the held message, with its sentence, in the chat's messages.
+- **The owner moves the chat off the machine** in one step, a handoff to the default target, and the held messages are answered there: one at a time, the oldest first, each in a turn of its own and from its writer's allowance (your server's from nobody's). A message whose writer has left the chat by then is not answered, and says so. The chat can go back onto the machine afterwards.
+- **A chat holds 20 messages.** One more is written, marked `failed` with a sentence that says so, and its `POST` answers `409 too_many_held`. A trigger that fires into a chat on someone's Mac for days does not become a long row of turns on the day the chat moves: each firing past the bound is that trigger run's failure.
+- **A goal** runs on a person's machine only when it was set as the owner (`as`). One set as your server, or as another member, is paused before the chat moves onto the machine, with a reason that says why. Setting or resuming a goal there as anyone but the owner is `409 machine_owner_only`, and so is a message to a subagent at work there.
+- **The owner leaves the chat**, or your server takes them out: a turn running on their machine is stopped first, and the chat goes back to Palbase's own machines before they are gone. What was held is answered there.
+- **A fork** keeps the machine only when its owner is the fork's one member. A fork with others in it runs on the default target, and its owner hands it onto their machine themselves.
 - **Your variables on it.** A session's commands get the project's variables that are no secret, as on any machine. They get your open secrets only while app users' work may use them (`open_secrets_for_app_users`), whoever started the turn — your server's turn too: what reaches a person's machine, that person reads. A Mac is given no sealed secret.
+
+### The owner's word
+
+A chat with others in it goes onto a person's machine only once that person has read what it means for their subscription. The personal plans of Claude Code, Codex and Gemini CLI are, by their providers' terms, for their holder's own work: running someone else's request on a person's plan can get that person's account restricted or closed. Palbase runs only the owner's own messages there, and asks the owner to confirm they know.
+
+When the owner hands a chat with others in it onto their own machine, the answer is `409 consent_required`, with the sentence to show them (`text`) and its `version`:
+
+```json
+{
+  "error": "consent_required",
+  "status": 409,
+  "version": "mac-shared-2026-12-02",
+  "text": "Others are in this chat. Only your messages run on your Mac, on your CLI subscription; theirs do not run here — they are answered in the cloud when you move the chat there. Using your subscription for someone else's work may break the provider's terms and get your account closed. Continue?"
+}
+```
+
+Show the sentence as it is. When they confirm, send the handoff again with `"consent_version"` set to that `version`: the chat moves, and Palbase keeps their word with the chat, the version and the time. It is asked for again only when the sentence changes. A chat that is the owner's alone asks for nothing.
+
+- **Your server cannot give it for them.** Its handoff of a chat with others in it onto a person's machine, and a failover policy onto one (`PATCH /ai/chats/{chat_id}/execution`), are `409 consent_required` until that owner's word is kept for the chat.
+- **A chat with others in it is not started on a person's machine**: no word can be kept for a chat that does not exist yet. Start it without that target, and let its owner hand it over.
+- **Putting another member in a chat that already runs on its owner's machine** asks for the same word: `PUT /ai/chats/{chat_id}/members/{user_id}` is `409 consent_required`, and nobody is added. The owner gives it with a handoff onto the machine the chat is already on, naming `consent_version`: the word is kept and nothing moves. Then add the member.
 
 ### Who is told what
 
 | Who asks | What they read of the machine |
 | --- | --- |
-| Its owner | Everything: `name`, `state`, `last_seen_at`, `agent_version`, `harnesses`, and `last_error`. |
-| Your server | Everything but `last_error`. |
+| Its owner | Everything: `name`, `state`, `last_seen_at`, `agent_version`, `harnesses`, `last_error` and `cli_records`. |
+| Your server | Everything but `last_error` and `cli_records`. |
 | Another member of a chat that runs on it | Its name and whether it is online, in `GET /ai/chats/{chat_id}/execution` (`machine_name`, `machine_status`: `online` or `offline`) and in the chat's summary (`machine_name`, `machine_online`, and `compute`: `mac` or `linux`, the kind of machine). No `harnesses`, and a paused machine reads `offline`. |
 | Anyone else | Nothing. The machine is `404`, and it is in no list of theirs. |
 
 A turn that fails on a person's machine tells the chat its error's code and one fixed sentence, "the turn failed on the machine this chat runs on" (a turn its coding CLI ended has a code and a sentence of its own: [below](#when-the-cli-ends-a-turn)): the machine's own words — a CLI that is missing or too old, its version, a path — would say what is installed there. A turn that ran there keeps that sentence in the chat's history after the chat has moved to another target. Your server reads the engine's own detail on the response (`GET /ai/responses/{id}`), and the owner reads which CLIs are installed and ready on the machine in their own list (`harnesses`).
 
 The chat's channel tells its members when the machine changes, as it does for any machine: `session.machine_status` with `chat_id`, `machine_id` and `status` (`online`, `offline`, or `removed`), and `failover_at` when the chat moves by itself after a time offline. Every member of the chat hears it, the owner or not, so it says no more than the second row.
+
+### A deleted chat takes its CLI record off the machine
+
+When a chat whose turns ran through Claude Code, Codex or Gemini CLI on a machine is deleted, the delete also removes that CLI's own record of the chat's session from the machine: Claude Code's transcript and its folder, Codex's rollout files and its entries in Codex's thread list, Gemini CLI's session file. Only the record of that chat's session goes; the CLI's other sessions, its settings and its prompt history are not touched, and the machine's agent decides where each CLI keeps its records: the request names only the CLI and the session.
+
+A machine that is off keeps the work until it connects, then does it once. A machine whose `palbase-agent` is older than this release is not asked (an agent that old would end its connection on a request it does not know): the work waits until it is updated, and `cli_records` on the machine says so (`state` `waiting_for_agent_update`). If the agent could not remove a record, Palbase asks again with a growing wait and the machine's `cli_records` (`state` `failing`) carries the agent's own words in `message`. `waiting_for_machine` is a machine that is off. A machine that is deleted takes its waiting work with it.
 
 ### Pausing and removing
 
@@ -16408,7 +16728,7 @@ Three things follow from a session not writing the account's temporary folder:
 
 `harnesses` says which holds for each CLI of a machine: `confinement` is `workspace` (the CLI's own sandbox, as above), `runner` (the agent's boundary on Linux) or `none`, and `confinement_gaps` says what that leaves open, and `not_started_unconfined` beside a CLI that is not confined on a machine that starts only what it confines.
 
-The harness itself is started by its whole path, found once as the turn starts. A CLI installed in a folder a session can write (the workspace, the session's own folders, Claude Code's temporary folder), or an agent whose `PATH` has such a folder in it, starts nothing: the turn ends with the sentence that names the folder. The agent does not ask such a CLI its version either: `harnesses` reports it as not installed. An agent whose `PATH` has such a folder, or an entry that is no whole path (`~/.dotnet/tools`, as a shell profile writes it), reports each of its CLIs `unsafe_path`: no turn starts on any of them until the owner takes it off, and the refused turn's `last_error` names the folder. Claude Code is given a temporary folder of the session's own under `/tmp`, in place of the one every Claude Code of the account shares. So does a workspace whose path has a character a sandbox reads as a pattern (`* ? [ ] { }`).
+The harness itself is started by its whole path, found once as the turn starts. A CLI installed in a folder a session can write (the workspace, the session's own folders, Claude Code's temporary folder) starts nothing: the turn ends with the sentence that names the folder. The agent does not ask such a CLI its version either: `harnesses` reports it as not installed. A folder of the agent's `PATH` that a session can write, or an entry that is no whole path (`~/.dotnet/tools`, as a shell profile writes it), does not stop a turn: the agent leaves it off the `PATH` the CLI and its commands are given, says so once in its log, and the turn runs. (An agent older than 2026-12-06 refused every turn on such a `PATH` and reported its CLIs `unsafe_path`; update it by running its install command again.) Claude Code is given a temporary folder of the session's own under `/tmp`, in place of the one every Claude Code of the account shares. So does a workspace whose path has a character a sandbox reads as a pattern (`* ? [ ] { }`).
 
 Whoever starts the agent on a machine says what a session may reach of it besides its workspace, in `session-policy.json` in the agent's state directory (the folder of its `agent.json`; an app that embeds the agent gives that folder with `--state-dir`). The file is the owner's alone (mode `0600`) and is read as each turn starts:
 
@@ -16463,6 +16783,7 @@ A CLI on the machine can end a turn on its own side: its account is signed out, 
 | `harness_path_unsafe` | `palbase-agent` would start the CLI from, or give it, a folder a session can write: one on its `PATH`, the CLI installed in one, or its own files kept in one | Once the owner moves it |
 | `harness_unavailable` | The CLI cannot be started: not installed, too old, not confined where the machine starts only what it confines, or `palbase-agent` on the machine older than this release | Once the owner fixes it (updates `palbase-agent` by running its install command again) |
 | `harness_read_only_unheld` | A read-only chat on a CLI or an agent that cannot be held to reading | With Claude Code or Codex, on an updated agent |
+| `machine_unconfined` | The machine cannot hold the turn's commands to its workspace, so it starts no part of the turn. For a turn of Palbase's own executor: its session policy does not read, its session folder cannot be kept, the sandbox cannot be made, or the Mac's `palbase-agent` is older than this release. For any turn, a coding CLI's too: a background task another session left running in the workspace cannot be ended (a coding CLI's turn whose own sandbox cannot be made ends `harness_unavailable`) | Once the owner fixes what `last_error` names |
 
 A failure that may pass on its own (the CLI's model service erring or overloaded, a connection that broke) is a failed attempt, tried again as any is. So is a failure Palbase does not recognise as one of the above: it is tried again, and its words are the machine's `last_error`, with the code `harness_refused`.
 
@@ -18688,7 +19009,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.83.0"
+    "palbase": "^0.87.1"
   }
 }
 ```
@@ -21078,7 +21399,7 @@ What `state` holds:
 | `responses` | Each answer, the subagents' too: `id`, `status` (`running`, `waiting`, `completed`, `failed`, `canceled`, `timed_out`, `budget_exceeded`), `end` and `error` once it ended, `text` so far, `parts`, `thinking` (the model's reasoning step by step, when the agent shows it), `goal` (the goal's turn it is, or `null`), `startedBy`, `mine`, and when it happened: `times` (each status it came to, and when), `startedAt` and `endedAt`. |
 | `turn` | The last turn's state, and what it waits for: `approval`, `tool_output`, `subagents`, `message` or `capacity` (no machine has taken it yet). |
 | `waiting` | What waits for the signed-in user: `approvals`, the tool calls of their own turns waiting for their yes, and `outputs`, their own turns' client tool calls waiting for their app's answer. Another member's turn is theirs. |
-| `goal` | The chat's goal once one was set: `objective`, `status` (`active`, `paused`, `blocked`, `budget_limited`, `achieved`, or `cleared`), its stop code and reason, and its `events`. `null` without one. |
+| `goal` | The chat's goal once one was set: `objective`, `status` (`active`, `paused`, `blocked`, `budget_limited`, `achieved`, or `cleared`), its stop code and reason, and its `events`. `null` without one. It names no dollar amount: a goal its budget stopped has the code `budget_spent` and the reason "The goal's budget is spent."; the budget and what it spent are your server's to read (`GET /ai/chats/{chat_id}/goal`). |
 | `voice` | The chat's voice, the last that began in it, live or ended: `status` (`started`, `closed`), `mine`, `seconds` and `closeReason` once it closed. `null` without one. |
 | `forkedFrom` | A fork's: `{ chatId, beforeMessage }`, the chat it was forked from. `null` for a chat of its own. |
 | `execution` | Live execution state folded from stream parts: `target`, `generation`, `workspaceSeq`, `machineId`, `machineStatus` (`online`, `offline`, or `removed` once the machine was deleted), `failoverAt`, `lastHandoff`, `compactions`, and `offloads`. |
@@ -21087,7 +21408,7 @@ An answer's `parts` are its pieces in order, each one of four types: `{ type: "t
 
 Every step says when it happened, as the platform's journal took it: RFC 3339 in UTC to the microsecond (`2026-11-28T06:36:15.321369Z`), the same whether the channel or a page of the past told it. A tool's and a subagent's part carry `times`, each state they came to and when (`awaiting_approval`, `running`, `completed`…), and `tool.at`, the time of the state it is in. A call's `times.completed` minus its `times.running` is how long it ran, its wait for a yes apart. A step's reasoning has `startedAt` and `endedAt`. An answer's `times`, `startedAt` and `endedAt` time the turn. A step whose time is on a page not read yet has none until `loadOlder` reads it.
 
-`mine` is the signed-in user's: a message they wrote, an answer to a turn they began. A tool call (a `tool` part, or one of `waiting`) has `call_id`, `name`, `status`, `input`, `output` and, while it waits for a yes, `approval_id`. Its `output` is the answer's last 16 KiB: `omittedBytes` says how much came before it, and `pb.chatToolCall(chatId, callId)` reads the whole answer. To keep a sidebar of chats live without polling, subscribe with `pb.watchSessions(listener, { userId?, all? })`, which listens for `session.summary.v1` broadcasts on `ai:sessions:<userId>` (or `ai:sessions` with `{ all: true }`) and returns the unsubscribe.
+`mine` is the signed-in user's: a message they wrote, an answer to a turn they began. A tool call (a `tool` part, or one of `waiting`) has `call_id`, `name`, `status`, `input`, `output` and, while it waits for a yes, `approval_id`. Its `output` is the answer's last 16 KiB: `omittedBytes` says how much came before it, and `pb.chatToolCall(chatId, callId)` reads the whole answer. To keep a sidebar of chats live without polling, listen on the signed-in user's own channel `ai:sessions:<userId>`: Palbase tells it `session.changed.v1` (`{ chat_id, changed }`) as a chat of theirs changes, and the sidebar reads that chat again (`GET /ai/chats/{id}`), or drops it on `removed` and `deleted`. See [A person's list of chats](/docs/backend/ai#a-persons-list-of-chats). `pb.watchSessions(listener, { userId })` joins that channel and hands each of its events to the listener, and returns the unsubscribe. That channel is the user's own: only they join it, with their own id, and only Palbase writes on it. The project's whole list is no channel: your server reads it.
 
 What the member does in the chat goes through the gateway's own messages, and the backend does it as them: `say`, `decide` (an approval's yes or no), `answer` (a client tool's output) and `stop`, in the backend of [AI](/docs/backend/ai#a-chat-in-an-app). A refusal is its reason: `not_your_turn`, `too_many_messages`, `history_full`.
 
@@ -21175,6 +21496,8 @@ function keyOf(item: ChatItem, i: number): string {
       return `h:${item.handoff.seq}:${item.handoff.generation}`;
     case "compaction":
       return `c:${item.compaction.seq}:${i}`;
+    case "skipped":
+      return `s:${item.skipped.partId}`;
   }
 }
 
@@ -21201,6 +21524,9 @@ function Item({ item }: { item: ChatItem }) {
       return <small>Session handed off (generation {item.handoff.generation}: {item.handoff.reason})</small>;
     case "compaction":
       return <small>Earlier context compacted ({item.compaction.messages_compacted ?? 0} messages)</small>;
+    case "skipped":
+      // A part too large for the channel: the log reads it from the chat's past and puts it here.
+      return <small>…</small>;
   }
 }
 
@@ -21297,6 +21623,130 @@ A browser cannot run the agent. A web app shows a person's machines and manages 
 - [AI](/docs/backend/ai): the chats a chat gateway carries
 - [Realtime](/docs/web/realtime): the project's one socket, and how it reconnects
 - [Auth](/docs/web/auth): the user a gateway lets in
+
+
+
+<!-- ===== web/chats ===== -->
+
+# A person's chats
+
+A signed-in person's chats are `pb.ai.chats`: their list (each chat's status, kept current), a chat opened on its own channel with its state folded for the app to draw, and what a member does in a chat — send, approve, stop, rename, archive, pick a model, delete. Everything is the person's own session's: what the project lets its members do is [its AI settings](/docs/backend/ai) (`clients`, `member_rename`, `member_archive`, `member_models`, `member_efforts`, `member_delete`), and a refusal says which.
+
+## The gateway or the direct path
+
+A chat reaches the app in one of two ways, and the state the app draws is the same type in both:
+
+- **Through your backend's gateway** ([Gateways](/docs/web/gateways#chat-gateways)): your backend pipes a chat into a channel it declares, decides who joins and what each message may do, and the app talks to your backend's messages. Use it when your backend must sit between the person and the agent.
+- **Directly** (`pb.ai.chats.open(chatId)`, this page): the person is a member of the chat and talks to it with their own session. Use it when the app needs no code of yours in between. A chat that a gateway pipes elsewhere is refused (`follow it through its gateway`).
+
+## The client
+
+`pb` below is the client of the [overview](/docs/web/overview), built once with the project's publishable key:
+
+```ts
+// src/lib/palbase.ts
+import { createClient } from "palbase/web";
+
+export const pb = createClient({
+  url: "https://k3xq81w4m.palbase.studio",
+  publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5",
+});
+```
+
+## The list
+
+```ts
+// src/chat-list.ts
+import type { ChatRow } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+/** The chats still at work or waiting, newest activity first, until the signal aborts. */
+export async function followActive(show: (chats: ChatRow[]) => void, signal: AbortSignal): Promise<void> {
+  for await (const chats of pb.ai.chats.watch({ status: "active", signal })) show(chats);
+}
+
+/** One page of the person's archived chats. */
+export async function archived(cursor?: string) {
+  const page = await pb.ai.chats.list({ archived: "true", limit: 20, cursor });
+  return { rows: page.chats, next: page.nextCursor };
+}
+```
+
+Each row is the chat's kept status: `runStatus` is `idle`, `running` or `waiting`; a waiting chat says why in `waiting` (`reason` is `approval`, `paused`, `machine` or `limit_reached`, with `userId` when it waits for a person, `since` and `message`, Palbase's own sentence for the person to read); a turn that did not finish is `unfinishedTurn` (its `code`, `message` and whether it is `retryable`) until a new message; `lastActivityAt` orders the list; `archived` is the person's own archive. A status the SDK does not know reads as `running`.
+
+`list` takes `status` (`all`, `active`, `running`, `waiting`, `idle`), `startedBy: "me"`, `archived` (`false` by default, `true`, `all`), `sort` (`activity` by default, or `created`), `metadata`, `limit` and `cursor`. What is filtered is filtered before the page is cut, so a page is short only on the last.
+
+`watch` hands over the first page, then again each time it changes, until you break out of the loop or abort. Palbase tells the person's own channel which chat changed and never the row: the SDK reads that row again, drops one that was removed or deleted, puts the rest where they belong and leaves a row that no longer matches the params. The page is read whole again after each join of the channel and once a minute whatever the channel does, so a dropped connection does not end it. It ends with `401 not_signed_in` when the person signs out, and with `SessionChangedError` when someone else signs in. Rows past the first page are not kept.
+
+## Opening a chat
+
+```ts
+// src/chat.ts
+import type { ChatState } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+export async function openChat(chatId: string, draw: (state: ChatState) => void) {
+  const chat = await pb.ai.chats.open(chatId);
+  draw(chat.state);
+  const stop = chat.subscribe(draw);
+  return {
+    say: (text: string) => chat.send(text),
+    older: () => chat.loadOlder({ turns: 1 }),
+    stop: () => chat.stop(),
+    close: () => {
+      stop();
+      chat.close();
+    },
+  };
+}
+```
+
+`open` resolves once the chat's newest page is read, so `state` is the chat, not an empty one. `state` is the same `ChatState` a gateway's chat has: the conversation as `items` in order, each answer's parts, what waits for the person (`waiting.approvals`, `waiting.outputs`), the goal, the voice and the chat's execution. `subscribe` tells each change, at most once a microtask; `hasOlder` and `loadOlder` read the chat's past a page at a time. Each time the channel is joined again after a dropped connection the newest page is read and folded in, and a page that does not meet what is held starts the chat over from what it read, never leaving a hole in the middle. Any number of `open` calls of one chat share one channel and one state.
+
+What a member does:
+
+- `send(text)` writes a message; a turn of its own starts when none runs. Send it again after a transient refusal with the same `clientId`: it is the same message.
+- `approve(approvalId)` and `deny(approvalId)` decide a tool call waiting for the person's yes (the tool part's `approval_id`).
+- `answer(callId, output)` answers a tool call of the app's own.
+- `stop()` stops the turn at work.
+- `handoff(request)` moves the chat to another execution target, `execution()` says where it runs.
+- `close()` lets go; the channel is left with the last handle.
+
+## Name, archive, model, delete
+
+```ts
+// src/chat-settings.ts
+import { PalbaseError } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+export async function pickModel(chatId: string): Promise<string> {
+  const { models, canChange } = await pb.ai.chats.models(chatId);
+  if (!canChange || models.length === 0) return "the project offers no pick";
+  try {
+    await pb.ai.chats.setModel(chatId, models[0].name);
+    return `from the next answer: ${models[0].displayName}`;
+  } catch (e) {
+    if (e instanceof PalbaseError && e.code === "owner_required") return "only the chat's owner picks";
+    throw e;
+  }
+}
+
+export const rename = (chatId: string, title: string) => pb.ai.chats.rename(chatId, title);
+export const archive = (chatId: string, on = true) => pb.ai.chats.archive(chatId, on);
+```
+
+- `rename(chatId, title)` names the chat for everyone: its owner's, or any member's, as `member_rename` says (`owner_required`, `member_rename_off`). `archive(chatId, on)` archives it from the person's own list alone, as `member_archive` says (`member_archive_off`); a new message brings it back.
+- `models(chatId)` reads what the chat's owner may pick, with no price: each model's `name`, `displayName`, `isDefault` and its `efforts`, the project's `efforts`, and `canChange`. `setModel(chatId, name)` and `setEffort(chatId, rung)` change the chat from its next answer, an empty string going back to the agent's own. The chat's owner's alone (`owner_required`); the project offering none is `model_change_disabled` or `effort_change_disabled`; one it does not offer is `model_not_offered` or `effort_not_offered`.
+- `goal(chatId)` reads the chat's goal without a budget or a cost: its `status`, why it stopped (`stopCode`, `stopReason`), what its next turn is, and what it has used in turns and seconds.
+- `delete(chatId)` deletes the chat for everyone, as `member_delete` says (`off`, `owner`, `all`): `member_delete_disabled` otherwise, and the person leaves it instead.
+
+Each refusal is one `PalbaseError` whose message says what to do, with the module's `code` kept. When a person's allowance runs out their work waits (`waiting.reason` is `limit_reached`) and goes on when it is raised.
+
+## Related
+
+- [Gateways](/docs/web/gateways): your backend between the person and the agent
+- [Errors](/docs/web/errors): `PalbaseError` and what to do with each status
+- [AI](/docs/backend/ai): the project's AI settings
 
 
 
@@ -22101,7 +22551,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.28.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.29.1")
 ```
 
 | Product | What it is |
@@ -23105,7 +23555,7 @@ What `state` holds:
 | `responses` | Each answer, the subagents' too: `id`, `status` (`running`, `waiting`, `completed`, `failed`, `canceled`, `timed_out`, `budget_exceeded`), `end` and `error` once it ended, `text` so far, `parts`, `thinking`, `goal`, `startedBy`, `mine`, and when it happened: `times` (each status it came to, and when), `startedAt` and `endedAt`. |
 | `turn` | The last turn's state: its `status`, and in `waiting.reason` what it waits for: `approval`, `tool_output`, `subagents`, `message` or `capacity` (no machine has taken it yet). |
 | `waiting` | What waits for the signed-in user: `approvals`, the tool calls of their own turns waiting for their yes, and `outputs`, their client tool calls waiting for the app's answer. |
-| `goal` | The chat's goal once one was set: `objective`, `status`, its stop code and reason, and its `events`. |
+| `goal` | The chat's goal once one was set: `objective`, `status`, its stop code and reason, and its `events`. It names no dollar amount: a goal its budget stopped has the code `budget_spent` and the reason "The goal's budget is spent."; the budget is your server's to read. |
 | `voice` | The chat's live voice, the last that began, live or ended: `status` (`started`, `closed`), `mine`, `seconds`, `closeReason`. See [Voice](/docs/ios/voice). |
 | `forkedFrom` | A fork's: the `chatId` it was forked from and the message it was cut before. |
 
@@ -23119,36 +23569,57 @@ A picture or a file a message carries is read back with `pb.chatAttachment(chatI
 
 ## A chat with no gateway
 
-A chat left on its own channel is followed by the member's own session, with no gateway and no backend route ([AI](/docs/backend/ai#a-chat-with-no-gateway)). Link `PalbaseAI`. `pb.ai.chats.stream(_:)` tells the latest turn whole, then every part as the platform tells it; after a drop it joins the channel again and reads what it missed first, so each part, and each byte of an answer, comes once.
+A chat left on its own channel is followed by the member's own session, with no gateway and no backend route ([AI](/docs/backend/ai#a-chat-with-no-gateway)). Link `PalbaseAI`. `pb.ai.chats.open(_:)` returns a handle once the chat's newest turn is read: its state is the same `PBChat` a gateway gives, kept current from the channel, and what the member does in the chat is the handle's own.
 
 <!-- given: chatId: String -->
 ```swift
 import Palbase
 import PalbaseAI
 
-for try await part in pb.ai.chats.stream(chatId) {
-    switch part.type {
-    case "text": print(part.text ?? "", terminator: "")            // the answer, placed by part.offset
-    case "turn" where part.endsItsTurn: print("\n— \(part.status ?? "")")
-    default: break                                                  // message, tool, agent, goal, voice…
-    }
+let chat = try await pb.ai.chats.open(chatId)
+for await state in chat.updates {
+    print(state.items.count, state.turn?.status.rawValue ?? "-")
 }
 ```
 
-A part is its `type`, its `data` as the stream says it, and `seq`, the chat's own numbering of it (an answer's text has none: it is placed by `offset` in the answer of `responseId`). Follow again from a part you hold with `stream(_:afterSeq:)`; `live: false` reads the past and ends. The channel keeps the last ten minutes: after a drop the stream rejoins after the last number it was sent and is given what it missed, in order and once; what is older, and a part told live without being kept (the project's chat log budget for the hour spent, or the platform's log full) before the join was answered, is read from the chat's past, which the stream does after each join. The stream looks for what was dropped in the chat's past — after each join, a moment after an answer's text comes with a gap before it, at a turn's end once it saw a loss in that turn, when a turn at work goes silent — and tells what it finds then: place an answer's text by `offset` and order the parts you keep by `seq`, never by when they came. A `reset` cuts the answer back to its `offset`. A part dropped with nothing missing around it may not be told: a screen that must hold a turn whole reads it once it ended, with `pb.ai.api.listChatParts(chatId:turns:)`. The stream throws `join_refused` for one who is not a member of the chat (at once, or later, when they are taken out of it), and `no_channel` for a chat whose stream your backend put into a gateway's channel: that one is followed through its gateway, above.
+After every join of the channel — the first, and each after a drop of the connection — the handle reads the chat's newest turn from its pages and folds it where it belongs; what the channel told meanwhile is taken after it, each part once. A long time away does not leave a hole in the middle: when the newest pages do not reach what the handle holds, it starts over from them. `state` is read at once, `updates` gives it again each time it changes, `hasOlder` and `loadOlder(limit:turns:)` read the turns before. In SwiftUI, hold `chat.chat` as a `PBChatModel`, as a gateway's chat is held above. `close()` lets the channel go. The handle ends — `updates` finishes, `failure` says why when the server took the member out of the chat (`join_refused`) — when the user signs out. `open` throws `join_refused` for one who is not a member, 404 for a chat that is not theirs, and `no_channel` for a chat whose stream your backend put into a gateway's channel: that one is followed through its gateway, above.
 
-What the member does goes to the chat itself, as them:
+What the member does goes through the handle, as them:
+
+<!-- given: chat: AIChatHandle, approvalId: String, callId: String -->
+```swift
+let sent = try await chat.send("Ship it")
+let stopped = try await chat.stop()                       // the turn it stopped; nil when none was at work
+try await chat.approve(approvalId)                        // or chat.deny(approvalId)
+try await chat.answer(callId, text: "42")                 // a tool the app runs itself
+let runsAt = try await chat.execution()                  // where it runs; state.execution says it live
+```
+
+`handoff(to:executor:when:graceSeconds:idempotencyKey:)` moves the chat to a machine, a pool or Palbase's cloud, where the project lets its users. `models()` lists what the chat's owner may pick for it (no price; `canChange` says whether the reader may), `setModel(to:)` and `setEffort(to:)` pick from the next answer (`""` goes back to the agent's own), and `goal()` reads the chat's goal without a budget. Each refusal is one error that says what to do, its code kept: `owner_required`, `model_change_disabled`, `effort_change_disabled`, `model_not_offered`, `effort_not_offered`. `pb.ai.chats.delete(_:)` deletes the chat for everyone where the project lets members (`member_delete_disabled` otherwise). `pb.ai.api` has every call the AI module serves an app, as its contract names them.
+
+### The person's chats
+
+`pb.ai.chats.list(_:limit:cursor:)` reads a page of the signed-in person's chats, and `watch(_:)` keeps the first page current. A row says its status as Palbase keeps it — `runStatus` is `idle`, `running` or `waiting` (on a person: `waiting` says `reason` — `approval`, `paused`, `machine`, `limit_reached` — and Palbase's sentence in `message`) — when its last turn did not complete and was not stopped, why (`unfinishedTurn`, until a new message), its `lastActivityAt` and whether the person archived it.
 
 <!-- given: chatId: String -->
 ```swift
-let sent = try await pb.ai.chats.send(chatId, text: "Ship it")
-let stopped = try await pb.ai.chats.stop(chatId)      // the turn it stopped; nil when none was at work
-let chat = try await pb.ai.chats.get(chatId)          // its title, members, where it runs
+import Palbase
+import PalbaseAI
+
+// Chats waiting on someone, newest activity first, kept current.
+for try await chats in pb.ai.chats.watch(AIChatFilter(status: .waiting)) {
+    for chat in chats {
+        print(chat.title, chat.waiting?.message ?? "")
+    }
+}
+
+try await pb.ai.chats.rename(chatId, to: "Release notes")   // where the project lets members name chats
+try await pb.ai.chats.archive(chatId)                       // the person's own list; a new message brings it back
 ```
 
-`approve(_:approvalId:approved:reason:)` answers an approval of the member's own turn, and `pb.ai.sessions.execution(_:)` reads where the chat runs. `pb.ai.api` has every call the AI module serves an app, as its contract names them: a chat's messages and parts by page, a tool call's whole answer, a client tool's answer.
+`AIChatFilter` takes `status` (`all`, `active` — running or waiting —, `running`, `waiting`, `idle`), `startedByMe`, `archived` (`false`, the default, `true`, `all`), `sort` (`activity`, the default, or `created`) and `metadata` labels. `watch` follows the person's own channel, which tells which chat changed, and reads that chat's row again; it reads the list whole after each join and once a minute whatever the channel does, gives a list only when it differs from the last one, and ends with `not_signed_in` when the person signs out or someone else signs in. `rename` is the owner's, or any member's where the project lets (`member_rename_off`, `owner_required`), and `archive` is where the project lets members (`member_archive_off`).
 
-`PBChat` folds a chat's parts into its state, and a gateway gives one. A chat followed this way gives the parts themselves.
+`PBChat` folds a chat's parts into its state, and a gateway gives one, as the handle does.
 
 ## A person's own machines
 
@@ -23324,7 +23795,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.28.1 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.29.1 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -23556,10 +24027,10 @@ When the person signs out, what the phone kept of their conversations is dropped
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.28.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.29.1")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.28.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.29.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -24599,7 +25070,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.28.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.29.1")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -24825,7 +25296,7 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, iap, payments) is an artifact of its own that hangs off the same client, as `pb.flags`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.23.1**.
+The version on this page is **0.24.1**.
 
 ## Requirements
 
@@ -24870,7 +25341,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.23.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.24.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -25057,7 +25528,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.23.1` (`PalbaseClient.VERSION`).
+Requests also carry `X-Palbase-SDK: android/0.24.1` (`PalbaseClient.VERSION`).
 
 ### Observable state
 
@@ -25420,7 +25891,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.23.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.24.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -25714,6 +26185,7 @@ fun Support(support: ChatGatewayHandle<SupportGatewayEvent, SupportGatewaySend>)
                 is PBChat.Item.Response -> Text(item.response.text)
                 is PBChat.Item.Goal -> Text(item.event.kind.value)
                 is PBChat.Item.Voice -> Text(item.event.status.value)
+                else -> Unit
             }
         }
     }
@@ -25726,12 +26198,12 @@ What the user does in the chat (a message, a yes or a no, stop) is the gateway's
 
 | Member of `PBChat.State` | What it is |
 |---|---|
-| `items` | The conversation in order: `PBChat.Item.Message`, `.Response`, `.Goal` (a word of the chat's goal) and `.Voice` (the chat's voice began or ended). Each has a stable `key`. |
+| `items` | The conversation in order: `PBChat.Item.Message`, `.Response`, `.Goal` (a word of the chat's goal), `.Voice` (the chat's voice began or ended), `.HandedOff` (the chat moved to another place), `.Compacted` (its context was compacted) and `.Skipped` (a part the channel could not carry, standing in its place until the state has read it): a `when` over them ends with `else`. Each has a stable `key`. |
 | `messages` | Each member's (or the server's) message: `text`, `author` (`null`: the server), `authorName`, `status` (pending until the agent has it, then delivered or failed), `kind` (text, or voice for a line said in the chat's voice), `attachments`, and `mine`. |
 | `responses` | Every answer, a subagent's too, as it began. An answer's `parts` split its text at its tools (`PBChat.Part.Tool`), its subagents (`.Agent`) and the model's reasoning (`.Thinking`). Every step says when it happened, as the platform's journal took it (RFC 3339 in UTC to the microsecond, the same from the channel and from a page of the past): a `Tool` and an `Agent` carry `times`, each state they came to and when, and `at`, the time of the state they are in — a call's `times["completed"]` minus its `times["running"]` is how long it ran, its wait for a yes apart; a `Thinking` has `startedAt` and `endedAt`; an answer's `times`, `startedAt` and `endedAt` time the turn. |
 | `turn` | The last turn: its `status`, and its `error` or what it is `waiting` on. |
 | `waiting` | What waits for the signed-in user: `approvals`, tool calls of their own turns waiting for their yes, and `outputs`, client tools waiting for the app's answer. |
-| `goal` | The chat's goal, once one was set. |
+| `goal` | The chat's goal, once one was set. It names no dollar amount: a goal its budget stopped has the code `budget_spent` and the reason "The goal's budget is spent."; the budget is your server's to read. |
 | `voice` | The chat's voice, the last that began in it, live or ended. See [Voice](/docs/android/voice). |
 | `forkedFrom` | A fork's: the chat it was forked from, and the message it was cut before. |
 
@@ -26016,7 +26488,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.23.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.24.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // pushes: the FCM token, and the service that draws them
     implementation("studio.palbase:palbase-messaging")  // pb.messaging
@@ -26229,7 +26701,7 @@ The phone's copy is kept in the app's own SQLite, in files not backed up. When t
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.23.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.24.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // the FCM token, and the service a ring arrives through
     implementation("studio.palbase:palbase-calls")      // pb.calls
@@ -26657,7 +27129,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.23.1"
+    id("studio.palbase") version "0.24.1"
 }
 ```
 
@@ -27088,6 +27560,154 @@ Check the entitlement where the content is served, not only in the app: `Palbase
 - [Entitlements, Credits & Limits](/docs/iap/entitlements): what `CustomerInfo` holds, and spending credits
 - [Paywalls](/docs/iap/paywalls): the paywalls the project publishes
 - [Auth](/docs/android/auth#guests): guests, whose purchases stay theirs when they become an account
+
+
+
+<!-- ===== android/ai ===== -->
+
+# AI Chats
+
+A signed-in user reads and writes the chats the project's agents hold with them, with their own session: no route of your backend in between. `pb.ai.chats` (`studio.palbase:palbase-ai`) lists the user's chats and keeps the list live, opens one as a handle that keeps its state current, and starts a chat of the user's own with an agent the project names. A chat your backend puts in a channel of its own is followed through its [gateway](/docs/android/gateways#chat-gateways) instead; `open` refuses it.
+
+The project allows its app's users this with its AI settings (`clients`, and `member_agents` for a start of their own: [AI](/docs/backend/ai#chats)).
+
+## Opening a chat
+
+`open(chatId)` returns once the first page of the chat's past has been read and folded: the state it holds is the chat's, not an empty one. It joins the chat's own channel (`chat:<id>`), holds what the channel tells while each join's newest page is read, and folds both once, so a drop of the connection loses nothing and repeats nothing.
+
+<!-- given: chatId: String -->
+
+```kotlin
+import studio.palbase.ai.ai
+import studio.palbase.realtime.PBChat
+
+val chat = pb.ai.chats.open(chatId)
+try {
+    chat.send("What is left to do?")
+    val state: PBChat.State = chat.state.value
+    println("${state.items.size} items, older ones: ${chat.hasOlder}")
+} finally {
+    chat.close()
+}
+```
+
+In Compose, hold the handle while the screen is on screen:
+
+<!-- given: chatId: String -->
+
+```kotlin
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import studio.palbase.ai.AIChatHandle
+import studio.palbase.ai.ai
+import studio.palbase.realtime.PBChat
+
+@Composable
+fun Conversation(chatId: String) {
+    var handle by remember { mutableStateOf<AIChatHandle?>(null) }
+    LaunchedEffect(chatId) { handle = pb.ai.chats.open(chatId) }
+    DisposableEffect(chatId) { onDispose { handle?.close() } }
+    val chat = handle ?: return
+    val state by chat.state.collectAsState()
+    LazyColumn {
+        items(state.items, key = { it.key }) { item ->
+            when (item) {
+                is PBChat.Item.Message -> Text(item.message.text)
+                is PBChat.Item.Response -> Text(item.response.text)
+                else -> Unit
+            }
+        }
+    }
+}
+```
+
+| Member of the handle | What it does |
+|---|---|
+| `state`, `updates` | The chat's `PBChat.State` ([the same state a chat gateway holds](/docs/android/gateways#chat-gateways)) as a `StateFlow`, and as a flow that ends when the handle is closed. |
+| `hasOlder`, `loadOlder(limit, turns)` | Reads the page of the chat's past before what the state holds and folds it in front. Returns whether there is more. |
+| `send(text, clientId)` | A message for the agent. A transient refusal is sent again with the same `clientId`, which is the same message. |
+| `approve(approvalId)`, `deny(approvalId)` | Says yes or no to a tool call waiting for its member. |
+| `answer(callId, output)` | The app's answer to a client tool call. |
+| `stop()` | Stops the turn at work. |
+| `handoff(target)`, `execution()` | Moves the chat to another place it runs, and reads where it runs now. |
+| `close()` | Lets go of the chat. Its channel is left with the last handle of the chat; two handles of one chat share one channel and one state. |
+
+`PBChat.Item` has more cases than a message and an answer: `Goal`, `Voice`, `HandedOff` (the chat moved to another place), `Compacted` (its context was compacted) and `Skipped`, a part the channel could not carry that stands in its place until the state has read it. A `when` over `item` is exhaustive with all of them, or ends with `else`.
+
+A handle belongs to the person who opened it: once another person is signed in, each call is refused with `session_changed`, and a sign-out ends the handle.
+
+## The person's chats
+
+`list()` is a page of the user's chats, each row the chat's status: `runStatus` (idle, running or waiting), `waiting` (why: an approval, a pause, a machine, the allowance), `unfinishedTurn` (a turn that did not finish, and whether to try it again), and `lastActivityAt`. The filters cut before the page does, so a page is short only when it is the last.
+
+<!-- given: render: (List<studio.palbase.ai.AIAPI.Chat>) -> Unit -->
+
+```kotlin
+import studio.palbase.ai.ai
+import studio.palbase.ai.AIAPI
+
+val page = pb.ai.chats.list(status = AIAPI.ListChatsStatus.ACTIVE, limit = 20)
+render(page.chats)
+
+pb.ai.chats.rename(page.chats.first().id, "Release notes")
+pb.ai.chats.archive(page.chats.first().id)
+```
+
+`watch` is the first page, then the page again each time the platform says one of the user's chats changed (on the user's own channel `ai:sessions:<user id>`; each notice names one chat, which is read again as that row, never taken from the notice), after each join and every minute. It ends with `not_signed_in` when the person signs out or another signs in, and when you cancel the collector.
+
+<!-- given: render: (List<studio.palbase.ai.AIAPI.Chat>) -> Unit -->
+
+```kotlin
+import studio.palbase.ai.ai
+import studio.palbase.ai.AIAPI
+
+pb.ai.chats.watch(status = AIAPI.ListChatsStatus.ACTIVE).collect { chats -> render(chats) }
+```
+
+`rename` and `archive` follow the project's settings (`member_rename`, `member_archive`): a member the project does not allow is refused `owner_required`, `member_rename_off` or `member_archive_off`.
+
+## Starting a chat
+
+A project that names agents for its members (`member_agents`, with a per-person allowance) lets a user start a chat of their own. `agents()` says which, and whether this user may start one now (`canStart` is false for a guest account, for a person whose AI is off, and with none named).
+
+<!-- given: show: (String) -> Unit -->
+
+```kotlin
+import studio.palbase.runtime.PalbaseError
+import studio.palbase.ai.ai
+
+val agents = pb.ai.chats.agents()
+if (agents.canStart) {
+    try {
+        val started = pb.ai.chats.start(agents.agents.first().name, title = "Help me plan", clientId = "plan-1")
+        show(if (started.created) "started ${started.id}" else "already started ${started.id}")
+    } catch (e: PalbaseError) {
+        show(e.message ?: e.code)
+    }
+}
+```
+
+A start sent again with the same `clientId` is the chat it made (`created` is false), never a second one. Each refusal keeps its status and code and says what to do:
+
+| Code | Status | Why |
+|---|---|---|
+| `member_start_disabled` | 403 | The project names no agent for its members. |
+| `guest_not_allowed` | 403 | A guest account starts no chat. |
+| `agent_not_allowed` | 403 | The agent is not on the list `agents()` gives. |
+| `user_ai_blocked` | 403 | The person's AI is off in the project. |
+| `client_id_used` | 409 | A start with this `clientId` made a chat the person has left since: use another. |
+| `too_many_chats` | 429 | The person started as many chats this hour as the project allows; `retryAfter` is when the count falls. A refusal is told, not waited out. |
+
+The chat is the user's alone. Start it `live` (`start(agent, live = true)`) when the app is to follow it at once; `open(id)` then joins its channel.
 
 
 
@@ -27635,6 +28255,8 @@ The platform waits **10 seconds** for an answer, follows no redirect, and tries 
 | `iap.*` | An in-app purchase, a renewal, a refund, an entitlement or credits changing — each one is in [In-App Purchases › Entitlements](/docs/iap/entitlements#events). | the event's own |
 | `ai.response.started` | A chat's turn began: a member's message, the server's, the chat's goal, or the late messages of the turn before opened it. | `{ response_id, status: "running", model, metadata, chat_id, user_id, message_metadata, goal_id, goal_turn }` |
 | `ai.response.completed` / `ai.response.failed` | A response started with `background: true` ended, or a chat's turn did. A turn's `status` is `completed`, `failed`, `stopped` or `budget_exceeded`, its `metadata` the chat's labels, one that failed says why in `error`, and one that was stopped says who stopped it in `stopped_by`: a member, your server, or Palbase with its reason ([AI](/docs/backend/ai)). | `{ response_id, status, model, metadata, cost_nano_usd, error?: { code, message, retryable }, stopped_by?: { kind, user_id?, reason? } }`, a turn's with `chat_id, user_id, message_metadata, goal_id, goal_turn` |
+| `ai.chat.started` | A member started a chat themselves, with an agent the project names for it (`member_agents`). | `{ chat_id, agent, title, started_by, created_at }` |
+| `ai.allowance.warning` | A person's allowance reached 80% of its day or its month (told once a window). Percent and renewal only, never a dollar figure. | `{ user_id, window, percent, renews_at }` |
 | `ai.goal.updated` | A chat's goal was set, its status changed, or it was cleared. | `{ chat_id, goal_id, status, previous_status, stop_code, stop_reason, set_by, metadata }` |
 | `ai.voice.started` / `ai.voice.closed` | A chat's voice began, or ended (closed, replaced, its member taken out, its chat deleted, lost). | `{ chat_id, voice_id, user_id, delegation, status, seconds, close_reason, metadata }` |
 | `ai.voice.delegated` | A person asked a voice of `delegation: "events"` for something out loud: have it done, and answer with the voice's `speak`, naming the delegation. | `{ chat_id, voice_id, delegation_id, text, earlier, user_id, metadata }` |
@@ -27959,6 +28581,8 @@ Every field is checked against the values that will be in force together, so a m
 ```sh
 palbase auth:settings:set signups_enabled=false
 ```
+
+`invitations_by_provider_sign_in` (default `false`) lets a Google sign-in take up an [invitation](/docs/auth/users#inviting-someone) not yet taken up, at an address Google vouches for (Gmail, or a Google Workspace domain), whether sign-ups are open or closed: the person invited may sign up with Google from the invitation's link instead of choosing a password. Off, an invitation is taken up by its link, or another way that proves the address (a password reset, a sign-in link).
 
 ### Passwords and email
 
@@ -28321,7 +28945,7 @@ This is how Supabase's `inviteUserByEmail`, Firebase's `createUser` and Cognito'
 
 1. **Invited.** The user has `invited: true` and an `invited_at` (Studio's **Users** shows *Invited*). Roles can be given to it already; it holds the [default role](#roles), as every new user does, and those you give it.
 2. **The email names your app, and the link lives seven days.** It reads "**Koz** invited you to join. *Accept the invitation* and choose your password" ("Koz sizi davet etti. *Daveti kabul et* …" in Turkish) — your app's name is the [auth settings](/docs/auth/overview#your-apps-name)' `app_name` (`palbase auth:settings:set app_name=Koz`, or **Auth › Settings › Your app**); without one it says "An app invited you". The link opens Palbase's page at the environment's address, in the email's language (`locale`, else the environment's): its title names the app ("Join Koz"), the address the invitation was sent to is shown in a field that cannot be changed, and the person chooses the password — held to the environment's password policy and the known-breaches check. A link that opens nothing — expired, replaced by a later invitation, already taken up — says so as the page opens, before any password is typed.
-3. **Taken up.** The password is set and the address confirmed (`email_verified`), and `invited` is false. The person signs in with their email and that password. `auth.invitation.accept` is in the audit log; the invitation itself is `admin.invite`.
+3. **Taken up.** The password is set and the address confirmed (`email_verified`), and `invited` is false. The person signs in with their email and that password. `auth.invitation.accept` is in the audit log; the invitation itself is `admin.invite`. **Signing in with Google can take it up too, where you turn it on**: with `invitations_by_provider_sign_in` (off by default, [auth settings](/docs/auth/overview#new-users)), a Google sign-in at an invited address Google vouches for (a Gmail address, or one of a Google Workspace domain) opens the invited account, its address confirmed by Google, even while new sign-ups are closed. GitHub, Apple and any other address never take an invitation up, and neither does Google for a link that has expired or an account that is banned; such a refusal is `auth.invitation.accept` with `result: failure` and its reason. Off, a Google sign-in at an invited address is refused as at any account whose address is not confirmed (`identity_link_required`).
 4. **Expired or replaced.** A link older than seven days says it has expired; one that a later invitation replaced says it is not valid, and one opened after the account is set up says so. Invite the address again for a new link. **The account stays when its link expires**: whoever owns the address can still take it up another way that proves the address — a password reset, a sign-in link — with the roles it was given.
 5. **Taken back.** An invitation is withdrawn by deleting its account (`DELETE /admin/users/{uid}`, `palbase auth:users:delete`): an invitation sent to a wrong address is taken back so, not by letting it expire. A banned account takes no invitation up.
 
@@ -28335,7 +28959,7 @@ An invitation to an address made for a test (`palbase auth:test-users:address`, 
 
 `send_email: false` sends nothing: the answer carries the link as `invitation.accept_url`, for you to deliver — a text message, your own mail. It sets the account's password, so give it to the person alone.
 
-`redirect_to` — a page of your app's, on the redirect allow-list (`redirect_urls` in the [auth settings](/docs/auth/overview)) — is where the link opens instead of Palbase's page. It receives `?token=`, and sends it with the password the person chose to `POST /auth/invitations/accept` (`{ token, password }`, with the publishable key); they then sign in. The email itself is the environment's `auth.user_invitation` template (**Auth › Templates**).
+`redirect_to` — a page of your app's, on the redirect allow-list (`redirect_urls` in the [auth settings](/docs/auth/overview)) — is where the link opens instead of Palbase's page. It receives `?token=`. As it opens, `POST /auth/invitations/open` (`{ token }`, with the publishable key) answers the address invited and your app's name (`{ email, app_name }`) — show the address fixed — or why the link opens nothing (`invalid_token`, `token_expired`, `token_used`); it changes nothing, so a mail scanner opening the link first spends nothing. The page then sends the token with the password the person chose to `POST /auth/invitations/accept` (`{ token, password, name? }`): `name` — up to 100 characters of plain text: no control or format characters, no web address — is kept as the account's metadata `name`, over one the invitation's metadata gave. It is the person's own word for themselves: show it as such, and decide nothing by it. They then sign in. The email itself is the environment's `auth.user_invitation` template (**Auth › Templates**).
 
 ### From the terminal and Studio
 
@@ -30920,7 +31544,7 @@ Project-wide payment guardrails live at `GET /payments/settings` and `PUT /payme
 | `topup_min` / `topup_max` | `1000` / `500000` | Allowed wallet top-up bounds in minor units. |
 | `max_payment_amount` | `1000000` | Ceiling on a single PaymentIntent in minor units. |
 | `three_ds_threshold` | `0` | Minor-unit threshold at or above which 3DS is enforced (`0` = always enforce 3DS). |
-| `velocity_max_failures` / `velocity_window_seconds` | `5` / `300` | Sliding failure rate limit per IP/customer before card attempts are throttled. |
+| `velocity_max_failures` / `velocity_window_seconds` | `5` / `300` | Sliding failure rate limit per IP/customer before card attempts are throttled. A confirmation your server makes with the secret key for a buyer there with it counts against the `buyer.ip` it names, not against your server's own address — an IPv6 address by its /64, as Palbase counts a buyer's own client; a `buyer.ip` the buyer's own client sends is not used. `buyer.ip` is one address, not a forwarded chain (`400 invalid_buyer_ip`). A Masterpass code your server sends counts against the `buyer.ip` it names in it, and a wallet top-up is limited and counted as a confirmation is. |
 | `allow_client_payments` | `false` | Opt-in switch. Keep `false` so only servers with the secret key can create PaymentIntents. |
 | `cancel_on_delete` | `true` | The one setting for what becomes of a deleted user at the providers. On: when a user is deleted in Auth, their subscriptions stop renewing at the provider (at the period's end) and their saved cards are taken off the provider's vault; subscriptions sold through [IAP](/docs/iap/customers) on the web are among them, and what was bought or saved under a guest's name later merged into the user. Off: both stay at the provider, while the user's records here are erased all the same: what stayed is managed only from the provider's own dashboard, and the [`payments.customer.left_at_provider`](/docs/payments/server-sdk#webhook-events) event tells you what it is, channel by channel, with the provider's ids. Either way the profile written on the provider's customer record is taken off it. Where the provider refuses the channel's keys nothing can be taken off there: the user is erased all the same, and what stays is told the same way. |
 
@@ -31727,8 +32351,84 @@ palbase payments:payers:delete acme                            # forget the paye
 
 ## Related
 
+- [Moving from Stripe](/docs/payments/adopt) — a customer you made at Stripe brought over to a payer, with its cards
 - [Checkout & PaymentSheet](/docs/payments/checkout) — PaymentIntents and `off_session`
 - [Refunds & Disputes](/docs/payments/refunds-disputes)
+- [Stripe](/docs/payments/stripe) — keys, the Stripe App, and permissions
+- [Server & Backend SDK](/docs/payments/server-sdk)
+
+
+
+<!-- ===== payments/adopt ===== -->
+
+# Moving from Stripe
+
+A business that billed its customers at Stripe before it used Palbase already has them there: their Stripe customer, their saved cards, the card their invoices are charged to. `adoptCustomer` brings such a customer over as one of your [payers](/docs/payments/invoices): nobody enters a card again, nothing is charged, and from then on Palbase charges the payer's invoices to the cards it brought.
+
+Every call here takes the project's secret key (`createServer().payments` in `palbase/server`, `Palbase.payments` in `palbase/backend`).
+
+## Bringing a customer over
+
+The customer must be one of the channel's Stripe account, in the channel's mode: a live channel brings over a live customer (`cus_…` of the live account), a test channel a test one.
+
+```ts
+import { createServer } from "palbase/server";
+
+const server = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+const { data: adopted } = await server.payments.adoptCustomer({
+  path: { customer_id: "acme" },
+  body: {
+    channel: "stripe_live",
+    provider_customer: "cus_Q8x2LmN4pR7sTv",
+    // default_method: "pm_…" names the default card; left out, the card Stripe charges the customer's invoices to
+  },
+});
+// adopted.customer: the payer's profile; adopted.methods: its cards, each channel's default first (is_default)
+```
+
+| What comes over | How |
+|---|---|
+| The customer's cards | Each card the Stripe customer holds is listed as the payer's (`listCustomerMethods`), and each is told as `payments.method.saved`. |
+| The default card | `default_method` when you name one; else the card Stripe charges the customer's invoices to; else the oldest. |
+| The profile | A payer with no profile here takes the Stripe customer's name, email, address and tax number. A payer that has one keeps it, and it is written on the Stripe customer. |
+
+`customer_id` is a payer you name, as for any payer: a new one is made by the adoption, an existing one takes the Stripe customer as its record on that channel. Asked again for the same customer, the call answers the payer as it is; a refused adoption keeps nothing, the payer included.
+
+## What stays at Stripe
+
+- **Subscriptions.** A subscription the customer has at Stripe is not brought over: it goes on renewing there, billed by Stripe as before. End it at Stripe when Palbase bills the customer in its place.
+- **What was paid before.** A dispute or a refund of a charge made at Stripe before the adoption is not told (`payments.dispute.opened`, `payments.refund.succeeded`): Palbase tells of the payments it made, and those stay Stripe's to answer, in Stripe's dashboard.
+
+## One customer, one payer
+
+The Stripe customer is marked as the payer's and the project's (its `palbase_customer` and `palbase_project` metadata). A customer another payer holds is refused, and so is one another project on the same Stripe account holds.
+
+| Answer | When |
+|---|---|
+| `404 provider_customer_not_found` | The channel's Stripe account has no such customer: one of another account, or of the other mode. |
+| `409 provider_customer_deleted` | Stripe deleted the customer. |
+| `409 provider_customer_taken` | The customer is another payer's record. |
+| `409 customer_has_provider_record` | The payer has a Stripe customer of its own on the channel already. |
+| `422 default_method_not_found` | `default_method` is none of the customer's cards. |
+| `422 adopt_not_supported` | The channel is iyzico's: iyzico keeps no customer record. |
+| `412 no_payment_channel` | No active channel of that key. |
+| `503 provider_unavailable` | Stripe could not be reached; asking again is safe. |
+
+A channel connected with a restricted key needs **Customers: Write** and **Payment Methods: Write** on the key ([Stripe](/docs/payments/stripe)).
+
+## From the CLI
+
+```sh
+palbase payments:payers:adopt acme --channel stripe_live --provider-customer cus_Q8x2LmN4pR7sTv
+palbase payments:payers:adopt acme --channel stripe_live --provider-customer cus_Q8x2LmN4pR7sTv --default-card pm_1Q8x…
+```
+
+It asks before it changes anything (the environment's developer role; on a production environment it asks first), and prints the cards it brought with the default marked.
+
+## Related
+
+- [Payers & Invoices](/docs/payments/invoices) — the payer's cards and its taxed invoices
 - [Stripe](/docs/payments/stripe) — keys, the Stripe App, and permissions
 - [Server & Backend SDK](/docs/payments/server-sdk)
 
@@ -31746,7 +32446,7 @@ Every call to `POST /payments/refunds` requires an `Idempotency-Key` header so n
 
 ### Money a closed payment receives goes back by itself
 
-A provider can still take money on a payment after it was closed: iyzico's payment form cannot be closed from its API, so a buyer who kept it open can pay a payment that was canceled or expired; two pages of one payment can be paid at the same moment. Money that does not match its payment (another currency, less than its card's share) is given back the same way, and the payment stays payable. Palbase does not make the payment paid by such money, nor count it as the payment's. It closes the attempt that took it, gives the money back (a hold is voided, a charge refunded in full; a subscription the money began is ended) and tells you with `payments.payment.charge_returned` (`why`: `canceled`, `expired`, `paid_by_another` or `mismatch`). The attempt lists it under `returned`. It is no refund of the payment's: `POST /payments/refunds` still refunds what the payment itself was paid. A provider out of reach is asked again until it takes it. One that refuses the channel's keys is asked again until they are mended, and told once meanwhile (`status: pending`). One that refuses for good, or a channel deleted since, is told with `status: failed`, and the money is yours to give back.
+A provider can still take money on a payment after it was closed: iyzico's payment form cannot be closed from its API, so a buyer who kept it open can pay a payment that was canceled or expired; two pages of one payment can be paid at the same moment. Money that does not match its payment (another currency, less than its card's share) is given back the same way, and the payment stays payable. Palbase does not make the payment paid by such money, nor count it as the payment's. It closes the attempt that took it, gives the money back (a hold is voided, a charge refunded in full; a subscription the money began is ended) and tells you with `payments.payment.charge_returned` (`why`: `canceled`, `expired`, `paid_by_another`, `mismatch`, `balance_limit` — a top-up its wallet refused for good — or `customer_erased` — a top-up paid after its person was erased; a top-up given back for either of these two fails). The attempt lists it under `returned`. It is no refund of the payment's: `POST /payments/refunds` still refunds what the payment itself was paid. A provider out of reach is asked again until it takes it. One that refuses the channel's keys is asked again until they are mended, and told once meanwhile (`status: pending`). One that refuses for good, or a channel deleted since, is told with `status: failed`, and the money is yours to give back.
 
 ### Original card vs instant wallet credit
 
@@ -31903,7 +32603,7 @@ Palbase **Payments** supports multi-seller marketplaces natively across **iyzico
 ## BDDK 6493 Safeguards & Double-Entry Seller Ledger
 
 - **No Unlicensed Fiat Float**: `allow_marketplace_fiat_wallet` defaults to `false` — marketplace split orders refuse closed-loop fiat wallet funding (`422`) unless explicitly enabled for a licensed entity.
-- **Seller Accounts & Debt Offset**: Every seller gets a double-entry seller ledger account tracking escrow, pending payouts, commission, withholding tax, and negative balances from post-payout refunds/chargebacks. The books are kept by sale: a refund takes back the seller's share of that sale's own escrow and platform top-up. On iyzico, the seller's share of what iyzico does not give back itself — a refund to the buyer's wallet, or one you gave outside the platform — comes off the item before its seller is paid; an item iyzico will not lower (one that had a card refund) pays its seller whole, and that share is their debt. A debt is set against a later approval only by what that approval truly withholds — the platform's top-up — and otherwise stays owed, as the provider pays the seller what it pays.
+- **Seller Accounts & Debt Offset**: Every seller gets a double-entry seller ledger account tracking escrow, pending payouts, commission, withholding tax, and negative balances from post-payout refunds/chargebacks. The books are kept by sale: a refund takes back the seller's share of that sale's own escrow and platform top-up. On iyzico, the seller's share of what iyzico does not give back itself — a refund to the buyer's wallet, or one you gave outside the platform — comes off the item before its seller is paid; an item iyzico will not lower (one that had a card refund) pays its seller whole, and that share is their debt. A seller's debt is collected of their next sales — the whole of what each pays them, until the debt is paid: the platform's top-up of the sale first, then what the provider is not to pay of it. On Stripe the transfer is made smaller by it, and none is made of a sale the debt takes whole. On iyzico the approval sets what the item pays before iyzico is told to pay it — what the books release of it, less what it collects, to a kuruş at least: lower, or back up for an item left lowered; an item that had a card refund, or one with a share iyzico pays all the same, is not set: it pays its seller what iyzico holds, and the debt is collected of the next sale. Sales of a seller approved at once collect their debt once; an approval cut short keeps its part of the debt from the others for an hour. What a sale collected is its split's `debt_collected_amount`, told with `payments.split.approved`; what of it was past the debt by then — another sale collected it meanwhile — is held for the seller. What the platform holds for a seller — a top-up released, a debt it set off given back, a collection past the debt — is on their account as `owed_balance`, and is set off against what they owe; what the provider paid them is theirs, and never set off. An iyzico split is not approved while a refund of its payment iyzico may have made is not known (`409 refund_pending`); a Stripe split's transfer is its own, and a refund after it takes back what it sent. What a split pays its seller is set by its approval alone: `PUT /payments/splits/{split_id}` answers `409 split_payout_from_books`.
 - **Zero-Drift Audit**: `palbase payments:audit:drift` verifies balanced double-entry accounting across both customer wallets and seller split ledgers.
 
 ## Server Usage
@@ -31929,9 +32629,11 @@ console.log(sellers.data.sub_merchants.length);
 ```
 
 - **Where it goes** — to the card first, as far as the card paid this split and was not given back, the rest to the wallet; `"destination": "wallet"` sends all of it to the buyer's wallet. `"destination": "outside"` is money you gave the buyer yourself — a card refund the provider refused for good: the provider is asked for nothing, the payment is not counted given back, and the seller's share is taken back all the same, held to what is left of the split.
-- **Who gives it back** — the seller, your commission, the tax withheld and your own discount each give back the share of their whole that the split's refunds so far are of what the buyer paid. A split refunded in parts gives back exactly its own amounts: 4,000 of a 10,000 split with a 1,000 commission and 8,900 for the seller reverses 400 of the commission and takes 3,560 back from the seller.
+- **Who gives it back** — the seller, your commission, the tax withheld and your own discount each give back the share of their whole that the split's refunds so far are of what the buyer paid. A split refunded in parts gives back exactly its own amounts: 4,000 of a 10,000 split with a 1,000 commission and 8,900 for the seller reverses 400 of the commission and takes 3,560 back from the seller. A sale its seller made at a loss — the deductions past what it paid, its `seller_deficit_amount`, written as their debt — gives that debt back with it the same way (`seller_deficit_reversed_amount` in the answer): given back whole, the seller owes nothing for it. A refund by name names it itself, in `seller_deficit_reversed_amount`: unnamed, none is given back, and never more than is left of it. A refund made before refunds gave a debt back gives back its share by its amount, sent either way; with the refunds after it, the debt is given back once, and never past its whole. Such a split holds nothing for its seller: one sent with a `psp_escrow_amount` or a `platform_topup_amount` too answers `400 split_deficit_with_holdings`.
 
 A server that keeps its own books sends the amounts by name instead (`card_refund_amount`, `wallet_refund_amount`, `seller_clawback_amount`, `platform_fee_reversed_amount`, `withholding_tax_reversed_amount`, `subsidy_reversed_amount`); the two ways together answer `400 invalid_refund`. Sent by name, an iyzico item is not lowered: the seller's share of what iyzico does not give back is paid with the item, and is their debt. Either way a refund is held to what is left of the split and of its payment. Asked again under the same `Idempotency-Key` for the same amount, it answers the refund it wrote and the provider is not asked again; for another amount it answers `409 idempotency_key_reused`. A payment with splits is given back through them, not through `POST /payments/refunds`.
+
+A split its buyer paid nothing of — your discount paid its seller's share (a top-up) and your commission — whose sale is canceled whole is closed with `POST /payments/splits/{split_id}/close`: the top-up and the commission come back to you, the seller is owed nothing of it, and the split is `refunded`. Commerce closes the split of such a store order by itself. A payment whose splits were not settled yet is settled first: the payment is read of its provider, and a close it cannot be read for answers 5xx — ask again: asked again, a close finishes what it began. A split its buyer paid is given back by a refund instead (`409 split_not_closable`); one let go to its seller is refused until you pull it back (`409 split_not_closable`); one of a payment that never went through holds nothing to close (`409 split_not_captured`).
 
 Two refusals are worth knowing. `422 marketplace_fiat_wallet_forbidden`: `"destination": "wallet"` and the wallet is of money (`kind: fiat`) — a marketplace payment does not fill one unless you allow it (`allow_marketplace_fiat_wallet`), at payment and at refund alike. `409 refund_failed`: the provider did not make the refund, and nothing was written. A refund the provider refused is asked for again as a new request: Stripe keeps a key's first answer for a day, a refusal too, so the same request sent again once the cause is gone — your balance topped up — goes to Stripe under a key of its own.
 
@@ -31945,7 +32647,7 @@ curl -X POST "https://<ref>.palbase.studio/payments/intents/$INTENT_ID/pending-r
 
 `made: true` and the same request, sent again under its key, writes the refund without asking the provider; `made: false` and the key is let go, the payment refunded as before. On Stripe the same request sent again still goes under its own key: had Stripe made the refund after all, it answers with that refund, and none is made twice. The same request is the return completed again, or the same cancellation made again, in Commerce — or, when the order has changed since and the cancellation cannot be made the same, the refund itself sent to payments under that key and for that amount (`POST /payments/splits/{split_id}/refund`, or `POST /payments/refunds` for a payment with no splits). The answer to the settling names the key. Commerce does not learn of a refund written straight at payments: the cancellation it was the money of was never written there, so its units stay uncanceled, and canceling them in Commerce later gives their money back a second time — payments holds a refund to what is left of the store's whole order, not of those units.
 
-On Stripe, what a transfer already sent the seller is taken back with the refund — whatever its destination — up to what was sent; what is not taken back that way is their debt, shown on their account and set against a later approval only by the platform's top-up it withholds. A split refunded in part before it is approved is approved for what is left of it. A split pulled back (`/disapprove`) and approved again is another approval, and its transfer another: send each approval and disapproval its own `Idempotency-Key`, or none — one that was another approval or disapproval of the split answers `409 idempotency_key_reused` before the provider is asked. An approval its provider does not answer answers `503 provider_unavailable`; one cut short so, or after its provider was asked, is made whole by the next request of the split, of what was done of the split since — that request answers `409 approval_pending` while the provider does not answer: ask again. An answer that asks you to ask again (`409 approval_pending`, `409 refund_in_progress`, `409 refund_pending`) is not kept against its `Idempotency-Key`: ask again under the same key.
+On Stripe, what a transfer already sent the seller is taken back with the refund — whatever its destination — up to what was sent; what is not taken back that way is their debt, shown on their account and collected of their next sales — of a sale whose transfer was made smaller for their debt, what it collected is owed again (the split keeps showing what its approval collected). A split refunded in part before it is approved is approved for what is left of it. A split pulled back (`/disapprove`) gives back what its approval collected: Stripe takes back what the transfer sent, an iyzico item lowered for it is put back to what the books release of it (`502 provider_unavailable` while iyzico does not answer: ask again; one iyzico will not put back is approved again, as it was, and the disapproval answers `409 item_not_restored`), and the debt is the seller's again. Approved again, it is another approval, and its transfer another: send each approval and disapproval its own `Idempotency-Key`, or none — one that was another approval or disapproval of the split answers `409 idempotency_key_reused` before the provider is asked. An approval its provider does not answer answers `503 provider_unavailable`; one cut short so, or after its provider was asked, is made whole by the next request of the split, of what was done of the split since — that request answers `409 approval_pending` while the provider does not answer: ask again. An answer that asks you to ask again (`409 approval_pending`, `409 refund_in_progress`, `409 refund_pending`) is not kept against its `Idempotency-Key`: ask again under the same key.
 
 Commerce does this for you when a return is completed or a paid order is canceled.
 
@@ -32524,7 +33226,7 @@ When payments does not make the refund — nothing is left of the payment, say �
 
 A store **turns a return down** with `POST /commerce/stores/{store_id}/returns/{return_id}/reject` and a `note` the buyer reads on the return (`rejection_note`); `commerce.return.rejected` is emitted. Who runs the marketplace has the last word: your server approves a return its store turned down (`POST /commerce/returns/{return_id}/approve`), and the buyer may ask for another. Not both for the same units: a return turned down is opened again only while its lines still have what it asks for — when the buyer has asked again for those units since, the approval answers `409 return_replaced`. A return that was refunded is not moved again; one turned down is moved by your server's approval alone; and one whose completion asked for its money is not turned down until payments says for certain that nothing was given (`409 return_state`): complete it. Payments answering `409 refund_in_progress`, `409 refund_pending` or `409 approval_pending` (an approval of the store's split cut short, not made whole yet), or not answering at all, is not that certainty: a refund its provider did not answer waits for your server to say what the provider did (`POST /payments/intents/{intent_id}/pending-refund`, see [Marketplace Payments](/docs/payments/marketplace)), and the return is completed after.
 
-**Canceling** what was not sent yet (`POST /commerce/stores/{store_id}/orders/{store_order_id}/cancel`) gives back what the buyer paid for the canceled units as the cancellation is made — and the shipping, when nothing of the order is left — the same way a return does. `refund_amount` in the answer is what was given back; an order nobody paid for gives back 0. The canceled units go back in stock; units that are not there to sell — broken, or never found — are kept out of it with `restock: false`, for the request or for one of its `items`. An order canceled whole before it was paid is `canceled`: what it held is let go and its payment is closed, and money that comes all the same goes back by itself. One canceled in part is paid whole by its buyer, who is given the canceled units' price back when the payment goes through. When payments cannot say yet whether a refund was made, the units stay canceled and the cancellation waits for its money: the same request again settles it, or Palbase does, once; another cancellation of the order meanwhile answers `409 cancellation_in_progress`. Send an `Idempotency-Key`: under it a request is one cancellation however often it is sent, and under another key it is another. All of an order canceled again answers the cancellation that was made. An order whose payment is still being asked for is not canceled yet (`409 order_being_placed`: ask again). A cancellation gives back no more than its line has left after what its returns gave, and units of a line whose open return asks for the money they would give back wait for that return to be completed or turned down (`409 line_has_open_return`; `order_line_ids` names every line that waits); a line named that is no line of the store order is `404 order_line_not_found`, in a cancellation as in a return. An order given back whole is `refunded`, and a bundle is given back by its parts — in a return as in a cancellation, the line that names the bundle gives nothing more. A store order is read with its `cancellations`, where the money of each stands (`refund_state`) and how many times payments was asked for it. One that owes money for an order paid outside the platform (`outside`) is ended by whoever gave the money back there: `{"cancellation_id": "…", "refunded_outside": true}` to the same route, which cancels nothing. One payments refused to give back (`refused`, with its `refused_code`) is not asked again by itself: from your server, ask again with `{"cancellation_id": "…", "retry": true}`, or give the buyer the money yourself and say so with `refunded_outside: true`. Of a marketplace store, payments is then told it was given outside: nothing goes back through the platform, and the seller's share of the canceled units is taken back from what the seller is paid, or owed by the seller once paid — the refund is the seller's, whichever way the buyer got the money. When payments does not answer the word, Palbase tells it again by itself until it does; meanwhile asking again with `retry` answers `409 cancellation_in_progress`. `retry` answers 200 once payments gives the money, and payments' refusal (409) when it refuses again. A store's member can say neither (`403 refund_outside_forbidden`, `403 refund_retry_forbidden`): the project may have given the money outside meanwhile; a debt payments has not refused is `409 refund_not_refused`, one payments gave `409 refund_given`, and one being settled `409 cancellation_in_progress`; a `cancellation_id` of no cancellation of the store order is `404 cancellation_not_found`. A bundle is canceled and sent by its line, and its parts with it (`422 bundle_part` for a part named alone); an `Idempotency-Key` sent the same day with other units is `422 idempotency_key_reused`. A cancellation that gives money back emits `commerce.order.refunded` with its `cancellation_id`, and a line canceled whole loses the entitlement it granted. A shipment sends units a line still has to send (`422 invalid_fulfillment_quantity` otherwise), and keeps the units it sent. It moves on along its way — `pending`, `label_created`, `ready_for_pickup`, `shipped`, `in_transit`, `out_for_delivery`, `delivered` — to any state further on; one that `failed` or was `returned_to_sender` is delivered at last, sent on, or canceled, and `delivered` and `canceled` are where it ends (`409 invalid_fulfillment_transition`). A shipment not delivered may be canceled: its units are the order's again, to send or to cancel with their money — but not units a return asks back (`409 fulfillment_units_returned`). A store order canceled whole after it was paid sends nothing: what its payment split holds is let go at once — given back whole, its lines are closed. A store's share of an order is let go **7 days after the order is delivered** unless the store (`escrow_hold_days`) or the project (`default_escrow_hold_days`, Commerce settings) names other days, from 0 to 90 — a week is the common reserve after delivery, the window a buyer most often returns in.
+**Canceling** what was not sent yet (`POST /commerce/stores/{store_id}/orders/{store_order_id}/cancel`) gives back what the buyer paid for the canceled units as the cancellation is made — and the shipping, when nothing of the order is left — the same way a return does. `refund_amount` in the answer is what was given back; an order nobody paid for gives back 0. The canceled units go back in stock; units that are not there to sell — broken, or never found — are kept out of it with `restock: false`, for the request or for one of its `items`. An order canceled whole before it was paid is `canceled`: what it held is let go and its payment is closed, and money that comes all the same goes back by itself. One canceled in part is paid whole by its buyer, who is given the canceled units' price back when the payment goes through. When payments cannot say yet whether a refund was made, the units stay canceled and the cancellation waits for its money: the same request again settles it, or Palbase does, once; another cancellation of the order meanwhile answers `409 cancellation_in_progress`. Send an `Idempotency-Key`: under it a request is one cancellation however often it is sent, and under another key it is another. All of an order canceled again answers the cancellation that was made. An order whose payment is still being asked for is not canceled yet (`409 order_being_placed`: ask again). A cancellation gives back no more than its line has left after what its returns gave, and units of a line whose open return asks for the money they would give back wait for that return to be completed or turned down (`409 line_has_open_return`; `order_line_ids` names every line that waits); a line named that is no line of the store order is `404 order_line_not_found`, in a cancellation as in a return. An order given back whole is `refunded`, and a bundle is given back by its parts — in a return as in a cancellation, the line that names the bundle gives nothing more. A store order is read with its `cancellations`, where the money of each stands (`refund_state`) and how many times payments was asked for it. One that owes money for an order paid outside the platform (`outside`) is ended by whoever gave the money back there: `{"cancellation_id": "…", "refunded_outside": true}` to the same route, which cancels nothing. One payments refused to give back (`refused`, with its `refused_code`) is not asked again by itself: from your server, ask again with `{"cancellation_id": "…", "retry": true}`, or give the buyer the money yourself and say so with `refunded_outside: true`. Of a marketplace store, payments is then told it was given outside: nothing goes back through the platform, and the seller's share of the canceled units is taken back from what the seller is paid, or owed by the seller once paid — the refund is the seller's, whichever way the buyer got the money. When payments does not answer the word, Palbase tells it again by itself until it does; meanwhile asking again with `retry` answers `409 cancellation_in_progress`. `retry` answers 200 once payments gives the money, and payments' refusal (409) when it refuses again. A store's member can say neither (`403 refund_outside_forbidden`, `403 refund_retry_forbidden`): the project may have given the money outside meanwhile; a debt payments has not refused is `409 refund_not_refused`, one payments gave `409 refund_given`, and one being settled `409 cancellation_in_progress`; a `cancellation_id` of no cancellation of the store order is `404 cancellation_not_found`. A bundle is canceled and sent by its line, and its parts with it (`422 bundle_part` for a part named alone); an `Idempotency-Key` sent the same day with other units is `422 idempotency_key_reused`. A cancellation that gives money back emits `commerce.order.refunded` with its `cancellation_id`, and a line canceled whole loses the entitlement it granted. A shipment sends units a line still has to send (`422 invalid_fulfillment_quantity` otherwise), and keeps the units it sent. It moves on along its way — `pending`, `label_created`, `ready_for_pickup`, `shipped`, `in_transit`, `out_for_delivery`, `delivered` — to any state further on; one that `failed` or was `returned_to_sender` is delivered at last, sent on, or canceled, and `delivered` and `canceled` are where it ends (`409 invalid_fulfillment_transition`). A shipment not delivered may be canceled: its units are the order's again, to send or to cancel with their money — but not units a return asks back (`409 fulfillment_units_returned`). A store order canceled whole after it was paid sends nothing: what its payment split holds is let go at once — given back whole, its lines are closed. One its buyer paid nothing of — your discount paid it — has its split closed instead, within minutes, and so has one canceled whole before its order was paid, once the payment comes all the same (one whose split payments names late, within the hour after it is named): what your discount paid its seller comes back to you, and the seller is owed nothing of it; one payments will not close — let go to its seller already — is left as it is. A store's share of an order is let go **7 days after the order is delivered** unless the store (`escrow_hold_days`) or the project (`default_escrow_hold_days`, Commerce settings) names other days, from 0 to 90 — a week is the common reserve after delivery, the window a buyer most often returns in.
 
 ## Blocking Extension Hooks (`palbase/server`)
 
@@ -35546,6 +36248,8 @@ curl -s -X POST "https://<ref>.palbase.studio/ai/chats/$CHAT_ID/voice" \
 
 - **`activation.mode: "open"`** keeps the live voice model connected continuously (ideal for support lines or two AI agents speaking directly to each other on the same `call_id`).
 - **`activation.mode: "manual"`** keeps the live voice model asleep at $0 live-LLM cost until woken by `wake_phrases` or an explicit `POST /ai/chats/{chat_id}/voice/{voice_id}/commands` (`activate` / `speak`), then automatically returns to sleep after `idle_close_seconds`.
+- **Who wakes it.** A voice started for a member (`as`) is that member's, and what it spends is theirs: asleep, it is woken by the wake phrase in **their own speech alone**. Another participant who says the phrase, or another agent whose speech is relayed into the call, does not wake it; while it is awake, it hears and answers everyone in the call. It returns to sleep after `idle_close_seconds` of **its member's** silence: another participant's words, the work it hands on for them (its progress, its result) and its answers to them do not keep it awake, and that work's result does not wake it once it sleeps: it is kept, and the voice knows it once its member wakes it — your server's `speak` or `tell` answering such work while the voice sleeps is answered `409 voice_asleep`, as it was not said; while its member's own speech, your server's commands, the work it does for its member and its answers to its member do. The same holds for a member's voice in `open` mode once it was put to sleep (`deactivate`): only its member's own speech opens it again. A voice your server starts as itself (no `as`), like the one above, is woken by anyone in the call who says the phrase, and by another agent in the call who does. Only your server sends a voice its commands, unless your project turns on `member_voice_control` in its settings (a person turns it on: an owner or admin signed in; default off). Then a voice's own member wakes it (`POST …/commands {"type": "activate"}`, `403 voice_owner_only` for another member) and any member of the chat puts it to sleep (`deactivate`); `speak`, `tell`, `know` and `instruct` stay your server's (`403 server_only`).
+- **What a member's voice costs.** The time a call voice a member started (`as`) is awake is paid from its member's allowance, so it is `manual` (`400` for `open`: it would never sleep by itself) and bounded: it sleeps after at most a minute of its member's silence (`idle_close_seconds` defaults to 60 and is at most 60 — a member shortens it, `400` for more), stays awake at most half an hour at a time, and its member wakes it at most twenty times an hour in a chat, however often the voice is closed and started again (`429 too_many_wakes` says when it may wake again; the wake phrase past the bound is heard and wakes nothing). Your server's own `activate` or `speak` that wakes such a voice is no wake of the member's: it counts against nothing, though the half hour still ends it. A voice your server starts as itself has none of these bounds, and any member of its chat may put it to sleep when the project lets members (`member_voice_control`).
 - When the call ends, all bound AI voice sessions close automatically with `close_reason: "call_ended"`.
 
 ## Bringing your own LiveKit agent (tickets)

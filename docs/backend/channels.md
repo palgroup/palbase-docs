@@ -86,15 +86,16 @@ Put the narrow patterns before the wide ones: written the other way round, `room
 
 ## The platform's channels
 
-Five namespaces are the platform's and cannot be declared: `roles:`, `flags:`, `messaging:`, `calls:` and `debug:`. Of them, clients join:
+These namespaces are the platform's and cannot be declared: `roles:`, `flags:`, `iap:`, `payments:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `ai_machines:`, `ai:sessions` (with every name under it) and `debug:`. A pattern in one is refused when it is declared, and a declaration a project made before a namespace became the platform's decides nothing there. Of them, clients join:
 
 | Channel | Who | What it carries |
 |---|---|---|
 | `flags:<ref>` | Any client of the project, signed in or not. | The notice that the project's flags changed ([Flags](https://palbase.studio/docs/backend/flags)). |
 | `flags:<ref>:<user_id>` | That user. | The notice that their own values changed. |
 | `roles:<ref>:<user_id>` | That user. | Their permission set. |
+| `ai:sessions:<user_id>` | That user. | Which of their chats changed (`session.changed.v1`; read that chat again), for a live sidebar. |
 
-All three are read-only: only the platform writes them.
+All four are read-only: only the platform writes them. `ai:sessions` itself, the project's whole list, is no channel: its join is refused `server_only`. Your server reads the project's sessions.
 
 One more channel is the platform's to decide only where the project declared nothing for it: `chat:<chat_id>`, a chat's own channel, where the AI module writes the chat's stream ([A chat with no gateway](https://palbase.studio/docs/backend/ai#a-chat-with-no-gateway)). The chat's members join it and read it, and no member writes on it. It keeps the last ten minutes of the chat's parts, given back to a member that rejoins after its number (not counted as realtime messages the first time); older parts, and any told live without being kept when the chats' log budget for the hour is spent or the platform's log is full or out of reach (one told before a member's join took hold is not sent to that member), are read from `GET /ai/chats/{id}/parts`. `chat:` is not a reserved namespace: a pattern of yours that matches (`chat:{room}`) decides the channel instead, as any declared channel is decided — whoever your rule lets in then reads the streams of the chats written there. One thing holds whatever the rule says: on a channel named `chat:<chat_id>` a client's broadcast of the event `chat` is refused (`forbidden`), since that is how the platform tells a chat's parts.
 

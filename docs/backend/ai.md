@@ -93,7 +93,11 @@ Kimi K3.1 Pro (`kimi:kimi-k3.1-pro`, Moonshot AI) is answered only when a projec
 - **A call stopped before finishing** (a turn stopped, a stream cancelled): when a provider does not report final token counts for an interrupted call, reasoning output is estimated conservatively and marked `estimated` (Studio: **Estimate**).
 - **Each piece of AI work is billed once.** If a call is retried automatically after a transient failure, you are not double-billed for the repeat; spend, budgets, `/ai/usage`, and turn cost reflect a single call ([Billing](https://palbase.studio/docs/getting-started/billing#what-is-charged)). A turn you stop manually is billed for what it used before stopping.
 
+- **A turn that ends in Palbase's own fault is asked once more, and if it ends so again it is not billed.** When a turn on Palbase's machines ends `machine_restarted`, `no_machine_available`, `database_unavailable`, `database_connection_lost`, `machine_not_reserved` or `machine_out_of_service`, or `internal_error` from a failure in Palbase's own running of the turn that nobody classed (when in doubt, the cause may be Palbase's, and you are not billed for it), Palbase runs it once more by itself. A turn that fails on its own work — a tool that failed, a model's output that was refused, what your request asked for — is billed, whatever code it reads. If the second try ends the same way, the turn is covered: what it spent is not billed to your project, not counted against its monthly budget or free dollar, and not taken from the allowance of the person whose turn it was. `GET /ai/usage` lists its uses with `covered: true` and `billing_note: "Palbase covered"`, beside the cost the provider charged; `chats.turnCost` keeps reading what the provider charged, billed or not. A project is covered at most 20 times, and 50 dollars, an hour: a turn Palbase's fault ends after that is billed as any other. Only the calls that began before the turn was covered are covered with it, and a call is covered whole or billed whole; a call that begins after is billed, however soon. The 50 dollars counts every meter the covering takes (model tokens, searches, voice seconds...) at the same fallback rates the person's allowance uses. A turn that ended in a cause nobody classed (its last attempt lost, no reason recorded) is covered only when no attempt of the turn executed a tool call or touched a workspace or a machine: a pure model turn cannot be steered into a lost attempt, so losing it is Palbase's. A turn that touched a tool or a machine anywhere, or whose earlier attempt (the retry's included) failed in a tool or in a machine departure a command could cause, is billed, whatever else its end reads — typed classes included (a model that took its machine away can make the next attempt find no machine free); only Palbase's own drain close and its own database's failures are beyond it. Coverage comes only from typed classes (a lease that expired, no machine free, a reservation that failed, its own close), never from words in an error's text. A cause nobody classed on a turn that touched a tool or a machine is billed and counted in the operators' alarm, so the cause is found and typed; a turn that is covered is retried once first. The 50 dollars an hour counts what the hour already covered and the turn's own cost. The cap is per project; the operators' alarm on every covered ending, which fires on the volume across projects, is what watches for more. Opening more projects buys no more covered turns, because every cause a model or a prompt can drive is billed before the cap is reached; the causes left cannot be produced by one, and the alarm watches their volume. A cut is Palbase's only when Palbase itself closes the machine's connection: when a rollout of Palbase's own engine runs out of its drain time, it closes the leases it still holds and says why, and the turn that cut is asked once more, and covered if it ends so again. A cut of a machine by a rollout of the machine itself, or the loss of the host it runs on, is billed until the platform drives those drains the same way. What a machine or its runner says of itself decides nothing. A turn whose machine goes while a command or tool is at work, or whose engine's connection, process or heartbeat is cut by anything but Palbase's own close, is billed and ends `tool_failed`, never covered: a command can take its own sandbox away, and nothing tells that from a killed process. A turn that was waiting on something when it ended is billed unless a class names Palbase's fault. A turn is asked once more once in its life: if it was retried and, hours later, is cut again by Palbase's fault, it ends covered at once. What a covered turn spent is not counted against a goal's budget or a turn's cost limit either, so a goal near its end goes on. A workspace machine's hours are billed as they always were: they are metered by how long the workspace is up, across all its turns, not by turn, so no turn's cover can carve them out. A turn that ends `provider_error` (the provider's own fault, including a stream it left silent), a model call that timed out (a deadline or a read that timed out) is billed too, on any turn: how long a generation runs is your prompt's doing, and the tokens produced until the cut were spent. A model call cut by a connection reset or an end of stream, which no prompt can cause, is Palbase's. or any turn on a machine of your project's own, is billed as it always was.
+
 `GET /ai/spend` says the month's spend at what it is billed, what is left of a Free project's dollar, the budget, and whether Palbase's models serve the project now (and if not, why). Studio shows the same on **AI › Models & keys**.
+
+**A member never reads an amount of money.** The refusals above, as a chat message keeps them (its `error`) and as a voice or a member is told them, are told in words with no figure: which limit it is and what serves the project again, never the budget, what was spent or what is left. So is a turn a cost limit stopped (`run_cost_ceiling_exhausted`), a goal its budget stopped (`budget_spent`), and what a voice says of either. The figures are the project's server's: `GET /ai/spend`, a person's allowance, a turn's cost and a goal read with the project's key.
 
 ### Whose work it is
 
@@ -102,6 +106,9 @@ Each piece of AI work in a project is one person's, or the project's alone — w
 - **A turn is the work of the member who wrote the message that opens it**, with their own session. Another member who answers an approval or writes into the turn while it works does not make it theirs. A turn the project's server starts is the project's alone: its own message, a message it writes as a member (`as`), a goal, a trigger, an automation. A voice is the work of the member who started it; one the server starts is the project's. A template call is its user's, unless your server made it.
 - **What counts.** What Palbase bills in the person's work, on Palbase's models and on the project's own provider key alike. A person's own Mac answering with their own CLI subscription costs the project nothing, so nothing of it is counted. A workspace's machine time belongs to no person.
 - **Blocked, or a limit of 0, means AI is off for that person** (`PUT /ai/users/{user_id}/quota`: `blocked`, or `max_usd_day` / `max_usd_month` set to 0). Their messages, their messages to a subagent, the voices they start and their template calls are refused with `403 user_ai_blocked` ("AI is off for you in this project"), and so is a message of theirs written before and not yet given to the agent. A message the project's server writes as them is not their work, and goes. A template call your server makes for a user is refused when the user's own limits block them or set 0 (it would count on their counters); the project's default for its people does not apply to your server's calls.
+- **When a person's allowance runs out, their work waits; it is not lost.** A turn is checked before each step it asks of a model: a step already answering is never cut, and the next one, when the person has spent their day's or month's limit (UTC) — or the project blocked them or set their limit to 0 while the turn worked — waits instead (`waiting`, reason `limit_reached`). It goes on by itself from where it stopped when the window renews, when the project raises the limit or unblocks them (`PUT /ai/users/{user_id}/quota`, or the project's default for its people), or when another member who has room writes into the chat: the turn then goes on with their message, paid from their allowance from that moment, and what the first person spent stays theirs. A member with no room left writes into it all the same; the message goes with the turn when it goes on, still on the first person's allowance. A message the project's server writes, as a member or not, changes nothing. A waiting turn holds none of the project's places for turns at work, and goes on only when one is free and its payer is under their turns at once. After 35 days of waiting, or when the account of the person it waits for is deleted, the turn ends — its subagents with it — with the error `limit_reached`; what it did is kept.
+- **A person's turns at once and the live ones.** One person has at most `user_turns_at_once` turns at work in a project (default 2, `PUT /ai/settings`; raising it is a person's, an owner or an admin signed in): a turn that waits on their allowance still counts as theirs, so a person at the limit cannot pile up more. Their next message is refused `429 too_many_turns`. A voice is held to the same allowance: it is not opened for a person who has no room (`429 ai_limit_reached`) and a live one closes with `ai_limit_reached` as their room runs out. Web search follows the payer too: with no room the search is refused (the model is told so), and the turn waits at its next step. A template call is held to the allowance as well: it counts what the person's chats and voices spent, holds its share while it runs, and past the limit is answered `429 user_ai_limit_reached` at once; it never waits.
+- **The member is told at 80%, and reads only a percentage.** When a day's or a month's spend reaches 80% of the person's limit they are told once for that window: on their own live channel `ai:sessions:<their id>` (event `allowance.warning.v1`) and in the project's event `ai.allowance.warning`, both with the window (`day` or `month`), the percent spent and when it renews, and never a dollar figure. A member reads their own allowance at `GET /ai/allowance` (`day_percent`, `month_percent`, `day_renews_at`, `month_renews_at`, `working`, `renews_at`). Your server reads a person's in dollars at `GET /ai/users/{user_id}/allowance`, and every person's spend split by templates, chats and voice at `GET /ai/people/spend?period=day|month`.
 - **Deleting a chat does not lower what a person spent**: the cost stays on the project's usage. When a person's account is deleted, their limits and counters go; their cost stays, named for no one; a session of theirs that has not expired yet starts nothing more, and a template call your server makes for them is refused (`403 user_ai_blocked`).
 
 ## Tools
@@ -192,6 +199,7 @@ A tool is made once, at a module's top level: the framework serves every tool it
 - **What it answers.** A string, an object (said to the agent as JSON), pictures (`{ mediaType, bytes }`) or a list of them, 4 MiB at most in all.
 - **When it fails.** A `ToolError`'s message is what the agent and the chat's members are told. Anything else thrown is told as "The tool failed", and the error is in the app's log.
 - **`approval: true`.** Every call waits for a person's yes: the member whose message began the turn, or the server.
+- **`requires`.** Only a person who holds a permission of the project's Access is given the tool: [What a tool or a skill requires](#what-a-tool-or-a-skill-requires).
 
 An HTTPS tool is any server's route. The platform calls it with `POST {tool, call_id, input, context}`, signed with the endpoint's secret in `Palbase-Signature`, and it answers `{ output, is_error }`. An endpoint put with `"workspace": true`, a tool of your own, is told the chat's workspace: in a chat that works in one, `context.workspace` names the tree the agent last wrote, and a tool that writes the workspace answers `workspace_tree` so the agent's next command sees it. Any other is told the turn's `chat_id` and nothing of the workspace ([Workspaces](https://palbase.studio/docs/backend/workspaces)). `endpoints.put` answers that secret once (`signing_secret`), and putting the endpoint again makes a new one. Keep it in the project's [secrets](https://palbase.studio/docs/backend/secrets):
 
@@ -255,6 +263,9 @@ The agent is your build's: the build writes it into its contract (`x-palbase-age
 | `thinking` | `visible` shows the model's reasoning in the chat's stream as `thinking` parts. `hidden` does not ask for it. When the model's provider will not give it, the turn says so once: a `thinking` part with `unavailable: true`, the `model` and the provider's `reason`. One cause is an OpenAI organization not verified for reasoning summaries; Anthropic's models (`claude-sonnet-5-5`) and Kimi show theirs. |
 | `toolOutputs` | When what a tool answered leaves what the model reads. `aged`, the default: once an output past 4 KiB is four messages old it is cut to its first three and last five lines, and the turn says where the whole of it is kept. A coding turn's prompts stay small. `window`: none is cut until the conversation nears the turn's window (`contextWindow`), the mark at which the platform compacts it, about three quarters of the window; past it they are cut before anything is summarised. It is for an agent that reads material and reproduces it: what it read stays before the model as it was read, and every step's prompt is billed for it. A subagent takes the agent's unless it says its own. |
 | `advisor` | A second model that reads the agent's work and holds it to your rules: [The advisor](#the-advisor). |
+| `scopes` | Where its turns find the project's [skills](#skills), in order: `project` and objects of the project's Access (`product:p1`), 16 at most. A later scope's skill shadows an earlier one of its name. |
+| `skills` | Its own skills, given whole, 32 at most: after every scope's. |
+| `requiresOn`, `actsAs` | The object a tool's or a skill's `requires` is asked on when it names none, and the person it is asked for: [What a tool or a skill requires](#what-a-tool-or-a-skill-requires). |
 
 ### The advisor
 
@@ -324,6 +335,118 @@ A kept agent is given the same tools a backend's is. A backend or client tool na
 
 A subagent has the tools its own entry names and no others: no shell and no workspace files — those are the agent's, which hands it the text it needs and takes back its answer. It runs on no machine of the workspace's: its tools run where they always do (your backend's, an MCP server's, HTTPS). The agent hands work to several subagents at once and goes on while they work: 4 at a time, and a subagent's own subagents one level down at most. `chats.sendToSubagent` messages one at work, and `chats.turnCost` counts what each spent.
 
+## Skills
+
+A **skill** is something an agent knows how to do: a `SKILL.md` — its `name` and `description` above its body — and the files beside it that the body points at. The project keeps its skills by **scope**: `project`, or an object of the project's Access (`product:p1`). Each change is a version that never changes after. An agent's definition names the scopes its turns read, in order, and may give skills of its own:
+
+```ts
+// src/modules/builder/builder.tools.ts
+import { Palbase, z } from "palbase/backend";
+
+// Given only to a person who holds code.write on the turn's object; asked again at every call.
+export const openPullRequest = Palbase.ai.tool({
+  name: "open_pull_request",
+  description: "Opens the session branch's pull request.",
+  input: z.object({ title: z.string() }),
+  requires: "code.write",
+  run: ({ title }) => `Opened: ${title}`,
+});
+```
+
+```ts
+// src/modules/builder/builder.agent.ts
+import { Palbase } from "palbase/backend";
+import { openPullRequest } from "./builder.tools";
+
+export const builder = Palbase.ai.agent("builder", () => ({
+  model: "gpt-6-luna",
+  instructions: "You build the product's app from its design.",
+  tools: [openPullRequest],
+  // The project's skills, then product p1's: one of p1's shadows a project skill of its name.
+  scopes: ["project", "product:p1"],
+  // What a tool or a skill requires without naming its object is asked on p1.
+  requiresOn: "product:p1",
+  skills: [
+    {
+      name: "commit-messages",
+      description: "How this team writes a commit message. Use before every commit.",
+      body: "Write the subject as a line people read: what changed for them, in the present tense.",
+    },
+  ],
+}));
+```
+
+A skill's folder:
+
+```markdown
+---
+name: release-notes
+description: Writes a version's What's New from its changes. Use when a version is cut.
+metadata:
+  tier: listed
+  requires: release.prepare
+---
+
+Read each change's pull request, then write one line a person reads for each.
+The house style is in references/style.md.
+```
+
+- **Its tier says how the agent is told of it.** `always`: its body is in every turn's instructions. `listed`, the default: its description is in the list the agent loads from, with `palbase.skills.load`. `pool`: the agent finds it with `palbase.skills.search` alone, for a project with many.
+- **Nothing reloads.** The agent loads a skill when it needs it, and a load reads its newest version: a skill changed in Studio, with the CLI or by the API is what the next load reads, in the turn that is running too. A skill the agent loaded comes back to it after its conversation is summarised.
+- **The same skill on a machine.** A harness on a [machine](https://palbase.studio/docs/backend/ai-machines) (Claude Code, Codex) is given the turn's skills where its CLI reads its own, and loads them its own way: 64 skills and 4 MiB at most, the rest named in its instructions for `palbase.skills.load`.
+- **Each load is in the chat's stream**, a `skill` part: `{ scope, name, version, path, via, call_id }` — `path` when it read one of its files, `via` where the agent ran (`engine`, `claude_code`, `codex`). `palbase/web`'s `ChatLog` shows it with the call that loaded it, as that tool item's `skill`.
+- **Its limits.** A name of lowercase letters, digits and single hyphens, at most 64; a description of 1 to 1024 bytes; a body of 64 KiB and 500 lines at most; 64 files beside it, 256 KiB each and 1 MiB in all, none a folder of another or two that differ in letter case alone.
+
+A skill is written, read and measured with `Palbase.ai.skills`:
+
+```ts
+import { Palbase } from "palbase/backend";
+
+// A new version only where it says another thing than its newest (created).
+const { version, created } = await Palbase.ai.skills.put("product:p1", "release-notes", {
+  description: "Writes a version's What's New from its changes. Use when a version is cut.",
+  body: "Read each change's pull request, then write one line a person reads for each.",
+  requires: "release.prepare",
+});
+
+// What agents loaded since the 1st, by skill, version and where the agent ran.
+for (const u of await Palbase.ai.skills.usage({ scope: "product:p1", since: "2026-12-01" })) {
+  console.log(`${u.name} v${u.version} via ${u.via}: ${u.loads} loads in ${u.turns} turns`);
+}
+```
+
+| Call | What it does |
+|---|---|
+| `skills.list({ scope, retired })`, `skills.get(scope, name, { version })` | The skills at their newest versions, without their bodies; and one whole, at a version. |
+| `skills.put(scope, name, skill)`, `skills.versions(scope, name)` | Writes a skill, and lists its versions, the newest first. |
+| `skills.retire(scope, name)` | No turn loads it from now on. Its versions stay, and a write of it brings it back. |
+| `skills.sync({ scope, source, skills, replace })` | A scope's skills from one source, whole (`code`, `import`, `cli`): each folder a new version where it changed. A sync replaces only what its own source brought. |
+| `skills.usage({ scope, name, since, until })` | What agents loaded: by skill, version and `via`, with its loads, turns and chats. A load is the skill's body read, wherever the agent runs; one of its files is none. The last thirty days unless said. |
+
+**A backend's `palbase/skills/` is the project's.** Its machine syncs it into `project` as it starts (`source: "code"`), and the build's check fails on a skill the platform would refuse. A machine of an older build does not take them back (`409 stale_build`).
+
+**From a folder, with the CLI.** Push a folder of skills into a scope, and again at each change while you write them:
+
+```sh
+palbase ai:skills:push ./skills --scope product:p1 --watch
+palbase ai:skills:usage --scope product:p1
+```
+
+Hold one to what the platform takes before it goes anywhere — in CI, too. Given the agents' tools, every tool a skill's `allowed-tools` names, and every tool its body writes of, is one they are given. It exits 1 on any problem, each said at once:
+
+```sh
+palbase ai:tools --json > tools.json
+palbase skills:lint ./skills --scope product:p1 --tools tools.json
+```
+
+### What a tool or a skill requires
+
+A tool or a skill can say what the person a turn acts as must hold: `requires: "code.write"` — a permission of the project's [Access](https://palbase.studio/docs/access/overview), on the object the definition's `requiresOn` names — or `"code.write on product:p1"`, `{ permission, on }`. Backend, client, HTTPS and MCP tools take it; the platform's own and the advisor's do not.
+
+- **As a turn begins**, the platform asks your backend who holds what (`POST /_palbase/ai/access`, signed). A person who does not hold it is not given the tool or the skill: it is not listed, and a call to it is refused with why. It is asked again at every call and every load, so a permission taken meanwhile holds at once.
+- **Whom it asks for.** `actsAs` in the definition, else the member whose message began the turn, while they are in the chat. A turn of no member — the server's, or one in a chat of several — holds none: what requires a permission is withheld. A one-shot answer acts as no one.
+- **Who answers.** The framework answers from your Access schema, as the service. An app whose rules are its own answers with `Palbase.ai.access((subject, checks) => …)`, one `true` or `false` a check, declared once at a module's top level.
+
 ## Chats
 
 A chat is the project server's. Only your backend starts one (a user's own call is refused `403 server_only`), and it names the chat's members:
@@ -349,7 +472,7 @@ export class SupportController {
 | Call | What it does |
 |---|---|
 | `chats.create({ agent, members, title, metadata, workspace })` | Starts a chat with a named agent (or `definition`). 64 members at most, each `{ userId, name, owner }`: `name` is how the agent and the others are told who wrote. |
-| `chats.get(id)`, `chats.list({ member })`, `chats.delete(id)` | Reads a chat, lists them (a member's, or all), deletes one. A turn still running is stopped. |
+| `chats.get(id)`, `chats.list({ member })`, `chats.delete(id)` | Reads a chat, lists them (a member's, or all), deletes one for everyone, for good. A turn still running is stopped. |
 | `chats.members.put(id, userId, { name, owner })`, `chats.members.delete(id, userId)` | Adds or changes a member, removes one. |
 | `chats.send(id, { text, clientId, delivery, as, budget, images, files })` | A message for the agent: a turn of its own when none runs. |
 | `chats.messages(id)` | What was written, newest first, a page at a time. |
@@ -361,7 +484,29 @@ export class SupportController {
 | `chats.turnCost(id, responseId)` | What a turn cost so far, its subagents counted: tokens, `costNanoUsd` (and `usd`), and `final` once nothing more of it is settled. `runs` breaks it down run by run: the turn's own and each subagent's, by name, model and state. `advisor` says what the agent's [advisor](#the-advisor) spent of it. A turn still at work is read as it spends. |
 | `chats.events(id)` | The chat as a source a gateway pipes into its channel. See [A chat in an app](#a-chat-in-an-app). |
 
-`send` keys a message on its `clientId`: the same id sent again, a retry, is the same message, delivered once. One is made when you give none. `delivery` is for a message that comes while the agent works: `"next"` (the default) gives it the message at its next step, `"now"` cuts the step it is in.
+### A person's list of chats
+
+A chat's status is the engine's: `GET /ai/chats` and `GET /ai/chats/{id}` work it out from the engine's runs as you read, and Palbase keeps no copy of it. A list filtered by status is cut before its page, so a page is never short of what it could hold.
+
+- **`run_status`** is `idle`, `running` or `waiting`. Waiting means waiting on a person. The app's own tool, a subagent and a background task count as work, so they read `running`. The set is open: read a value you do not know as `running`.
+- **`waiting`** says why, and on whom, in Palbase's words for the person reading. `reason` is `approval` (a person's yes on a tool call), `paused`, `machine` (a person's machine, or a pool of the project's, to come online) or `limit_reached` (an AI allowance to renew or be raised). `user_id` is the person it waits on, where the reader may know it: an allowance's payer is named only to themself and to your server. `since` is when it began. `message` is the sentence to show, such as "Waiting for Ayşe's approval." or "Waiting for your approval.", and it never names an amount.
+- **`unfinished_turn`** stays on the chat until a new message comes, when its last turn did not complete and was not stopped. It holds `response_id`, `code`, `message` and `retryable`: the turn's own code and sentence, as its stream told it.
+- **`last_activity_at`** is when a person last wrote, or a turn began or ended. A run waiting, a step of a turn and a new name do not move it.
+- **`archived`** is the reader's own. Your server reads none.
+- **`target_summary.compute`** of a person's machine is `mac` or `linux` only to its owner and your server; anyone else reads `machine`, with its name and whether it is online. A machine or pool of the project's own reads `mac` or `linux` to everyone.
+
+`GET /ai/chats` filters before it cuts the page, so a page is short only when it is the last:
+
+- `status`: `all`, `active` (running or waiting), `running`, `waiting`, `idle`.
+- `started_by`: the chats a person started themselves: `me` for a signed-in user; your server names a user. A chat your server starts names no one.
+- `archived`: `false` (the default), `true`, `all`. It reads the person's own archive, or a member's for your server's `member=`.
+- `sort`: `activity` (last activity first, a signed-in user's default) or `created` (your server's default).
+
+`PATCH /ai/chats/{id}` with `{ "title" }` names a chat for everyone. Your server always may. A member may as `settings.member_rename` says: `off` (no member), `owner` (the chat's owner, `403 owner_required` for anyone else) or `all`; with `off` a member is refused `403 member_rename_off`. `{ "archived": true }` hides the chat from the caller's own list alone, when `settings.member_archive` is on (`403 member_archive_off` otherwise). A new message, or the agent waiting on that person, brings it back. A new project starts with `member_rename: owner` and `member_archive: true`, and so does a project that has never written its AI settings. A project whose settings were written before 5 December 2026 started with `off` and `false`, as it behaved then. Turning either wider is for an owner or admin of the project, signed in as themselves (`PUT /ai/settings` with their own token); a key's write is refused, and anyone may narrow them.
+
+A person's list is live on their own channel, `ai:sessions:<user id>`. They alone join it, and Palbase alone writes it. Each change is a `session.changed.v1` broadcast with `{ chat_id, changed }`. `changed` lists what moved, any of `status`, `title`, `archived`, `members`, `machine`, `created`, `removed` and `deleted`. It carries no row: read the chat again, or drop it on `removed` and `deleted`. A person's changes to one chat are told together, a moment after they happen. These broadcasts, and a person's machines channel's, are not counted as your project's realtime messages, and they keep reaching apps already connected when your project's realtime is used up.
+
+A start sent with `client_id` (`POST /ai/chats`) is answered, sent again, with the chat it made, never a second one. A chat started with no title is named by the first words of the first message written to it, 60 characters at most. `send` keys a message on its `clientId`: the same id sent again, a retry, is the same message, delivered once. One is made when you give none. `delivery` is for a message that comes while the agent works: `"next"` (the default) gives it the message at its next step, `"now"` cuts the step it is in.
 
 **Writing as a member.** Without `as`, the server writes as itself, and decides any approval or tool call. With `as: userId`, it writes as that member and is held to their rules. The message is theirs and counts toward their messages a minute (`429 too_many_messages`). A turn another member began is theirs alone to decide or answer (`403 not_your_turn`). A user who is not a member is refused (`403 not_a_member`). A gateway does all of a member's work this way, as the member who sent the message.
 
@@ -372,6 +517,19 @@ export class SupportController {
 **Budgets.** `send(id, { text, budget: { maxCostUsd: 0.5 } })` bounds what the turn that message starts may cost, its subagents' calls and its web searches counted. Past it the turn stops and ends `budget_exceeded`. A message into a turn already running takes that turn's budget.
 
 **Settings.** `Palbase.ai.settings.put({ … })` sets what the project allows its chats: `userMessagesPerMinute` (1 to 600, 20 unless set), and `historyLimitBytes`, the chat history the project keeps: a free project at most 500 MiB, less if it says so; a project with paid rights keeps all of it (`historyLimitBytes` is `null`) unless it says a limit of its own, up to 1 TiB. Past it, a message is refused (`409 history_full`) until chats are deleted. `settings.get()` also says how much is kept now. `clients`, off unless set, lets a user's own session read and write the chats they are in at the project's address. The app SDKs read through it what a gateway does not carry — a chat's older history (`loadOlder`), a tool call's whole answer (`chatToolCall`), a workspace file or an attachment. A chat's live messages come through its gateway, or, for a chat left on its own channel, to the member's SDK itself ([A chat with no gateway](#a-chat-with-no-gateway)).
+
+**What members do themselves.** Each of these is a setting of the project's (`PUT /ai/settings`): the agents, models and efforts lists are empty and `member_delete` is `off` in a new project, `member_rename` is `owner` and `member_archive` on. Turning one wider (a name added to a list, delete or rename widened, archive turned on, a per-person amount or the chats an hour raised or taken away, a deleted account's messages deleted) is a person's: an owner or an admin signed in to Studio, or the CLI signed in as themselves. The project's secret key, or any token, is refused `403 person_required`; turning one down is anyone's. Studio's **AI › Settings** has a section for all of them, and the CLI sets each: `palbase ai:settings:set --member-agents support,sales --member-models gpt-6-luna --member-efforts low,high --member-delete owner --member-rename all --member-archive on --user-daily-limit 2.5 --user-monthly-limit 40 --user-chats-per-hour 30 --user-turns-at-once 4 --member-voice-control on --deleted-user-messages keep` (`empty` empties a list, `none` takes a limit away; `palbase ai:settings:get` reads them).
+
+| Setting | What a member does with it |
+|---|---|
+| `member_models`, `member_efforts` | The chat's **owner** picks its model and effort rung from these lists, for the whole chat from its next answer: `PATCH /ai/chats/{id}/execution` with `{ model, effort }`. Another member is refused `403 owner_required`; with nothing offered `403 model_change_disabled` (`effort_change_disabled`); a model or rung the project does not offer `403 model_not_offered` (`effort_not_offered`). The list holds on a person's own Mac too: they pick from it what their coding CLI runs, and a handoff to their machine names its model from the same list. Every member reads what may be picked at `GET /ai/chats/{id}/models`: names, display names and rungs, no price (`can_change` says whether the reader is the one who picks). An owner may also go back to the agent's own (`""`) from a pick of a member's, never from what your server named. A rung is checked, as it is picked, against the model the chat runs, its own or its agent's, and a model picked alone against the rung the chat thinks at. A name alone on the list (`gpt-6-luna`) offers that model on any connection, one named on its connection (`openai:gpt-6-luna`) only there: a pick is kept as the list spelled it, so a pick of the name alone gives way when the list names the model on one connection instead. A model of a provider that is not answering just now is still taken. A pick the project takes off its list gives way to the agent's own as the list is saved, and the chat's next turn part says so (`not_offered`). A turn already at work, or one the agent begins of messages that came while it worked, may still run the old pick; the turn after says what gave way. A handoff moves the chat, never its model: the model and rung go with it where the target runs them (Palbase's executor a model of the catalogue, a coding CLI a model of its vendor and a rung it is started with), and a handoff to a target that does not is refused (`409 model_not_run_there` / `effort_not_run_there`) — the owner picks one that runs there, or your server moves it. The owner's own handoff may leave the owner's pick behind, never what your server named. A chat taken off a machine because its owner left the chat keeps its model where the default target runs it. On a coding CLI the owner picks only a rung the CLI is started with (`low` to `max` for Claude Code and Codex). A goal keeps the model and rung it was set with until it is set again. A goal at work running a member's pick the project takes off its list is paused as the list is saved, its reason naming the model; it is not resumed (`409 goal_lapsed`) but set again, and then runs the chat's model as it is then. On a person's Mac a goal's turns run the chat's model as the chat names it at each turn: the owner's pick reaches it, and a pick that gives way gives way for it too; handed off the Mac, it runs what it was set with again, and is paused the same way. While the model catalogue cannot be read, a model is taken as named and the turn says what its provider refuses. What your server names is never held to the list. |
+| `user_turns_at_once` | Not a member's action but their limit: the most turns one person has at work at once (1 to 100, default 2); a turn waiting on their allowance counts, and a message past it is refused `429 too_many_turns`. Raising it is a person's. |
+| `member_delete` | Who deletes a chat for everyone besides your server: `off` (nobody; a member leaves it instead), `owner`, or `all`. Deleting is for good: a turn still running is stopped and its use billed first, then its messages, turns, files and workspace go. A project that already had AI settings when `member_delete` came keeps `owner`, the rule it had. |
+| `member_agents` | The agents a member starts a chat with themselves: `POST /ai/chats` with their own session and `{ agent, title, client_id, live }`, nothing else. An app reads which ones at `GET /ai/chats/agents`: each agent that can be started now (a version published), in your order, by its name and description alone, and `can_start`, false for a guest account, a member whose AI is off, or an empty list. Naming one needs a per-person amount for a day and a month above 0 (`user_daily_limit_usd`, `user_monthly_limit_usd`; `400 user_limits_required` without them). With none named, a member's start is refused `403 member_start_disabled`; an agent off the list `403 agent_not_allowed`. The chat is theirs alone: they are its one member and its owner, it talks to the version the agent publishes, on the project's default target. A place, a pool, a definition, a version, metadata or members of theirs is `400`: those are your server's to say. The agent reads them by the name your server last gave them in a chat of its own, never one they send. A guest account starts none (`403 guest_not_allowed`), nor does a member whose AI is off (`403 user_ai_blocked`). A person starts at most `user_chats_per_hour` chats an hour (20 unless you set another, 1 to 10000, raised by a person like the amounts; `429 too_many_chats`, with `Retry-After` for when the count falls); a chat deleted since counts no more, so where members may delete their chats the count is a pace, not a total. A start sent again with its `client_id` is the chat it made; once they have left that chat, `409 client_id_used`. Every message in it is the member's own, paid from their allowance. Your server is told: `ai.chat.started` carries `{ chat_id, agent, title, started_by, created_at }`. |
+
+**When an account is deleted** (`user.deleted`). The chats that were the person's alone are deleted, through the same delete as any other (a turn still running is stopped and its use billed, the engine's session and its files go). In the chats others are in the person is taken out; their messages stay, written by "Deleted user" with no id of theirs left on them, or are deleted when the project sets `deleted_user_messages` to `delete` (only a person turns that on, as the other widenings). The agent's answers to those messages stay in the chat either way. The engine's own journal of the chat keeps the author's user id on the turns they began: once the account is gone that id no longer resolves to a person, and the name the chat shows comes from the module's rows, which read "Deleted user". The chat's starter, the model and rung they picked (which give way to the agent's own), the goals and voices marked as theirs lose their id. The tokens they gave tool servers, their allowance counters and limits go with the account, and the project's server cannot put the account back into a chat (`409 user_deleted`), and the cost rows of what they used stay, named for no one. The platform does it in the minutes after the event, and again after a failure until it is done. Measured on a project of 400,000 messages in 50,000 chats, rewriting or deleting one account's 80 messages took 8 to 310 ms, by the existing index on the author, and the scans of the chats' starter, solo user and model and rung picks took 1 to 22 ms: nothing a member's write waits on for more than a fraction of a second.
+
+A member of a chat reads its goal (`GET /ai/chats/{id}/goal`) without a dollar amount: no budget and no cost, and a goal its budget stopped says so by its code, `budget_spent`, in words that name no amount. Your server reads it whole.
 
 ### When a turn fails
 
@@ -398,8 +556,10 @@ A turn that ended on Palbase's side says why with one code: in its response, its
 | `machine_not_enrolled` | The project's own machine the chat runs on is not one the project may use: its owner enrolls it again. On Palbase's machines a turn says `no_machine_available` | No |
 | `machine_out_of_service` | The project's own machine the chat runs on was taken out of service: its owner brings it back. On Palbase's machines a turn says `no_machine_available` | No |
 | `time_limit_exceeded` | The turn ran past its time limit of 12 hours; asked again it ends the same | No |
-| `out_of_memory` | The turn ran out of memory; asked again it ends the same. A process stopped for any other reason ends `machine_restarted` | No |
+| `out_of_memory` | The turn ran out of memory; asked again it ends the same. A process stopped on Palbase's side that Palbase saw itself (a lease that expired) ends `machine_restarted` | No |
 | `model_output_invalid` | The model kept writing a tool call that could not be read | No |
+| `tool_failed` | A tool of the turn failed, or its machine or engine went while it worked (a command can take its own machine away, and a machine that goes with no word from its host is told as that): the turn is billed as your own work | No |
+| `parked_run_ended` | A turn that was waiting on something ended with no class naming why: billed as the turn's own work, never covered | Yes |
 | `internal_error` | A cause nobody classed | Yes |
 
 A turn's model call ends `provider_error` only when the provider is the cause: an error it answered, a stream it left silent for five minutes, or a provider Palbase could not reach. A call whose answer was cut off with no word from the provider, or one Palbase cancelled, ends `machine_restarted`: it is on Palbase's side, since a cut like that cannot be told apart from Palbase restarting. So does a turn that waited on a part of Palbase that did not answer in time, or whose worker on Palbase's side stopped on every try. A turn's code is that of its last try.
@@ -606,6 +766,10 @@ The channel keeps the last ten minutes of the chat's parts. A member reads the c
 | 409 | `history_full` | The project keeps as much chat history as it may. Delete chats to write again. |
 | 409 | `attachment_changed` | A file changed while it was attached. Send the message again. |
 | 409 | `too_many_members` | A chat holds 64 members. |
+| 409 | `consent_required` | A chat with others in it was to be bound to a person's own machine, or another member put in a chat that runs on one, without that owner's word. The answer carries the sentence to show them (`text`) and its `version` ([The owner's word](https://palbase.studio/docs/backend/ai-machines#the-owners-word)). |
+| 409 | `machine_owner_only` | On a chat that runs on a person's own machine, a goal was set or resumed, or a subagent written to, as anyone but that machine's owner. |
+| 409 | `too_many_held` | A chat on a person's own machine already holds 20 messages for later. This one was written and marked failed: send it again once the chat has moved. |
+| 409 | `chat_moved` | The chat was handed to another target while the call was made. Make it again. |
 | 409 | `too_many_endpoints` | A project holds 32 endpoints. |
 | 413 | `attachment_too_large` | A message's picture is over 5 MiB, or its file over 50 MB. |
 | 413, 415, 422 | `unreadable_attachment` | A chat that works in no workspace was sent a file its agent would be given nothing of: one that is not a PDF, a picture, a Word, Excel or PowerPoint file or text (415), a picture past the 4 a message shows (413), or a file whose text cannot be read (422). |
@@ -619,7 +783,7 @@ Each arrives as a `PalbaseError` with its `status` and `code`, its message said 
 
 - [Gateways](https://palbase.studio/docs/backend/gateways): the channel a chat reaches its members on
 - [Web Gateways](https://palbase.studio/docs/web/gateways): a chat's state in the browser
-- [Event Hooks](https://palbase.studio/docs/backend/hooks): `ai.response.started`, `ai.response.completed` and `ai.response.failed` (a background response's end, and every chat turn's start and end), `ai.goal.updated`, `ai.voice.started`, `ai.voice.closed`, `ai.voice.delegated`, `ai.secret_host_requested`, plus `workspace.published`, `workspace.conflict`, `workspace.deleted`
+- [Event Hooks](https://palbase.studio/docs/backend/hooks): `ai.response.started`, `ai.response.completed` and `ai.response.failed` (a background response's end, and every chat turn's start and end), `ai.chat.started` (a member started a chat themselves), `ai.allowance.warning` (a person's allowance reached 80% of a window), `ai.goal.updated`, `ai.voice.started`, `ai.voice.closed`, `ai.voice.delegated`, `ai.secret_host_requested`, plus `workspace.published`, `workspace.conflict`, `workspace.deleted`
 - [Workspaces](https://palbase.studio/docs/backend/workspaces): standalone encrypted workspaces, sync, S3 gateway and webhook events
 - [AI on Your Own Machines](https://palbase.studio/docs/backend/ai-machines): runner pools of your own Macs and Linux machines, key rotation, environment variables and setup scripts
 - [AI Variables & Secrets](https://palbase.studio/docs/backend/ai-env): the variables and secrets its sessions have, the hosts a secret may go to, a sealed value's rules, the hosts it asked for and who allows them

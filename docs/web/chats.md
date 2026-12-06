@@ -1,0 +1,121 @@
+> The full documentation index: https://palbase.studio/llms.txt
+
+# A person's chats
+
+A signed-in person's chats are `pb.ai.chats`: their list (each chat's status, kept current), a chat opened on its own channel with its state folded for the app to draw, and what a member does in a chat — send, approve, stop, rename, archive, pick a model, delete. Everything is the person's own session's: what the project lets its members do is [its AI settings](https://palbase.studio/docs/backend/ai) (`clients`, `member_rename`, `member_archive`, `member_models`, `member_efforts`, `member_delete`), and a refusal says which.
+
+## The gateway or the direct path
+
+A chat reaches the app in one of two ways, and the state the app draws is the same type in both:
+
+- **Through your backend's gateway** ([Gateways](https://palbase.studio/docs/web/gateways#chat-gateways)): your backend pipes a chat into a channel it declares, decides who joins and what each message may do, and the app talks to your backend's messages. Use it when your backend must sit between the person and the agent.
+- **Directly** (`pb.ai.chats.open(chatId)`, this page): the person is a member of the chat and talks to it with their own session. Use it when the app needs no code of yours in between. A chat that a gateway pipes elsewhere is refused (`follow it through its gateway`).
+
+## The client
+
+`pb` below is the client of the [overview](https://palbase.studio/docs/web/overview), built once with the project's publishable key:
+
+```ts
+// src/lib/palbase.ts
+import { createClient } from "palbase/web";
+
+export const pb = createClient({
+  url: "https://k3xq81w4m.palbase.studio",
+  publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5",
+});
+```
+
+## The list
+
+```ts
+// src/chat-list.ts
+import type { ChatRow } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+/** The chats still at work or waiting, newest activity first, until the signal aborts. */
+export async function followActive(show: (chats: ChatRow[]) => void, signal: AbortSignal): Promise<void> {
+  for await (const chats of pb.ai.chats.watch({ status: "active", signal })) show(chats);
+}
+
+/** One page of the person's archived chats. */
+export async function archived(cursor?: string) {
+  const page = await pb.ai.chats.list({ archived: "true", limit: 20, cursor });
+  return { rows: page.chats, next: page.nextCursor };
+}
+```
+
+Each row is the chat's kept status: `runStatus` is `idle`, `running` or `waiting`; a waiting chat says why in `waiting` (`reason` is `approval`, `paused`, `machine` or `limit_reached`, with `userId` when it waits for a person, `since` and `message`, Palbase's own sentence for the person to read); a turn that did not finish is `unfinishedTurn` (its `code`, `message` and whether it is `retryable`) until a new message; `lastActivityAt` orders the list; `archived` is the person's own archive. A status the SDK does not know reads as `running`.
+
+`list` takes `status` (`all`, `active`, `running`, `waiting`, `idle`), `startedBy: "me"`, `archived` (`false` by default, `true`, `all`), `sort` (`activity` by default, or `created`), `metadata`, `limit` and `cursor`. What is filtered is filtered before the page is cut, so a page is short only on the last.
+
+`watch` hands over the first page, then again each time it changes, until you break out of the loop or abort. Palbase tells the person's own channel which chat changed and never the row: the SDK reads that row again, drops one that was removed or deleted, puts the rest where they belong and leaves a row that no longer matches the params. The page is read whole again after each join of the channel and once a minute whatever the channel does, so a dropped connection does not end it. It ends with `401 not_signed_in` when the person signs out, and with `SessionChangedError` when someone else signs in. Rows past the first page are not kept.
+
+## Opening a chat
+
+```ts
+// src/chat.ts
+import type { ChatState } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+export async function openChat(chatId: string, draw: (state: ChatState) => void) {
+  const chat = await pb.ai.chats.open(chatId);
+  draw(chat.state);
+  const stop = chat.subscribe(draw);
+  return {
+    say: (text: string) => chat.send(text),
+    older: () => chat.loadOlder({ turns: 1 }),
+    stop: () => chat.stop(),
+    close: () => {
+      stop();
+      chat.close();
+    },
+  };
+}
+```
+
+`open` resolves once the chat's newest page is read, so `state` is the chat, not an empty one. `state` is the same `ChatState` a gateway's chat has: the conversation as `items` in order, each answer's parts, what waits for the person (`waiting.approvals`, `waiting.outputs`), the goal, the voice and the chat's execution. `subscribe` tells each change, at most once a microtask; `hasOlder` and `loadOlder` read the chat's past a page at a time. Each time the channel is joined again after a dropped connection the newest page is read and folded in, and a page that does not meet what is held starts the chat over from what it read, never leaving a hole in the middle. Any number of `open` calls of one chat share one channel and one state.
+
+What a member does:
+
+- `send(text)` writes a message; a turn of its own starts when none runs. Send it again after a transient refusal with the same `clientId`: it is the same message.
+- `approve(approvalId)` and `deny(approvalId)` decide a tool call waiting for the person's yes (the tool part's `approval_id`).
+- `answer(callId, output)` answers a tool call of the app's own.
+- `stop()` stops the turn at work.
+- `handoff(request)` moves the chat to another execution target, `execution()` says where it runs.
+- `close()` lets go; the channel is left with the last handle.
+
+## Name, archive, model, delete
+
+```ts
+// src/chat-settings.ts
+import { PalbaseError } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+export async function pickModel(chatId: string): Promise<string> {
+  const { models, canChange } = await pb.ai.chats.models(chatId);
+  if (!canChange || models.length === 0) return "the project offers no pick";
+  try {
+    await pb.ai.chats.setModel(chatId, models[0].name);
+    return `from the next answer: ${models[0].displayName}`;
+  } catch (e) {
+    if (e instanceof PalbaseError && e.code === "owner_required") return "only the chat's owner picks";
+    throw e;
+  }
+}
+
+export const rename = (chatId: string, title: string) => pb.ai.chats.rename(chatId, title);
+export const archive = (chatId: string, on = true) => pb.ai.chats.archive(chatId, on);
+```
+
+- `rename(chatId, title)` names the chat for everyone: its owner's, or any member's, as `member_rename` says (`owner_required`, `member_rename_off`). `archive(chatId, on)` archives it from the person's own list alone, as `member_archive` says (`member_archive_off`); a new message brings it back.
+- `models(chatId)` reads what the chat's owner may pick, with no price: each model's `name`, `displayName`, `isDefault` and its `efforts`, the project's `efforts`, and `canChange`. `setModel(chatId, name)` and `setEffort(chatId, rung)` change the chat from its next answer, an empty string going back to the agent's own. The chat's owner's alone (`owner_required`); the project offering none is `model_change_disabled` or `effort_change_disabled`; one it does not offer is `model_not_offered` or `effort_not_offered`.
+- `goal(chatId)` reads the chat's goal without a budget or a cost: its `status`, why it stopped (`stopCode`, `stopReason`), what its next turn is, and what it has used in turns and seconds.
+- `delete(chatId)` deletes the chat for everyone, as `member_delete` says (`off`, `owner`, `all`): `member_delete_disabled` otherwise, and the person leaves it instead.
+
+Each refusal is one `PalbaseError` whose message says what to do, with the module's `code` kept. When a person's allowance runs out their work waits (`waiting.reason` is `limit_reached`) and goes on when it is raised.
+
+## Related
+
+- [Gateways](https://palbase.studio/docs/web/gateways): your backend between the person and the agent
+- [Errors](https://palbase.studio/docs/web/errors): `PalbaseError` and what to do with each status
+- [AI](https://palbase.studio/docs/backend/ai): the project's AI settings

@@ -133,6 +133,7 @@ palbase payments:payers:delete acme                            # forget the paye
 
 ## Related
 
+- [Moving from Stripe](https://palbase.studio/docs/payments/adopt) — a customer you made at Stripe brought over to a payer, with its cards
 - [Checkout & PaymentSheet](https://palbase.studio/docs/payments/checkout) — PaymentIntents and `off_session`
 - [Refunds & Disputes](https://palbase.studio/docs/payments/refunds-disputes)
 - [Stripe](https://palbase.studio/docs/payments/stripe) — keys, the Stripe App, and permissions

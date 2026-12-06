@@ -41,7 +41,7 @@ Every member of the organization reads it ([Organizations](https://palbase.studi
 | `storage.operations` | The requests storage served |
 | `storage.transforms` | **Image transformations**: a picture made over from an original (resized, cropped, re-encoded); one answered from what was made before is not one |
 | `cache.bytes`, `cache.egress` | **Cache memory**, the month's largest, and **Cache reads**, a part of response traffic ([Cache](https://palbase.studio/docs/backend/cache)) |
-| `realtime.messages` | **Realtime messages**: each one delivered — a broadcast to ten subscribers is ten |
+| `realtime.messages` | **Realtime messages**: each one delivered — a broadcast to ten subscribers is ten. What Palbase itself tells a signed-in user about their own chats and machines (`ai:sessions:<user id>`, `ai_machines:<ref>:<user id>`) is not counted, and keeps reaching apps already connected when your quota is used up; anything else on those channels is counted |
 | `realtime.connections` | Realtime connections open at once, the month's largest |
 | `messaging.messages` | **Chat messages**: each message the project's people, or its server, sent in its conversations; one sent again with the same client id is one |
 | `messaging.bytes` | **Chat message storage**: total stored size of the project's messages (payload and storage metadata), the month's largest |
