@@ -73,6 +73,8 @@ palbase auth:settings:set signups_enabled=false
 
 `invitations_by_provider_sign_in` (default `false`) lets a Google sign-in take up an [invitation](https://palbase.studio/docs/auth/users#inviting-someone) not yet taken up, at an address Google vouches for (Gmail, or a Google Workspace domain), whether sign-ups are open or closed: the person invited may sign up with Google from the invitation's link instead of choosing a password. Off, an invitation is taken up by its link, or another way that proves the address (a password reset, a sign-in link).
 
+`device_request_details` (default `false`) keeps the name a device gives itself when it asks to sign in with the [device flow](https://palbase.studio/docs/auth/openid-provider#signing-in-a-device) (`device_name`) and answers the place its address is in (`location`) on the request your approval page reads. Off, a device request is kept and answered with the client, the address and the user agent alone.
+
 ### Passwords and email
 
 | Key | Default | What it says |

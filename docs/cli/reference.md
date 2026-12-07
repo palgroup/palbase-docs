@@ -2,7 +2,7 @@
 
 # CLI reference
 
-Every command of `palbase` 0.87.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.89.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
 583 commands in 42 groups.
 
@@ -2465,7 +2465,7 @@ palbase ai:settings:get
 Change what the environment allows its chats, and its monthly AI budget: a setting left out is left as it is
 
 ```sh
-palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--deleted-user-messages keep|delete]
+palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--allow-client-handoff on|off] [--deleted-user-messages keep|delete]
 ```
 
 --open-secrets-for-app-users yes lets the work an app's user starts (a member's message, goal or voice) have the environment's open secrets (ai:env:set --open): anyone who signs in to the app can then drive an agent to read them — asked of you wherever it is turned on (-y confirms it). Off (the default), only the work its developers and its server start has them. Said, yes or no, by an owner or an admin of the organization signed in as themselves, never with a key or a token (PALBASE_TOKEN): refused before anything is sent.
@@ -2473,6 +2473,7 @@ palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--histor
 Only an owner or an admin of the organization sets it, as themselves: a member's change of it is refused, and so is a key's or a token's — what spends the money does not raise its own limit.
 --user-machines on lets the app's signed-in users enrol a Mac or a Linux box of their own from the app, with their session and no secret key on the device (pb.ai.machines.keys.create); off (the default), such a key is refused (user_machines_disabled) and only the server mints one for a user it names. Turned off, the machines people already enrolled stay theirs and keep serving. --user-machine-limit is how many machines one user holds at most (1–20, 3 by default), a key still waiting for its machine counted as one: a user at it mints no new key (machine_limit_reached); lowered, nobody's machine is taken away.
 What the app's signed-in members do with their own session: --member-agents names the agents a member starts a chat with (comma-separated, empty: no member starts one; it needs --user-daily-limit and --user-monthly-limit above 0); --member-models and --member-efforts what a chat's owner picks its model and effort from (efforts: none, minimal, low, medium, high, xhigh, max; empty offers no effort at all); --member-delete says who deletes a chat for everyone besides the server (off, owner, all); --member-rename who names a chat (off, owner, all); --member-archive whether a member archives a chat from their own list; --user-daily-limit and --user-monthly-limit are the most one person's AI work costs a day and a month, in US dollars (0: no spending; none: no limit); --user-chats-per-hour is the most chats one member starts an hour (1–10000); --user-turns-at-once is the most turns one person has at work at once (1–100, 2 by default): one past it is refused (too_many_turns) until a turn of theirs ends; --member-voice-control on lets a voice's starter wake and put to sleep a manual voice of their own, and any member of the chat put it to sleep (off, the default: the server alone does); --deleted-user-messages is what becomes of a deleted account's messages in the chats others are in: keep (written by "Deleted user") or delete.
+--allow-client-handoff on lets a signed-in app user hand a chat off to another target (a machine, the cloud) with their own session (pb.ai.chats.open(...).handoff); off (the default) keeps handoffs to the server. Turning it on is an owner's or an admin's, signed in as themselves.
 Making any of these wider — an agent, a model or an effort added, delete, rename or archive turned wider, a limit or the chats an hour raised, deleted accounts' messages deleted — is an owner's or an admin's, signed in as themselves, never a key's or a token's (PALBASE_TOKEN); narrowing is anyone's.
 
 ```text
@@ -2494,6 +2495,7 @@ Making any of these wider — an agent, a model or an effort added, delete, rena
       --user-chats-per-hour <n>              the most chats one member starts an hour (1–10000)
       --user-turns-at-once <n>               the most turns one person has at work at once (1–100)
       --member-voice-control <on|off>        a voice's starter wakes and sleeps their manual voice; any member of the chat puts it to sleep
+      --allow-client-handoff <on|off>        a signed-in app user hands a chat off to another target with their own session (off: only the server does)
       --deleted-user-messages <keep|delete>  what becomes of a deleted account's messages in chats others are in
 ```
 
@@ -4059,7 +4061,7 @@ palbase payments:wallets
 Create or update a closed-loop wallet definition (currency, top-up bounds, expiry)
 
 ```sh
-palbase payments:wallets:put --key <key> --name <name> --currency <ISO> [--kind fiat|points] [--min <minor>] [--max <minor>] [--expires-days <n>] [--inactive]
+palbase payments:wallets:put --key <key> --name <name> --currency <ISO> [--kind fiat|points] [--min <minor units>] [--max <minor units>] [--expires-days <n>] [--inactive]
 ```
 
 ```text
@@ -4067,8 +4069,8 @@ palbase payments:wallets:put --key <key> --name <name> --currency <ISO> [--kind 
       --name <name>         human-readable wallet display name
       --currency <ISO>      3-letter ISO 4217 currency code (e.g. TRY, USD)
       --kind <fiat|points>  wallet kind (default: fiat)
-      --min <minor>         minimum top-up in minor units (default: 100)
-      --max <minor>         maximum top-up in minor units (default: 5000000)
+      --min <minor units>   minimum top-up, in minor units of the currency: digits only, 15000 = 150.00 TRY (default: 100)
+      --max <minor units>   maximum top-up, in minor units of the currency: digits only, 15000 = 150.00 TRY (default: 5000000)
       --expires-days <n>    optional default lot expiry in days
       --inactive            create or mark the wallet inactive
 ```
@@ -4192,16 +4194,19 @@ palbase payments:splits:disapprove <split-id>
 Execute a partial or full item-level marketplace split refund with seller clawback
 
 ```sh
-palbase payments:splits:refund <split-id> --card <minor> --clawback <minor> [--wallet <minor>] [--fee-reversed <minor>] [--tax-reversed <minor>] [--reason <text>]
+palbase payments:splits:refund <split-id> --card <minor units> --clawback <minor units> --currency <ISO> [--wallet <minor units>] [--fee-reversed <minor units>] [--tax-reversed <minor units>] [--reason <text>]
 ```
 
+Every amount is in minor units of the split's currency — digits only, 15000 = 150.00 TRY — and --currency names that currency: the platform refuses one that is not the split's (currency_mismatch) before anything moves.
+
 ```text
-      --card <minor>          card refund amount in minor units
-      --wallet <minor>        wallet refund amount in minor units (default: 0)
-      --clawback <minor>      seller clawback amount in minor units
-      --fee-reversed <minor>  platform commission reversed in minor units (default: 0)
-      --tax-reversed <minor>  withholding tax reversed in minor units (default: 0)
-      --reason <text>         optional refund reason
+      --card <minor units>          card refund amount, in minor units (digits only)
+      --wallet <minor units>        wallet refund amount, in minor units (default: 0)
+      --clawback <minor units>      seller clawback amount, in minor units (digits only)
+      --fee-reversed <minor units>  platform commission reversed, in minor units (default: 0)
+      --tax-reversed <minor units>  withholding tax reversed, in minor units (default: 0)
+      --currency <ISO>              the split's currency, which the amounts are in (ISO 4217, e.g. TRY): required with an amount
+      --reason <text>               optional refund reason
 ```
 
 ### `palbase payments:seller-accounts`

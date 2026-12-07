@@ -219,6 +219,48 @@ try await pb.ai.chats.archive(chatId)                       // the person's own 
 
 `AIChatFilter` takes `status` (`all`, `active` — running or waiting —, `running`, `waiting`, `idle`), `startedByMe`, `archived` (`false`, the default, `true`, `all`), `sort` (`activity`, the default, or `created`) and `metadata` labels. `watch` follows the person's own channel, which tells which chat changed, and reads that chat's row again; it reads the list whole after each join and once a minute whatever the channel does, gives a list only when it differs from the last one, and ends with `not_signed_in` when the person signs out or someone else signs in. `rename` is the owner's, or any member's where the project lets (`member_rename_off`, `owner_required`), and `archive` is where the project lets members (`member_archive_off`).
 
+### How a turn fails
+
+A turn that did not complete and was not stopped says why in one code, the same on its response and on the turn's part: `response.error?.code` is a `PBChat.FailureCode`, an open table — a code a newer Palbase says is kept as it came (`PBChat.FailureCode(rawValue:)`), and a code compares with its string (`code == "tool_failed"`). `message` is Palbase's sentence, which says what happened and whether to ask again; `retryable` says whether asking again may go otherwise.
+
+| Code | What happened |
+| --- | --- |
+| `provider_error` | The model's provider failed. |
+| `machine_restarted` | The machine under the turn restarted while it worked. |
+| `time_limit_exceeded` | The turn ran past the time its project allows. |
+| `out_of_memory` | The turn's machine ran out of memory. |
+| `no_machine_available` | Palbase's own pool had no machine for the turn. |
+| `database_unavailable`, `database_connection_lost` | The database under the turn could not be reached, or the connection was lost. |
+| `machine_not_reserved`, `machine_not_enrolled`, `machine_out_of_service` | A machine of the project's own: not reserved for the turn, not enrolled, or out of service. |
+| `machine_removed` | The machine under the turn was deleted with `now` while it worked. |
+| `machine_unconfined` | The coding CLI on the machine could not hold the turn's commands to its workspace. |
+| `model_output_invalid` | The model's output did not fit what the agent asked for. |
+| `tool_failed` | A tool failed, or the machine under the turn went while it worked: billed. |
+| `timed_out`, `budget_exceeded` | A background response that ran out of time, or of budget. |
+| `internal_error` | A cause nobody classed. |
+
+<!-- given: state: PBChat.State -->
+```swift
+if let error = state.responses.last?.error, error.code == .toolFailed {
+    print(error.message ?? "", error.retryable == true ? "(try again)" : "")
+}
+```
+
+### A member's own allowance and voice
+
+`pb.ai.chats.allowance()` reads the signed-in person's own allowance — never a dollar figure: `dayPercent` and `monthPercent` are the share of each limit spent (whole, never past 100, `nil` where there is no such limit), `dayRenewsAt` and `monthRenewsAt` say when each window begins again, `working` whether their work goes on now, and `renewsAt` when it will while it does not (`nil` when a block holds it, which the project raises). When it runs out, their work waits (`waiting.reason` is `limit_reached`) and goes on by itself at `renewsAt`.
+
+A manual voice in a call wakes on its phrases; where the project turned on member voice control, its member wakes it and any member of the chat puts it to sleep with their own session. Each refusal is one error that says what to do, its code kept: `voice_owner_only` (a wake of another member's voice), `too_many_wakes` (twenty wakes an hour in a chat; `retryAfter` says when), `server_only` (the project has not turned member voice control on), `voice_closed`.
+
+<!-- given: chatId: String, voiceId: String -->
+```swift
+let mine = try await pb.ai.chats.allowance()
+print(mine.dayPercent ?? 0, mine.working, mine.renewsAt as Any)
+
+try await pb.ai.chats.wakeVoice(chatId, voiceId: voiceId)    // only the voice's own member
+try await pb.ai.chats.sleepVoice(chatId, voiceId: voiceId)   // any member of the chat
+```
+
 `PBChat` folds a chat's parts into its state, and a gateway gives one, as the handle does.
 
 ## A person's own machines

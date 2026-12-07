@@ -139,6 +139,18 @@ export async function chargeQrToken(spendToken: string, receiptId: string, amoun
 - **Direct server debit**: `POST /payments/wallets/charge` by `customer_id` or `spend_token` (requires `Idempotency-Key`).
 - **Deadlock-free P2P transfer**: `POST /payments/wallets/transfer` atomically moves balance from `from_customer_id` to `to_customer_id` with ordered row locking (requires `Idempotency-Key`).
 
+## Amounts, currencies and keys
+
+- **An amount is read one way.** It is a JSON whole number of the currency's smallest unit (`1000` for 10.00 TRY), 1 to 10¹². `1000.00`, `1e3`, `"1000"`, `null`, a negative number, a member written twice or written in another case (`AMOUNT`) is refused with `400 invalid_amount` and the member's pointer in `field` — nothing moves.
+- **Send the currency with the amount.** Credit, charge, hold, commit (with an amount), transfer and spend tokens with `max_amount` take `currency`; one other than the wallet's is refused (`422 currency_mismatch`, with `expected` and `got`). A call without it is still taken in this contract and answered with `Palbase-Deprecated: currency-missing`; the project setting `strict_money` refuses it at once (`400 currency_required`), and so does the contract's next major version. A signed-in user's top-up (`POST /payments/me/wallets/top-up`) and spend token (`POST /payments/me/wallets/spend-tokens` with `max_amount`) name their wallet and so their currency: one sent without it is taken even under `strict_money`, so an app installed with an older SDK keeps working.
+- **Too little in the wallet says what is there.** `409 insufficient_wallet_balance` carries `available`, `required`, `missing`, `currency` and `decimals`, so your app can ask the rest by card or say how much more to load.
+- **A key is one operation for good.** The same `Idempotency-Key` with the same body is the same operation at any age; with another amount, person or operation it is refused (`422 idempotency_key_reused`; on a credit, a charge or a transfer the answer's `original` says what the key made). A refusal that moved nothing (too little money, a wallet that does not exist yet, a busy wallet) is not the key's answer: top up and send the same key again. Keys beginning with `palbase:` are the module's own and are refused (`400 reserved_idempotency_key`); any other key is yours, `refund:<order>` included.
+- **A busy wallet is asked again.** Two changes to one wallet at once answer the second `503 wallet_busy` with `Retry-After: 1`; nothing was done, and retrying with the same key is safe.
+
+## A company's ceilings
+
+A wallet can carry ceilings your company sets, all off unless set: `load_max` (the most one credit may put in), `load_daily_max` (the most one person may be loaded in a day, UTC) and `batch_total_max` (the most one batch load may put in). A credit past one is refused `422 load_limit` with `limit` and `would_be`, and nothing is loaded. Set them on `POST /payments/wallets` with a number from 1 to 10¹² — 0 is never "no limit", and `null` is refused. Turn one off by naming it in `clear`: `{"key":"try", …, "clear":["load_max"]}`. A save that does not name a ceiling leaves it as it is, so renaming a wallet keeps its ceilings. A single credit carries no second figure to check against, so these ceilings are what holds a credit sent with the wrong unit (100 times too much).
+
 ## Related
 
 - [Ledger, Drift & Audit Export](https://palbase.studio/docs/payments/audit)

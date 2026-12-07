@@ -143,3 +143,77 @@ A start sent again with the same `clientId` is the chat it made (`created` is fa
 | `too_many_chats` | 429 | The person started as many chats this hour as the project allows; `retryAfter` is when the count falls. A refusal is told, not waited out. |
 
 The chat is the user's alone. Start it `live` (`start(agent, live = true)`) when the app is to follow it at once; `open(id)` then joins its channel.
+
+## Why a turn did not finish
+
+A turn that ends `failed` says why in `error`: a code, the module's sentence and whether asking again may help. The code is an `AIFailureCode` (`studio.palbase:palbase-ai`), an open value class: compare it with the constants below, and read any other as a code a newer module added (`code.value` is its text). A response and the turn part that ended it say the same code, and a chat's unfinished turn (`AIAPI.UnfinishedTurn.failureCode`) too.
+
+<!-- given: handle: studio.palbase.ai.AIChatHandle -->
+
+```kotlin
+import studio.palbase.ai.AIFailureCode
+
+val failure = handle.state.value.responses.lastOrNull()?.error
+val advice = when (failure?.code) {
+    AIFailureCode.BUDGET_EXCEEDED, AIFailureCode.TIMED_OUT -> "the turn ran past its limit"
+    AIFailureCode.PROVIDER_ERROR, AIFailureCode.MACHINE_RESTARTED -> if (failure?.retryable == true) "try again" else failure?.message
+    null -> null
+    else -> failure?.message       // a code this SDK does not name yet: the module's own sentence
+}
+```
+
+| Code | What happened |
+|---|---|
+| `PROVIDER_ERROR` | The model's provider failed after its tries. |
+| `MACHINE_RESTARTED` | The machine the turn ran on restarted under it. |
+| `TIME_LIMIT_EXCEEDED` | The turn ran past the time a turn may take. |
+| `OUT_OF_MEMORY` | The machine ran out of memory. |
+| `NO_MACHINE_AVAILABLE` | None of Palbase's machines was free for the turn. |
+| `DATABASE_UNAVAILABLE`, `DATABASE_CONNECTION_LOST` | The database the turn works in did not answer, or its connection was lost. |
+| `MACHINE_NOT_RESERVED` | The machine was not held for the turn. |
+| `MACHINE_NOT_ENROLLED`, `MACHINE_OUT_OF_SERVICE` | A machine of the project's own that is not enrolled, or is out of service. |
+| `MACHINE_UNCONFINED` | A machine of the project's own that is not confined as the platform requires. |
+| `MODEL_OUTPUT_INVALID` | The model kept writing calls that did not parse. |
+| `TOOL_FAILED`, `TOOL_ERROR_BUDGET_EXHAUSTED` | A tool the turn depended on failed, or the model kept calling a tool that kept refusing. |
+| `CONTEXT_LENGTH_EXCEEDED` | The conversation is past the model's window. |
+| `BUDGET_EXCEEDED`, `TIMED_OUT` | The turn's cost ceiling was reached, or it did not finish within its time. |
+| `INTERNAL_ERROR` | A cause nobody classed. |
+
+## Waking a manual voice
+
+Where the project lets its members control a voice (its AI settings' `member_voice_control`), the person whose manual voice it is wakes it, and any member of the chat puts it to sleep, on their own session. The voice itself is [Voice](https://palbase.studio/docs/android/voice).
+
+<!-- given: chatId: String, voiceId: String, show: (String) -> Unit -->
+
+```kotlin
+import studio.palbase.ai.ai
+import studio.palbase.runtime.PalbaseError
+
+try {
+    pb.ai.chats.wakeVoice(chatId, voiceId)
+    // ... and later, by any member of the chat:
+    pb.ai.chats.sleepVoice(chatId, voiceId)
+} catch (e: PalbaseError) {
+    show(e.message ?: e.code)
+}
+```
+
+| Code | Status | Why |
+|---|---|---|
+| `voice_owner_only` | 403 | Another member's voice: only the member who started it wakes it. |
+| `server_only` | 403 | The project keeps a voice's commands to its server. |
+| `voice_closed` | 409 | The voice has ended: start a new one. |
+| `too_many_wakes` | 429 | Twenty wakes an hour for each member in a chat; `retryAfter` is when to try again. A refusal is told, not waited out. |
+
+## Their allowance
+
+`pb.ai.chats.allowance()` is the signed-in member's own allowance, as shares and dates and never as money: `dayPercent` and `monthPercent` (the share of today's and this month's limit spent, whole and never past 100, `null` where they have no limit), `dayRenewsAt` and `monthRenewsAt`, `renewsAt` (when their work goes on by itself while a spent window holds it; `null` while it goes on) and `working` (whether it goes on now).
+
+<!-- given: show: (String) -> Unit -->
+
+```kotlin
+import studio.palbase.ai.ai
+
+val allowance = pb.ai.chats.allowance()
+show(if (allowance.working) "${allowance.dayPercent ?: 0}% of today used" else "paused until ${allowance.renewsAt}")
+```

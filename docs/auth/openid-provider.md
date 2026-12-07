@@ -227,8 +227,8 @@ A request no sign-in can complete, unknown, expired (five minutes after `/oauth/
 
 A device with no keyboard, a TV or a terminal, signs in with the device flow, when its client has the `urn:ietf:params:oauth:grant-type:device_code` grant:
 
-1. The device calls `POST /oauth/device` with its `client_id`, and shows the person the `user_code` it is answered.
-2. The person opens a page of your app on their phone or computer, signed in, and enters the code. The page shows what asked (`GET /auth/device/requests/{user_code}`: the client's name, the address and user agent it asked from) and approves or denies it (`POST /auth/device/verify`).
+1. The device calls `POST /oauth/device` with its `client_id` — and, optionally, `device_name`, the name it gives itself (a computer's host name; characters that are not text are taken out, and it is kept to 64 characters; kept only where the project's `device_request_details` is on) — and shows the person the `user_code` it is answered.
+2. The person opens a page of your app on their phone or computer, signed in, and enters the code. The page shows what asked (`GET /auth/device/requests/{user_code}`: the client's name, the address it asked from and the place that address is in — `location`, its `city`, `region` and `country`, as far as the city database tells (IP geolocation by [DB-IP](https://db-ip.com)) — the user agent and the device's name) and approves or denies it (`POST /auth/device/verify`). `location` and the device's name are answered where the project's `device_request_details` is on. The device's name and user agent are its own word — anyone can ask for a code — so show them as plain text, beside the address and its place, which are what Palbase saw, and when the request came.
 3. The device polls `POST /oauth/token` with its `device_code` every `interval` seconds; until the person decides, the answer is `authorization_pending`.
 
 Auth has no approval page to show: the `verification_uri` it answers is its own, and answers JSON. Show the person your page's address.

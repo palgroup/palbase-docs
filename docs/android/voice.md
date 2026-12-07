@@ -92,3 +92,7 @@ Nothing of the conversation is read on the device. What is said either way is th
 - [AI › Voice](https://palbase.studio/docs/backend/ai#voice): starting, telling and closing a voice from the backend
 - [Gateways](https://palbase.studio/docs/android/gateways#chat-gateways): the chat the voice talks in
 - [Calling Your Backend](https://palbase.studio/docs/android/backend-calls): the generated client the offer goes through
+
+## Waking and sleeping a manual voice
+
+A voice in a call can be manual: asleep until it hears a wake phrase. Where the project lets its members control it, the app wakes the person's own voice and puts a voice to sleep with `pb.ai.chats.wakeVoice(chatId, voiceId)` and `sleepVoice(chatId, voiceId)`, on their own session — no route of your backend in between. The refusals (`voice_owner_only`, `server_only`, `voice_closed`, `too_many_wakes`) are in [AI Chats](https://palbase.studio/docs/android/ai#waking-a-manual-voice).

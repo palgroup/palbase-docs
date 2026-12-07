@@ -114,6 +114,41 @@ export const archive = (chatId: string, on = true) => pb.ai.chats.archive(chatId
 
 Each refusal is one `PalbaseError` whose message says what to do, with the module's `code` kept. When a person's allowance runs out their work waits (`waiting.reason` is `limit_reached`) and goes on when it is raised.
 
+## Your allowance, and waking a voice
+
+```ts
+// src/allowance.ts
+import { PalbaseError } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+/** What the person may tell their user: how much of today's limit is spent, and when their work goes on again. */
+export async function allowanceNote(): Promise<string> {
+  const a = await pb.ai.chats.allowance();
+  if (a.working) {
+    const share = Math.max(a.dayPercent ?? 0, a.monthPercent ?? 0);
+    return a.dayPercent === null && a.monthPercent === null ? "no limit" : `${share}% of the nearest limit spent`;
+  }
+  return a.renewsAt === null ? "paused until the project raises it" : `goes on at ${a.renewsAt}`;
+}
+
+/** Wakes the person's own voice; says why when it may not. */
+export async function wake(chatId: string, voiceId: string): Promise<string> {
+  try {
+    await pb.ai.chats.wakeVoice(chatId, voiceId);
+    return "awake";
+  } catch (e) {
+    if (e instanceof PalbaseError && e.code === "too_many_wakes") return `try again in ${e.retryAfter ?? 60} s`;
+    if (e instanceof PalbaseError && e.code === "voice_owner_only") return "only the voice's own member wakes it";
+    throw e;
+  }
+}
+
+export const sleep = (chatId: string, voiceId: string) => pb.ai.chats.sleepVoice(chatId, voiceId);
+```
+
+- `allowance()` reads the person's own allowance as shares and dates, never money: `dayPercent` and `monthPercent` (whole, never past 100, `null` where they have no limit), `dayRenewsAt` and `monthRenewsAt`, `working` (their work goes on now) and, while it does not, `renewsAt` (`null` while a block or a limit of 0 holds it, which the project raises). A person is told once a window when a share reaches 80, on their own channel and as the project's event `ai.allowance.warning`. The project's server has no allowance of its own (`user_required`); it reads a person's, in dollars, with its secret key.
+- `wakeVoice(chatId, voiceId)` wakes the person's own call voice where the project lets its members (`member_voice_control`, in the AI settings); `sleepVoice` puts any voice of the chat to sleep (also only where the project has turned `member_voice_control` on: `server_only` otherwise). A voice that is another member's is `voice_owner_only` to wake, a project that has not turned it on is `server_only`, past twenty wakes an hour in a chat is `too_many_wakes` (`retryAfter` says when), and a voice that has ended is `voice_closed`.
+
 ## Related
 
 - [Gateways](https://palbase.studio/docs/web/gateways): your backend between the person and the agent
