@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.89.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.97.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-583 commands in 42 groups.
+592 commands in 42 groups.
 
 ## Global flags
 
@@ -131,10 +131,15 @@ A table in the earlier format (version 2) is written in this one.
 Run a command with the environment's address and your own key in its environment, nothing written to disk
 
 ```sh
-palbase run -- <command> [args…]
+palbase run [--no-push] -- <command> [args…]
 ```
 
 palbase run -- bun dev, palbase run -- npm test: the app reads the project's development secrets at boot (PALBASE_SECRETS=development). A production secret's value is never read back: only the machines that start with it are given it.
+While it runs, the app's palbase/skills/ and palbase/mcp.json go into the environment's project scope, as the CLI's, and again as they change — what its machines sync as they start (--no-push: neither).
+
+```text
+      --no-push  push neither palbase/skills/ nor palbase/mcp.json
+```
 
 ### `palbase test`
 
@@ -2707,15 +2712,15 @@ palbase ai:chats:execution <chat id>
 Teleport a chat session to another compute target and/or local ACP CLI harness
 
 ```sh
-palbase ai:chats:handoff <chat id> --to <cloud|serverless|pool:<pool>|machine:<id>> [--harness claude-code|codex|gemini-cli] [--when idle|after_turn|now] [--grace <seconds>] [--model <model>] [--effort <effort>]
+palbase ai:chats:handoff <chat id> --to <cloud|serverless|pool:<pool>|machine:<id>> [--harness claude-code|codex|gemini-cli|antigravity] [--when idle|after_turn|now] [--grace <seconds>] [--model <model>] [--effort <effort>]
 ```
 
 Moves the chat session atomically (advancing target_generation so stale writes from the prior target are rejected with 409 superseded).
-Leave --harness out to run on the Palbase single engine; pass --harness claude-code, codex, or gemini-cli to execute through a locally installed ACP CLI on an enrolled machine.
+Leave --harness out to run on the Palbase single engine; pass --harness claude-code, codex, gemini-cli, or antigravity to execute through a locally installed ACP CLI on an enrolled machine.
 
 ```text
       --to <target>                 cloud, serverless, pool:<pool>, or machine:<machine_id>
-      --harness <name>              ACP CLI harness: claude-code, codex, or gemini-cli
+      --harness <name>              ACP CLI harness: claude-code, codex, gemini-cli, or antigravity
       --when <idle|after_turn|now>  when to cut over (default idle)
       --grace <seconds>             grace window (1–60s) when --when now parks a running turn
       --model <model>               optional default model override on the new target
@@ -2733,7 +2738,7 @@ palbase ai:chats:remove <chat id>
 
 ### `palbase ai:endpoints:list`
 
-The environment's HTTPS tools and MCP servers an agent may be given by name (their signing secrets are never said again)
+The environment's HTTPS tools an agent may be given by name (their signing secrets are never said again); its MCP servers: palbase ai:mcp:list
 
 ```sh
 palbase ai:endpoints:list
@@ -2741,7 +2746,7 @@ palbase ai:endpoints:list
 
 ### `palbase ai:endpoints:remove`
 
-Forget an HTTPS tool or an MCP server: an agent that names it is given it no more
+Forget an HTTPS tool: an agent that names it is given it no more (an MCP server: palbase ai:mcp:remove)
 
 ```sh
 palbase ai:endpoints:remove <name>
@@ -2893,7 +2898,7 @@ palbase ai:machines:delete <machine id>
 
 ### `palbase ai:machines:harnesses`
 
-List locally installed ACP CLI harnesses (claude-code, codex, gemini-cli) reported by palbase-agent on a machine
+List locally installed ACP CLI harnesses (claude-code, codex, gemini-cli, antigravity) reported by palbase-agent on a machine
 
 ```sh
 palbase ai:machines:harnesses <machine id> [--pool <pool>]
@@ -3016,7 +3021,7 @@ palbase ai:skills:list [--scope <scope>]… [--retired]
 ```
 
 ```text
-      --scope <scope>  project, or an object of the project's Access (product:p1)
+      --scope <scope>  project, an object of the project's Access (product:p1), or a person's (user:u1)
       --retired        the retired ones too
 ```
 
@@ -3051,7 +3056,7 @@ palbase ai:skills:retire <scope> <name>
 
 ### `palbase ai:skills:usage`
 
-What agents loaded, by skill, version and where the agent ran (engine, claude_code, codex): the last thirty days unless said
+What agents loaded, by skill, version, where the agent ran (engine, claude_code, codex) and who asked (the agent, or a message): the last thirty days unless said
 
 ```sh
 palbase ai:skills:usage [--scope <scope>] [--name <name>] [--since <time>] [--until <time>]
@@ -3077,9 +3082,133 @@ The folder holds a folder for each skill (`<folder>/<name>/SKILL.md`, the files 
 A backend's palbase/skills/ needs no push: its machine syncs it into project as it starts.
 
 ```text
-      --scope <scope>  project, or an object of the project's Access (product:p1)
+      --scope <scope>  project, an object of the project's Access (product:p1), or a person's (user:u1)
       --watch          push again as the folder changes, until Ctrl-C
       --keep           retire none of the scope's skills the CLI pushed before that the folder does not hold
+```
+
+### `palbase ai:mcp:list`
+
+The environment's MCP servers: every scope's, or those of the scopes named
+
+```sh
+palbase ai:mcp:list [--scope <scope>]…
+```
+
+```text
+      --scope <scope>  project, an object of the project's Access (product:p1), or a person's (user:u1)
+```
+
+### `palbase ai:mcp:get`
+
+One MCP server whole: how it is signed in to, what it requires, its tools' own settings — and, for a person, whether they may use it now and the tools it says to them
+
+```sh
+palbase ai:mcp:get <scope> <name> [--user <id>]
+```
+
+```text
+      --user <id>  a person: their status at the server and the tools it lists to them
+```
+
+### `palbase ai:mcp:put`
+
+Put an MCP server in a scope, whole: its address, how it is signed in to, what it requires — its secret piped in, never shown or on the command line
+
+```sh
+palbase ai:mcp:put <scope> <name> [--from <file.json>] [--url <url>] [--auth <auth>] [--description <text>] [--requires <permission[ on <object>]>] [--discovery <auto|eager|lazy>] [--approval yes|no] [--workspace yes|no] [--token-stdin | --client-secret-stdin]
+```
+
+--from reads the server as JSON, as palbase/mcp.json writes each one (oauth and its tools' own settings with it); a flag given beside it takes its field's place.
+auth: none; project_token (the project's token, --token-stdin; a put again without it keeps the one kept); user_oauth (each person signs in, from the app); user_token (each person's own token, from the app). A person's own scope's server is signed in to by them alone.
+A project's server names the object what it requires is asked on (code.write on product:p1); an object's leaves it to the scope's.
+
+```text
+      --from <file.json>       the server as JSON (no secret in it)
+      --url <url>              its https:// address on the public internet
+      --auth <auth>            how it is signed in to: none, project_token, user_oauth, user_token
+      --description <text>     what it is for, as the agent is told
+      --requires <permission>  the permission of the project's Access a turn's person needs to be given it (code.write, or code.write on product:p1)
+      --discovery <mode>       auto, eager, lazy: how a turn finds its tools
+      --approval <yes|no>      every call waits for a person's yes
+      --workspace <yes|no>     it is the project's own, told the chat's workspace in each call
+      --token-stdin            read the project's token from stdin (auth project_token)
+      --client-secret-stdin    read the secret of the OAuth client oauth.client_id names from stdin (auth user_oauth)
+```
+
+### `palbase ai:mcp:remove`
+
+Remove an MCP server from its scope: no turn is given its tools from then on
+
+```sh
+palbase ai:mcp:remove <scope> <name>
+```
+
+### `palbase ai:mcp:push`
+
+A JSON file of MCP servers into a scope, as the CLI's: each put as the file says it, and the CLI's that left the file removed
+
+```sh
+palbase ai:mcp:push <file.json> --scope <scope> [--watch]
+```
+
+The file is one JSON object, each server by its name, as palbase/mcp.json writes them: no secret in it (a server's token, or its OAuth client's secret, is put with the server alone: palbase ai:mcp:put … --token-stdin). It is held to what the platform takes before anything is sent.
+--watch pushes it again whenever it changes, until Ctrl-C.
+A backend's palbase/mcp.json needs no push: its machines sync it into project as they start.
+
+```text
+      --scope <scope>  project, or an object of the project's Access (product:p1): a person's servers are theirs to put
+      --watch          push again as the file changes, until Ctrl-C
+```
+
+### `palbase ai:memory:list`
+
+What a namespace keeps — a person's memory layer as their turns are told it — each topic by its name, line, length and when it last changed
+
+```sh
+palbase ai:memory:list <namespace> [--q <words>] [--limit <n>] [--cursor <cursor>]
+```
+
+Newest first, a page at a time (--cursor the page after); with --q, the topics that hold its words, best first, in one page.
+
+```text
+      --q <words>        the topics that hold these words
+      --limit <n>        topics a page, 1 to 500 (default 200)
+      --cursor <cursor>  the page after the one that said it
+```
+
+### `palbase ai:memory:get`
+
+One topic of a namespace whole: its line, when it changed and when it ends, and what it holds
+
+```sh
+palbase ai:memory:get <namespace> <key>
+```
+
+### `palbase ai:memory:put`
+
+Keep a topic in a namespace, in place of the one of its key: what it holds, and the line that says so
+
+```sh
+palbase ai:memory:put <namespace> <key> [--content <text> | --file <path> | < file] [--description <line>] [--ttl <seconds>]
+```
+
+A topic of a person's layer is as their turns keep one: its key one line, a --description (one line, at most 200 bytes) and at most 16 KiB — their turns are told its key and line in every recall.
+A shared namespace's record holds at most 256 KiB; its --description is said with it.
+
+```text
+      --content <text>      what it holds
+      --file <path>         what it holds, from a file (- for stdin)
+      --description <line>  its one line: what it holds (a person's topic needs one)
+      --ttl <seconds>       it ends this long from now
+```
+
+### `palbase ai:memory:delete`
+
+Delete a topic of a namespace: no turn recalls it from then on
+
+```sh
+palbase ai:memory:delete <namespace> <key>
 ```
 
 ## `skills`

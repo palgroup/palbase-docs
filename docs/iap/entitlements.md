@@ -54,7 +54,7 @@ A customer without 10 tokens available is refused before the job runs: the purch
 |---|---|
 | `customer_id` | The user's id. A guest merged into an account reads as the account. |
 | `entitlements` | Every entitlement the customer has or had, by key (below). |
-| `subscriptions` | Their subscriptions and non-renewing periods, oldest first: `product`, `plan`, `store`, `state`, `active`, `expires_at`, `will_renew`, `is_sandbox`, `manage`. A web subscription also says its seats: `quantity` (how many it has in the period), `renewal_quantity` (how many the next renewal bills, when fewer), `unit_amount` and `currency` (what one costs a period), `interval` and `interval_count`, and `payments_subscription_id` — the subscription in [Payments](https://palbase.studio/docs/payments/subscriptions#seats), by which its seats are changed. |
+| `subscriptions` | Their subscriptions and non-renewing periods, oldest first: `product`, `plan`, `store`, `state`, `active`, `expires_at`, `will_renew`, `is_sandbox`, `manage`. A web subscription also says its seats: `quantity` (how many it has in the period), `renewal_quantity` (how many the next renewal bills, when fewer), `unit_amount` and `currency` (what one costs a period), `interval` and `interval_count` — changed by your server with [`POST /iap/customers/{customer_id}/subscriptions/{id}/quantity`](https://palbase.studio/docs/iap/web#selling-by-the-seat) — and `payments_subscription_id`, its name in [Payments](https://palbase.studio/docs/payments/subscriptions#seats). |
 | `purchases` | Their one-time purchases, oldest first: `product`, `store`, `state`, `purchased_at`, `is_sandbox`. |
 | `credits` | Their balance in each credit (below). |
 | `limits` | Their use of each limit in its current window (below). |

@@ -43,7 +43,7 @@ export async function issueInstantWalletRefund(intentId: string, refundRef: stri
 
 Operators can issue both original-card and instant-wallet refunds directly from the transaction detail sheet in Studio (**Payments › Transactions**).
 
-Settled refunds update `intent.refunded_amount` and emit `payments.refund.succeeded`. Inspect refund history at `GET /payments/refunds`.
+Refunds update `intent.refunded_amount` and emit `payments.refund.succeeded` — first `payments.refund.pending` for one the provider has not made yet ([a refund pending or failed at Stripe](#a-refund-pending-or-failed-at-stripe)). Inspect refund history at `GET /payments/refunds`.
 
 ### A payment refunded at Stripe
 
@@ -52,6 +52,12 @@ A refund made at Stripe outside Palbase — from its dashboard, or through its A
 A marketplace sale's refund made at Stripe is its sellers' too: it is given back of the sale's splits in proportion to what was left of each, and each part as a refund through Palbase is — see [a sale refunded at Stripe](https://palbase.studio/docs/payments/marketplace#a-sale-refunded-at-stripe).
 
 A refund past what is left of a payment — after one made at Stripe, say — is not asked of Stripe: it answers `409 refund_exceeds_remaining` with `refundable`, what can still be given back. One Stripe refuses as more than it holds of the charge reads Stripe's refunds of it first: when it finds one Palbase did not know — made at the dashboard, its word lost — it writes it and answers the same way; otherwise Stripe's own refusal is passed on. A refund made at iyzico's merchant panel is not read yet: refund iyzico payments through Palbase.
+
+### A refund pending or failed at Stripe
+
+Stripe makes some refunds pending and settles them later. Palbase writes such a refund `status: "pending"`, counts it given back — as Stripe counts it in what the charge gave back, so a refund past what is left is refused with it counted — and emits `payments.refund.pending`. `payments.refund.succeeded` is emitted once the refund is made: at its writing when Stripe made it at once, or when Stripe tells it settled (`was_pending: true`) — never both. Stripe tells each change of a refund with `charge.refund.updated`, which Palbase's endpoint at Stripe hears.
+
+Stripe fails some refunds it made, minutes later — the card expired or was canceled (`failure_reason: "expired_or_canceled_card"`), a refund canceled at its dashboard before it was made — and the money is back in your Stripe balance: the buyer was given nothing. Palbase writes the refund `failed`, as if it was never made: the payment counts it no more and is refundable again; an invoice's refund is taken off the invoice; a card top-up's money its refund took out of the wallet is the wallet's again; the access a refund of a purchase or of a subscription's payment took is given back by In-App Purchases, unless another refund of that payment stands. `payments.refund.failed` is emitted once, with `failure_reason`, and with the payment's `payment_amount` and its `refunded_amount` by then. To give the money back again, ask a new refund under a new `Idempotency-Key`: the failed refund's key keeps it, and asked again it answers that refund as it is, `failed`. The same card often fails again — a refund to the customer's wallet (`destination: "wallet"`) is one way to give it. A marketplace sale's failed refund gives its seller their share back: see [a sale's refund that failed](https://palbase.studio/docs/payments/marketplace#a-sales-refund-that-failed). Commerce takes a failed refund off its order and owes the buyer its money as a return to complete: see [how money goes back](https://palbase.studio/docs/commerce/overview#how-money-goes-back).
 
 ## Disputes & wallet chargeback accounting
 

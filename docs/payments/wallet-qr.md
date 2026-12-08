@@ -85,6 +85,16 @@ export async function runMeteredRide(customerId: string, rideId: string) {
 }
 ```
 
+### A hold's time, and its commit
+
+A hold lives `ttl_seconds`: 60 to 86400, ten minutes when left out (another is `400` on `ttl_seconds`). Give an open hold more time with `POST /payments/wallets/holds/{hold_id}/extend {"ttl_seconds": 600}`. Its time is Palbase's database clock, never your server's.
+
+- **Commit** (`POST /payments/wallets/holds/{hold_id}/commit`) takes the whole hold, or `{"amount": …, "currency": …}` of it: the ledger writes what was taken, and the rest goes back to the wallet in a release of its own. The same commit sent again answers the commit made; another amount is `409 hold_already_committed` with `committed_amount`.
+- **After its time** the hold's money is the buyer's again: the next charge, hold or transfer of the wallet lets it go, and the balance counts it as available. A commit then is `409 hold_expired` with `available_now`. Take the amount again from what the wallet has now with `POST /payments/wallets/holds/{hold_id}/retake` — refused `409 insufficient_wallet_balance` as any spend when it is no longer there.
+- A payment's hold — its wallet share while the payment is authorized, or a capture or a cancellation of it waits for its answer — is never let go of by its own time: the payment's end commits or releases it.
+
+Extend and retake are your backend's in production: an environment's token makes them in a development environment only (`403 token_out_of_scope` in production).
+
 ## Single-use QR spend tokens (`pst_...`)
 
 For in-person POS or kiosk scanning, the customer's app mints a short-lived single-use spend token (`POST /payments/me/wallets/spend-tokens`, default 60 s TTL, max 300 s) and displays it as a QR code using `mountSpendQRView()` from `palbase/web/payments-ui`:

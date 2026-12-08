@@ -36,7 +36,7 @@ The App calls Stripe through Stripe Connect, which [Managed Payments](https://do
 
 ### Option 2: Restricted API key
 
-If you prefer a restricted key (`rk_test_...` or `rk_live_...`), grant it access to Customers, Checkout Sessions, PaymentIntents, Charges, Subscriptions, Invoices, SetupIntents, and Webhook Endpoints (write access to Invoices for a channel that makes [invoices](https://palbase.studio/docs/payments/invoices): with read access alone an invoice answers `409 invoice_permission_required`), then hand it directly to the Payments module:
+If you prefer a restricted key (`rk_test_...` or `rk_live_...`), grant it access to Customers, Checkout Sessions, PaymentIntents, Charges, Subscriptions, Invoices, SetupIntents, and Webhook Endpoints (write access to Invoices for a channel that makes [invoices](https://palbase.studio/docs/payments/invoices): with read access alone an invoice answers `409 invoice_permission_required`; write access to PaymentIntents for a [manual capture](https://palbase.studio/docs/payments/checkout) and its cancellation: with read access alone a capture answers `409 capture_permission_required` and a cancellation waits as `cancel_pending`), then hand it directly to the Payments module:
 
 ```sh
 palbase payments:stripe:grant --channel stripe_global

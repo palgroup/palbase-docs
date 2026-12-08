@@ -40,6 +40,22 @@ palbase envs:create staging -P shop --from main    # opened with main's module s
 
 Each environment has its own address and keys ([Introduction](https://palbase.studio/docs/getting-started/introduction#the-keys)); what it uses is part of its project's month, whose plan and free quota its environments share ([Usage & Limits](https://palbase.studio/docs/getting-started/usage-and-limits)).
 
+### Maintenance and allowed origins
+
+Two settings of an environment decide who its address answers. An owner or an admin of the organization sets them with Studio's API: `GET /v1/environments/{ref}/traffic` reads them (any member), `PATCH /v1/environments/{ref}/traffic` changes what it is given (an admin, in person or with an admin access token). Palbase's own environment has neither.
+
+```sh
+curl -X PATCH "https://palbase.studio/v1/environments/$REF/traffic" \
+  -H "Authorization: Bearer $PALBASE_TOKEN" -H "Content-Type: application/json" \
+  -d '{"maintenance": true, "cors_origins": ["https://app.example.com", "http://localhost:5173"]}'
+# {"maintenance":true,"cors_origins":["https://app.example.com","http://localhost:5173"]}
+```
+
+- **Maintenance** is off until you turn it on. While it is on, the environment answers its app's own calls `503` with `{"error": "maintenance"}` and `Retry-After: 60`: calls with its keys, with its users' access tokens, and the pages and files a browser opens without a key. Your own calls go on, so you can work on it: Studio's pages and **Try it**, the CLI, environment tokens and organization access tokens. So do the reports of what already happened elsewhere: payment and store webhooks, message delivery reports, a payer coming back from their bank. A trigger's webhook (`POST /ai/triggers/{id}/hook`) waits with the app. It takes effect within seconds of the change, and ends the same way.
+- **Allowed origins** (`cors_origins`) are the websites a browser may call the environment from. None, the default, is any website ([Calling the project from a browser](https://palbase.studio/docs/web/overview#calling-the-project-from-a-browser)). Each is an origin as a browser sends it: `https://` and a host, with a port when it is not 443, and no path; `http://` only for `localhost` or a loopback address; no wildcard; up to 20. Studio's own origin is always allowed, so its pages keep working. `[]` allows any website again.
+
+Both are written to the organization's audit log.
+
 An admin deletes an environment under its **Settings › Danger zone**, or with `palbase envs:delete <slug>`; deleting a project, under its **Settings › Delete project** or with `palbase projects:delete <project>`, deletes every environment of it. An environment's users, files, flags, keys and secrets go with it, and its machines and databases are deleted too.
 
 ## Members and invitations

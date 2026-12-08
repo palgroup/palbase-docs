@@ -173,6 +173,8 @@ One purchase moves at most 3 times in 30 days, the two counted together. Each mo
 
 The user's purchases record is erased — and the guests merged into them — and their id is never a customer again (`iap.customer.erased`). Their renewing web subscriptions stop renewing, keeping the period they paid, unless the settings say otherwise. A subscription bought in the App Store or on Google Play is the customer's to cancel there: no one else can.
 
+A guest merged into a user (it signed in) is that user. Deleted on its own, nothing of it is erased and no `iap.customer.erased` is sent for it: what it bought is the user's, and its id still names them. It goes when the user is deleted.
+
 ## Settings
 
 The project's choices for its customers' purchases, in Studio under **Purchases › Settings**, or with the secret key:
@@ -198,7 +200,7 @@ await palbase.iap.updateSettings({
 
 `getSettings` reads them; a change touches only the fields it gives.
 
-What becomes of a deleted user's renewing web subscriptions is not an IAP setting: they are Payments' subscriptions, and Payments' [`cancel_on_delete`](https://palbase.studio/docs/payments/channels#project-settings-3ds--velocity-controls) decides for every one of them, those bought under a guest's name later merged into the user too. When IAP erases the user it has Payments forget the guests merged into them, their saved cards included, and tells it of each web subscription.
+What becomes of a deleted user's renewing web subscriptions is not an IAP setting: they are Payments' subscriptions, and Payments' [`cancel_on_delete`](https://palbase.studio/docs/payments/channels#project-settings-3ds--velocity-controls) decides for every one of them, those bought under a guest's name later merged into the user too. When IAP erases the user it has Payments forget the guests merged into them, their saved cards included, and tells it of each web subscription. A guest merged into the user and deleted on its own keeps, at Payments, the web subscription IAP sold it — with the cards and provider record it renews on — for the user; its own Payments subscriptions go as any deleted user's do.
 
 ## Related
 

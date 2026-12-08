@@ -66,6 +66,10 @@ Stripe leaves a refund's transfers to the platform: a charge refunded at its das
 
 A refund past what is left of a split answers `409 refund_exceeds_split`, and one past what is left of its payment `409 refund_exceeds_remaining`; both say what can still be given back (`refundable`).
 
+### A sale's refund that failed
+
+A split's refund Stripe has not made yet is written `pending` and given back of the split as one made — told with `payments.split.refunded` (`status: "pending"`) and `payments.refund.pending`, and with `payments.refund.succeeded` once Stripe makes it. One Stripe fails after it made it — the buyer's card expired, say — gave the buyer nothing, and is as if it was never made: the split and the payment are refundable again, your commission, the tax withheld and your discount are as they were before it, and the seller's share it took back is theirs again where it was — back in the escrow held for them; of their debt, the debt is gone. Stripe does not undo a transfer reversal: what the refund took back of a transfer that paid them is held for them by the platform, on their account's `owed_balance` (`seller_share_held` in `payments.refund.failed`). The split's next refund takes the seller's share of it from there first, and asks Stripe for no second reversal of the same money; a debt of theirs is set off against it. Of a refund to a card and a wallet together whose card's share alone failed, the wallet's share stands, and the failure is told of the card's share (`original_refund_id` names the refund it was of). Ask a refund given again under a new `Idempotency-Key`: a split's refund answers its `status` — `pending`, `succeeded`, or `failed`, asked again under its key once Stripe failed it.
+
 ## CLI Commands
 
 ```bash

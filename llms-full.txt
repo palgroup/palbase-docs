@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.89.0",
+    "palbase": "^0.97.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.89.0"
+    "palbase": "^0.97.0"
   }
 }
 ```
@@ -588,6 +588,22 @@ palbase envs:create staging -P shop --from main    # opened with main's module s
 - **`--from`** opens the new environment with another's module settings: secrets by name, not by value. Machines, databases and sites are not copied: they are the project's, each bound to one environment ([Machines](/docs/machines/overview#the-projects-machines-and-the-environment-each-is-bound-to)). Make one bound to the new environment (`palbase machines:create -E staging`), or move one there (`palbase machines:move api --to staging`).
 
 Each environment has its own address and keys ([Introduction](/docs/getting-started/introduction#the-keys)); what it uses is part of its project's month, whose plan and free quota its environments share ([Usage & Limits](/docs/getting-started/usage-and-limits)).
+
+### Maintenance and allowed origins
+
+Two settings of an environment decide who its address answers. An owner or an admin of the organization sets them with Studio's API: `GET /v1/environments/{ref}/traffic` reads them (any member), `PATCH /v1/environments/{ref}/traffic` changes what it is given (an admin, in person or with an admin access token). Palbase's own environment has neither.
+
+```sh
+curl -X PATCH "https://palbase.studio/v1/environments/$REF/traffic" \
+  -H "Authorization: Bearer $PALBASE_TOKEN" -H "Content-Type: application/json" \
+  -d '{"maintenance": true, "cors_origins": ["https://app.example.com", "http://localhost:5173"]}'
+# {"maintenance":true,"cors_origins":["https://app.example.com","http://localhost:5173"]}
+```
+
+- **Maintenance** is off until you turn it on. While it is on, the environment answers its app's own calls `503` with `{"error": "maintenance"}` and `Retry-After: 60`: calls with its keys, with its users' access tokens, and the pages and files a browser opens without a key. Your own calls go on, so you can work on it: Studio's pages and **Try it**, the CLI, environment tokens and organization access tokens. So do the reports of what already happened elsewhere: payment and store webhooks, message delivery reports, a payer coming back from their bank. A trigger's webhook (`POST /ai/triggers/{id}/hook`) waits with the app. It takes effect within seconds of the change, and ends the same way.
+- **Allowed origins** (`cors_origins`) are the websites a browser may call the environment from. None, the default, is any website ([Calling the project from a browser](/docs/web/overview#calling-the-project-from-a-browser)). Each is an origin as a browser sends it: `https://` and a host, with a port when it is not 443, and no path; `http://` only for `localhost` or a loopback address; no wildcard; up to 20. Studio's own origin is always allowed, so its pages keep working. `[]` allows any website again.
+
+Both are written to the organization's audit log.
 
 An admin deletes an environment under its **Settings › Danger zone**, or with `palbase envs:delete <slug>`; deleting a project, under its **Settings › Delete project** or with `palbase projects:delete <project>`, deletes every environment of it. An environment's users, files, flags, keys and secrets go with it, and its machines and databases are deleted too.
 
@@ -1062,7 +1078,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.89.0"
+    "palbase": "^0.97.0"
   }
 }
 ```
@@ -1529,7 +1545,7 @@ A limit that counts refuses nothing: the use goes on and is metered.
 
 ## What a free project gets
 
-A project is free while it is on the Free plan — every project starts on it — while the payment account that pays for it is held for a charge unpaid, and while its month is at its monthly limit ([Billing](/docs/getting-started/billing)). Everything below is the project's, all its environments together, once: a project with a production, a staging and a preview environment gets what a project of one environment gets, and its environments share it. Deleting an environment gives none of it back. Each project's limit is its own: one at its limit holds no other.
+A project is free while it is on the Free plan — every project starts on it — while the payment account that pays for it holds it (a charge unpaid, or a payment disputed with the card's bank), and while its month is at its monthly limit ([Billing](/docs/getting-started/billing)). Everything below is the project's, all its environments together, once: a project with a production, a staging and a preview environment gets what a project of one environment gets, and its environments share it. Deleting an environment gives none of it back. Each project's limit is its own: one at its limit holds no other.
 
 - **Sizes.** Its machines are of the `shared-256` size, the one free machine size, and its databases of the `free` size — as many as it opens, three of any size in each environment at most; they share their free hours (below) ([Databases](/docs/machines/databases#sizes)). Every other size is paid for: opening a machine or a database of one, or moving one to it, is `403 size_not_available`. `palbase machines:sizes` and `palbase databases:sizes` list the sizes and which of them the environment may open now ([Machines](/docs/machines/overview#sizes)).
 - **Traffic.** It sends 5 GB a month at full speed: its machines' internet traffic, its response traffic, its databases' client traffic and its sites' traffic together. Past it, until the month ends, its machines' traffic and answers, the files its storage hands out, its databases' clients on the internet and its sites go at about 256 kbit/s; nothing is stopped, and the API's other answers are not slowed. A slowed project's downloads are paced, and one more than it may have under way at once is `429 rate_limited` with `Retry-After`. A file the CDN answers from its own copy never reaches the project, and is neither counted nor slowed ([The CDN](/docs/backend/storage#the-cdn)). See [Reaching the internet](/docs/machines/overview#reaching-the-internet).
@@ -1805,9 +1821,9 @@ The answer comes from these docs and from what the environment shows you: its ma
 
 # CLI reference
 
-Every command of `palbase` 0.89.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.97.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-583 commands in 42 groups.
+592 commands in 42 groups.
 
 ## Global flags
 
@@ -1934,10 +1950,15 @@ A table in the earlier format (version 2) is written in this one.
 Run a command with the environment's address and your own key in its environment, nothing written to disk
 
 ```sh
-palbase run -- <command> [args…]
+palbase run [--no-push] -- <command> [args…]
 ```
 
 palbase run -- bun dev, palbase run -- npm test: the app reads the project's development secrets at boot (PALBASE_SECRETS=development). A production secret's value is never read back: only the machines that start with it are given it.
+While it runs, the app's palbase/skills/ and palbase/mcp.json go into the environment's project scope, as the CLI's, and again as they change — what its machines sync as they start (--no-push: neither).
+
+```text
+      --no-push  push neither palbase/skills/ nor palbase/mcp.json
+```
 
 ### `palbase test`
 
@@ -4510,15 +4531,15 @@ palbase ai:chats:execution <chat id>
 Teleport a chat session to another compute target and/or local ACP CLI harness
 
 ```sh
-palbase ai:chats:handoff <chat id> --to <cloud|serverless|pool:<pool>|machine:<id>> [--harness claude-code|codex|gemini-cli] [--when idle|after_turn|now] [--grace <seconds>] [--model <model>] [--effort <effort>]
+palbase ai:chats:handoff <chat id> --to <cloud|serverless|pool:<pool>|machine:<id>> [--harness claude-code|codex|gemini-cli|antigravity] [--when idle|after_turn|now] [--grace <seconds>] [--model <model>] [--effort <effort>]
 ```
 
 Moves the chat session atomically (advancing target_generation so stale writes from the prior target are rejected with 409 superseded).
-Leave --harness out to run on the Palbase single engine; pass --harness claude-code, codex, or gemini-cli to execute through a locally installed ACP CLI on an enrolled machine.
+Leave --harness out to run on the Palbase single engine; pass --harness claude-code, codex, gemini-cli, or antigravity to execute through a locally installed ACP CLI on an enrolled machine.
 
 ```text
       --to <target>                 cloud, serverless, pool:<pool>, or machine:<machine_id>
-      --harness <name>              ACP CLI harness: claude-code, codex, or gemini-cli
+      --harness <name>              ACP CLI harness: claude-code, codex, gemini-cli, or antigravity
       --when <idle|after_turn|now>  when to cut over (default idle)
       --grace <seconds>             grace window (1–60s) when --when now parks a running turn
       --model <model>               optional default model override on the new target
@@ -4536,7 +4557,7 @@ palbase ai:chats:remove <chat id>
 
 ### `palbase ai:endpoints:list`
 
-The environment's HTTPS tools and MCP servers an agent may be given by name (their signing secrets are never said again)
+The environment's HTTPS tools an agent may be given by name (their signing secrets are never said again); its MCP servers: palbase ai:mcp:list
 
 ```sh
 palbase ai:endpoints:list
@@ -4544,7 +4565,7 @@ palbase ai:endpoints:list
 
 ### `palbase ai:endpoints:remove`
 
-Forget an HTTPS tool or an MCP server: an agent that names it is given it no more
+Forget an HTTPS tool: an agent that names it is given it no more (an MCP server: palbase ai:mcp:remove)
 
 ```sh
 palbase ai:endpoints:remove <name>
@@ -4696,7 +4717,7 @@ palbase ai:machines:delete <machine id>
 
 ### `palbase ai:machines:harnesses`
 
-List locally installed ACP CLI harnesses (claude-code, codex, gemini-cli) reported by palbase-agent on a machine
+List locally installed ACP CLI harnesses (claude-code, codex, gemini-cli, antigravity) reported by palbase-agent on a machine
 
 ```sh
 palbase ai:machines:harnesses <machine id> [--pool <pool>]
@@ -4819,7 +4840,7 @@ palbase ai:skills:list [--scope <scope>]… [--retired]
 ```
 
 ```text
-      --scope <scope>  project, or an object of the project's Access (product:p1)
+      --scope <scope>  project, an object of the project's Access (product:p1), or a person's (user:u1)
       --retired        the retired ones too
 ```
 
@@ -4854,7 +4875,7 @@ palbase ai:skills:retire <scope> <name>
 
 ### `palbase ai:skills:usage`
 
-What agents loaded, by skill, version and where the agent ran (engine, claude_code, codex): the last thirty days unless said
+What agents loaded, by skill, version, where the agent ran (engine, claude_code, codex) and who asked (the agent, or a message): the last thirty days unless said
 
 ```sh
 palbase ai:skills:usage [--scope <scope>] [--name <name>] [--since <time>] [--until <time>]
@@ -4880,9 +4901,133 @@ The folder holds a folder for each skill (`<folder>/<name>/SKILL.md`, the files 
 A backend's palbase/skills/ needs no push: its machine syncs it into project as it starts.
 
 ```text
-      --scope <scope>  project, or an object of the project's Access (product:p1)
+      --scope <scope>  project, an object of the project's Access (product:p1), or a person's (user:u1)
       --watch          push again as the folder changes, until Ctrl-C
       --keep           retire none of the scope's skills the CLI pushed before that the folder does not hold
+```
+
+### `palbase ai:mcp:list`
+
+The environment's MCP servers: every scope's, or those of the scopes named
+
+```sh
+palbase ai:mcp:list [--scope <scope>]…
+```
+
+```text
+      --scope <scope>  project, an object of the project's Access (product:p1), or a person's (user:u1)
+```
+
+### `palbase ai:mcp:get`
+
+One MCP server whole: how it is signed in to, what it requires, its tools' own settings — and, for a person, whether they may use it now and the tools it says to them
+
+```sh
+palbase ai:mcp:get <scope> <name> [--user <id>]
+```
+
+```text
+      --user <id>  a person: their status at the server and the tools it lists to them
+```
+
+### `palbase ai:mcp:put`
+
+Put an MCP server in a scope, whole: its address, how it is signed in to, what it requires — its secret piped in, never shown or on the command line
+
+```sh
+palbase ai:mcp:put <scope> <name> [--from <file.json>] [--url <url>] [--auth <auth>] [--description <text>] [--requires <permission[ on <object>]>] [--discovery <auto|eager|lazy>] [--approval yes|no] [--workspace yes|no] [--token-stdin | --client-secret-stdin]
+```
+
+--from reads the server as JSON, as palbase/mcp.json writes each one (oauth and its tools' own settings with it); a flag given beside it takes its field's place.
+auth: none; project_token (the project's token, --token-stdin; a put again without it keeps the one kept); user_oauth (each person signs in, from the app); user_token (each person's own token, from the app). A person's own scope's server is signed in to by them alone.
+A project's server names the object what it requires is asked on (code.write on product:p1); an object's leaves it to the scope's.
+
+```text
+      --from <file.json>       the server as JSON (no secret in it)
+      --url <url>              its https:// address on the public internet
+      --auth <auth>            how it is signed in to: none, project_token, user_oauth, user_token
+      --description <text>     what it is for, as the agent is told
+      --requires <permission>  the permission of the project's Access a turn's person needs to be given it (code.write, or code.write on product:p1)
+      --discovery <mode>       auto, eager, lazy: how a turn finds its tools
+      --approval <yes|no>      every call waits for a person's yes
+      --workspace <yes|no>     it is the project's own, told the chat's workspace in each call
+      --token-stdin            read the project's token from stdin (auth project_token)
+      --client-secret-stdin    read the secret of the OAuth client oauth.client_id names from stdin (auth user_oauth)
+```
+
+### `palbase ai:mcp:remove`
+
+Remove an MCP server from its scope: no turn is given its tools from then on
+
+```sh
+palbase ai:mcp:remove <scope> <name>
+```
+
+### `palbase ai:mcp:push`
+
+A JSON file of MCP servers into a scope, as the CLI's: each put as the file says it, and the CLI's that left the file removed
+
+```sh
+palbase ai:mcp:push <file.json> --scope <scope> [--watch]
+```
+
+The file is one JSON object, each server by its name, as palbase/mcp.json writes them: no secret in it (a server's token, or its OAuth client's secret, is put with the server alone: palbase ai:mcp:put … --token-stdin). It is held to what the platform takes before anything is sent.
+--watch pushes it again whenever it changes, until Ctrl-C.
+A backend's palbase/mcp.json needs no push: its machines sync it into project as they start.
+
+```text
+      --scope <scope>  project, or an object of the project's Access (product:p1): a person's servers are theirs to put
+      --watch          push again as the file changes, until Ctrl-C
+```
+
+### `palbase ai:memory:list`
+
+What a namespace keeps — a person's memory layer as their turns are told it — each topic by its name, line, length and when it last changed
+
+```sh
+palbase ai:memory:list <namespace> [--q <words>] [--limit <n>] [--cursor <cursor>]
+```
+
+Newest first, a page at a time (--cursor the page after); with --q, the topics that hold its words, best first, in one page.
+
+```text
+      --q <words>        the topics that hold these words
+      --limit <n>        topics a page, 1 to 500 (default 200)
+      --cursor <cursor>  the page after the one that said it
+```
+
+### `palbase ai:memory:get`
+
+One topic of a namespace whole: its line, when it changed and when it ends, and what it holds
+
+```sh
+palbase ai:memory:get <namespace> <key>
+```
+
+### `palbase ai:memory:put`
+
+Keep a topic in a namespace, in place of the one of its key: what it holds, and the line that says so
+
+```sh
+palbase ai:memory:put <namespace> <key> [--content <text> | --file <path> | < file] [--description <line>] [--ttl <seconds>]
+```
+
+A topic of a person's layer is as their turns keep one: its key one line, a --description (one line, at most 200 bytes) and at most 16 KiB — their turns are told its key and line in every recall.
+A shared namespace's record holds at most 256 KiB; its --description is said with it.
+
+```text
+      --content <text>      what it holds
+      --file <path>         what it holds, from a file (- for stdin)
+      --description <line>  its one line: what it holds (a person's topic needs one)
+      --ttl <seconds>       it ends this long from now
+```
+
+### `palbase ai:memory:delete`
+
+Delete a topic of a namespace: no turn recalls it from then on
+
+```sh
+palbase ai:memory:delete <namespace> <key>
 ```
 
 ## `skills`
@@ -14794,7 +14939,7 @@ A journey's page draws it top to bottom: who enters at the top, each step under 
 
 `POST /journeys/{key}/publish` makes a draft live: people enter it from then on (a `members_of` journey enrolls the audience's members now). A live journey does not change (`409 journey_published`): copy it into a new draft (`POST /journeys/{key}/copy` with `{ "key": "…", "name": "…" }`), publish that, and stop the old one. `POST /journeys/{key}/stop` lets no one in any more and ends the runs in it; its report stays. `DELETE /journeys/{key}` deletes a journey with its runs and its report.
 
-A project keeps 500 journeys and runs 50 at once. A project without its paid rights — on Free, held for its payment account's charge unpaid, or at its monthly limit — runs 2 at once, its environments together (`402 live_journeys_limit`); on Pay as you go, the people who enter its journeys are billed by the month ([Billing](/docs/getting-started/billing)): the first 1,000 people a month are free, then $2 for each 1,000 more.
+A project keeps 500 journeys and runs 50 at once. A project without its paid rights — on Free, held by its payment account (a charge unpaid, a payment disputed), or at its monthly limit — runs 2 at once, its environments together (`402 live_journeys_limit`); on Pay as you go, the people who enter its journeys are billed by the month ([Billing](/docs/getting-started/billing)): the first 1,000 people a month are free, then $2 for each 1,000 more.
 
 ## The report
 
@@ -15500,7 +15645,7 @@ Each entry of the file is a channel: `{"pattern": "room:{id}", "kind": "public",
 
 `Palbase.ai` is the project's models and agents, from your backend. It answers one-shot questions (`ask`, `generate`, `stream`, `embed`, `image`), gives an agent tools that run on your machine, defines agents from each turn's context, and runs **chats**: conversations of the project's agents with the members your backend names. Every call is made with the app's secret key and is recorded with its cost. The models are the platform's, and nothing is configured to use them.
 
-Every unguarded model call carries the project's secret key and runs from your backend. In apps, `palbase/web` (`pb.ai.templates`), the iOS SDK (`PalbaseAI`), and the Android SDK (`palbase-ai`) expose guardrailed, server-locked templates — plus `chats`, `sessions`, and `voice` in the native SDKs — while an app reaches a backend-orchestrated chat through one of your backend's [gateways](/docs/backend/gateways) and calls your routes for anything else.
+A model call from your backend carries the project's secret key. In apps, `palbase/web` (`pb.ai.templates`), the iOS SDK (`PalbaseAI`), and the Android SDK (`palbase-ai`) expose guardrailed, server-locked templates — plus `chats`, `sessions`, and `voice` in the native SDKs — and a signed-in person may ask a model or a decision model directly where the project lets its apps ([An app's direct calls](#an-apps-direct-calls)), while an app reaches a backend-orchestrated chat through one of your backend's [gateways](/docs/backend/gateways) and calls your routes for anything else.
 
 ## Quick example
 
@@ -15550,6 +15695,12 @@ const picked = chat.find((model) => model.name === "gpt-6.1-terra") ?? chat.find
 const answer = await Palbase.ai.ask("Summarize this review.", { model: picked?.name });
 ```
 
+**The catalog is the providers'.** Every hour Palbase reads each provider's own model list and its own price page, and a model is sold at the price the page states — a new model within the hour, a price change from the pass that reads it and checks it (two readings of the page alike, and the open price lists where they carry the model), never a list kept by hand. A model a provider stops listing is deprecated, not removed: it still runs, and the catalog names the model to use instead. `GET /ai/v1/models` lists them all, and narrows the list: `modality` (`text`, `embedding`, `image`, `video`, `stt`, `tts`, `voice_live`, `decision`), `vendor`, `status` (`active` — the default —, `deprecated` or `all`), `capability` (`tools`, `vision`, `reasoning`, `structured_output`), `max_input_per_mtok` (a token-priced model's input price at most) and `q` (words in its id or what it is for).
+
+**A request that names no model** runs on your project's default of its kind: the catalog's default the first time the project used one, kept from then on. When a provider releases a newer model of the default's family, new projects start on it; yours stays on the model it ran on until you name another.
+
+**A picker for each place a chat runs.** `GET /ai/models/pickable` lists, before any chat exists, the models a chat may be started with on a target, as a model picker offers them: Palbase's own executor (`?executor=palbase`, the default) and each coding CLI a machine runs (`?executor=acp&harness=claude-code`, `codex`, `gemini-cli` or `antigravity`, [AI on Your Own Machines](/docs/backend/ai-machines)). Each model comes by the name the target's `executor.model` takes, its `display_name`, its `description` where the catalogue has one, and `efforts`, the rungs that target runs it at (`executor.effort`): a chat started there with one of them, at one of its rungs or with none, is not refused for its model or its rung. Palbase's executor runs the project's catalogue, its `default` marked, a deprecated model and one no connection of the project serves left out. A coding CLI runs on its owner's own account: the catalogue's models of the vendors it runs, whatever the project connected, at the rungs it is started with that the model takes, and none is its default (a chat naming no model runs the CLI's own choice); Antigravity CLI the models `agy models` lists on the machine you name (`&machine=<machine id>`, required for it), in its order, each at the efforts it lists, and `not_listed` while its agent has not listed them there yet. The dearest model comes first. There is no price in it, and it is your server's alone: a member picks for a chat they own from the project's lists (`GET /ai/chats/{id}/models`).
+
 A model Palbase no longer recommends is **deprecated**, never taken away: it stays in the catalogue, marked with the name of the model to use instead (`deprecated: { since, use_instead }`), and a call that names it runs on it as before.
 
 The catalogue is read by every copy of the AI service on its own clock: a change to it, once it is published to the catalogue (a model added, a price changed, one deprecated), reaches every copy within about 30 seconds, so a list of models read from one copy may be up to 30 seconds behind another's. A copy that cannot read the catalogue keeps the last one it read.
@@ -15576,6 +15727,50 @@ export class RepliesController {
 
 `usage()` lists the project's uses of models and what each cost. Each use carries its labels (`metadata`): the caller's, and for a chat's turn, the chat's labels and the chat. The web searches a turn ran carry the turn's labels, and a chat's voice carries its chat's labels and the chat. `usage({ metadata: { product: "p1" } })` lists only the uses that carry those labels, such as a product's spend or a task's. This works after the chat is deleted too. A machine's minutes belong to its workspace, which serves many turns, so they carry no labels. `connectProvider(provider, key)` sends the project's calls to a provider with the project's own key from then on.
 
+### When the model's provider fails
+
+A call the model's provider does not serve does not have to end the turn: it is down or overloaded (a 5xx), it rate-limits the call (429), it cannot be reached, or it refuses the key (its credential, its permission, its account's credit). Before anything of the answer has streamed, the turn goes on, as gateways such as OpenRouter's and Vercel's do:
+
+1. **On your project's own key, the same model goes on with Palbase's key.** A call your own key (`connectProvider`) could not get served is sent again to the same model with Palbase's key. It is billed on its own line as Palbase's (`connection_owner: platform` in `usage()`) and held to your project's monthly budget and the person's allowance like any call there. It is on unless you turn it off with `palbase_key_fallback: false` in `PUT /ai/settings`: your server's key may turn it off, and only a person of the project's team (signed in, not the server's key) turns it on again. A project kept off Palbase's keys, or one whose month on them cannot hold the whole answer, does not go on: the turn ends as its own key's failure.
+2. **Otherwise, the next model of your list.** A list names one to three models, in order: the request's own `fallback_models` (`POST /ai/v1/responses`), else the project's list for the turn's model, else its list for every model (`"*"`). The project's lists are `fallback_models` in `PUT /ai/settings`, for example `{"gpt-6-luna": ["claude-haiku-5-5"], "*": ["gemini-3.8-flash"]}`. Each model must be a text model the catalogue still offers that the project can call, on its own key or Palbase's; otherwise the write is refused with `unsupported_model`. The list is yours: Palbase never picks a model you did not name.
+3. **Otherwise, the turn ends** as it always has: the call is retried while the turn runs, then the turn ends `provider_error`, and its response's detail names the provider and its status, such as `the model's provider (openai) kept failing this run's request (server_error, status 503)`. A refused key on a turn with nowhere to go ends `provider_rejected`.
+
+The switch holds for the rest of the turn, its later steps included; the next turn starts again on its own model, and a model a person picks for the turn after a switch is answered on the model they picked. A subagent's calls go on the same way. Only a call the provider never took is switched: one it accepted (its 200) and then failed, or whose answer had started streaming, is retried as before. A request the provider refused as such (a 400, a prompt past the model's window) is never switched. A target the turn's money, the person's allowance or the project's month on Palbase's keys cannot hold is skipped, never waited on; one Palbase's relay refuses after the turn went on to it sends the turn back to where it was (`by: reverted`), and the turn ends as the failure it came from.
+
+Whoever watches the turn is told. The chat's stream sends `model.switched` with `from_model` and `to_model`; `from_owner` and `to_owner`, whose key (`project` or `platform`); `from_provider`; `reason`, one of `provider_unavailable`, `rate_limited`, `provider_unreached` or `key_refused`; the provider's `status`; and `by`, which is `palbase_key`, `fallback_models` or `reverted`. `usage()` lists each call under the model and key that served it.
+
+## Decisions
+
+A decision model answers typed questions about an input with probabilities, and writes no text: how likely a statement is true of it (`yes`), which of some options fits it (`choose`), and where it falls on ordered levels (`score`). Three are in the catalogue — TypeSafe's Jev (`jev-latest`, the default), Gemini's `gemini-decision-1` and OpenAI's decision model (`gpt-6-luna-decisions`, which OpenAI calls `gpt-6-luna`) — and `POST /ai/decisions`, with the secret key, asks any of them and answers in one shape, whichever answered:
+
+```json
+{
+  "input": "My invoice charged me twice, fix it today!",
+  "questions": {
+    "is_complaint": { "yes": "The customer is complaining." },
+    "topic": { "choose": ["billing", "shipping", "other"] },
+    "urgency": { "score": ["low", "medium", { "label": "high", "description": "needs an answer today" }] }
+  }
+}
+```
+
+```json
+{
+  "model": "jev-latest",
+  "answers": {
+    "is_complaint": { "kind": "yes", "probability": 0.94, "confidence": 0.94 },
+    "topic": { "kind": "choose", "choice": "billing", "probabilities": { "billing": 0.9, "shipping": 0.04, "other": 0.06 }, "confidence": 0.9 },
+    "urgency": { "kind": "score", "score": 1.8, "level": "high", "probabilities": { "low": 0.05, "medium": 0.1, "high": 0.85 }, "confidence": 0.85 }
+  },
+  "usage": { "model": "jev-latest", "input_tokens": 118, "cost_usd": 0.000005 }
+}
+```
+
+- **The input** is text, or any JSON value (asked as its compact JSON), up to 256 KB. **The questions** are 1 to 100, by name (letters, digits, `_`, `.`, `-`). An option and a level is a string or `{ "value" | "label", "description" }`, and `choose` takes a map of value to description too; a question takes `instructions` of its own beside its options. A `choose` has 2 to 255 options, a `score` 2 to 255 levels, lowest first (OpenAI's model rates at most 10).
+- **The answer** is each question's, by its name: a `yes` its `probability`; a `choose` its `choice` and every option's probability; a `score` its weighted `score` (0 is the lowest level), its likeliest `level` and every level's probability. `confidence` is the likeliest outcome's probability. A question the model declined reads `{ "kind": "refused" }`.
+- **Which model.** Left out, or `"auto"`, the project's default decision model is asked (`decision_model` in `PUT /ai/settings`; none: the catalogue's, Jev); when its provider does not answer — it cannot be reached, it is overloaded, its key is refused — the next one the project can reach is, cheapest first — one on the project's own key though Palbase's keys serve it no more this month — and `model` says which answered. A model the call names is asked alone (`503 provider_unavailable` when it does not answer). A request a provider refuses is `400 decision_refused`, and is not asked of another.
+- **What it costs.** Decision models bill their input tokens alone (an answer whose provider counted none is billed at an estimate, marked `estimated`): `GET /ai/models` lists them under `decisions`, each with its price per million input tokens ($0.042 for Jev, $0.10 for the others). A call is one use, `kind: "decision"` in `GET /ai/usage`, counted in the month, the budget and the free dollar as every call on Palbase's models is (on the project's own key for its provider, its provider bills it), and in the person's allowance when an app's person made it.
+
 ## What it costs
 
 The models answer with Palbase's own provider keys, unless the project connected a key of its own for the model's provider (`connectProvider`, or Studio's **AI › Models & keys**). A call under the project's own key is billed to it by the provider, and Palbase charges nothing for it.
@@ -15583,7 +15778,7 @@ The models answer with Palbase's own provider keys, unless the project connected
 Kimi K3.1 Pro (`kimi:kimi-k3.1-pro`, Moonshot AI) is answered only when a project names it: it is never the default. Moonshot's terms let it use what it is sent to improve its services: always on Palbase's key, and on a project's own key unless the project has agreed otherwise with Moonshot in writing. It always thinks, at `low`, `high` or `max` (`max` when none is named), and it reads pictures.
 
 - **Each month brings $1.00 of Palbase's models free**, to each project: one dollar its environments spend together, whatever its plan ([Billing](/docs/getting-started/billing)). `GET /ai/spend` says what is left of it to the environment called: what its other environments have not spent.
-- **Past it**, an environment of a project on Pay as you go pays at the provider's price and 10%, charged to the payment account that pays for its organization. One of a project on Free, whose payment account is held for a charge unpaid, or at its monthly limit is refused (`402 ai_payment_required`) until the month ends (UTC), or until the project is on Pay as you go and its account paid: it is served again within a minute.
+- **Past it**, an environment of a project on Pay as you go pays at the provider's price and 10%, charged to the payment account that pays for its organization. One of a project on Free, whose payment account holds it (a charge unpaid, a payment disputed), or at its monthly limit is refused (`402 ai_payment_required`) until the month ends (UTC), or until the project is on Pay as you go and its account paid: it is served again within a minute.
 - **A monthly budget.** An owner or an admin of the organization may set the most a project spends on Palbase's models in a month, in Studio's **AI › Settings** or with the CLI. Past it, calls to them are refused (`402 ai_budget_reached`) until the month ends or the budget is raised, and the organization's owners are emailed, once a month and budget. The project's key and its environment tokens cannot set it: what spends the money does not raise its own limit.
 - A Free project's dollar and a budget hold as each use ends: a response is admitted with what the project has left, and one that would cost more, or is still running when it is reached, stops there with the error `ai_limit_reached` (a project with less than a cent left is at its limit: `402`). Responses running at once may each spend what was left, so the month may pass the limit by a little.
 - **Pay as you go.** A paying project's responses — all its environments' together — are held, the same way, to what its payment account may still owe before it is charged — twice its threshold, less what it owes now; no more than the project's monthly limit still allows — and what is left of its free dollar. When less than a cent is left, calls are `402 ai_payment_required` until the account's charge is paid, which happens at once from its card.
@@ -15606,7 +15801,7 @@ Each piece of AI work in a project is one person's, or the project's alone — w
 - **Blocked, or a limit of 0, means AI is off for that person** (`PUT /ai/users/{user_id}/quota`: `blocked`, or `max_usd_day` / `max_usd_month` set to 0). Their messages, their messages to a subagent, the voices they start and their template calls are refused with `403 user_ai_blocked` ("AI is off for you in this project"), and so is a message of theirs written before and not yet given to the agent. A message the project's server writes as them is not their work, and goes. A template call your server makes for a user is refused when the user's own limits block them or set 0 (it would count on their counters); the project's default for its people does not apply to your server's calls.
 - **When a person's allowance runs out, their work waits; it is not lost.** A turn is checked before each step it asks of a model: a step already answering is never cut, and the next one, when the person has spent their day's or month's limit (UTC) — or the project blocked them or set their limit to 0 while the turn worked — waits instead (`waiting`, reason `limit_reached`). It goes on by itself from where it stopped when the window renews, when the project raises the limit or unblocks them (`PUT /ai/users/{user_id}/quota`, or the project's default for its people), or when another member who has room writes into the chat: the turn then goes on with their message, paid from their allowance from that moment, and what the first person spent stays theirs. A member with no room left writes into it all the same; the message goes with the turn when it goes on, still on the first person's allowance. A message the project's server writes, as a member or not, changes nothing. A waiting turn holds none of the project's places for turns at work, and goes on only when one is free and its payer is under their turns at once. After 35 days of waiting, or when the account of the person it waits for is deleted, the turn ends — its subagents with it — with the error `limit_reached`; what it did is kept.
 - **A person's turns at once and the live ones.** One person has at most `user_turns_at_once` turns at work in a project (default 2, `PUT /ai/settings`; raising it is a person's, an owner or an admin signed in): a turn that waits on their allowance still counts as theirs, so a person at the limit cannot pile up more. Their next message is refused `429 too_many_turns`. A turn on the person's own machine (a [machine they connected](/docs/backend/ai-machines), run by their coding CLI on their own subscription) is not counted: its model is their subscription's, and it is held instead to how many turns that machine takes at once (`palbase-agent enroll --capacity`), its queued turns included — one more is refused `429 too_many_turns` too. What such a turn asks of Palbase itself, a `web.search` for one, is still the project's, and held to the person's allowance. A turn on another person's machine, or on one of the project's own, is counted. A voice is held to the same allowance: it is not opened for a person who has no room (`429 ai_limit_reached`) and a live one closes with `ai_limit_reached` as their room runs out. Web search follows the payer too: with no room the search is refused (the model is told so), and the turn waits at its next step. A template call is held to the allowance as well: it counts what the person's chats and voices spent, holds its share while it runs, and past the limit is answered `429 user_ai_limit_reached` at once; it never waits.
-- **The member is told at 80%, and reads only a percentage.** When a day's or a month's spend reaches 80% of the person's limit they are told once for that window: on their own live channel `ai:sessions:<their id>` (event `allowance.warning.v1`) and in the project's event `ai.allowance.warning`, both with the window (`day` or `month`), the percent spent and when it renews, and never a dollar figure. A member reads their own allowance at `GET /ai/allowance` (`day_percent`, `month_percent`, `day_renews_at`, `month_renews_at`, `working`, `renews_at`). Your server reads a person's in dollars at `GET /ai/users/{user_id}/allowance`, and every person's spend split by templates, chats and voice at `GET /ai/people/spend?period=day|month`.
+- **The member is told at 80%, and reads only a percentage.** When a day's or a month's spend reaches 80% of the person's limit they are told once for that window: on their own live channel `ai:sessions:<their id>` (event `allowance.warning.v1`) and in the project's event `ai.allowance.warning`, both with the window (`day` or `month`), the percent spent and when it renews, and never a dollar figure. A member reads their own allowance at `GET /ai/allowance` (`day_percent`, `month_percent`, `day_renews_at`, `month_renews_at`, `working`, `renews_at`). Your server reads a person's in dollars at `GET /ai/users/{user_id}/allowance`, and every person's spend split by templates, their apps' direct calls (`direct_usd`), chats and voice at `GET /ai/people/spend?period=day|month`.
 - **Deleting a chat does not lower what a person spent**: the cost stays on the project's usage. When a person's account is deleted, their limits and counters go; their cost stays, named for no one; a session of theirs that has not expired yet starts nothing more, and a template call your server makes for them is refused (`403 user_ai_blocked`).
 
 ## Tools
@@ -16144,6 +16339,20 @@ Managed Linux workspace sessions include Node 24, Python 3, git, a C toolchain, 
 
 A workspace's machine is `ai.workspaces` on the bill: $0.09681 an hour of the time a turn holds it, by the second, with no free hours, beside the models' tokens. A parked machine costs nothing. Its metric is `ai.machines.seconds` ([Usage and limits](/docs/getting-started/usage-and-limits)), its price on the [billing terms](https://palbase.studio/legal/billing).
 
+## An app's direct calls
+
+An app — web, iOS, Android — may ask a text model (`POST /ai/client/ask`) or a decision model (`POST /ai/client/decide`, the body `POST /ai/decisions` takes) with the project's publishable key and a signed-in person's session, no template and no route of yours between. A template is still the way to keep a prompt, its model and its questions on the server; a direct call is the app's own prompt. Whether the project's apps may (`client_direct` in `PUT /ai/settings`) is on in a project made since 7 December 2026 and off — templates only — in every older one: turning it on is an owner's or an admin's, signed in as themselves (`403 person_required` for a key), and turning it off anyone's (`403 client_direct_off` for every direct call then). What holds a call, before any model is asked:
+
+- **The person.** A signed-in account's session; never the publishable key alone (`401 authentication_required`), a guest's session (`403 anonymous_not_allowed`: anyone mints one) or the secret key (`403 server_key_on_client_route`: your server asks the routes above).
+- **The models** an app may name (`client_direct_policy.models`, by name or alias): left empty, the catalogue's default text model and every decision model; another is `403 model_not_allowed`. `ask` takes `instructions`, `input`, `max_output_tokens`, a `response_schema` and `stream`, and runs no tool. A schema that closes every object (`additionalProperties: false`) and requires every property is held strictly by OpenAI's models; any other, the model is asked to follow.
+- **A device proof**, where the project requires one (`client_direct_policy.require_attestation`): App Attest or Android key attestation, or Play Integrity for the package the project names (`android_package_name`). A call with none is refused whatever platform it says (`401 attestation_required`, `403 attestation_failed`). An `Origin` is no device proof — any script may send one — so a browser is let in by an `Origin` among `allowed_web_origins` only where the project says so too (`web_origin`; `403 origin_not_allowed` for another).
+- **The person's allowance**, the one their chats, voices and template calls share ([Whose work it is](#whose-work-it-is)): a project that holds its people to no daily and monthly amount (`user_daily_limit_usd`, `user_monthly_limit_usd`, or the person's own quota) lets no direct call through (`403 user_limits_required`); a person whose AI is off is `403 user_ai_blocked`; one whose day or month is spent, or who made `client_direct_policy.requests_per_minute` calls in the minute (20 by default), `429 user_ai_limit_reached`.
+- **Its size.** Everything the model is sent — instructions, prompt and `response_schema`, or a decision's input and its questions — is at most `max_input_chars` (16,000 by default), and the answer `max_output_tokens` (1,024 by default): past them, `413 input_too_large`. What the call may cost at most is held from the person's allowance whole before it is asked: one that would pass what they have left is `429 user_ai_limit_reached`.
+
+Widening the policy — a model more, no device proof, browsers let in by their `Origin`, another Android package, more calls a minute, a larger input or answer — is an owner's or an admin's, signed in; narrowing it is anyone's. A direct call is billed as any call on the project's models, to its person (`kind: "decision"`, or a text use, in `GET /ai/usage`), and read to its end and billed though the app goes before its answer does. The direct calls' counters of a person are listed beside their templates' as `@direct`.
+
+A template asks a decision model too (`modality: "decision"`): its `questions` and its `model` (or `auto`) are locked in the version, its `prompt_template` renders the input from the app's `variables`, and the app's `POST /ai/client/templates/{name}/run` is answered `{ template, version, model, answers, usage }`. A body naming `questions` or `model` is refused (`400 template_parameter_locked`).
+
 ## A chat in an app
 
 A chat reaches its members through a gateway declared with `chat: true`. When its first member joins, the gateway pipes the chat into its channel. From then on the **platform** writes the chat there itself: the members' messages, each answer as it is written, the tool calls, the approvals, the subagents' work and the advisor's readings. The backend is not in the stream. The channel keeps the chat a day (or what `durable` says), so a member who joins later, or was away, has all of it. What a member does in the chat (a message, a yes or a no, a client tool's answer, stop) comes to the gateway as one of its messages, and the backend does it **as them**.
@@ -16645,7 +16854,7 @@ A harness works as the chat's agent. It is given, at each turn:
   A package's install script that writes one of these fails the turn like any other: husky sets `core.hooksPath` when `npm install` runs it, so a setup script that installs packages sets `HUSKY=0` for that command, or installs with `--ignore-scripts`.
 - **What the agent's variables may not say.** A harness starts programs of its own outside its sandbox: git, and the ssh, editor and pager git starts; ripgrep; a shell. Each takes orders from the environment, so the variables that give them are not set, whichever harness runs: every `GIT_…` and `SSH_…` name, `RIPGREP_CONFIG_PATH`, a shell's (`SHELL`, `BASH_ENV`, `ENV`, `ZDOTDIR`, `PROMPT_COMMAND`), `EDITOR`, `VISUAL`, `PAGER`, `LESSOPEN`, and an interpreter's start-up (`PERL5OPT`, `PERL5LIB`, `PYTHONSTARTUP`, `PYTHONPATH`, `RUBYOPT`, `RUBYLIB`, `JAVA_TOOL_OPTIONS`), beside what loads code into the harness or sends its requests elsewhere (`NODE_OPTIONS`, `NODE_PATH`, `DYLD_…`, `LD_…`, the proxy variables). Each one left out is named to the harness with why. A command that needs one sets it for itself (`PYTHONPATH=src pytest`).
 
-**The model is the CLI's.** `executor.model` names it by the catalogue's name (`anthropic:claude-haiku-5-5`), and the CLI is started with its own name for it (`claude-haiku-5-5`), or by the CLI's own name (`sonnet`). A CLI runs its own vendor's models: Claude Code anthropic's, Codex openai's, Gemini CLI gemini's, Antigravity CLI gemini's and anthropic's (the models `agy models` lists). A model of another vendor is refused as the chat is started or moved (`400`). Antigravity CLI names a model with its effort (`gemini-4-neon-high`): a chat that names an effort starts it on the model's name without one and that effort (`--model gemini-4-neon --effort high`), and only the efforts `agy models` lists for a model are offered and taken for it (`low` to `xhigh` for Gemini 4 Neon and Hydrogen, `low` to `high` for Gemini 4 Carbon and Anthropic's, none for its orchestrators; `400` for another): one the CLI still refuses ends the turn `harness_model_refused`.
+**The model is the CLI's.** `executor.model` names it by the catalogue's name (`anthropic:claude-haiku-5-5`), and the CLI is started with its own name for it (`claude-haiku-5-5`), or by the CLI's own name (`sonnet`). A CLI runs its own vendor's models: Claude Code anthropic's, Codex openai's, Gemini CLI gemini's, Antigravity CLI gemini's and anthropic's (the models `agy models` lists). A model of another vendor is refused as the chat is started or moved (`400`). Antigravity CLI names a model with its effort (`gemini-4-neon-high`): a chat that names an effort starts it on the model's name without one and that effort (`--model gemini-4-neon --effort high`), and only the efforts `agy models` lists for a model on the chat's machine are offered and taken for it (`400` for another): one the CLI still refuses ends the turn `harness_model_refused`. Which models Antigravity CLI runs is its own word on each machine, never a list of Palbase's: the machine's agent asks `agy models` after a turn of it there (again within six hours, or once the CLI is updated) and says the list beside the CLI (`harnesses[].models` of `GET /ai/machines`); until then a chat that names no model runs the CLI's own choice. Before a chat exists, `GET /ai/models/pickable?executor=acp&harness=claude-code` (or `codex`, `gemini-cli`) lists the models a CLI runs, by the name `executor.model` takes, each with the efforts the CLI runs it at; Antigravity CLI's are a machine's, `?executor=acp&harness=antigravity&machine=<machine id>`, and `not_listed` says its agent has not listed them yet ([Naming a model](/docs/backend/ai#naming-a-model)).
 
 **A read-only chat.** `"executor": {"kind": "acp", "harness": "claude-code", "read_only": true}` holds the CLI to reading the workspace: it changes no file of it. Claude Code is started with its tools that change a file or run a command taken away (`Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Bash`), in the mode that refuses whatever it would ask (`dontAsk`), and its sandbox writes nothing of the workspace. Codex runs under a permission profile that opens the workspace to reading alone (in its `read-only` sandbox where the machine's agent holds it), so its commands run and cannot write there. Gemini CLI has no mode that keeps it from writing (its plan mode is left by an approval, its own among them), so a read-only chat on `gemini-cli` is refused (`400`), and a turn of one is never started on it. Antigravity CLI runs a read-only turn only where the machine's agent confines it (Linux, inside the agent's boundary: the workspace is in its view read-only), started with permission rules that refuse every file write, every command, every download and every page script (`write_file(*)`, `command(*)`, `download_url(*)`, `execute_url(*)`). On a Mac it is not started for one, and the turn fails `harness_read_only_unheld`: a headless `agy` runs the hooks and starts the MCP servers of the workspace's `.agents` folders, and of its repository's root and the plugins there, as the machine's owner, outside its permission rules and asking no trust, and none of its settings turns them off (measured on 1.5.25). `read_only` is the coding CLI's: with `"kind": "palbase"` it is refused (`400`). The agent's setup script still runs before the CLI starts, as on any chat: it is your backend's own script that makes the workspace there is to read, not something the CLI does.
 
@@ -19020,7 +19229,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.89.0"
+    "palbase": "^0.97.0"
   }
 }
 ```
@@ -19073,7 +19282,7 @@ What comes back:
 | `pb.notify` | This browser's pushes (`push`), the signed-in person's inbox (`inbox`) and the project's in-app campaigns (`inApp`). See [Notifications](/docs/web/notifications). |
 | `pb.campaigns` | On-site / in-app campaign messages (`listOnSiteMessages`, `recordImpression`, `recordEvent`) and tracking-link attribution (`captureAttribution`, `getAttribution`, `applyAttributedPromo`). See [Campaigns](/docs/campaigns/overview). |
 | `pb.calls` | The signed-in person's voice and video calls: made, rung, answered — one to one or in a group. See [Calls](/docs/web/calls). |
-| `pb.ai` | Guardrailed client AI (`pb.ai.templates`): run, stream, speech, and live voice against server-locked templates. The person's own machines (`pb.ai.machines`): a key that enrols one, their list, and the list live ([Gateways](/docs/web/gateways#a-persons-own-machines)). |
+| `pb.ai` | Guardrailed client AI (`pb.ai.templates`): run, stream, speech, and live voice against server-locked templates, decision templates among them. Where the project lets its apps, a signed-in person asks a model or a decision model directly too: `POST /ai/client/ask` and `POST /ai/client/decide`, with the publishable key and their session ([An app's direct calls](/docs/backend/ai#an-apps-direct-calls)). The person's own machines (`pb.ai.machines`): a key that enrols one, their list, and the list live ([Gateways](/docs/web/gateways#a-persons-own-machines)). |
 | `pb.payments` | Direct card checkout (`confirm`, `present`, `submitOtp`, `waitForIntent`), capabilities, Turkish BIN installments, saved cards, closed-loop wallets & QR spend tokens, billing profile, subscriptions and portal. See [Payments Web SDK](/docs/payments/web-sdk). |
 | `pb.commerce` | Storefront product discovery (`listProducts`, `getProduct`), guest & customer carts (`createCart`, `addItem`, `applyPromoCode`, `checkout`), customer orders & returns, and user-pinned Seller Portal (`pb.commerce.seller(storeId)`). See [Commerce](/docs/commerce/overview). |
 | `pb.iap` | What the signed-in customer has, kept current; the catalog's offerings and paywalls; buying catalog products on the web through Payments. See [In-App Purchases on the web](/docs/iap/web). |
@@ -19092,8 +19301,9 @@ A page on any site calls the project's address directly, as a page calls Supabas
 
 What the address answers a browser:
 
-- **A preflight** (`OPTIONS` with `Access-Control-Request-Method`) is answered `204` and needs no key. It allows `GET`, `HEAD`, `POST`, `PUT`, `PATCH` and `DELETE`, and the headers the browser asks for: `apikey`, `authorization`, `content-type`, `idempotency-key` and any other. The browser may keep the answer for a day (`Access-Control-Max-Age: 86400`).
+- **A preflight** (`OPTIONS` with `Access-Control-Request-Method`) is answered `204` and needs no key. It allows `GET`, `HEAD`, `POST`, `PUT`, `PATCH` and `DELETE`, and the headers the browser asks for: `apikey`, `authorization`, `content-type`, `idempotency-key` and any other. The browser may keep the answer for a day (`Access-Control-Max-Age: 86400`), and Chrome keeps it for two hours at most.
 - **Every answer** carries `Access-Control-Allow-Origin: *`: the module's own, and the platform's refusals too (`401`, `403`, `429`, `404 no_route`), so your code reads an error's status and body. These response headers are exposed to your code: `retry-after`, `x-request-id`, `etag`, `idempotent-replayed`, `www-authenticate`, `location`, `link`, `content-range`, `content-disposition`, `dpop-nonce`, `x-thumbhash`, `x-message-id`, `x-ratelimit-remaining` and `x-ratelimit-reset`.
+- **An environment with allowed origins** (`cors_origins`: [Maintenance and allowed origins](/docs/getting-started/organizations#maintenance-and-allowed-origins)) answers only those websites and Studio. A page on one of them gets its own origin back (`Access-Control-Allow-Origin: https://app.example.com`, with `Vary: Origin`) on every answer, refusals included. A page on any other website has its preflight refused (`403 origin_not_allowed`), and the answers its browser gets say no website may read them, so the browser blocks the call and your code sees `network_error`. The call is not refused for that alone: a server, an app or a bank's redirect is no website, and calls as before. A browser that kept an earlier preflight may call for up to its age once you change the list.
 - **No cookie** is read. A call carries the publishable key in the `apikey` header and the user's access token as `Authorization: Bearer …`. Leave `fetch`'s `credentials` at its default: a browser refuses `credentials: "include"` against an answer that allows any origin. A session kept in cookies (`palbase/web/ssr`) is still sent this way: the cookie is where the session is kept, for your own server to read, not how a call proves it.
 
 **Call the project from the browser, not through your server.** The address the project counts is the caller's. Auth's limits are per address: so many sign-in attempts from one address in a few minutes, and a burst of failed sign-ins from one address blocks it for a while. Auth's proof-of-work is asked of an address that looks like a bot. Analytics and flags read the country from the address. A server that passes every user's calls on to the project makes all of its users one address: one person's failed sign-ins then lock everyone out, and every event is given the server's country.
@@ -20027,7 +20237,7 @@ These never came from a server:
 
 `createClient` itself throws a `TypeError`, not a `PalbaseError`, for a secret key, for anything that is not a publishable key, and for a `url` that is not an `https` origin (`http` only for a loopback address).
 
-`network_error` is also what a browser's CORS refusal looks like from code: the browser hides why. The project's address answers a page on any site, its refusals included, so a call the client makes is not refused this way (see [Overview](/docs/web/overview#calling-the-project-from-a-browser)). A machine's address answers only the origins its backend names: see [Calling Your Backend](/docs/web/backend-calls#cross-origin-calls).
+`network_error` is also what a browser's CORS refusal looks like from code: the browser hides why. The project's address answers a page on any site, its refusals included, so a call the client makes is not refused this way — unless the environment names its allowed origins and the page's is not one of them (see [Overview](/docs/web/overview#calling-the-project-from-a-browser)). A machine's address answers only the origins its backend names: see [Calling Your Backend](/docs/web/backend-calls#cross-origin-calls).
 
 ## Codes worth handling by name
 
@@ -20040,6 +20250,7 @@ These never came from a server:
 | Social sign-in | `410 auth_transaction_expired` | The transaction expired. Start again. |
 | Any module | `429` | Over the project's request rate or a module's quota. Honour `retryAfter`. |
 | Any module | `503` | The platform could not answer now. The client already retried a safe call. |
+| Any module | `503 maintenance` | The environment's team turned its maintenance on: show that the app is down for maintenance. `retryAfter` is 60, over what the client waits, so the error comes to you at once ([Maintenance and allowed origins](/docs/getting-started/organizations#maintenance-and-allowed-origins)). |
 
 ## Related
 
@@ -22597,7 +22808,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.30.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.31.1")
 ```
 
 | Product | What it is |
@@ -22620,7 +22831,7 @@ In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/pa
 | `PalbaseNotifyUI` | In-app messages shown over the app, and the person's inbox, drawn natively. |
 | `PalbaseDebug` | The [in-app debug console](/docs/ios/debug-console)'s screens. |
 | `Palbe` | What the [backend clients](/docs/ios/backend-calls) `palbase apps:sync` generates compile against. Link it when the project has a backend. |
-| `PalbaseAI` | Client AI (`pb.ai`): guardrailed templates (App Attest), and a member's chats with no gateway — followed live, written to, stopped ([Gateways](/docs/ios/gateways#a-chat-with-no-gateway)) — and the person's own machines, enrolled and watched live ([Gateways](/docs/ios/gateways#a-persons-own-machines)). |
+| `PalbaseAI` | Client AI (`pb.ai`): guardrailed templates (App Attest), decision templates among them — and, where the project lets its apps, a signed-in person's direct calls to a model or a decision model (`POST /ai/client/ask`, `POST /ai/client/decide`: [An app's direct calls](/docs/backend/ai#an-apps-direct-calls)) — and a member's chats with no gateway — followed live, written to, stopped ([Gateways](/docs/ios/gateways#a-chat-with-no-gateway)) — and the person's own machines, enrolled and watched live ([Gateways](/docs/ios/gateways#a-persons-own-machines)). |
 | `PalbaseVoice` | A chat's live [voice](/docs/ios/voice) over WebRTC (`PBVoice`), on iOS and macOS. |
 | `PalbaseCalls` | Voice and video [calls](/docs/ios/calls), group huddles (`pb.calls.place(_:)`), screen sharing and `CallVideoView`, on iOS and macOS. |
 
@@ -23883,7 +24094,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.30.0 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.31.1 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -24115,10 +24326,10 @@ When the person signs out, what the phone kept of their conversations is dropped
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.30.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.31.1")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.30.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.31.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -25158,7 +25369,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.30.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.31.1")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -25384,7 +25595,7 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, iap, payments) is an artifact of its own that hangs off the same client, as `pb.flags`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.25.0**.
+The version on this page is **0.26.1**.
 
 ## Requirements
 
@@ -25429,7 +25640,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.25.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.26.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -25451,7 +25662,7 @@ dependencies {
 | `palbase-payments-ui` | Optional drop-in PCI-DSS SAQ-A Compose checkout (`PaymentSheet`, `WalletTopUpSheet`, `SavedCardsView`, `SpendQRView`) | `rememberPaymentSheet`, `PaymentSheet` ([Payments](/docs/payments/android-sdk)) |
 | `palbase-commerce` | Storefront & marketplace commerce client (catalog, carts, checkout, orders, returns & seller portal) | `pb.commerce` ([Commerce](/docs/commerce/overview)) |
 | `palbase-messaging` | Direct and group conversations kept on the device and live, with encrypted attachments | `pb.messaging` ([Messaging](/docs/android/messaging)) |
-| `palbase-ai` | Guardrailed client AI templates, and a member's chats with no gateway — followed live, written to, stopped; the person's own machines, watched live | `pb.ai` ([Gateways](/docs/android/gateways#a-chat-with-no-gateway), [machines](/docs/android/gateways#a-persons-own-machines)) |
+| `palbase-ai` | Guardrailed client AI templates (decision templates among them; where the project lets its apps, a signed-in person's direct calls to a model or a decision model too: `POST /ai/client/ask`, `POST /ai/client/decide`, [An app's direct calls](/docs/backend/ai#an-apps-direct-calls)), and a member's chats with no gateway — followed live, written to, stopped; the person's own machines, watched live | `pb.ai` ([Gateways](/docs/android/gateways#a-chat-with-no-gateway), [machines](/docs/android/gateways#a-persons-own-machines)) |
 | `palbase-palbe` | Your backends' generated clients, their gateways and chats | `pb.<name>` ([Calling Your Backend](/docs/android/backend-calls), [Gateways](/docs/android/gateways)) |
 | `palbase-debug` | The debug console's screens, in Compose | `PalbaseConsole(pb.debug)` ([Debug Console](/docs/android/debug-console)) |
 | `palbase-voice` | A chat's live voice over WebRTC | `PBVoice.connect(…)` ([Voice](/docs/android/voice)) |
@@ -25616,7 +25827,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.25.0` (`PalbaseClient.VERSION`).
+Requests also carry `X-Palbase-SDK: android/0.26.1` (`PalbaseClient.VERSION`).
 
 ### Observable state
 
@@ -25979,7 +26190,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.25.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.26.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -26576,7 +26787,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.25.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.26.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // pushes: the FCM token, and the service that draws them
     implementation("studio.palbase:palbase-messaging")  // pb.messaging
@@ -26789,7 +27000,7 @@ The phone's copy is kept in the app's own SQLite, in files not backed up. When t
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.25.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.26.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // the FCM token, and the service a ring arrives through
     implementation("studio.palbase:palbase-calls")      // pb.calls
@@ -27217,7 +27428,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.25.0"
+    id("studio.palbase") version "0.26.1"
 }
 ```
 
@@ -28999,6 +29210,21 @@ What stays as it was: the environment's own address answers as before. A session
 **Passkeys.** A passkey is bound for life to the address it was saved at — its relying party, the name the passkey sheet shows. While the environment has none saved, its passkeys follow where it signs in: move sign-in to `auth.example.com` first, and the sheet says *auth.example.com*. The first passkey saved keeps them there for good, wherever the environment signs in later; an environment that already has passkeys keeps them at its own address. `palbase auth:domains` and Studio say where they are saved and how many. A web app on your site uses them through [related origins](/docs/web/auth#passkeys), which the domain publishes; an iOS app lists `webcredentials:auth.example.com` in its Associated Domains and an Android app is published at the domain — `palbase apps:sync` writes the address into the app's settings, so sync and ship a build before it saves passkeys there.
 
 `palbase auth:domains:use --none` moves sign-in back to the environment's own address; `palbase auth:domains:remove auth.example.com` takes the domain away — the one the environment signs in at is kept until sign-in moves, and the one its passkeys are saved at is kept while it has any (the refusal says how many). Keep the domain's DNS records while passkeys are saved there: without them, they sign no one in. While the domain does not answer (its DNS records gone), the environment signs in at its own address. A sign-in domain counts among the project's [custom domains](/docs/getting-started/usage-and-limits), every environment's together, and one is one environment's: another environment's, or another customer's, is refused.
+
+### Your whole API at your domain
+
+A domain of the environment can serve its whole address, not its sign-in alone: `api.example.com` then answers every module — auth, databases, storage, realtime, the AI, machines, notify, payments — as `https://<ref>.palbase.studio` does, and your app can be set up with `https://api.example.com` as its address. The environment's own address keeps answering everything as before: an app that calls it, a session begun there and your backend's checks go on unchanged, and an environment none of whose domains serves it whole sees no change at all.
+
+1. **Add the domain serving the whole address**, with the environment's secret key: `POST /domains` with `{"host": "api.example.com", "whole_environment": true}`. A domain you already have is turned to it with `PATCH /domains/{host}` and `{"whole_environment": true}`; `false` takes it back to the sign-in alone, and its other modules answer at it no more. Its DNS records are a sign-in domain's (step 1 above), and it answers once they are there and its certificate is issued.
+2. **Point your app at it**, as the address its SDK is set up with — once its SDK versions take the domain: the `palbase` package from 0.95.0 (`palbase/backend` takes the issuers in `PALBASE_ISSUERS` beside `PALBASE_URL`; a server on `palbase/server` gives them to its `TokenVerifier` as `issuers`), the iOS SDK from 0.31.1 and the Android SDK from 0.26.1 (a native app presents a signed URL at the address it was set up with, whichever of the environment's addresses the URL names; both below). From those versions an app that moves its address from the environment's own to the domain keeps its users signed in, its installation and its analytics ids: what each SDK keeps on the device is named by the environment, not by the address. Until they do, keep the app on the environment's own address. Serving the whole address moves no sign-in: the environment signs in where it did until you move it there too (step 3 above), after your providers know the domain's callbacks.
+
+At the domain:
+
+- **Sessions.** A session begun at the domain names it as its issuer (`iss`), and its tokens open the environment's APIs at either address. A machine is told the environment's other issuers in `PALBASE_ISSUERS` — its domains, comma-separated `https://` addresses, unset while it has none: a backend that checks a user's token takes one whose `iss` is `PALBASE_URL` or one of those, and whose `aud` names that same `iss`; the keys are the environment's, read at `PALBASE_URL`.
+- **Storage.** A signed URL asked for at the domain names the domain; one asked for at the environment's own address names that one. A signature is the environment's, not an address's: either reads at both. A video, or a file over 25 MiB, read with a public or signed URL at the domain is redirected (`302`) to the same URL at the environment's own address.
+- **Realtime.** The socket opens at `wss://api.example.com/realtime/v1/websocket`, as at the own address.
+- **What keeps the own address.** The addresses Palbase gives a provider, or hands out to be called later — payment providers' webhooks and payers' return pages, store notifications, an AI trigger's hook, install and connect links — name `https://<ref>.palbase.studio`, which answers whatever the domain does.
+- **Limits.** A request to the domain goes through the CDN in front of it: its body is 100 MB at most, and an answer not begun within 125 seconds is cut.
 
 ## Guests
 
@@ -31714,7 +31940,7 @@ Project-wide payment guardrails live at `GET /payments/settings` and `PUT /payme
 | `three_ds_threshold` | `0` | Minor-unit threshold at or above which 3DS is enforced (`0` = always enforce 3DS). |
 | `velocity_max_failures` / `velocity_window_seconds` | `5` / `300` | Sliding failure rate limit per IP/customer before card attempts are throttled. A confirmation your server makes with the secret key for a buyer there with it counts against the `buyer.ip` it names, not against your server's own address — an IPv6 address by its /64, as Palbase counts a buyer's own client; a `buyer.ip` the buyer's own client sends is not used. `buyer.ip` is one address, not a forwarded chain (`400 invalid_buyer_ip`). A Masterpass code your server sends counts against the `buyer.ip` it names in it, and a wallet top-up is limited and counted as a confirmation is. |
 | `allow_client_payments` | `false` | Opt-in switch. Keep `false` so only servers with the secret key can create PaymentIntents. |
-| `cancel_on_delete` | `true` | The one setting for what becomes of a deleted user at the providers. On: when a user is deleted in Auth, their subscriptions stop renewing at the provider (at the period's end) and their saved cards are taken off the provider's vault; subscriptions sold through [IAP](/docs/iap/customers) on the web are among them, and what was bought or saved under a guest's name later merged into the user. Off: both stay at the provider, while the user's records here are erased all the same: what stayed is managed only from the provider's own dashboard, and the [`payments.customer.left_at_provider`](/docs/payments/server-sdk#webhook-events) event tells you what it is, channel by channel, with the provider's ids. Either way the profile written on the provider's customer record is taken off it. Where the provider refuses the channel's keys nothing can be taken off there: the user is erased all the same, and what stays is told the same way. |
+| `cancel_on_delete` | `true` | The one setting for what becomes of a deleted user at the providers. On: when a user is deleted in Auth, their subscriptions stop renewing at the provider (at the period's end) and their saved cards are taken off the provider's vault; subscriptions sold through [IAP](/docs/iap/customers) on the web are among them, and what was bought or saved under a guest's name later merged into the user. A guest IAP merged into a user, deleted on its own, is the user's: a web subscription IAP sold it stays, with the cards and provider record it renews on, until the user is deleted; the guest's own subscriptions go as any deleted user's do. Off: both stay at the provider, while the user's records here are erased all the same: what stayed is managed only from the provider's own dashboard, and the [`payments.customer.left_at_provider`](/docs/payments/server-sdk#webhook-events) event tells you what it is, channel by channel, with the provider's ids. Either way the profile written on the provider's customer record is taken off it. Where the provider refuses the channel's keys nothing can be taken off there: the user is erased all the same, and what stays is told the same way. |
 
 ## Related
 
@@ -31761,7 +31987,7 @@ The App calls Stripe through Stripe Connect, which [Managed Payments](https://do
 
 ### Option 2: Restricted API key
 
-If you prefer a restricted key (`rk_test_...` or `rk_live_...`), grant it access to Customers, Checkout Sessions, PaymentIntents, Charges, Subscriptions, Invoices, SetupIntents, and Webhook Endpoints (write access to Invoices for a channel that makes [invoices](/docs/payments/invoices): with read access alone an invoice answers `409 invoice_permission_required`), then hand it directly to the Payments module:
+If you prefer a restricted key (`rk_test_...` or `rk_live_...`), grant it access to Customers, Checkout Sessions, PaymentIntents, Charges, Subscriptions, Invoices, SetupIntents, and Webhook Endpoints (write access to Invoices for a channel that makes [invoices](/docs/payments/invoices): with read access alone an invoice answers `409 invoice_permission_required`; write access to PaymentIntents for a [manual capture](/docs/payments/checkout) and its cancellation: with read access alone a capture answers `409 capture_permission_required` and a cancellation waits as `cancel_pending`), then hand it directly to the Payments module:
 
 ```sh
 palbase payments:stripe:grant --channel stripe_global
@@ -31953,7 +32179,7 @@ export async function createOrderIntent(customerId: string, orderId: string) {
 
 ### Split card + wallet checkout
 
-To let a customer pay part of an order from their closed-loop wallet and the remainder by card in one atomic checkout, pass `wallet_key` and `wallet_amount` in `POST /payments/intents`. Palbase places a two-phase wallet hold on `wallet_amount`, charges `amount - wallet_amount` on the routed card channel, commits the wallet hold only when the card settles, and releases the wallet hold automatically if the intent fails or is canceled. The wallet's share is the buyer's again only once the payment ends, so a payment a wallet and a card pay together stays open an hour at most, whatever `expires_in_seconds` asks: a buyer who walks away has the balance back within the hour and a quarter. A card's payment, or a wallet's alone, keeps the time it was given.
+To let a customer pay part of an order from their closed-loop wallet and the remainder by card in one atomic checkout, pass `wallet_key` and `wallet_amount` in `POST /payments/intents`. Palbase places a two-phase wallet hold on `wallet_amount`, charges `amount - wallet_amount` on the routed card channel, and commits the wallet hold only when the card settles. A declined card does not end the payment — the buyer may pay again with another card — so its wallet share stays held; it is let go of when the payment is canceled or its time is up. The buyer can give up their own unpaid payment (`POST /payments/intents/{intent_id}/cancel` with their session, or the payment's `client_secret` for a guest): its wallet share is the buyer's again at once. The wallet's share is the buyer's again only once the payment ends, so a payment a wallet and a card pay together stays open an hour at most, whatever `expires_in_seconds` asks: a buyer who walks away has the balance back within the hour and a quarter. A card's payment, or a wallet's alone, keeps the time it was given.
 
 A payment a wallet pays any of is made under an `Idempotency-Key` (`400 idempotency_key_required` without one). The key is kept with the payment for good: sent again — an hour, a week later — with the same body it answers the same payment (`200`, `Idempotent-Replayed: true`), with another body `422 idempotency_key_reused`. `wallet_key` asks for a `wallet_amount` of 1 or more (`400 wallet_amount_required`); leave both out for a card payment. Send `wallet_amount_max: true` to take what the wallet has, up to `wallet_amount`, and let the card pay the rest; the answer's `wallet_amount` says what the wallet paid. `unique_reference` names a basket: a second payment of it is answered with the first.
 
@@ -31961,7 +32187,12 @@ Items, when you send them, add up to `amount` — `quantity × unit_amount` over
 
 ### Manual capture (authorize then capture)
 
-Pass `capture_method: "manual"` when creating the intent. Once the customer completes 3DS/checkout, the intent enters `requires_capture` and emits `payments.payment.requires_capture`. Capture the full or partial amount later via `POST /payments/intents/{intent_id}/capture`, or void it via `POST /payments/intents/{intent_id}/cancel`.
+Pass `capture_method: "manual"` when creating the intent. Once the customer completes 3DS/checkout, the intent enters `requires_capture`, emits `payments.payment.requires_capture` and says `capture_before`: when the provider lets go of the authorization (Stripe: seven days on). A payment the wallet pays whole is held the same way — its hold is the authorization — and captured or canceled with the same calls.
+
+- **Capture** with `POST /payments/intents/{intent_id}/capture`, the whole or `{"amount": …, "currency": …}` of the payment's total: the wallet's share is taken whole and the card captured for the rest. `captured_amount` is what was captured, and what a refund can give back; the event says `released_amount`, what of the card's authorization was let go of. The wallet's share is held as long as the authorization, and checked before the provider is asked: one let go of is `409 wallet_share_unavailable`, nothing asked. A channel whose Stripe key may not write Payment Intents is `409 capture_permission_required`, nothing captured: grant the permission and capture again.
+- **A capture whose answer is lost** is `202` with the payment `capture_pending`: Palbase asks the provider again with the same key, and the payment is captured once.
+- **Cancel** with `POST /payments/intents/{intent_id}/cancel` and an optional `reason` — `duplicate`, `fraudulent`, `requested_by_customer` or `abandoned`; other words are refused (`400`). The payment is told canceled only once the provider let go of the authorization; one it cannot let go of yet — Stripe unreachable, the channel's key refused or without Payment Intents write, its Stripe app's access not renewed or the app taken off the account — is `503 cancel_pending`, kept held, and finished by Palbase once it can, or once `capture_before` passed. An authorized payment is yours to cancel: its buyer's cancel is `409 payment_authorized`.
+- **Past `capture_before`** the payment ends `canceled` with `cancellation_reason: "authorization_expired"`, its wallet share let go, told once — unless the provider says it captured it: then it is `succeeded`.
 
 ## 2. Present PaymentSheet in the browser
 
@@ -32107,6 +32338,16 @@ export async function runMeteredRide(customerId: string, rideId: string) {
 }
 ```
 
+### A hold's time, and its commit
+
+A hold lives `ttl_seconds`: 60 to 86400, ten minutes when left out (another is `400` on `ttl_seconds`). Give an open hold more time with `POST /payments/wallets/holds/{hold_id}/extend {"ttl_seconds": 600}`. Its time is Palbase's database clock, never your server's.
+
+- **Commit** (`POST /payments/wallets/holds/{hold_id}/commit`) takes the whole hold, or `{"amount": …, "currency": …}` of it: the ledger writes what was taken, and the rest goes back to the wallet in a release of its own. The same commit sent again answers the commit made; another amount is `409 hold_already_committed` with `committed_amount`.
+- **After its time** the hold's money is the buyer's again: the next charge, hold or transfer of the wallet lets it go, and the balance counts it as available. A commit then is `409 hold_expired` with `available_now`. Take the amount again from what the wallet has now with `POST /payments/wallets/holds/{hold_id}/retake` — refused `409 insufficient_wallet_balance` as any spend when it is no longer there.
+- A payment's hold — its wallet share while the payment is authorized, or a capture or a cancellation of it waits for its answer — is never let go of by its own time: the payment's end commits or releases it.
+
+Extend and retake are your backend's in production: an environment's token makes them in a development environment only (`403 token_out_of_scope` in production).
+
 ## Single-use QR spend tokens (`pst_...`)
 
 For in-person POS or kiosk scanning, the customer's app mints a short-lived single-use spend token (`POST /payments/me/wallets/spend-tokens`, default 60 s TTL, max 300 s) and displays it as a QR code using `mountSpendQRView()` from `palbase/web/payments-ui`:
@@ -32244,7 +32485,7 @@ Seats are sold on a channel whose [capabilities](/docs/payments/channels#capabil
 
 ### Changing the quantity
 
-`POST /payments/subscriptions/{subscription_id}/quantity` makes a running subscription of another quantity. It takes your secret key: who sits on a seat, and who may buy one, is your app's own rule.
+`POST /payments/subscriptions/{subscription_id}/quantity` makes a running subscription of another quantity. It takes your secret key: who sits on a seat, and who may buy one, is your app's own rule. A subscription sold from [In-App Purchases](/docs/iap/web#selling-by-the-seat)' catalog is changed there, held to its plan's `max_quantity`: here it is refused with `409 sold_by_iap`.
 
 ```http
 POST /payments/subscriptions/8d3a…/quantity
@@ -32497,7 +32738,7 @@ An invoice is `creating`, then `draft`, while it is made, then `open`, then `pai
 | `voidInvoice` | Nothing more is owed on an open or uncollectible invoice (a paid one is refunded instead: `409 invoice_status_conflict`). |
 | `markInvoiceUncollectible` | Marks an open invoice as not expected to be paid; it can still be paid. |
 
-What the payer pays on the invoice's page, or in parts at Stripe's dashboard, is read back: `amount_paid`, and `paid` once it is all paid. The invoice's payment is a payment of kind `invoice` (`payment_intent_id`): refund it like any payment ([Refunds](/docs/payments/refunds-disputes)), and the invoice's `refunded_amount` and `payments.invoice.refunded` follow. An invoice paid in parts is refunded charge by charge: a refund larger than one charge holds answers `409 refund_spans_payments`. A dispute of its charge names the invoice (`payer_invoice_id`) and the card (`card_fingerprint`).
+What the payer pays on the invoice's page, or in parts at Stripe's dashboard, is read back: `amount_paid`, and `paid` once it is all paid. The invoice's payment is a payment of kind `invoice` (`payment_intent_id`): refund it like any payment ([Refunds](/docs/payments/refunds-disputes)), and the invoice's `refunded_amount` and `payments.invoice.refunded` follow. A refund Stripe fails after it made it is taken off the invoice's `refunded_amount` again, and told by `payments.refund.failed`, which names the invoice (`payer_invoice_id`) — `payments.invoice.refunded` is told only of money given back. An invoice paid in parts is refunded charge by charge: a refund larger than one charge holds answers `409 refund_spans_payments`. A dispute of its charge names the invoice (`payer_invoice_id`) and the card (`card_fingerprint`).
 
 Its events are `payments.invoice.finalized`, `.paid`, `.payment_failed`, `.voided`, `.uncollectible` and `.refunded` ([Webhook events](/docs/payments/server-sdk#webhook-events)).
 
@@ -32663,7 +32904,7 @@ export async function issueInstantWalletRefund(intentId: string, refundRef: stri
 
 Operators can issue both original-card and instant-wallet refunds directly from the transaction detail sheet in Studio (**Payments › Transactions**).
 
-Settled refunds update `intent.refunded_amount` and emit `payments.refund.succeeded`. Inspect refund history at `GET /payments/refunds`.
+Refunds update `intent.refunded_amount` and emit `payments.refund.succeeded` — first `payments.refund.pending` for one the provider has not made yet ([a refund pending or failed at Stripe](#a-refund-pending-or-failed-at-stripe)). Inspect refund history at `GET /payments/refunds`.
 
 ### A payment refunded at Stripe
 
@@ -32672,6 +32913,12 @@ A refund made at Stripe outside Palbase — from its dashboard, or through its A
 A marketplace sale's refund made at Stripe is its sellers' too: it is given back of the sale's splits in proportion to what was left of each, and each part as a refund through Palbase is — see [a sale refunded at Stripe](/docs/payments/marketplace#a-sale-refunded-at-stripe).
 
 A refund past what is left of a payment — after one made at Stripe, say — is not asked of Stripe: it answers `409 refund_exceeds_remaining` with `refundable`, what can still be given back. One Stripe refuses as more than it holds of the charge reads Stripe's refunds of it first: when it finds one Palbase did not know — made at the dashboard, its word lost — it writes it and answers the same way; otherwise Stripe's own refusal is passed on. A refund made at iyzico's merchant panel is not read yet: refund iyzico payments through Palbase.
+
+### A refund pending or failed at Stripe
+
+Stripe makes some refunds pending and settles them later. Palbase writes such a refund `status: "pending"`, counts it given back — as Stripe counts it in what the charge gave back, so a refund past what is left is refused with it counted — and emits `payments.refund.pending`. `payments.refund.succeeded` is emitted once the refund is made: at its writing when Stripe made it at once, or when Stripe tells it settled (`was_pending: true`) — never both. Stripe tells each change of a refund with `charge.refund.updated`, which Palbase's endpoint at Stripe hears.
+
+Stripe fails some refunds it made, minutes later — the card expired or was canceled (`failure_reason: "expired_or_canceled_card"`), a refund canceled at its dashboard before it was made — and the money is back in your Stripe balance: the buyer was given nothing. Palbase writes the refund `failed`, as if it was never made: the payment counts it no more and is refundable again; an invoice's refund is taken off the invoice; a card top-up's money its refund took out of the wallet is the wallet's again; the access a refund of a purchase or of a subscription's payment took is given back by In-App Purchases, unless another refund of that payment stands. `payments.refund.failed` is emitted once, with `failure_reason`, and with the payment's `payment_amount` and its `refunded_amount` by then. To give the money back again, ask a new refund under a new `Idempotency-Key`: the failed refund's key keeps it, and asked again it answers that refund as it is, `failed`. The same card often fails again — a refund to the customer's wallet (`destination: "wallet"`) is one way to give it. A marketplace sale's failed refund gives its seller their share back: see [a sale's refund that failed](/docs/payments/marketplace#a-sales-refund-that-failed). Commerce takes a failed refund off its order and owes the buyer its money as a return to complete: see [how money goes back](/docs/commerce/overview#how-money-goes-back).
 
 ## Disputes & wallet chargeback accounting
 
@@ -32844,6 +33091,10 @@ Commerce does this for you when a return is completed or a paid order is cancele
 Stripe leaves a refund's transfers to the platform: a charge refunded at its dashboard, or through its API, takes nothing back from the sellers it paid — "it's up to your platform to reconcile any amount owed back to it by reducing subsequent transfer amounts or by reversing transfers", in Stripe's words. Palbase does that for you. When Stripe tells of such a refund (`charge.refunded`), it is given back of the sale's splits in proportion to what was left of each — as Stripe itself reverses a destination charge's transfer in proportion to a part refund — and each split's part as a refund of it through Palbase is, with the buyer's money given back already: its seller's share comes off what is held for them; of a split paid out, back from the transfer that paid them, and what Stripe does not reverse is their debt, collected of their next sales; your commission, the tax withheld and your discount give back their shares. Each part is told with `payments.split.refunded`, `actor: "provider"` and the refund's `provider_refund_id`, and Commerce writes it on the store's order as a refund of money with nothing returned. While its parts are written the sale is held, and the next asking of the payment finishes them first: a refund of it meanwhile is made after them, of what is left — `409 refund_pending` only while Stripe does not answer (ask again in a minute) — and `POST /payments/intents/{intent_id}/pending-refund` finishes them too, then answers `409 no_pending_refund`, or `409 provider_refund_in_progress` while Stripe does not answer: there is nothing to settle. A refund you asked through Palbase whose answer was lost, and that Stripe made, is written on its split under its own key when Stripe tells of it — whole: the card's part Stripe made and the wallet's share it was asked with, which it carries at Stripe beside its key (`metadata.palbase_wallet`) — and asked again under that key, it is answered as written. One whose key names another refund — asked again after Stripe's day, or a key used for another payment — is given back of the split it names as a refund made at Stripe. What a split can no longer take — given back whole since, or its card given back whole — and what is past what is left of the splits is written as the payment's own, told with `payments.refund.succeeded`, and booked as yours: one you asked through Palbase under the key you asked it under (`actor: "payments"`; asked again under that key it answers `409 idempotency_key_reused`, since it is no split's refund), any other under Stripe's name (`actor: "provider"`). The payment counts what Stripe gave back, and no seller or wallet is charged or given it twice. A part whose transfer reversal Stripe does not answer is written once it does, with the reversal found by its key — never as the seller's debt beside it.
 
 A refund past what is left of a split answers `409 refund_exceeds_split`, and one past what is left of its payment `409 refund_exceeds_remaining`; both say what can still be given back (`refundable`).
+
+### A sale's refund that failed
+
+A split's refund Stripe has not made yet is written `pending` and given back of the split as one made — told with `payments.split.refunded` (`status: "pending"`) and `payments.refund.pending`, and with `payments.refund.succeeded` once Stripe makes it. One Stripe fails after it made it — the buyer's card expired, say — gave the buyer nothing, and is as if it was never made: the split and the payment are refundable again, your commission, the tax withheld and your discount are as they were before it, and the seller's share it took back is theirs again where it was — back in the escrow held for them; of their debt, the debt is gone. Stripe does not undo a transfer reversal: what the refund took back of a transfer that paid them is held for them by the platform, on their account's `owed_balance` (`seller_share_held` in `payments.refund.failed`). The split's next refund takes the seller's share of it from there first, and asks Stripe for no second reversal of the same money; a debt of theirs is set off against it. Of a refund to a card and a wallet together whose card's share alone failed, the wallet's share stands, and the failure is told of the card's share (`original_refund_id` names the refund it was of). Ask a refund given again under a new `Idempotency-Key`: a split's refund answers its `status` — `pending`, `succeeded`, or `failed`, asked again under its key once Stripe failed it.
 
 ## CLI Commands
 
@@ -33305,6 +33556,24 @@ export async function handlePaymentsWebhook(rawBody: string, signature: string |
 }
 ```
 
+## The channel's own API
+
+What every channel has in common is `payments` itself. The rest of a channel — every endpoint of Stripe's API — is reached from the same SDK, through Palbase, with Stripe's own client or a call written by hand:
+
+```ts
+import { createServer } from "palbase/server";
+
+const server = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+export async function paymentLink(price: string) {
+  const stripe = await server.payments.stripe("stripe_global");
+  const link = await stripe.paymentLinks.create({ line_items: [{ price, quantity: 1 }] });
+  return link.url;
+}
+```
+
+See [Calling a Channel's Own API](/docs/payments/channel-calls) for what a call may change, its errors and the list of a channel's calls.
+
 ## Seats
 
 A subscription sold by the seat changes its seats from your server, never from Stripe's billing portal: your app's own seat screen asks, and `server.payments.changeSubscriptionQuantity` does it. More seats are charged at once for the days left (`proration: "charge_now"`, the default), off session; a card that declines adds nothing (`402 seat_payment_failed`). Fewer seats keep the ones paid for until the period's end and renew with fewer (`renewal_quantity`). The answer's `charged_now` is what the change charged at once, in minor units.
@@ -33327,7 +33596,7 @@ See [Subscriptions](/docs/payments/subscriptions) for every way the money moves.
 
 ## Webhook events
 
-Subscribe to any of the 23 `payments.*` webhook events in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
+Subscribe to any of the 25 `payments.*` webhook events in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
 
 | Event | When it fires |
 |---|---|
@@ -33336,7 +33605,9 @@ Subscribe to any of the 23 `payments.*` webhook events in Studio (**Settings ›
 | `payments.payment.canceled` | A PaymentIntent was canceled and any split wallet hold released. |
 | `payments.payment.requires_capture` | A manual-capture PaymentIntent was authorized and awaits capture or cancel. |
 | `payments.payment.charge_returned` | Money a provider took on a payment that was closed by then — canceled, expired, or paid by another of its attempts — or that did not match its payment, was given back (a hold voided or the charge refunded in full, `status: succeeded`), waits on you to mend the channel's keys (`status: pending`, told once), or could not be and is yours to give back (`status: failed`). The payment is not made paid by it, and none of its refunds counts it. |
-| `payments.refund.succeeded` | A refund settled to the original card or instantly to a closed-loop wallet. |
+| `payments.refund.succeeded` | A refund settled to the original card or instantly to a closed-loop wallet — once, at its writing or when the provider made it. |
+| `payments.refund.pending` | A refund the provider took and has not made yet: counted given back meanwhile. |
+| `payments.refund.failed` | A refund the provider made, or had not made yet, failed — the buyer was given nothing; it is as if it was never made, and the payment is refundable again. |
 | `payments.invoice.finalized` | An [invoice](/docs/payments/invoices) was made at the provider: its number and hosted page are set. |
 | `payments.invoice.paid` | An invoice was paid in full: by a card your server named, on the provider's hosted page, or in parts. |
 | `payments.invoice.payment_failed` | A charge of an invoice was declined; the invoice stays `open` and can be paid with another card. |
@@ -33358,8 +33629,161 @@ Subscribe to any of the 23 `payments.*` webhook events in Studio (**Settings ›
 ## Related
 
 - [Server SDK Overview](/docs/server/overview)
+- [Calling a Channel's Own API](/docs/payments/channel-calls)
 - [Webhooks](/docs/server/webhooks)
 - [Ledger, Drift & Audit Export](/docs/payments/audit)
+
+
+
+<!-- ===== payments/channel-calls ===== -->
+
+# Calling a Channel's Own API
+
+Payments has three layers, the same for every channel:
+
+1. **What every channel has in common** — a payment, a refund, a saved card, a subscription: the calls of `payments` itself ([Server & Backend SDK](/docs/payments/server-sdk)). One call, whichever channel takes it.
+2. **Every endpoint of the channel's own API, typed** — `await payments.stripe(channelKey)` is Stripe's official client for a Stripe channel.
+3. **Any call of it written by hand** — `payments.channel(channelKey).custom(method, path, params)`.
+
+All three go through Palbase. The channel's credentials stay there: your server never holds the Stripe key. Every call is written down. And an object Palbase keeps a record of — a payment it opened, a subscription it runs — is not changed behind that record.
+
+## Stripe's client
+
+```ts
+import { createServer } from "palbase/server";
+
+const server = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+export async function makeProduct(name: string) {
+  const stripe = await server.payments.stripe("stripe_global");
+  const product = await stripe.products.create({ name });
+  const prices = await stripe.prices.list({ product: product.id, limit: 10 });
+  return { id: product.id, prices: prices.data.length };
+}
+```
+
+`stripe` is the client of Stripe's own `stripe` package, as Stripe's documentation writes it: the same methods, the same types, the same errors. It comes with `palbase` — nothing else is installed — and is loaded when `payments.stripe` is first called. In a `palbase/backend` app it is `Palbase.payments.stripe("stripe_global")`.
+
+What the client is given in place of a key is not one, and is never sent: Palbase makes each call with the channel's own. The second argument takes Stripe's client options (`apiVersion`, `maxNetworkRetries`, `timeout`, `appInfo`); the key, the host and the account are the channel's.
+
+## A call written by hand
+
+For an endpoint the client does not have yet, or a script:
+
+```ts
+import { createServer } from "palbase/server";
+
+const server = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+export async function recentCustomers() {
+  const stripe = server.payments.channel("stripe_global");
+  const answer = await stripe.custom<{ data: { id: string; email: string | null }[] }>("GET", "/v1/customers", { limit: 3 });
+  if (!answer.ok) throw new Error(`Stripe answered ${answer.status}: ${answer.body}`);
+  return answer.data?.data ?? [];
+}
+```
+
+`custom` answers what the provider answered, whatever its status: `status`, `ok` (a 2xx), `headers`, `body` as it came, and `data` when the body is JSON. Parameters are written the provider's way — a `GET`'s and a `DELETE`'s in the query, a `POST`'s as its body (`{ metadata: { order: "7" } }` is `metadata[order]=7`). Its options take `idempotencyKey`, `headers` (`Stripe-Version`) and `signal`.
+
+## What a call may change
+
+A read always passes. A write passes unless it is one of three things, each refused before the provider is asked:
+
+| Refused | Error | Why |
+|---|---|---|
+| A card's number or code (`card[number]`, `card[cvc]`, `payment_method_data[card][number]`, a `source` or `external_account` written out as a card), and an issued card's number asked back | `422 card_data_not_allowed` | A card number never enters your app or Palbase. Collect the card on the provider's own page or element — a payment's hosted page, a [card page](/docs/payments/invoices) — and name its token or payment method. |
+| Palbase's own marks at the provider: metadata named `palbase_…`, coupons named `palbase-…`, transfer groups named `intent_…` | `422 palbase_mark_reserved` | They are how Palbase tells its own objects from yours. Your own metadata, coupons and groups pass. |
+| A change of an object Palbase keeps a record of that the record would not follow | `422 tracked_object` | The record would say one thing and the provider another. The error's `instead` names the Palbase call that makes the change and keeps the record. |
+
+An object is Palbase's when Palbase made it: a payment opened with `createIntent`, a subscription made with `createSubscription`, an invoice, a payer's customer record, a marketplace sale's transfer, the channel's own webhook endpoint. Palbase knows them by the ids it keeps, and by the mark it leaves on them at the provider: an object a write names that Palbase keeps no id of is read there once to tell (a call's line says how many were, in `checks`) — so what another environment of yours made on the same Stripe account is not changed from this one either. What you make yourself through a call — a product, a price, a payment link, a customer of your own, a subscription of your own — is yours, and every write of it passes.
+
+On an object of Palbase's, what passes is what Palbase hears of and writes down:
+
+| Passes: the record follows | Refused: call this instead |
+|---|---|
+| A refund of a payment (`amount`, `reason`), and a pending refund's cancellation | A payment's amount, currency or customer → open a new payment |
+| A subscription's cancellation, its renewal turned off or on (`cancel_at_period_end`), a paused one resumed | A payment's capture, cancellation or confirmation → `captureIntent`, `cancelIntent`, `confirmIntent` |
+| An invoice paid with a card of the customer's, voided, or marked uncollectible | A subscription's seats, price, pause, trial end, or an end set inside a period → `changeSubscriptionQuantity`, `adminExtendSubscription` |
+| A hosted page closed (`expire`) | A payer's customer record changed or deleted, its tax ids, an invoice or a pending line of your own for it → `putPayer`, `deletePayer`, `createPayerInvoice` |
+| A dispute answered (`evidence`, `submit`) or closed | An invoice's lines changed, the invoice sent, finalized or deleted → Palbase's own invoice calls |
+| A seller's account updated, its onboarding link | A sale's transfer made, changed or reversed, a seller's bank account → `approveSplit`, `disapproveSplit`, `refundSplit`, `upsertSubMerchant` |
+| A card attached to a payer's customer; a portal session, a payment or a subscription of your own made for it | The channel's webhook endpoint changed or deleted → connect the channel again |
+
+A write that passes passes with the parameters its proof covers: a refund that also asks Stripe to reverse a transfer, or a cancellation that also asks for a proration, is refused the same way.
+
+A refund made through a call reaches Palbase a moment later, when the provider tells of it: it is written once, counted against what is left of the payment, and told as `payments.refund.succeeded`. Until then `getIntent` shows the payment as it was.
+
+## Errors
+
+A refusal of the provider's is the provider's own. Through Stripe's client it is Stripe's error class — `StripePermissionError` for an endpoint the channel's key may not call, `StripeCardError` for a declined card. Through `custom` it is the answer, with its `status`.
+
+A refusal of Palbase's own is a `ChannelCallError` (a `PalbaseError`): its `code`, its `status`, and for `tracked_object` its `instead`. `custom` throws it. Stripe's client raises one of its own errors for it, so one `catch` holds both, and `channelRefusal(e)` gives the `ChannelCallError` behind it:
+
+```ts
+import { channelRefusal, createServer } from "palbase/server";
+
+const server = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+export async function lowerAmount(paymentIntent: string, amount: number) {
+  const stripe = await server.payments.stripe("stripe_global");
+  try {
+    return await stripe.paymentIntents.update(paymentIntent, { amount });
+  } catch (e) {
+    const refused = channelRefusal(e);
+    if (refused?.code === "tracked_object") {
+      // A payment Palbase opened: refused.instead says how.
+      throw new Error(`not through Stripe: ${refused.instead}`);
+    }
+    throw e; // Stripe's own refusal, or anything else
+  }
+}
+```
+
+| Code | Status | What happened |
+|---|---|---|
+| `card_data_not_allowed`, `palbase_mark_reserved`, `tracked_object` | 422 | A rule above. Nothing was asked of the provider. |
+| `invalid_call`, `invalid_call_path`, `header_not_allowed` | 400 | The call is not one: a method other than `GET`, `POST`, `DELETE`; a path that is not the provider's API; a body Palbase cannot read the way the provider would (a parameter said twice; JSON where the API takes a form, or a form where it takes JSON); a header other than `Stripe-Version` and `Idempotency-Key`. |
+| `too_many_calls` | 429 | More calls at once, or a second, than a project makes (below). Nothing was asked: ask again in a moment. |
+| `provider_calls_unsupported` | 422 | The channel's provider takes no calls of its own API yet (iyzico). |
+| `call_not_recorded`, `channel_access_unsaved` | 503 | The call could not be written down, so the provider was not asked. Nothing was made: ask again. |
+| `provider_unreachable`, `provider_timeout` | 502, 504 | The provider did not answer. Whether it made the call is not known: read it at the provider, or ask again under the same `Idempotency-Key`. |
+| `provider_answer_too_large` | 502 | The answer is over 4 MiB and was not passed on. The provider made the call: ask for less at a time. |
+| `tracked_check_failed` | 502 | Whether an object the write names is Palbase's could not be read at the provider. Nothing was made: ask again. |
+| `tracked_check_limit` | 422 | The write names more than twelve objects Palbase would have to read at the provider: name fewer in a call. |
+
+A refusal of Palbase's is not sent again, but for the ones that say nothing was made and to ask again (`call_not_recorded`, `too_many_calls`), which Stripe's client retries as it does a rate limit. Stripe's client sends a call again as it always does — a connection that failed, a `Stripe-Should-Retry` — under the same `Idempotency-Key`, which the provider keeps: Palbase stores no answer of a call.
+
+## The calls, written down
+
+Every call is a line before the provider is asked, and its end once it answers:
+
+```ts
+import { createServer } from "palbase/server";
+
+const server = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+export async function lastCalls() {
+  const page = await server.payments.channel("stripe_global").calls({ limit: 20 });
+  return page.calls.map((c) => `${c.asked_at} ${c.method} ${c.path} ${c.state} ${c.provider_status ?? "-"} ${c.rule}`);
+}
+```
+
+A line says what was called (`method`, `path`), who called (`actor`), the rule that let it through or stopped it (`read`, `untracked`, `followed:refund`, `card_data`, `tracked_object`, …), how it ended (`answered`, `refused`, `failed`, or `unanswered` when no answer was written), the provider's status and its request id (`req_…`, to find the call in Stripe's own log), how long the provider took, and how many of the objects it named were read at the provider to tell whose they are (`checks`). It never holds a body, a query or a key. Lines are kept thirty days.
+
+## Who calls, and what a channel can reach
+
+- **The project's secret key calls**: your server (`palbase/server`), your `palbase/backend` app, a member in Studio. A publishable key and a signed-in user do not (`403 secret_key_required`). An environment's token (an AI agent's) does not either, in any environment (`403 token_out_of_scope`): a call can make a payment link, a portal link, a webhook's signing secret, and each outlives the token.
+- **A channel reaches what its connection was given.** A channel connected with a restricted key reaches what the key's permissions allow: add a permission to the key in Stripe's dashboard and the call passes. A channel connected with Palbase's Stripe App reaches what the App was installed with — customers, Checkout, PaymentIntents, subscriptions, invoices, refunds, disputes. Anything else answers Stripe's own `StripePermissionError`. For the whole of Stripe's API, connect the account [with a restricted key](/docs/payments/stripe#option-2-restricted-api-key).
+- **Limits**: a call is at most 1 MiB, its answer 4 MiB, and it has 24 seconds in all. An environment's calls are limited — around 10 a second (a burst of 50) and 8 at once, counted by each instance of the payments service; past that a call answers `429 too_many_calls`: nothing was asked, ask again in a moment.
+
+Not called through Palbase yet: iyzico's own API, Stripe's file uploads and downloads (`files.stripe.com`), and a call on a connected account (`Stripe-Account`).
+
+## Related
+
+- [Channels & Routing](/docs/payments/channels)
+- [Stripe](/docs/payments/stripe)
+- [Server & Backend SDK](/docs/payments/server-sdk)
+- [Refunds & Disputes](/docs/payments/refunds-disputes)
 
 
 
@@ -33419,6 +33843,8 @@ A return is of an order that was paid, and an order's returns and cancellations 
 When payments does not make the refund — nothing is left of the payment, say — the answer is `409` with payments' code, and the return stays as it was. A return asked to the buyer's wallet, in a project whose wallet is of money and may not be filled from a marketplace payment (`allow_marketplace_fiat_wallet`), is given back the way the order was paid, and its `refund_destination` says so. A return completed for a part of its line leaves the rest of the line its store's. Completing a return twice gives the money once; a second call while the first is at work answers `409 return_in_progress`.
 
 A refund made at the payment provider outside Palbase — at Stripe's dashboard, or by its API directly — is written on the order by itself, as a return of money alone: `kind` `keep_item_refund`, `refunded`, `reason_code` `refunded_at_provider`, no line or unit named and the stock as it was. The store order and the order are given back in part, or whole once nothing is left of them, and `commerce.order.refunded` is emitted with the return's `return_id` and `source: "provider"`. Of a marketplace order it is written on the store order whose payment split it came off; of an order of several stores paid in one payment, it is shared among them by what is left of each. It counts as given back: a return or a refund past what is left is refused with what is left — `409 refund_exceeds_paid` from Commerce, or payments' `409 refund_exceeds_remaining` (past what is left of the payment) or `409 refund_exceeds_split` (of the store's split) — each with `refundable`, the amount in minor units that can still be given back; for a return refused for its `refund_shipping_amount`, what is left of the shipping.
+
+A refund the payment provider has not made yet (`payments.refund.pending`) counts as given back meanwhile. One that fails at the provider after it was made — the buyer's card expired, say — gave the buyer nothing, and payments tells it (`payments.refund.failed`): the order and the store order no longer count it given back. A refund made at the provider outside Palbase, written as a return of money alone, is closed. The money of a return Commerce completed, or of a cancellation, is owed the buyer again: the return or the cancellation gives back that much less, and a return of money alone holds it — `kind` `keep_item_refund`, `approved`, `reason_code` `refund_failed`, its note naming the return it is of — which the store completes to give the money again, under its own key. What the return did of the goods stands: its units stay back on the shelf and counted returned, its entitlements taken; a cancellation's units stay canceled. Nothing is asked again by itself — the same card often fails again. A card closed or canceled takes no refund now: the provider gave the money back to the platform, and the project gives it the buyer another way (a bank transfer, say), then completes the return through its own route with `refunded_outside: true` — a store's route answers `403 refund_outside_forbidden`, and while a refund of it asked of the card before ended not known the answer is `409 refund_in_doubt`: complete it again without `refunded_outside`, and the card's answer settles it. Of a marketplace sale, the seller, the commission and the tax give their shares back as of a card's refund, and no refund is asked of the provider: the seller's share is taken first of what the failure held for them. `refund_failed` and `refunded_at_provider` are Commerce's own reasons: a return asked for under one answers `400 reason_code_reserved`. `commerce.order.refund_failed` is emitted once for each return or cancellation the refund was of, with `owed_return_id` (empty for a refund made at the provider), `amount` and the provider's `failure_reason`. Of a refund to a card and a wallet together whose card's share alone failed, the card's share alone is owed (`card_share_only`).
 
 A store **turns a return down** with `POST /commerce/stores/{store_id}/returns/{return_id}/reject` and a `note` the buyer reads on the return (`rejection_note`); `commerce.return.rejected` is emitted. Who runs the marketplace has the last word: your server approves a return its store turned down (`POST /commerce/returns/{return_id}/approve`), and the buyer may ask for another. Not both for the same units: a return turned down is opened again only while its lines still have what it asks for — when the buyer has asked again for those units since, the approval answers `409 return_replaced`. A return that was refunded is not moved again; one turned down is moved by your server's approval alone; and one whose completion asked for its money is not turned down until payments says for certain that nothing was given (`409 return_state`): complete it. Payments answering `409 refund_in_progress`, `409 refund_pending` or `409 approval_pending` (an approval of the store's split cut short, not made whole yet), or not answering at all, is not that certainty: a refund its provider did not answer waits for your server to say what the provider did (`POST /payments/intents/{intent_id}/pending-refund`, see [Marketplace Payments](/docs/payments/marketplace)), and the return is completed after.
 
@@ -34015,7 +34441,7 @@ A limit's `window` is `calendar_month` or `calendar_day` — from midnight in th
 | `price` | `{ "currency": "USD", "amount": 999 }`: the amount in the currency's minor units (999 is 9.99). Each store prices the other currencies its own way; `overrides` (`{ "EUR": 999 }`) sets amounts by hand. On the web, `tax_behavior` (`inclusive` or `exclusive`) says whether the amount holds the tax, and `tax_behaviors` (`{ "TRY": "exclusive" }`) says it for one currency; unsaid, the Stripe account's default decides ([Tax](/docs/iap/web#tax)). |
 | `period` | A subscription's billing period, ISO 8601: `P1W`, `P1M`, `P2M`, `P3M`, `P6M`, `P1Y` in every store; Google Play also sells `P4W`, `P4M`, `P8M`; Stripe bills at most once a year. |
 | `duration` | A non-renewing product's: how long it lasts (`P1M`). |
-| `max_quantity` | How many seats a customer may buy the plan with at checkout, for an app [sold by the seat](/docs/iap/web#selling-by-the-seat): `price` is one seat's. `1` when left out. A subscription's alone, and sold on the web alone. A later change of seats (`POST /payments/subscriptions/{id}/quantity`) is held to 1–100,000, not to it: your app's seat screen holds the plan's limit, as it is when the change is asked. |
+| `max_quantity` | How many seats a customer may buy the plan with at checkout, for an app [sold by the seat](/docs/iap/web#selling-by-the-seat): `price` is one seat's. `1` when left out. A subscription's alone, and sold on the web alone. A later change of seats (`POST /iap/customers/{customer_id}/subscriptions/{id}/quantity`) is held to it too, as the catalog says it when the change is asked. |
 | `intro` | A subscription plan's introductory offer, once per customer across every channel: `mode` `free_trial`, `pay_as_you_go` (a `price` for a number of `periods`) or `pay_up_front` (one `price` for the whole `duration`; the web sells the plan without it). The App Store's free trials last `P3D`, `P1W`, `P2W`, `P1M`, `P2M`, `P3M`, `P6M` or `P1Y`. |
 
 ### A channel
@@ -34575,7 +35001,7 @@ With a customer signed in — a guest too — the purchase is theirs once the pa
 
 | Refusal | Why |
 |---|---|
-| `409 already_entitled` | The customer already has the product, or a subscription of its group, from any store. Nothing is charged twice; the error's body names the `store` it is managed in — and, for a web subscription, its `payments_subscription_id`. Credits can always be bought again. |
+| `409 already_entitled` | The customer already has the product, or a subscription of its group, from any store. Nothing is charged twice; the error's body names the `store` it is managed in — and, for a subscription, its `subscription_id`. Credits can always be bought again. |
 | `429 too_many_checkouts` | Checkouts are limited per address and per project with the publishable key alone, per customer and per address with a session. |
 
 A free trial is given once per customer, across every channel — and on the web not to a guest, nor to a buyer with no account.
@@ -34660,12 +35086,19 @@ Once paid, the customer has the plan's entitlement — one, however many seats: 
 ```json
 {
   "product": "team", "plan": "monthly", "store": "web", "state": "active",
-  "quantity": 5, "unit_amount": 2000, "currency": "USD", "interval": "month", "interval_count": 1,
-  "payments_subscription_id": "8d3a…"
+  "id": "5f0c…", "quantity": 5, "unit_amount": 2000, "currency": "USD", "interval": "month", "interval_count": 1
 }
 ```
 
-More or fewer seats are a change of that subscription, not another purchase: [`POST /payments/subscriptions/{payments_subscription_id}/quantity`](/docs/payments/subscriptions#changing-the-quantity). Seats added are charged for the days left of the period; fewer stay until the period's end, and `renewal_quantity` says how many the next renewal bills. A second checkout of the plan is refused with `409 already_entitled`, whose body carries the same `payments_subscription_id`.
+More or fewer seats are a change of that subscription, not another purchase, asked by your server with its secret key — up to the plan's `max_quantity`:
+
+```http
+POST /iap/customers/team_42/subscriptions/5f0c…/quantity
+
+{ "quantity": 6 }
+```
+
+Seats added are charged at once for the days left of the period (`proration: "charge_now"`, the default for them): a card that declines adds nothing (`402 seat_payment_failed`). Fewer give no money back and stay until the period's end (`proration: "none"`, the default for them) — `renewal_quantity` says how many the next renewal bills — or go at once for a credit on the next invoice (`proration: "next_invoice"`). The answer is the subscription after, with `charged_now`: what the change charged at once. Asked again, a quantity is set, not added to: nothing is charged twice. A second checkout of the plan is refused with `409 already_entitled`, whose body carries the same `subscription_id`.
 
 The team's billing page is the provider's portal, opened by your server for the customer it names:
 
@@ -35302,7 +35735,7 @@ A customer without 10 tokens available is refused before the job runs: the purch
 |---|---|
 | `customer_id` | The user's id. A guest merged into an account reads as the account. |
 | `entitlements` | Every entitlement the customer has or had, by key (below). |
-| `subscriptions` | Their subscriptions and non-renewing periods, oldest first: `product`, `plan`, `store`, `state`, `active`, `expires_at`, `will_renew`, `is_sandbox`, `manage`. A web subscription also says its seats: `quantity` (how many it has in the period), `renewal_quantity` (how many the next renewal bills, when fewer), `unit_amount` and `currency` (what one costs a period), `interval` and `interval_count`, and `payments_subscription_id` — the subscription in [Payments](/docs/payments/subscriptions#seats), by which its seats are changed. |
+| `subscriptions` | Their subscriptions and non-renewing periods, oldest first: `product`, `plan`, `store`, `state`, `active`, `expires_at`, `will_renew`, `is_sandbox`, `manage`. A web subscription also says its seats: `quantity` (how many it has in the period), `renewal_quantity` (how many the next renewal bills, when fewer), `unit_amount` and `currency` (what one costs a period), `interval` and `interval_count` — changed by your server with [`POST /iap/customers/{customer_id}/subscriptions/{id}/quantity`](/docs/iap/web#selling-by-the-seat) — and `payments_subscription_id`, its name in [Payments](/docs/payments/subscriptions#seats). |
 | `purchases` | Their one-time purchases, oldest first: `product`, `store`, `state`, `purchased_at`, `is_sandbox`. |
 | `credits` | Their balance in each credit (below). |
 | `limits` | Their use of each limit in its current window (below). |
@@ -35680,6 +36113,8 @@ One purchase moves at most 3 times in 30 days, the two counted together. Each mo
 
 The user's purchases record is erased — and the guests merged into them — and their id is never a customer again (`iap.customer.erased`). Their renewing web subscriptions stop renewing, keeping the period they paid, unless the settings say otherwise. A subscription bought in the App Store or on Google Play is the customer's to cancel there: no one else can.
 
+A guest merged into a user (it signed in) is that user. Deleted on its own, nothing of it is erased and no `iap.customer.erased` is sent for it: what it bought is the user's, and its id still names them. It goes when the user is deleted.
+
 ## Settings
 
 The project's choices for its customers' purchases, in Studio under **Purchases › Settings**, or with the secret key:
@@ -35705,7 +36140,7 @@ await palbase.iap.updateSettings({
 
 `getSettings` reads them; a change touches only the fields it gives.
 
-What becomes of a deleted user's renewing web subscriptions is not an IAP setting: they are Payments' subscriptions, and Payments' [`cancel_on_delete`](/docs/payments/channels#project-settings-3ds--velocity-controls) decides for every one of them, those bought under a guest's name later merged into the user too. When IAP erases the user it has Payments forget the guests merged into them, their saved cards included, and tells it of each web subscription.
+What becomes of a deleted user's renewing web subscriptions is not an IAP setting: they are Payments' subscriptions, and Payments' [`cancel_on_delete`](/docs/payments/channels#project-settings-3ds--velocity-controls) decides for every one of them, those bought under a guest's name later merged into the user too. When IAP erases the user it has Payments forget the guests merged into them, their saved cards included, and tells it of each web subscription. A guest merged into the user and deleted on its own keeps, at Payments, the web subscription IAP sold it — with the cards and provider record it renews on — for the user; its own Payments subscriptions go as any deleted user's do.
 
 ## Related
 

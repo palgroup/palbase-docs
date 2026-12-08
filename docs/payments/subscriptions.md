@@ -61,7 +61,7 @@ Seats are sold on a channel whose [capabilities](https://palbase.studio/docs/pay
 
 ### Changing the quantity
 
-`POST /payments/subscriptions/{subscription_id}/quantity` makes a running subscription of another quantity. It takes your secret key: who sits on a seat, and who may buy one, is your app's own rule.
+`POST /payments/subscriptions/{subscription_id}/quantity` makes a running subscription of another quantity. It takes your secret key: who sits on a seat, and who may buy one, is your app's own rule. A subscription sold from [In-App Purchases](https://palbase.studio/docs/iap/web#selling-by-the-seat)' catalog is changed there, held to its plan's `max_quantity`: here it is refused with `409 sold_by_iap`.
 
 ```http
 POST /payments/subscriptions/8d3a…/quantity

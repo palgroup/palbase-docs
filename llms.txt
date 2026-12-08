@@ -182,6 +182,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [iOS SDK](https://palbase.studio/docs/payments/ios-sdk)
 - [Android SDK](https://palbase.studio/docs/payments/android-sdk)
 - [Server & Backend SDK](https://palbase.studio/docs/payments/server-sdk)
+- [Calling a Channel's Own API](https://palbase.studio/docs/payments/channel-calls)
 
 ## Commerce
 

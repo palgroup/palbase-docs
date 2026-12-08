@@ -69,6 +69,24 @@ export async function handlePaymentsWebhook(rawBody: string, signature: string |
 }
 ```
 
+## The channel's own API
+
+What every channel has in common is `payments` itself. The rest of a channel — every endpoint of Stripe's API — is reached from the same SDK, through Palbase, with Stripe's own client or a call written by hand:
+
+```ts
+import { createServer } from "palbase/server";
+
+const server = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+export async function paymentLink(price: string) {
+  const stripe = await server.payments.stripe("stripe_global");
+  const link = await stripe.paymentLinks.create({ line_items: [{ price, quantity: 1 }] });
+  return link.url;
+}
+```
+
+See [Calling a Channel's Own API](https://palbase.studio/docs/payments/channel-calls) for what a call may change, its errors and the list of a channel's calls.
+
 ## Seats
 
 A subscription sold by the seat changes its seats from your server, never from Stripe's billing portal: your app's own seat screen asks, and `server.payments.changeSubscriptionQuantity` does it. More seats are charged at once for the days left (`proration: "charge_now"`, the default), off session; a card that declines adds nothing (`402 seat_payment_failed`). Fewer seats keep the ones paid for until the period's end and renew with fewer (`renewal_quantity`). The answer's `charged_now` is what the change charged at once, in minor units.
@@ -91,7 +109,7 @@ See [Subscriptions](https://palbase.studio/docs/payments/subscriptions) for ever
 
 ## Webhook events
 
-Subscribe to any of the 23 `payments.*` webhook events in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
+Subscribe to any of the 25 `payments.*` webhook events in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
 
 | Event | When it fires |
 |---|---|
@@ -100,7 +118,9 @@ Subscribe to any of the 23 `payments.*` webhook events in Studio (**Settings ›
 | `payments.payment.canceled` | A PaymentIntent was canceled and any split wallet hold released. |
 | `payments.payment.requires_capture` | A manual-capture PaymentIntent was authorized and awaits capture or cancel. |
 | `payments.payment.charge_returned` | Money a provider took on a payment that was closed by then — canceled, expired, or paid by another of its attempts — or that did not match its payment, was given back (a hold voided or the charge refunded in full, `status: succeeded`), waits on you to mend the channel's keys (`status: pending`, told once), or could not be and is yours to give back (`status: failed`). The payment is not made paid by it, and none of its refunds counts it. |
-| `payments.refund.succeeded` | A refund settled to the original card or instantly to a closed-loop wallet. |
+| `payments.refund.succeeded` | A refund settled to the original card or instantly to a closed-loop wallet — once, at its writing or when the provider made it. |
+| `payments.refund.pending` | A refund the provider took and has not made yet: counted given back meanwhile. |
+| `payments.refund.failed` | A refund the provider made, or had not made yet, failed — the buyer was given nothing; it is as if it was never made, and the payment is refundable again. |
 | `payments.invoice.finalized` | An [invoice](https://palbase.studio/docs/payments/invoices) was made at the provider: its number and hosted page are set. |
 | `payments.invoice.paid` | An invoice was paid in full: by a card your server named, on the provider's hosted page, or in parts. |
 | `payments.invoice.payment_failed` | A charge of an invoice was declined; the invoice stays `open` and can be paid with another card. |
@@ -122,5 +142,6 @@ Subscribe to any of the 23 `payments.*` webhook events in Studio (**Settings ›
 ## Related
 
 - [Server SDK Overview](https://palbase.studio/docs/server/overview)
+- [Calling a Channel's Own API](https://palbase.studio/docs/payments/channel-calls)
 - [Webhooks](https://palbase.studio/docs/server/webhooks)
 - [Ledger, Drift & Audit Export](https://palbase.studio/docs/payments/audit)

@@ -115,7 +115,7 @@ These never came from a server:
 
 `createClient` itself throws a `TypeError`, not a `PalbaseError`, for a secret key, for anything that is not a publishable key, and for a `url` that is not an `https` origin (`http` only for a loopback address).
 
-`network_error` is also what a browser's CORS refusal looks like from code: the browser hides why. The project's address answers a page on any site, its refusals included, so a call the client makes is not refused this way (see [Overview](https://palbase.studio/docs/web/overview#calling-the-project-from-a-browser)). A machine's address answers only the origins its backend names: see [Calling Your Backend](https://palbase.studio/docs/web/backend-calls#cross-origin-calls).
+`network_error` is also what a browser's CORS refusal looks like from code: the browser hides why. The project's address answers a page on any site, its refusals included, so a call the client makes is not refused this way — unless the environment names its allowed origins and the page's is not one of them (see [Overview](https://palbase.studio/docs/web/overview#calling-the-project-from-a-browser)). A machine's address answers only the origins its backend names: see [Calling Your Backend](https://palbase.studio/docs/web/backend-calls#cross-origin-calls).
 
 ## Codes worth handling by name
 
@@ -128,6 +128,7 @@ These never came from a server:
 | Social sign-in | `410 auth_transaction_expired` | The transaction expired. Start again. |
 | Any module | `429` | Over the project's request rate or a module's quota. Honour `retryAfter`. |
 | Any module | `503` | The platform could not answer now. The client already retried a safe call. |
+| Any module | `503 maintenance` | The environment's team turned its maintenance on: show that the app is down for maintenance. `retryAfter` is 60, over what the client waits, so the error comes to you at once ([Maintenance and allowed origins](https://palbase.studio/docs/getting-started/organizations#maintenance-and-allowed-origins)). |
 
 ## Related
 

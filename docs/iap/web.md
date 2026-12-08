@@ -59,7 +59,7 @@ With a customer signed in — a guest too — the purchase is theirs once the pa
 
 | Refusal | Why |
 |---|---|
-| `409 already_entitled` | The customer already has the product, or a subscription of its group, from any store. Nothing is charged twice; the error's body names the `store` it is managed in — and, for a web subscription, its `payments_subscription_id`. Credits can always be bought again. |
+| `409 already_entitled` | The customer already has the product, or a subscription of its group, from any store. Nothing is charged twice; the error's body names the `store` it is managed in — and, for a subscription, its `subscription_id`. Credits can always be bought again. |
 | `429 too_many_checkouts` | Checkouts are limited per address and per project with the publishable key alone, per customer and per address with a session. |
 
 A free trial is given once per customer, across every channel — and on the web not to a guest, nor to a buyer with no account.
@@ -144,12 +144,19 @@ Once paid, the customer has the plan's entitlement — one, however many seats: 
 ```json
 {
   "product": "team", "plan": "monthly", "store": "web", "state": "active",
-  "quantity": 5, "unit_amount": 2000, "currency": "USD", "interval": "month", "interval_count": 1,
-  "payments_subscription_id": "8d3a…"
+  "id": "5f0c…", "quantity": 5, "unit_amount": 2000, "currency": "USD", "interval": "month", "interval_count": 1
 }
 ```
 
-More or fewer seats are a change of that subscription, not another purchase: [`POST /payments/subscriptions/{payments_subscription_id}/quantity`](https://palbase.studio/docs/payments/subscriptions#changing-the-quantity). Seats added are charged for the days left of the period; fewer stay until the period's end, and `renewal_quantity` says how many the next renewal bills. A second checkout of the plan is refused with `409 already_entitled`, whose body carries the same `payments_subscription_id`.
+More or fewer seats are a change of that subscription, not another purchase, asked by your server with its secret key — up to the plan's `max_quantity`:
+
+```http
+POST /iap/customers/team_42/subscriptions/5f0c…/quantity
+
+{ "quantity": 6 }
+```
+
+Seats added are charged at once for the days left of the period (`proration: "charge_now"`, the default for them): a card that declines adds nothing (`402 seat_payment_failed`). Fewer give no money back and stay until the period's end (`proration: "none"`, the default for them) — `renewal_quantity` says how many the next renewal bills — or go at once for a credit on the next invoice (`proration: "next_invoice"`). The answer is the subscription after, with `charged_now`: what the change charged at once. Asked again, a quantity is set, not added to: nothing is charged twice. A second checkout of the plan is refused with `409 already_entitled`, whose body carries the same `subscription_id`.
 
 The team's billing page is the provider's portal, opened by your server for the customer it names:
 
