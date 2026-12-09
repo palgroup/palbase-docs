@@ -131,7 +131,7 @@ A paywall has a **draft** and its **published versions**. The apps see only what
 
 A problem's path is where it is in the file (`root.children[2].content.text`). A **warning** — what App Review expects of a subscription's paywall: a restore button, the legal links — does not stop a save or a publish; a broken rule does (`422 invalid_paywall`, every problem listed). Of two people editing at once, the second is told (`412 paywall_changed`), never overwritten. Publishing checks the paywall as the apps will get it: every package must be one the catalog sells, every asset still the bytes registered. A draft the same as the newest version publishes nothing new.
 
-The newest 50 versions are kept. Each publish emits `iap.paywall.published`; the apps asking for a placement that shows the paywall get the new version at once.
+The newest 50 versions are kept. Each publish emits `billing.paywall.published`; the apps asking for a placement that shows the paywall get the new version at once.
 
 **Look before saving.** `palbase iap:paywalls:preview` draws the file with the SDK's own renderer in a headless browser — Chrome, Chromium, Edge or Brave — as a PNG of the platform's screen; `--all` draws every platform in both appearances at both text sizes. `palbase iap:paywalls:check` measures what is drawn on every screen and lists what is wrong — text cut off, a purchase button not on the first screen, contrast under WCAG's, targets too small — and exits 1 while anything is.
 

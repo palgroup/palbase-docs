@@ -238,7 +238,7 @@ Everything in [Auth](https://palbase.studio/docs/web/auth) and [Realtime](https:
 |---|---|---|
 | `NEXT_PUBLIC_PALBASE_URL` | Build, browser and server | The environment's address, `https://<ref>.palbase.studio`. Read by the browser's client and by the server. |
 | `NEXT_PUBLIC_PALBASE_PUBLISHABLE_KEY` | Build, browser and server | The publishable key, `pb_<ref>_c…`. Public by design. |
-| `PALBASE_SECRET_KEY` | Server only | A secret key, `pb_<ref>_s…`, from Studio's Settings › API keys. Never `NEXT_PUBLIC_`. |
+| `PALBASE_SECRET_KEY` | Server only | A secret key, `pb_<ref>_s…`, from Studio's Settings › API keys & webhooks. Never `NEXT_PUBLIC_`. |
 
 A `NEXT_PUBLIC_` value is built into the bundle, so the address and the key are fixed at build time: build once per environment.
 

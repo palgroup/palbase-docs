@@ -26,7 +26,7 @@ await palbase.flags.putUserValue({ path: { user_id: "usr_123", key: "checkout.ne
 
 ## The secret key
 
-An environment has publishable keys (`pb_<ref>_c…`, for apps — each [registered app](https://palbase.studio/docs/apps/overview) has its own) and any number of named secret keys (`pb_<ref>_s…`, for servers). Make a secret key in Studio under **Settings › API keys › Create secret key**: it is shown **once**, and each one can be revoked on its own without touching the others — one per server is the habit that makes a leak cheap to shut out.
+An environment has publishable keys (`pb_<ref>_c…`, for apps — each [registered app](https://palbase.studio/docs/apps/overview) has its own) and any number of named secret keys (`pb_<ref>_s…`, for servers). Make a secret key in Studio under **Settings › API keys & webhooks › Create key**: it is shown **once**, and each one can be revoked on its own without touching the others — one per server is the habit that makes a leak cheap to shut out.
 
 A secret key opens the whole project: every user, every file, every secret. `createServer` refuses to run where one could reach a browser:
 
@@ -187,7 +187,7 @@ A listing that answers a cursor it has answered before is a loop, and `pages` th
 
 ## From a Palbase machine
 
-A `palbase/backend` app reaches the same client as `Palbase`, imported, never constructed: it is built at boot from `PALBASE_URL` and `PALBASE_SECRET_KEY`, both of which the platform sets automatically on every Palbase machine (for external servers running outside Palbase, create a secret key in **Settings › API keys** — see [Secrets](https://palbase.studio/docs/backend/secrets)). Everything on this page holds for it: `Palbase.storage.putBucket(…)` is `createServer(…).storage.putBucket(…)`.
+A `palbase/backend` app reaches the same client as `Palbase`, imported, never constructed: it is built at boot from `PALBASE_URL` and `PALBASE_SECRET_KEY`, both of which the platform sets automatically on every Palbase machine (for external servers running outside Palbase, create a secret key in **Settings › API keys & webhooks** — see [Secrets](https://palbase.studio/docs/backend/secrets)). Everything on this page holds for it: `Palbase.storage.putBucket(…)` is `createServer(…).storage.putBucket(…)`.
 
 ## Related
 

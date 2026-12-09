@@ -15,7 +15,7 @@ import { createClient } from "palbase/web";
 // The project's address. The browser calls it directly, from a page on any site.
 export const pb = createClient({
   url: "https://k3xq81w4m.palbase.studio",
-  // The environment's publishable key, from Studio's Settings › API keys.
+  // The environment's publishable key, from Studio's Settings › API keys & webhooks.
   publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5",
 });
 ```
@@ -48,7 +48,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.97.0"
+    "palbase": "^0.100.0"
   }
 }
 ```

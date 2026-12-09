@@ -195,7 +195,21 @@ try await chat.answer(callId, text: "42")                 // a tool the app runs
 let runsAt = try await chat.execution()                  // where it runs; state.execution says it live
 ```
 
-`handoff(to:executor:when:graceSeconds:idempotencyKey:)` moves the chat to a machine, a pool or Palbase's cloud, where the project lets its users. `models()` lists what the chat's owner may pick for it (no price; `canChange` says whether the reader may), `setModel(to:)` and `setEffort(to:)` pick from the next answer (`""` goes back to the agent's own), and `goal()` reads the chat's goal without a budget. Each refusal is one error that says what to do, its code kept: `owner_required`, `model_change_disabled`, `effort_change_disabled`, `model_not_offered`, `effort_not_offered`. `pb.ai.chats.delete(_:)` deletes the chat for everyone where the project lets members (`member_delete_disabled` otherwise). `pb.ai.api` has every call the AI module serves an app, as its contract names them.
+`handoff(to:executor:when:graceSeconds:idempotencyKey:)` moves the chat to a machine, a pool or Palbase's cloud, where the project lets its users. `models()` lists what the chat's owner may pick for it (no price; `canChange` says whether the reader may; `auto` first where the project offers it, never the default), `setModel(to:)` and `setEffort(to:)` pick from the next answer (`""` goes back to the agent's own), and `goal()` reads the chat's goal without a budget. Each refusal is one error that says what to do, its code kept: `owner_required`, `model_change_disabled`, `effort_change_disabled`, `model_not_offered`, `effort_not_offered`. `pb.ai.chats.delete(_:)` deletes the chat for everyone where the project lets members (`member_delete_disabled` otherwise). `pb.ai.api` has every call the AI module serves an app, as its contract names them.
+
+An answer of a turn that names `auto` says what was chosen: `chosen` is the chat's `model.chosen` part — `model`, `effort`, `tier` (0 the cheapest third of the project's models, 2 the dearest), `reason`, `by` — and `switches` each `model.switched` part, in order, when a provider did not serve a call and the turn went on with Palbase's key or another model. Both are codes, each folded once however often the channel and a page of the past tell it ([A model named auto](https://palbase.studio/docs/backend/ai#a-model-named-auto)).
+
+<!-- given: chat: AIChatHandle -->
+```swift
+for item in chat.state.items {
+    guard case .response(let answer) = item else { continue }
+    if let last = answer.switches.last {
+        print("\(last.fromModel) did not answer: \(last.toModel) went on (\(last.reason))")
+    } else if let chosen = answer.chosen {
+        print("auto chose \(chosen.model) at \(chosen.effort ?? "its own effort"): \(chosen.reason)")
+    }
+}
+```
 
 ### The person's chats
 
@@ -262,6 +276,46 @@ try await pb.ai.chats.sleepVoice(chatId, voiceId: voiceId)   // any member of th
 ```
 
 `PBChat` folds a chat's parts into its state, and a gateway gives one, as the handle does.
+
+## Asking a model from the app
+
+Where the project lets its apps ([An app's direct calls](https://palbase.studio/docs/backend/ai#an-apps-direct-calls)), the signed-in person asks a text model or a decision model with no template between, paid within their allowance. Link `PalbaseAI`; a device proof the project asks for is made as the templates' is.
+
+<!-- given: message: String -->
+```swift
+import Palbase
+import PalbaseAI
+
+nonisolated struct Trip: Decodable, Sendable {   // nonisolated: decoded off the main actor
+    let city: String
+    let days: Int
+}
+
+let reply = try await pb.ai.ask(message, instructions: "Answer in one sentence.", maxOutputTokens: 200)
+print(reply.text, reply.model, reply.usage.usd)
+
+let plan = try await pb.ai.generate(Trip.self, prompt: "Plan a weekend in İzmir.", schema: [
+    "type": .string("object"),
+    "properties": .object(["city": .object(["type": .string("string")]), "days": .object(["type": .string("integer")])]),
+    "required": .array([.string("city"), .string("days")]),
+])
+print(plan.output.city, plan.output.days)
+
+var streamed = ""
+for try await piece in pb.ai.stream("Say hello in Turkish.") { streamed += piece.delta }
+
+do {
+    let decided = try await pb.ai.decide(.string(message), questions: [
+        "complaint": AiAPI.DecisionQuestion(yes: "The customer is complaining."),
+        "topic": AiAPI.DecisionQuestion(choose: .decisionOptionList([.decisionOptionName("billing"), .decisionOptionName("shipping")])),
+    ])
+    print(decided.answers["complaint"]?.probability ?? 0, decided.answers["topic"]?.choice ?? "-", decided.usage.costUsd)
+} catch let refusal as PalbaseError where refusal.code == "client_direct_off" {
+    print("the project keeps its apps to its templates")
+}
+```
+
+`ask(_:instructions:model:maxOutputTokens:)` answers the model, its text and what it cost the person's allowance; `generate(_:prompt:schema:…)` decodes the answer as a document of the schema's shape; `stream(_:…)` gives it as the model writes it, a `delta` at a time; `decide(_:questions:model:)` answers each question in one shape, as [Decisions](https://palbase.studio/docs/backend/ai#decisions) says. A model is one the project lets its apps name, or none for its default; `auto` is a turn's and is refused before anything is sent (`unsupported_model`). Each refusal is a `PalbaseError` with the module's code: `anonymous_not_allowed` for a guest's session, `client_direct_off`, `model_not_allowed`, `user_limits_required`, `user_ai_limit_reached`. A stream cut short gives the pieces that came, then a `PalbaseError` with the code `stream_incomplete`: what came is a part of an answer, never all of it.
 
 ## A person's own machines
 

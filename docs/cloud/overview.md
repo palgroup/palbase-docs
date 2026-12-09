@@ -166,7 +166,7 @@ const org = process.env.PALBASE_ORG_ID!;
 
 const { data: endpoint } = await cloud.orgWebhooks.add({
   path: { id: org },
-  body: { url: "https://api.example.com/palbase/billing", events: ["org.billing.limit_reached"] },
+  body: { url: "https://api.example.com/palbase/billing", events: ["org.account.limit_reached"] },
 });
 // endpoint.secret is shown once: verify each delivery's Palbase-Signature with it.
 ```
@@ -177,7 +177,7 @@ The organization whose payment account pays for others is told of the account at
 
 | Event | When | What it carries |
 | --- | --- | --- |
-| `org.billing.payment_failed` | every card declined a charge of the account (each day it is tried again) | `amount_micros`, `attempt`, `free_on` (when its projects go Free if it is still unpaid), `hold_at_micros` (what it owes as they go Free sooner), `hold_eta` (about when, at its pace of the last 24 hours; none when not before `free_on`), and `projects`: each one's `project_id`, `ref`, `name`, `organization_id` |
-| `org.billing.held` | the projects it pays for are held to the free quotas | `reason` (`unpaid` or `disputed`) and `projects` |
+| `org.account.payment_failed` | every card declined a charge of the account (each day it is tried again) | `amount_micros`, `attempt`, `free_on` (when its projects go Free if it is still unpaid), `hold_at_micros` (what it owes as they go Free sooner), `hold_eta` (about when, at its pace of the last 24 hours; none when not before `free_on`), and `projects`: each one's `project_id`, `ref`, `name`, `organization_id` |
+| `org.account.held` | the projects it pays for are held to the free quotas | `reason` (`unpaid` or `disputed`) and `projects` |
 
 Neither carries anything of a card: no card's number or brand, no bank's answer.

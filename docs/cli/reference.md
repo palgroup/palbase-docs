@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.97.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.100.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-592 commands in 42 groups.
+594 commands in 42 groups.
 
 ## Global flags
 
@@ -2408,6 +2408,23 @@ palbase ai:usage [--kind text|embedding|image] [--metadata key=value]… [--limi
       --cursor <cursor>       the next page, as the last one said it
 ```
 
+### `palbase ai:decide`
+
+Ask a decision model typed questions about an input — how likely a statement is true of it, which option fits, where it falls on levels — answered with probabilities, billed on its own line
+
+```sh
+palbase ai:decide --input <text|json> --questions <json> [--model <decision model>]
+```
+
+Each question is {"yes": statement}, {"choose": options} or {"score": levels} (lowest first), by name, 1 to 100 of them, as JSON: --questions with {"complaint": {"yes": "The customer is complaining."}, "topic": {"choose": ["billing", "shipping"]}}.
+--model names a decision model (palbase ai:models lists them); left out, the environment's default (ai:settings:set --decision-model) answers, and the next one when its provider does not.
+
+```text
+      --input <text|json>  what the questions are asked of: text, or any JSON value
+      --questions <json>   the questions by name: {"name": {"yes"|"choose"|"score": …}}
+      --model <model>      a decision model by name (default: the environment's)
+```
+
 ### `palbase ai:spend`
 
 What Palbase's models cost the environment this month: its project's free dollar and what is left of it to it, the monthly budget, and whether they serve it now — and if not, why
@@ -2418,6 +2435,21 @@ palbase ai:spend
 
 Palbase's models are the platform's provider keys. A month brings a project a dollar of them free, its environments together: what is left of it to this one is what its other environments have not spent. Past it a Free project's environments use their own provider keys (ai:providers:set); a Pay as you go project's payment account pays, at the provider's price and 10%.
 Its own provider keys always serve it, and are not counted here: their provider bills them.
+
+### `palbase ai:shadow`
+
+What auto would have chosen beside the environment's named turns, summed: how many, what they cost on the models they named and, estimated, on auto's choices, and the models auto would have chosen
+
+```sh
+palbase ai:shadow [--days <1-90>]
+```
+
+An environment that shadows (palbase ai:settings:set --auto-shadow on) has auto asked, beside each turn that names its model, what it would have chosen; asking is billed to it. This sums the turns that began in the last days (30 when none is said) and have ended.
+The cost on auto's choices is an estimate: the same prompt, cache and answer at the catalogue's price now. How many steps auto's model would have taken is not known: no turn ran on it. A turn's subagents are in neither cost.
+
+```text
+      --days <1-90>  the last this many days (default 30)
+```
 
 ### `palbase ai:models`
 
@@ -2470,7 +2502,7 @@ palbase ai:settings:get
 Change what the environment allows its chats, and its monthly AI budget: a setting left out is left as it is
 
 ```sh
-palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--allow-client-handoff on|off] [--deleted-user-messages keep|delete]
+palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--allow-client-handoff on|off] [--deleted-user-messages keep|delete] [--auto-leaning cost|balanced|quality] [--auto-allow <models>|none] [--auto-deny <models>|none] [--auto-shadow on|off] [--palbase-key-fallback on|off] [--fallback-models <json>|none] [--decision-model <model>|default] [--client-direct on|off]
 ```
 
 --open-secrets-for-app-users yes lets the work an app's user starts (a member's message, goal or voice) have the environment's open secrets (ai:env:set --open): anyone who signs in to the app can then drive an agent to read them — asked of you wherever it is turned on (-y confirms it). Off (the default), only the work its developers and its server start has them. Said, yes or no, by an owner or an admin of the organization signed in as themselves, never with a key or a token (PALBASE_TOKEN): refused before anything is sent.
@@ -2480,28 +2512,39 @@ Only an owner or an admin of the organization sets it, as themselves: a member's
 What the app's signed-in members do with their own session: --member-agents names the agents a member starts a chat with (comma-separated, empty: no member starts one; it needs --user-daily-limit and --user-monthly-limit above 0); --member-models and --member-efforts what a chat's owner picks its model and effort from (efforts: none, minimal, low, medium, high, xhigh, max; empty offers no effort at all); --member-delete says who deletes a chat for everyone besides the server (off, owner, all); --member-rename who names a chat (off, owner, all); --member-archive whether a member archives a chat from their own list; --user-daily-limit and --user-monthly-limit are the most one person's AI work costs a day and a month, in US dollars (0: no spending; none: no limit); --user-chats-per-hour is the most chats one member starts an hour (1–10000); --user-turns-at-once is the most turns one person has at work at once (1–100, 2 by default): one past it is refused (too_many_turns) until a turn of theirs ends; --member-voice-control on lets a voice's starter wake and put to sleep a manual voice of their own, and any member of the chat put it to sleep (off, the default: the server alone does); --deleted-user-messages is what becomes of a deleted account's messages in the chats others are in: keep (written by "Deleted user") or delete.
 --allow-client-handoff on lets a signed-in app user hand a chat off to another target (a machine, the cloud) with their own session (pb.ai.chats.open(...).handoff); off (the default) keeps handoffs to the server. Turning it on is an owner's or an admin's, signed in as themselves.
 Making any of these wider — an agent, a model or an effort added, delete, rename or archive turned wider, a limit or the chats an hour raised, deleted accounts' messages deleted — is an owner's or an admin's, signed in as themselves, never a key's or a token's (PALBASE_TOKEN); narrowing is anyone's.
+A turn of model auto (a chat's, an agent's, POST /ai/v1/responses with model auto) is given its model and effort as it begins: --auto-leaning says how it chooses (cost: the cheapest that will do; balanced, the default; quality: the best), --auto-allow the models it may choose among (comma-separated; none: every text model the environment can call, the newest of each family), --auto-deny those it never chooses (none: no list), --auto-shadow on writes, beside each turn that names its model, what auto would have chosen (its decision is the environment's, in no turn's cost).
+When a model's provider does not serve a call before its answer starts (down, overloaded, rate limited, unreached, its key refused): --palbase-key-fallback on goes on with the same model on Palbase's key for a call on the environment's own key (on by default; turning it back on is an owner's or an admin's, signed in as themselves), and --fallback-models the lists a turn goes on with, by its model (a JSON object: {"gpt-6-luna": ["claude-haiku-5-5"], `"*"`: ["gemini-3.8-flash"]}; none clears them).
+--decision-model is the decision model palbase ai:decide and an app's pb.ai.decide ask when they name none (default: the catalogue's). --client-direct on lets the environment's apps ask its models directly (pb.ai.ask/generate/stream/decide) as a signed-in person, within their allowance; turning it on is an owner's or an admin's, signed in as themselves.
 
 ```text
-      --clients <on|off>                     the app's users talk to the agents of their chats with their own session
-      --messages-per-minute <n>              how many messages one user sends a minute (1–600)
-      --history-limit <bytes|none>           the chat history kept at most, in bytes; none: the plan's
-      --monthly-budget <usd|none>            the most spent a month on Palbase's models, in US dollars (0.01–1000000, cents at most); none: no budget
-      --open-secrets-for-app-users <yes|no>  the work an app's user starts has the environment's open secrets
-      --user-machines <on|off>               the app's signed-in users enrol machines of their own
-      --user-machine-limit <n>               how many machines one user holds at most (1–20)
-      --member-agents <names|empty>          the agents a member starts a chat with themselves (comma-separated; empty: none)
-      --member-models <models|empty>         the models a chat's owner picks its model from (comma-separated; empty: none)
-      --member-efforts <rungs|empty>         the effort rungs a chat's owner picks from (none, minimal, low, medium, high, xhigh, max; empty: no effort)
-      --member-delete <off|owner|all>        who deletes a chat for everyone besides the server
-      --member-rename <off|owner|all>        who names a chat besides the server
-      --member-archive <on|off>              a member archives a chat from their own list
-      --user-daily-limit <usd|none>          the most one person's AI work costs a day, in US dollars (0: no spending)
-      --user-monthly-limit <usd|none>        the most one person's AI work costs a month, in US dollars (0: no spending)
-      --user-chats-per-hour <n>              the most chats one member starts an hour (1–10000)
-      --user-turns-at-once <n>               the most turns one person has at work at once (1–100)
-      --member-voice-control <on|off>        a voice's starter wakes and sleeps their manual voice; any member of the chat puts it to sleep
-      --allow-client-handoff <on|off>        a signed-in app user hands a chat off to another target with their own session (off: only the server does)
-      --deleted-user-messages <keep|delete>  what becomes of a deleted account's messages in chats others are in
+      --clients <on|off>                      the app's users talk to the agents of their chats with their own session
+      --messages-per-minute <n>               how many messages one user sends a minute (1–600)
+      --history-limit <bytes|none>            the chat history kept at most, in bytes; none: the plan's
+      --monthly-budget <usd|none>             the most spent a month on Palbase's models, in US dollars (0.01–1000000, cents at most); none: no budget
+      --open-secrets-for-app-users <yes|no>   the work an app's user starts has the environment's open secrets
+      --user-machines <on|off>                the app's signed-in users enrol machines of their own
+      --user-machine-limit <n>                how many machines one user holds at most (1–20)
+      --member-agents <names|empty>           the agents a member starts a chat with themselves (comma-separated; empty: none)
+      --member-models <models|empty>          the models a chat's owner picks its model from (comma-separated; empty: none)
+      --member-efforts <rungs|empty>          the effort rungs a chat's owner picks from (none, minimal, low, medium, high, xhigh, max; empty: no effort)
+      --member-delete <off|owner|all>         who deletes a chat for everyone besides the server
+      --member-rename <off|owner|all>         who names a chat besides the server
+      --member-archive <on|off>               a member archives a chat from their own list
+      --user-daily-limit <usd|none>           the most one person's AI work costs a day, in US dollars (0: no spending)
+      --user-monthly-limit <usd|none>         the most one person's AI work costs a month, in US dollars (0: no spending)
+      --user-chats-per-hour <n>               the most chats one member starts an hour (1–10000)
+      --user-turns-at-once <n>                the most turns one person has at work at once (1–100)
+      --member-voice-control <on|off>         a voice's starter wakes and sleeps their manual voice; any member of the chat puts it to sleep
+      --allow-client-handoff <on|off>         a signed-in app user hands a chat off to another target with their own session (off: only the server does)
+      --deleted-user-messages <keep|delete>   what becomes of a deleted account's messages in chats others are in
+      --auto-leaning <cost|balanced|quality>  how a turn of model auto chooses its model
+      --auto-allow <models|none>              the models a turn of auto may choose among (none: every model the environment can call)
+      --auto-deny <models|none>               the models a turn of auto never chooses (none: no list)
+      --auto-shadow <on|off>                  write, beside a turn that names its model, what auto would have chosen
+      --palbase-key-fallback <on|off>         a call on the environment's own key its provider did not serve goes on with the same model on Palbase's key
+      --fallback-models <json|none>           the models a turn goes on with when its model's provider fails, by its model ({"*": [...]} for every model)
+      --decision-model <model|default>        the decision model ai:decide and an app ask when they name none
+      --client-direct <on|off>                the environment's apps ask its models directly as a signed-in person
 ```
 
 ### `palbase ai:agents:list`

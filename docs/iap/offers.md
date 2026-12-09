@@ -93,7 +93,7 @@ A paywall's package sold with an offer the customer may take shows the offer's p
 
 **In the App Store**, a promotional offer is bought under Apple's signature for this customer, which the environment makes with the In-App Purchase key when the app asks — the app holds no key. The signature names an App Store transaction of the Apple account the app runs on, so it buys the offer for that Apple account alone: passed to someone else, it buys nothing. The iOS SDK sends the newest transaction of the group StoreKit holds on the device; without one, the customer's own newest subscription the environment knows is named. Apple gives a promotional offer only to a customer who subscribes, or subscribed, in the group: anyone else's purchase fails as `ineligibleForOffer`, and a customer with neither is signed none (`no_app_store_purchase`). On an Apple ID shared among the app's accounts, the second account is signed on the first's subscription, and what it buys with the offer is its own ([Customers](https://palbase.studio/docs/iap/customers#restores-and-moved-purchases)). In Xcode, the StoreKit configuration's own Subscription Offers Key signs it ([Test Apple Purchases](https://palbase.studio/docs/iap/testing-apple)). **On Google Play**, the Android SDK buys a plan with its introductory offer when Play says the user may take it. **On the web**, the checkout carries the offer's coupon.
 
-A grant is claimed with an account: a guest is refused (`403 account_required`) unless a coupon opened the offer to it. An offer taken once is not taken again (`409 offer_taken`); one that is not the customer's to take now is `403 offer_not_open`. Taking one emits `iap.offer.redeemed`.
+A grant is claimed with an account: a guest is refused (`403 account_required`) unless a coupon opened the offer to it. An offer taken once is not taken again (`409 offer_taken`); one that is not the customer's to take now is `403 offer_not_open`. Taking one emits `billing.offer.redeemed`.
 
 ## Coupons
 
@@ -159,7 +159,7 @@ A grant is given at once; a discount or a trial is the customer's to buy from th
 | `422 redeem_at_app_store` | An App Store offer code: redeemed in the App Store. |
 | `429 too_many_attempts` | Too many codes tried by this customer or from this network: try again after `retryAfter`. |
 
-Redeeming emits `iap.coupon.redeemed`, and `iap.offer.redeemed` for a grant.
+Redeeming emits `billing.coupon.redeemed`, and `billing.offer.redeemed` for a grant.
 
 ## Related
 

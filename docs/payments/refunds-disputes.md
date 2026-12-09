@@ -66,7 +66,7 @@ Palbase hears of a dispute from Stripe. When Stripe tells of one (`charge.disput
 If the disputed payment was a wallet top-up, the wallet follows the dispute:
 
 1. **Opened (`opened`, `under_review`)**: the wallet is not touched. The top-up's money stays spendable while the dispute is open.
-2. **Lost (`lost`)**: Palbase posts one `chargeback_debit` of the dispute's amount. Money in the wallet whose time has ended is let go first; the wallet's money is taken; what it cannot cover becomes `debt`, the wallet is set `frozen: true` (its spends, holds and transfers are refused, top-ups still land) and `payments.wallet.debt_created` is emitted.
+2. **Lost (`lost`)**: Palbase posts one `chargeback_debit` of the dispute's amount. Money in the wallet whose time has ended is let go first; the wallet's money is taken; what it cannot cover becomes `debt`, the wallet is set `frozen: true` (its spends, holds and transfers are refused, top-ups still land) and `wallet.balance_changed` is told with `kind: "chargeback_debit"`, the balance after and `frozen: true`.
 3. **Won after it was lost (`won`)**: Palbase gives back exactly what the loss took, once, as a `chargeback_reversal`. Like any money in, it pays the wallet's `debt` first; once the debt is zero the wallet is unfrozen.
 4. **Won with nothing taken (`won`)**: a dispute won before it was ever lost moves nothing.
 
@@ -76,7 +76,7 @@ Submit evidence in your Stripe dashboard before `evidence_due_at`.
 
 ### iyzico chargebacks are not told to Palbase
 
-iyzico tells Palbase of no chargeback: its webhooks carry none, and Palbase has no route that writes one, so `GET /payments/disputes` lists none of iyzico's. When a cardholder disputes an iyzico payment, iyzico contacts you itself and you answer it by [iyzico's chargeback procedure](https://www.iyzico.com/assets/uploads/pdf/iyzico-ters-ibraz-chargeback-proseduru.pdf). Palbase takes nothing from the wallet of an iyzico top-up so disputed: when iyzico tells you of one, stop that wallet yourself with `PUT /payments/wallets/customers/{customer_id}/{wallet_key}/freeze` and `{"frozen": true}` (its spends, holds and transfers are refused); `{"frozen": false}` lifts it. A wallet frozen by hand that also carries chargeback `debt` is unfrozen when money in pays that debt to zero.
+iyzico tells Palbase of no chargeback: its webhooks carry none, and Palbase has no route that writes one, so `GET /payments/disputes` lists none of iyzico's. When a cardholder disputes an iyzico payment, iyzico contacts you itself and you answer it by [iyzico's chargeback procedure](https://www.iyzico.com/assets/uploads/pdf/iyzico-ters-ibraz-chargeback-proseduru.pdf). Palbase takes nothing from the wallet of an iyzico top-up so disputed: when iyzico tells you of one, stop that wallet yourself with `PUT /wallet/customers/{customer_id}/{wallet_key}/freeze` and `{"frozen": true}` (its spends, holds and transfers are refused); `{"frozen": false}` lifts it. A wallet frozen by hand that also carries chargeback `debt` is unfrozen when money in pays that debt to zero.
 
 ## Related
 

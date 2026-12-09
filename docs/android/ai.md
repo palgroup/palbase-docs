@@ -80,6 +80,27 @@ fun Conversation(chatId: String) {
 
 A handle belongs to the person who opened it: once another person is signed in, each call is refused with `session_changed`, and a sign-out ends the handle.
 
+### What auto chose
+
+An answer of a turn that names `auto` says what was chosen: `chosen` is the chat's `model.chosen` part — `model`, `effort`, `tier` (0 the cheapest third of the project's models, 2 the dearest), `reason`, `by` — and `switches` each `model.switched` part, in order, when a provider did not serve a call and the turn went on with Palbase's key or another model. Both are codes, each folded once however often the channel and a page of the past tell it ([A model named auto](https://palbase.studio/docs/backend/ai#a-model-named-auto)). A model picker's list (`pb.ai.api.getChatModels(chatId)`) has `auto` first where the project offers it, never the default.
+
+<!-- given: chat: AIChatHandle -->
+
+```kotlin
+import studio.palbase.ai.AIChatHandle
+import studio.palbase.realtime.PBChat
+
+for (item in chat.state.value.items) {
+    val answer = (item as? PBChat.Item.Response)?.response ?: continue
+    val last = answer.switches.lastOrNull()
+    val chosen = answer.chosen
+    when {
+        last != null -> println("${last.fromModel} did not answer: ${last.toModel} went on (${last.reason})")
+        chosen != null -> println("auto chose ${chosen.model} at ${chosen.effort ?: "its own effort"}: ${chosen.reason}")
+    }
+}
+```
+
 ## The person's chats
 
 `list()` is a page of the user's chats, each row the chat's status: `runStatus` (idle, running or waiting), `waiting` (why: an approval, a pause, a machine, the allowance), `unfinishedTurn` (a turn that did not finish, and whether to try it again), and `lastActivityAt`. The filters cut before the page does, so a page is short only when it is the last.
@@ -204,6 +225,58 @@ try {
 | `server_only` | 403 | The project keeps a voice's commands to its server. |
 | `voice_closed` | 409 | The voice has ended: start a new one. |
 | `too_many_wakes` | 429 | Twenty wakes an hour for each member in a chat; `retryAfter` is when to try again. A refusal is told, not waited out. |
+
+## Asking a model from the app
+
+Where the project lets its apps ([An app's direct calls](https://palbase.studio/docs/backend/ai#an-apps-direct-calls)), the signed-in person asks a text model or a decision model with no template between, paid within their allowance; a device proof the project asks for is made as the templates' is.
+
+<!-- given: message: String -->
+
+```kotlin
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import studio.palbase.ai.AIAPI
+import studio.palbase.ai.ai
+import studio.palbase.runtime.PalbaseError
+
+val reply = pb.ai.ask(message, instructions = "Answer in one sentence.", maxOutputTokens = 200)
+println("${reply.text} (${reply.model}, ${reply.usage.usd} USD)")
+
+val schema = buildJsonObject {
+    put("type", "object")
+    putJsonObject("properties") {
+        putJsonObject("city") { put("type", "string") }
+        putJsonObject("days") { put("type", "integer") }
+    }
+    putJsonArray("required") { add("city"); add("days") }
+}
+val plan = pb.ai.generate(JsonObject.serializer(), "Plan a weekend in İzmir.", schema)
+println(plan.output["city"])
+
+val streamed = StringBuilder()
+pb.ai.stream("Say hello in Turkish.").collect { streamed.append(it.delta) }
+
+try {
+    val decided = pb.ai.decide(
+        JsonPrimitive(message),
+        mapOf(
+            "complaint" to AIAPI.DecisionQuestion(yes = "The customer is complaining."),
+            "topic" to AIAPI.DecisionQuestion(choose = AIAPI.DecisionQuestion.Choose.DecisionOptionListCase(listOf("billing", "shipping").map { AIAPI.DecisionOptionEntry.DecisionOptionNameCase(it) })),
+        ),
+    )
+    println("${decided.answers["complaint"]?.probability} ${decided.answers["topic"]?.choice} ${decided.usage.costUsd}")
+} catch (refusal: PalbaseError) {
+    if (refusal.code != "client_direct_off") throw refusal
+    println("the project keeps its apps to its templates")
+}
+```
+
+`ask(prompt, instructions, model, maxOutputTokens)` answers the model, its text and what it cost the person's allowance; `generate(serializer, prompt, schema, …)` decodes the answer as a document of the schema's shape; `stream(prompt, …)` is a `Flow` of the answer as the model writes it, a `delta` at a time; `decide(input, questions, model)` answers each question in one shape, as [Decisions](https://palbase.studio/docs/backend/ai#decisions) says. A model is one the project lets its apps name, or none for its default; `auto` is a turn's and is refused before anything is sent (`unsupported_model`). Each refusal is a `PalbaseError` with the module's code: `anonymous_not_allowed` for a guest's session, `client_direct_off`, `model_not_allowed`, `user_limits_required`, `user_ai_limit_reached`. A stream cut short gives the pieces that came, then a `PalbaseError` with the code `stream_incomplete`: what came is a part of an answer, never all of it.
 
 ## Their allowance
 

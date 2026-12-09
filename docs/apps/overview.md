@@ -4,7 +4,7 @@
 
 An app is one product on one platform that calls the project: an iOS app, a Mac app, an Android app or a web app. You register it once in the project, then say what it is in each environment: its bundle on iOS and macOS, its package and signing certificates on Android, its origins on the web. From that, each environment gives the app a publishable key of its own, publishes the files Apple and Google read before an app may use the environment's passkeys, and learns which sites may call it and where a sign-in may return to.
 
-Apps are registered with the CLI, or with Studio's API as the CLI does. Studio lists each app's key, by its last characters, under **Settings › API keys**, but has no screen to register an app.
+Apps are registered with the CLI, or with Studio's API as the CLI does. Studio lists each app's key, by its last characters, under **Settings › API keys & webhooks**, but has no screen to register an app.
 
 ## Quick example
 
@@ -80,7 +80,7 @@ Each app has its own publishable key in each environment it is set in, `pb_<ref>
 - **An app has one live key.** `palbase keys:list` names it `app: <name>`. Revoking it (`palbase keys:revoke <key id>`) refuses the old key from then on and gives the app a new one in the same step, which `apps:sync` and `apps:sdkconfig` hand out. A build that carries the old key stops reaching the environment until it is rebuilt.
 - One app's key is replaced, or taken out of an environment, without touching another app's.
 
-The environment also has the publishable key it was made with, and any made under **Settings › API keys › Create publishable key** (`palbase keys:create --kind publishable`). Those are shown once, when they are made.
+The environment also has the publishable key it was made with, and any made under **Settings › API keys & webhooks › Create key** (`palbase keys:create --kind publishable`). Those are shown once, when they are made.
 
 ## What the environment publishes
 

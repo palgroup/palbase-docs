@@ -75,9 +75,9 @@ When `products()` returns fewer products than the catalog sells on iOS, its `dia
 - **A new purchase on it** — a switch of plan, a resubscription, an offer bought — whose `appAccountToken` names another customer moves it to them, whoever reports it, the app or Apple's notification. On an Apple ID shared among the app's accounts (a family's iPhone), the subscription follows who paid, and so does the offer it was bought with. A purchase with no token, a renewal, and a transaction reported again or late move nothing.
 - **A restore** moves a purchase to the restoring customer only from the device StoreKit signed it for, and never from an account to a guest.
 
-A purchase moves at most 3 times in 30 days, restores and new purchases counted together. A restore, or a customer's own new purchase, that leaves a purchase where it was is refused with `403 restore_not_this_device`, `403 restore_account_owned` or `409 restore_limit`, after the rest of it is applied. A move emits `iap.ownership.transferred`, whose `via` is `purchase` or `restore`.
+A purchase moves at most 3 times in 30 days, restores and new purchases counted together. A restore, or a customer's own new purchase, that leaves a purchase where it was is refused with `403 restore_not_this_device`, `403 restore_account_owned` or `409 restore_limit`, after the rest of it is applied. A move emits `billing.ownership.transferred`, whose `via` is `purchase` or `restore`.
 
-**It follows Apple.** A notification about a purchase applies what Apple signed — the transaction, the renewal info, the subscription's status — and the newest by Apple's time is the state. A refund, a revoked Family Sharing purchase or a chargeback turns the entitlement off and takes back the credits it gave (`iap.refund.changed`). A subscription the App Store could not renew keeps its access through Apple's grace period, with `billing_issue` on the entitlement.
+**It follows Apple.** A notification about a purchase applies what Apple signed — the transaction, the renewal info, the subscription's status — and the newest by Apple's time is the state. A refund, a revoked Family Sharing purchase or a chargeback turns the entitlement off and takes back the credits it gave (`billing.refund.changed`). A subscription the App Store could not renew keeps its access through Apple's grace period, with `billing_issue` on the entitlement.
 
 **Production waits for the app's Apple ID.** Production purchases and notifications are taken once the app's Apple ID is known; the environment reads it when it sets the notification address.
 
@@ -95,7 +95,7 @@ In the App Store's United States storefront, an app may link out to buy on the w
 palbase iap:apple:disconnect -E staging
 ```
 
-The environment forgets the In-App Purchase key: the App Store's notifications and the app's reports are refused from then on, and purchases already made stay in the ledger. It emits `iap.store.changed`, as connecting does.
+The environment forgets the In-App Purchase key: the App Store's notifications and the app's reports are refused from then on, and purchases already made stay in the ledger. It emits `billing.store.changed`, as connecting does.
 
 ## Related
 

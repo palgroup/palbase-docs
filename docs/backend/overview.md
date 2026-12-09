@@ -147,7 +147,7 @@ A value that is missing or malformed stops the boot before any request is served
   - palbase.secretKey / PALBASE_SECRET_KEY is the project secret key (pb_<ref>_s…), kept in the project's Secrets
 ```
 
-On a machine, the platform sets `PORT`, `PALBASE_URL` (the project's address, `https://<ref>.palbase.studio`), `PALBASE_PROJECT_ID`, `PALBASE_REPLICAS`, `PALBASE_PLATFORM_SECRET`, the machine's own `PALBASE_SECRET_KEY` and its `PALBASE_WEBHOOK_SECRET`, plus `PALBASE_DB_URL` and `PALBASE_DB_CONNECTIONS` when the machine is given a database. Nothing is set by hand. The machine's key is a secret key of the project, listed under **Settings › API keys** as `machine: <name>`: revoked, it is replaced and the machine rolls out with the new one, and it goes with the machine. See [Secrets](https://palbase.studio/docs/backend/secrets) and [Machines](https://palbase.studio/docs/machines/overview).
+On a machine, the platform sets `PORT`, `PALBASE_URL` (the project's address, `https://<ref>.palbase.studio`), `PALBASE_PROJECT_ID`, `PALBASE_REPLICAS`, `PALBASE_PLATFORM_SECRET`, the machine's own `PALBASE_SECRET_KEY` and its `PALBASE_WEBHOOK_SECRET`, plus `PALBASE_DB_URL` and `PALBASE_DB_CONNECTIONS` when the machine is given a database. Nothing is set by hand. The machine's key is a secret key of the project, listed under **Settings › API keys & webhooks** as `machine: <name>`: revoked, it is replaced and the machine rolls out with the new one, and it goes with the machine. See [Secrets](https://palbase.studio/docs/backend/secrets) and [Machines](https://palbase.studio/docs/machines/overview).
 
 ## What one request goes through
 

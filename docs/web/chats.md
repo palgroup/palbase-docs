@@ -84,6 +84,19 @@ What a member does:
 - `handoff(request)` moves the chat to another execution target, `execution()` says where it runs.
 - `close()` lets go; the channel is left with the last handle.
 
+An answer of a turn that names `auto` says what was chosen: `chosen` is the chat's `model.chosen` part — `model`, `effort`, `tier` (0 the cheapest third of the project's models, 2 the dearest), `reason` and `by` — and `switches` each `model.switched` part, in order, when a provider did not serve a call and the turn went on with Palbase's key or another model (`from_model`, `to_model`, `reason`, `by`). Both are codes, each told once however often the channel and a page of the past tell it ([A model named auto](https://palbase.studio/docs/backend/ai#a-model-named-auto)).
+
+```ts
+// src/chat-model.ts
+import type { ChatResponse } from "palbase/web";
+
+export function modelLine(answer: ChatResponse): string | null {
+  const last = answer.switches.at(-1);
+  if (last) return `${last.from_model} did not answer: ${last.to_model} went on`;
+  return answer.chosen ? `auto chose ${answer.chosen.model}${answer.chosen.effort ? ` (${answer.chosen.effort})` : ""}` : null;
+}
+```
+
 ## Name, archive, model, delete
 
 ```ts
@@ -108,7 +121,7 @@ export const archive = (chatId: string, on = true) => pb.ai.chats.archive(chatId
 ```
 
 - `rename(chatId, title)` names the chat for everyone: its owner's, or any member's, as `member_rename` says (`owner_required`, `member_rename_off`). `archive(chatId, on)` archives it from the person's own list alone, as `member_archive` says (`member_archive_off`); a new message brings it back.
-- `models(chatId)` reads what the chat's owner may pick, with no price: each model's `name`, `displayName`, `isDefault` and its `efforts`, the project's `efforts`, and `canChange`. `setModel(chatId, name)` and `setEffort(chatId, rung)` change the chat from its next answer, an empty string going back to the agent's own. The chat's owner's alone (`owner_required`); the project offering none is `model_change_disabled` or `effort_change_disabled`; one it does not offer is `model_not_offered` or `effort_not_offered`.
+- `models(chatId)` reads what the chat's owner may pick, with no price: each model's `name`, `displayName`, `isDefault` and its `efforts`, the project's `efforts`, and `canChange`. Where the project offers `auto`, it comes first and is never the default. `setModel(chatId, name)` and `setEffort(chatId, rung)` change the chat from its next answer, an empty string going back to the agent's own. The chat's owner's alone (`owner_required`); the project offering none is `model_change_disabled` or `effort_change_disabled`; one it does not offer is `model_not_offered` or `effort_not_offered`.
 - `goal(chatId)` reads the chat's goal without a budget or a cost: its `status`, why it stopped (`stopCode`, `stopReason`), what its next turn is, and what it has used in turns and seconds.
 - `delete(chatId)` deletes the chat for everyone, as `member_delete` says (`off`, `owner`, `all`): `member_delete_disabled` otherwise, and the person leaves it instead.
 
@@ -148,6 +161,38 @@ export const sleep = (chatId: string, voiceId: string) => pb.ai.chats.sleepVoice
 
 - `allowance()` reads the person's own allowance as shares and dates, never money: `dayPercent` and `monthPercent` (whole, never past 100, `null` where they have no limit), `dayRenewsAt` and `monthRenewsAt`, `working` (their work goes on now) and, while it does not, `renewsAt` (`null` while a block or a limit of 0 holds it, which the project raises). A person is told once a window when a share reaches 80, on their own channel and as the project's event `ai.allowance.warning`. The project's server has no allowance of its own (`user_required`); it reads a person's, in dollars, with its secret key.
 - `wakeVoice(chatId, voiceId)` wakes the person's own call voice where the project lets its members (`member_voice_control`, in the AI settings); `sleepVoice` puts any voice of the chat to sleep (also only where the project has turned `member_voice_control` on: `server_only` otherwise). A voice that is another member's is `voice_owner_only` to wake, a project that has not turned it on is `server_only`, past twenty wakes an hour in a chat is `too_many_wakes` (`retryAfter` says when), and a voice that has ended is `voice_closed`.
+
+## Asking a model from the app
+
+Where the project lets its apps ([An app's direct calls](https://palbase.studio/docs/backend/ai#an-apps-direct-calls)), the signed-in person asks a text model or a decision model with no template between, paid within their allowance:
+
+```ts
+// src/ask.ts
+import { PalbaseError } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+export async function triage(message: string) {
+  const reply = await pb.ai.ask(message, { instructions: "Answer in one sentence.", maxOutputTokens: 200 });
+  const plan = await pb.ai.generate<{ city: string; days: number }>({
+    prompt: "Plan a weekend in İzmir.",
+    schema: { type: "object", properties: { city: { type: "string" }, days: { type: "integer" } }, required: ["city", "days"], additionalProperties: false },
+  });
+  let streamed = "";
+  for await (const piece of pb.ai.stream("Say hello in Turkish.")) streamed += piece.delta;
+  try {
+    const decided = await pb.ai.decide({ input: message, questions: { complaint: { yes: "The customer is complaining." } } });
+    return { reply: reply.text, plan: plan.output, streamed, complaint: decided.answers.complaint?.probability ?? 0, cost: reply.usage.usd };
+  } catch (e) {
+    if (e instanceof PalbaseError && e.code === "client_direct_off") return { reply: reply.text, plan: plan.output, streamed, complaint: 0, cost: reply.usage.usd };
+    throw e;
+  }
+}
+```
+
+- `ask(prompt, { instructions, model, maxOutputTokens })` answers `{ model, text, usage }`; `generate({ prompt, schema })` reads the answer as a document of the schema's shape (`output`); `stream(prompt)` gives it as the model writes it, a `delta` at a time; `decide({ input, questions, model })` answers each question in one shape, as [Decisions](https://palbase.studio/docs/backend/ai#decisions) says, with `usage`.
+- A model is one the project lets its apps name, or none for its default. `auto` is a turn's, not a direct call's: it is refused here before anything is sent (`unsupported_model`), as the module would.
+- A refusal is a `PalbaseError` with the module's code: `anonymous_not_allowed` for a guest's session, `client_direct_off` where the project keeps its apps to its templates, `model_not_allowed`, `user_limits_required`, `user_ai_limit_reached`.
+- A stream ends once its answer is whole and billed. One cut short — its provider's connection dropped — gives the pieces that came, then a `PalbaseError` with the code `stream_incomplete`: keep what came as a part of an answer, never as all of it.
 
 ## Related
 

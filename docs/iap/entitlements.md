@@ -163,7 +163,7 @@ export class SupportService {
 
 A grant pays what the customer owes first. `source` is `promotion` or `support`, and `reason` is the record. `forgiveCredits` takes a debt off — all of it, or `amount` of it — when support lets a refunded spend go. Studio's **Purchases › Customers** gives credits too.
 
-A balance that falls under its credit's `low_at` emits `iap.credits.low`, once until it is back above; one that comes to nothing, `iap.credits.depleted`.
+A balance that falls under its credit's `low_at` emits `billing.credits.low`, once until it is back above; one that comes to nothing, `billing.credits.depleted`.
 
 ## Limits
 
@@ -208,7 +208,7 @@ The refusal says what would give the customer more, for the app to offer: `upgra
 
 `setCustomerLimit` gives one customer their own `max` — more for a customer support looks after, less for one who abuses it — until `expires_at` or `clearCustomerLimit`; `grantLimit` gives more units in the window it is in now. Each says why (`reason`).
 
-A window used to 80% emits `iap.quota.threshold`, and used to the end `iap.quota.exhausted`, each once a window.
+A window used to 80% emits `billing.quota.threshold`, and used to the end `billing.quota.exhausted`, each once a window.
 
 ## Events
 
@@ -229,22 +229,22 @@ export class PurchaseEvents {
 
 | Type | Sent when | `data` |
 |---|---|---|
-| `iap.customer.changed` | Anything a customer has changed, and their revision rose. | `{ customer_id, revision }` |
-| `iap.entitlement.changed` | An entitlement turned on or off. | `{ customer_id, entitlement, active, expires_at, store, product, is_sandbox }` |
-| `iap.purchase.completed` | A purchase new to the ledger: a subscription's start or a one-time product, in any store. | `{ customer_id, chain_id, product, plan, store, is_sandbox }` |
-| `iap.subscription.changed` | A subscription `started`, `renewed`, was `canceled` or `uncanceled`, had a `billing_issue` or `recovered`, `expired`, or moved to another product (`product_changed`). | `{ customer_id, chain_id, change, product, plan, store, state, expires_at, will_renew, is_sandbox }` |
-| `iap.refund.changed` | A store took a payment back — a `refund`, a `chargeback`, Family Sharing ended (`family`) — or reversed that; its credits are taken back, or given back. | `{ customer_id, chain_id, transaction_id, kind, share_milli, reversed }` |
-| `iap.ownership.transferred` | A purchase moved to another customer: a restore, or another customer's new purchase on a store account they share (`via`). | `{ chain_id, from_customer_id, to_customer_id, product, store, via }` |
-| `iap.credits.low`, `iap.credits.depleted` | A balance fell under its low mark, or to nothing. | `{ customer_id, currency, balance, available, debt, low_at }` |
-| `iap.quota.threshold`, `iap.quota.exhausted` | A window was used to 80%, or to the end. | `{ customer_id, limit, used, max, percent, resets_at, window_id }` |
-| `iap.offer.redeemed` | A customer took an offer. | `{ customer_id, offer, kind, store, product, plan, chain_id, coupon, entitlement }` |
-| `iap.coupon.redeemed` | A customer redeemed a coupon. | `{ customer_id, coupon, offer, store, one_time }` |
-| `iap.customer.merged` | A guest's purchases went to the account it signed in to. | `{ from, into }` |
-| `iap.customer.erased` | A deleted user's purchases record was erased. | `{ customer_id }` |
-| `iap.catalog.changed` | A revision of the catalog was saved. | `{ revision }` |
-| `iap.catalog.applied` | A store's part of a plan was written, or failed. | `{ plan_id, revision, store, status }` |
-| `iap.paywall.published` | A paywall's draft was published. | `{ paywall_id, name, version, schema }` |
-| `iap.store.changed` | A store's connection was made, verified, checked or removed — never its key. | `{ store, change, … }` |
+| `billing.customer.changed` | Anything a customer has changed, and their revision rose. | `{ customer_id, revision }` |
+| `billing.entitlement.changed` | An entitlement turned on or off. | `{ customer_id, entitlement, active, expires_at, store, product, is_sandbox }` |
+| `billing.purchase.completed` | A purchase new to the ledger: a subscription's start or a one-time product, in any store. | `{ customer_id, chain_id, product, plan, store, is_sandbox }` |
+| `billing.subscription.changed` | A subscription `started`, `renewed`, was `canceled` or `uncanceled`, had a `billing_issue` or `recovered`, `expired`, or moved to another product (`product_changed`). | `{ customer_id, chain_id, change, product, plan, store, state, expires_at, will_renew, is_sandbox }` |
+| `billing.refund.changed` | A store took a payment back — a `refund`, a `chargeback`, Family Sharing ended (`family`) — or reversed that; its credits are taken back, or given back. | `{ customer_id, chain_id, transaction_id, kind, share_milli, reversed }` |
+| `billing.ownership.transferred` | A purchase moved to another customer: a restore, or another customer's new purchase on a store account they share (`via`). | `{ chain_id, from_customer_id, to_customer_id, product, store, via }` |
+| `billing.credits.low`, `billing.credits.depleted` | A balance fell under its low mark, or to nothing. | `{ customer_id, currency, balance, available, debt, low_at }` |
+| `billing.quota.threshold`, `billing.quota.exhausted` | A window was used to 80%, or to the end. | `{ customer_id, limit, used, max, percent, resets_at, window_id }` |
+| `billing.offer.redeemed` | A customer took an offer. | `{ customer_id, offer, kind, store, product, plan, chain_id, coupon, entitlement }` |
+| `billing.coupon.redeemed` | A customer redeemed a coupon. | `{ customer_id, coupon, offer, store, one_time }` |
+| `billing.customer.merged` | A guest's purchases went to the account it signed in to. | `{ from, into }` |
+| `billing.customer.erased` | A deleted user's purchases record was erased. | `{ customer_id }` |
+| `billing.catalog.changed` | A revision of the catalog was saved. | `{ revision }` |
+| `billing.catalog.applied` | A store's part of a plan was written, or failed. | `{ plan_id, revision, store, status }` |
+| `billing.paywall.published` | A paywall's draft was published. | `{ paywall_id, name, version, schema }` |
+| `billing.store.changed` | A store's connection was made, verified, checked or removed — never its key. | `{ store, change, … }` |
 
 The customer's own apps hear of their changes on their realtime channel and read what they have again; the SDKs do it for you.
 

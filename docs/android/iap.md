@@ -128,7 +128,7 @@ The Android SDK at this version draws no paywall, and asks for no placement: the
 
 ## On your server
 
-Check the entitlement where the content is served, not only in the app: `Palbase.iap.getCustomer` and `isEntitled` from `palbase/server`, and the `iap.entitlement.changed` event ([Checking an entitlement](https://palbase.studio/docs/iap/entitlements#checking-an-entitlement)). The app's answer decides what the app shows; what a purchase opens on your server is checked there.
+Check the entitlement where the content is served, not only in the app: `Palbase.iap.getCustomer` and `isEntitled` from `palbase/server`, and the `billing.entitlement.changed` event ([Checking an entitlement](https://palbase.studio/docs/iap/entitlements#checking-an-entitlement)). The app's answer decides what the app shows; what a purchase opens on your server is checked there.
 
 ## Related
 

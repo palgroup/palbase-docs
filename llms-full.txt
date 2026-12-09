@@ -122,14 +122,14 @@ The ref is on the environment's **Settings**, and it never changes. A machine of
 
 ## The keys
 
-An environment has **publishable keys** — each [registered app](/docs/apps/overview)'s own, the one the environment was made with, and any you make — and **any number of secret keys**, on **Settings › API keys**:
+An environment has **publishable keys** — each [registered app](/docs/apps/overview)'s own, the one the environment was made with, and any you make — and **any number of secret keys**, on **Settings › API keys & webhooks**:
 
 | Key | Looks like | Role | Where it goes |
 |---|---|---|---|
 | Publishable | `pb_<ref>_c…` | `anon` | In apps: a browser bundle, a mobile app. What it reaches is what an app may do, and the signed-in user's token decides whose data. |
 | Secret | `pb_<ref>_s…` | `service_role` | On servers only: a machine's secrets, a server's environment. It opens the whole project — every user, every file, every secret. |
 
-The ref is in the key, so a key names its project. A secret key is made with a name (**Create secret key**), **shown once**, and revoked on its own (**Revoke**) — give each server its own, and a leaked one is replaced without touching the others. `createClient` refuses a secret key, and `createServer` refuses to run in a browser.
+The ref is in the key, so a key names its project. A secret key is made with a name (**Create key**), **shown once**, and revoked on its own (**Revoke**) — give each server its own, and a leaked one is replaced without touching the others. `createClient` refuses a secret key, and `createServer` refuses to run in a browser.
 
 Every request to the project carries one of them in the `apikey` header; a request with none is `401 missing_api_key`, and a key of another project is the same as none (`401 invalid_api_key`). A user's access token, when one is sent, must be one this project issued (`401 invalid_token` otherwise). Past the project's requests-per-second limit, a request is `429 rate_limited` with `Retry-After: 1`; past its requests for the period, under a quota that refuses, `429 quota_exceeded` with `Retry-After` until the next period.
 
@@ -179,7 +179,7 @@ In Studio, **Projects › Create project**: a **Project name**, its **First envi
 Open the environment. Everything in this guide is that environment's — it is a project of its own, with its own address, keys, users, machines and databases:
 
 - its **address**, `https://<ref>.palbase.studio` — the ref is on **Settings**;
-- its **publishable key**, `pb_<ref>_c…`, on **Settings › API keys** — the key apps ship.
+- its **publishable key**, `pb_<ref>_c…`, on **Settings › API keys & webhooks** — the key apps ship.
 
 ## 2. Sign a user up from a web app
 
@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.97.0",
+    "palbase": "^0.100.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.97.0"
+    "palbase": "^0.100.0"
   }
 }
 ```
@@ -488,7 +488,7 @@ On a Palbase machine, the platform automatically provides `PALBASE_URL`, `PALBAS
 
 For your own settings and third-party API keys (such as `WEB_ORIGINS` for your production frontend origin):
 
-1. Open **Environment › Variables** in Studio and click **Add secret** (for credentials) or configure non-secret variables on the machine's **Edit settings** page.
+1. Open **Settings › Secrets** in Studio and click **Add secrets** (for credentials; a whole `.env` can be pasted) or configure non-secret variables on the machine's **Edit settings** page.
 2. Add `WEB_ORIGINS` with your web app's origin (for example `http://localhost:3000` while testing locally).
 
 Project secrets live in the environment's **production** or **development** set; a machine receives the secret set you choose in the next step.
@@ -1078,7 +1078,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.97.0"
+    "palbase": "^0.100.0"
   }
 }
 ```
@@ -1392,7 +1392,7 @@ And for each environment of it:
 
 A payment account's owners and admins are emailed when a charge is declined (each day it is tried again) and when the projects it pays for are held; a project's organization's, when its month reaches its limit — and before: when, at what it spent in the last day, its month reaches its limit before the month ends (its machines' load scaling them up, say), once a month and once more within a day of it, with what it spent so far, in that day, and about when. What happens at once to several projects comes in one email, naming each.
 
-Each environment's own webhooks are told the same as it happens to its project, as `billing.payment_failed`, `billing.held`, `billing.limit_approaching` and `billing.limit_reached` ([Webhooks](/docs/server/webhooks#the-events)), with the environment's `project_id` and `ref` and its Studio project (`studio_project`) — an organization that runs its customers' apps tells them from there. They carry nothing of the account's — no amount, no card's decline, not why it is held — but, for a declined charge, the day the project goes Free (`free_on`).
+Each environment's own webhooks are told the same as it happens to its project, as `account.payment_failed`, `account.held`, `account.limit_approaching` and `account.limit_reached` ([Webhooks](/docs/server/webhooks#the-events)), with the environment's `project_id` and `ref` and its Studio project (`studio_project`) — an organization that runs its customers' apps tells them from there. They carry nothing of the account's — no amount, no card's decline, not why it is held — but, for a declined charge, the day the project goes Free (`free_on`).
 
 ## From the terminal
 
@@ -1426,6 +1426,7 @@ What Studio's Billing page does, an admin's [access token](/docs/getting-started
 | `GET` / `PUT /v1/orgs/{id}/billing/customer` | The name, `address` and `tax_id` (`{ "type": "eu_vat", "value": "…" }`, or `null`) the invoices are made out to |
 | `GET /v1/orgs/{id}/billing/charges?period=2026-10` | The month's charges, by project and item: units, gross and charged, what each owes, and what each of its environments used (`environments`) |
 | `GET /v1/orgs/{id}/billing/charges.csv?period=2026-10` | The same, as CSV |
+| `GET /v1/orgs/{id}/billing/days?period=2026-12` | The month by day (UTC): what each project's items grew by on it, past the free quota. Kept from 9 December 2026 |
 | `GET /v1/orgs/{id}/billing/invoices` | The account's charges' invoices |
 
 `{project}` is the project's id (`palbase projects:list --json` prints each project's `id`). Amounts are in micro-dollars (1,000,000 is $1), in whole cents. A member reads the plans and what was used; amounts and money are an admin's.
@@ -1507,7 +1508,7 @@ Every member of the organization reads it ([Organizations](/docs/getting-started
 | `databases.egress` | **Database client traffic**: what the databases sent clients that connect to them over their own addresses (`psql`, a backend on your computer) |
 | `ai.tokens.<provider>.<model>.<kind>` | **AI tokens** with Palbase's provider keys, by model and kind: `input`, `image_input`, `output`, `cache_read`, `cache_write`. A model used with the project's own provider key is the provider's to count |
 | `ai.images.<provider>.<model>` | **AI images** made, by model |
-| `ai.machines.seconds`, `ai.voice.seconds`, `ai.web_search.calls` | **AI workspace hours**, **AI voice hours** and **AI web searches** |
+| `ai.machines.seconds`, `ai.voice.seconds`, `ai.web_search.calls` | **AI workspace hours**, **AI voice hours** (of a voice model billed by the minute; one billed by the token is in the cost of its turns) and **AI web searches** |
 
 A metric that is "the month's largest" is a level, not a sum: what the environment held at its most during the month.
 
@@ -1821,9 +1822,9 @@ The answer comes from these docs and from what the environment shows you: its ma
 
 # CLI reference
 
-Every command of `palbase` 0.97.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.100.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-592 commands in 42 groups.
+594 commands in 42 groups.
 
 ## Global flags
 
@@ -4227,6 +4228,23 @@ palbase ai:usage [--kind text|embedding|image] [--metadata key=value]… [--limi
       --cursor <cursor>       the next page, as the last one said it
 ```
 
+### `palbase ai:decide`
+
+Ask a decision model typed questions about an input — how likely a statement is true of it, which option fits, where it falls on levels — answered with probabilities, billed on its own line
+
+```sh
+palbase ai:decide --input <text|json> --questions <json> [--model <decision model>]
+```
+
+Each question is {"yes": statement}, {"choose": options} or {"score": levels} (lowest first), by name, 1 to 100 of them, as JSON: --questions with {"complaint": {"yes": "The customer is complaining."}, "topic": {"choose": ["billing", "shipping"]}}.
+--model names a decision model (palbase ai:models lists them); left out, the environment's default (ai:settings:set --decision-model) answers, and the next one when its provider does not.
+
+```text
+      --input <text|json>  what the questions are asked of: text, or any JSON value
+      --questions <json>   the questions by name: {"name": {"yes"|"choose"|"score": …}}
+      --model <model>      a decision model by name (default: the environment's)
+```
+
 ### `palbase ai:spend`
 
 What Palbase's models cost the environment this month: its project's free dollar and what is left of it to it, the monthly budget, and whether they serve it now — and if not, why
@@ -4237,6 +4255,21 @@ palbase ai:spend
 
 Palbase's models are the platform's provider keys. A month brings a project a dollar of them free, its environments together: what is left of it to this one is what its other environments have not spent. Past it a Free project's environments use their own provider keys (ai:providers:set); a Pay as you go project's payment account pays, at the provider's price and 10%.
 Its own provider keys always serve it, and are not counted here: their provider bills them.
+
+### `palbase ai:shadow`
+
+What auto would have chosen beside the environment's named turns, summed: how many, what they cost on the models they named and, estimated, on auto's choices, and the models auto would have chosen
+
+```sh
+palbase ai:shadow [--days <1-90>]
+```
+
+An environment that shadows (palbase ai:settings:set --auto-shadow on) has auto asked, beside each turn that names its model, what it would have chosen; asking is billed to it. This sums the turns that began in the last days (30 when none is said) and have ended.
+The cost on auto's choices is an estimate: the same prompt, cache and answer at the catalogue's price now. How many steps auto's model would have taken is not known: no turn ran on it. A turn's subagents are in neither cost.
+
+```text
+      --days <1-90>  the last this many days (default 30)
+```
 
 ### `palbase ai:models`
 
@@ -4289,7 +4322,7 @@ palbase ai:settings:get
 Change what the environment allows its chats, and its monthly AI budget: a setting left out is left as it is
 
 ```sh
-palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--allow-client-handoff on|off] [--deleted-user-messages keep|delete]
+palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--allow-client-handoff on|off] [--deleted-user-messages keep|delete] [--auto-leaning cost|balanced|quality] [--auto-allow <models>|none] [--auto-deny <models>|none] [--auto-shadow on|off] [--palbase-key-fallback on|off] [--fallback-models <json>|none] [--decision-model <model>|default] [--client-direct on|off]
 ```
 
 --open-secrets-for-app-users yes lets the work an app's user starts (a member's message, goal or voice) have the environment's open secrets (ai:env:set --open): anyone who signs in to the app can then drive an agent to read them — asked of you wherever it is turned on (-y confirms it). Off (the default), only the work its developers and its server start has them. Said, yes or no, by an owner or an admin of the organization signed in as themselves, never with a key or a token (PALBASE_TOKEN): refused before anything is sent.
@@ -4299,28 +4332,39 @@ Only an owner or an admin of the organization sets it, as themselves: a member's
 What the app's signed-in members do with their own session: --member-agents names the agents a member starts a chat with (comma-separated, empty: no member starts one; it needs --user-daily-limit and --user-monthly-limit above 0); --member-models and --member-efforts what a chat's owner picks its model and effort from (efforts: none, minimal, low, medium, high, xhigh, max; empty offers no effort at all); --member-delete says who deletes a chat for everyone besides the server (off, owner, all); --member-rename who names a chat (off, owner, all); --member-archive whether a member archives a chat from their own list; --user-daily-limit and --user-monthly-limit are the most one person's AI work costs a day and a month, in US dollars (0: no spending; none: no limit); --user-chats-per-hour is the most chats one member starts an hour (1–10000); --user-turns-at-once is the most turns one person has at work at once (1–100, 2 by default): one past it is refused (too_many_turns) until a turn of theirs ends; --member-voice-control on lets a voice's starter wake and put to sleep a manual voice of their own, and any member of the chat put it to sleep (off, the default: the server alone does); --deleted-user-messages is what becomes of a deleted account's messages in the chats others are in: keep (written by "Deleted user") or delete.
 --allow-client-handoff on lets a signed-in app user hand a chat off to another target (a machine, the cloud) with their own session (pb.ai.chats.open(...).handoff); off (the default) keeps handoffs to the server. Turning it on is an owner's or an admin's, signed in as themselves.
 Making any of these wider — an agent, a model or an effort added, delete, rename or archive turned wider, a limit or the chats an hour raised, deleted accounts' messages deleted — is an owner's or an admin's, signed in as themselves, never a key's or a token's (PALBASE_TOKEN); narrowing is anyone's.
+A turn of model auto (a chat's, an agent's, POST /ai/v1/responses with model auto) is given its model and effort as it begins: --auto-leaning says how it chooses (cost: the cheapest that will do; balanced, the default; quality: the best), --auto-allow the models it may choose among (comma-separated; none: every text model the environment can call, the newest of each family), --auto-deny those it never chooses (none: no list), --auto-shadow on writes, beside each turn that names its model, what auto would have chosen (its decision is the environment's, in no turn's cost).
+When a model's provider does not serve a call before its answer starts (down, overloaded, rate limited, unreached, its key refused): --palbase-key-fallback on goes on with the same model on Palbase's key for a call on the environment's own key (on by default; turning it back on is an owner's or an admin's, signed in as themselves), and --fallback-models the lists a turn goes on with, by its model (a JSON object: {"gpt-6-luna": ["claude-haiku-5-5"], `"*"`: ["gemini-3.8-flash"]}; none clears them).
+--decision-model is the decision model palbase ai:decide and an app's pb.ai.decide ask when they name none (default: the catalogue's). --client-direct on lets the environment's apps ask its models directly (pb.ai.ask/generate/stream/decide) as a signed-in person, within their allowance; turning it on is an owner's or an admin's, signed in as themselves.
 
 ```text
-      --clients <on|off>                     the app's users talk to the agents of their chats with their own session
-      --messages-per-minute <n>              how many messages one user sends a minute (1–600)
-      --history-limit <bytes|none>           the chat history kept at most, in bytes; none: the plan's
-      --monthly-budget <usd|none>            the most spent a month on Palbase's models, in US dollars (0.01–1000000, cents at most); none: no budget
-      --open-secrets-for-app-users <yes|no>  the work an app's user starts has the environment's open secrets
-      --user-machines <on|off>               the app's signed-in users enrol machines of their own
-      --user-machine-limit <n>               how many machines one user holds at most (1–20)
-      --member-agents <names|empty>          the agents a member starts a chat with themselves (comma-separated; empty: none)
-      --member-models <models|empty>         the models a chat's owner picks its model from (comma-separated; empty: none)
-      --member-efforts <rungs|empty>         the effort rungs a chat's owner picks from (none, minimal, low, medium, high, xhigh, max; empty: no effort)
-      --member-delete <off|owner|all>        who deletes a chat for everyone besides the server
-      --member-rename <off|owner|all>        who names a chat besides the server
-      --member-archive <on|off>              a member archives a chat from their own list
-      --user-daily-limit <usd|none>          the most one person's AI work costs a day, in US dollars (0: no spending)
-      --user-monthly-limit <usd|none>        the most one person's AI work costs a month, in US dollars (0: no spending)
-      --user-chats-per-hour <n>              the most chats one member starts an hour (1–10000)
-      --user-turns-at-once <n>               the most turns one person has at work at once (1–100)
-      --member-voice-control <on|off>        a voice's starter wakes and sleeps their manual voice; any member of the chat puts it to sleep
-      --allow-client-handoff <on|off>        a signed-in app user hands a chat off to another target with their own session (off: only the server does)
-      --deleted-user-messages <keep|delete>  what becomes of a deleted account's messages in chats others are in
+      --clients <on|off>                      the app's users talk to the agents of their chats with their own session
+      --messages-per-minute <n>               how many messages one user sends a minute (1–600)
+      --history-limit <bytes|none>            the chat history kept at most, in bytes; none: the plan's
+      --monthly-budget <usd|none>             the most spent a month on Palbase's models, in US dollars (0.01–1000000, cents at most); none: no budget
+      --open-secrets-for-app-users <yes|no>   the work an app's user starts has the environment's open secrets
+      --user-machines <on|off>                the app's signed-in users enrol machines of their own
+      --user-machine-limit <n>                how many machines one user holds at most (1–20)
+      --member-agents <names|empty>           the agents a member starts a chat with themselves (comma-separated; empty: none)
+      --member-models <models|empty>          the models a chat's owner picks its model from (comma-separated; empty: none)
+      --member-efforts <rungs|empty>          the effort rungs a chat's owner picks from (none, minimal, low, medium, high, xhigh, max; empty: no effort)
+      --member-delete <off|owner|all>         who deletes a chat for everyone besides the server
+      --member-rename <off|owner|all>         who names a chat besides the server
+      --member-archive <on|off>               a member archives a chat from their own list
+      --user-daily-limit <usd|none>           the most one person's AI work costs a day, in US dollars (0: no spending)
+      --user-monthly-limit <usd|none>         the most one person's AI work costs a month, in US dollars (0: no spending)
+      --user-chats-per-hour <n>               the most chats one member starts an hour (1–10000)
+      --user-turns-at-once <n>                the most turns one person has at work at once (1–100)
+      --member-voice-control <on|off>         a voice's starter wakes and sleeps their manual voice; any member of the chat puts it to sleep
+      --allow-client-handoff <on|off>         a signed-in app user hands a chat off to another target with their own session (off: only the server does)
+      --deleted-user-messages <keep|delete>   what becomes of a deleted account's messages in chats others are in
+      --auto-leaning <cost|balanced|quality>  how a turn of model auto chooses its model
+      --auto-allow <models|none>              the models a turn of auto may choose among (none: every model the environment can call)
+      --auto-deny <models|none>               the models a turn of auto never chooses (none: no list)
+      --auto-shadow <on|off>                  write, beside a turn that names its model, what auto would have chosen
+      --palbase-key-fallback <on|off>         a call on the environment's own key its provider did not serve goes on with the same model on Palbase's key
+      --fallback-models <json|none>           the models a turn goes on with when its model's provider fails, by its model ({"*": [...]} for every model)
+      --decision-model <model|default>        the decision model ai:decide and an app ask when they name none
+      --client-direct <on|off>                the environment's apps ask its models directly as a signed-in person
 ```
 
 ### `palbase ai:agents:list`
@@ -9720,7 +9764,7 @@ A value that is missing or malformed stops the boot before any request is served
   - palbase.secretKey / PALBASE_SECRET_KEY is the project secret key (pb_<ref>_s…), kept in the project's Secrets
 ```
 
-On a machine, the platform sets `PORT`, `PALBASE_URL` (the project's address, `https://<ref>.palbase.studio`), `PALBASE_PROJECT_ID`, `PALBASE_REPLICAS`, `PALBASE_PLATFORM_SECRET`, the machine's own `PALBASE_SECRET_KEY` and its `PALBASE_WEBHOOK_SECRET`, plus `PALBASE_DB_URL` and `PALBASE_DB_CONNECTIONS` when the machine is given a database. Nothing is set by hand. The machine's key is a secret key of the project, listed under **Settings › API keys** as `machine: <name>`: revoked, it is replaced and the machine rolls out with the new one, and it goes with the machine. See [Secrets](/docs/backend/secrets) and [Machines](/docs/machines/overview).
+On a machine, the platform sets `PORT`, `PALBASE_URL` (the project's address, `https://<ref>.palbase.studio`), `PALBASE_PROJECT_ID`, `PALBASE_REPLICAS`, `PALBASE_PLATFORM_SECRET`, the machine's own `PALBASE_SECRET_KEY` and its `PALBASE_WEBHOOK_SECRET`, plus `PALBASE_DB_URL` and `PALBASE_DB_CONNECTIONS` when the machine is given a database. Nothing is set by hand. The machine's key is a secret key of the project, listed under **Settings › API keys & webhooks** as `machine: <name>`: revoked, it is replaced and the machine rolls out with the new one, and it goes with the machine. See [Secrets](/docs/backend/secrets) and [Machines](/docs/machines/overview).
 
 ## What one request goes through
 
@@ -14114,7 +14158,7 @@ Write the set the machine starts with (`--dev` for `development`), or start the 
 - **A change rolls the machine out.** Writing, rolling back or deleting a secret of the set starts the machine's copies again with the new values, beside the ones that serve, which stop once the new ones are up; nothing restarts in place, and no request meets a gap. The machine's **version does not change** for it: `palbase machines:list` shows `(new secrets or config rolling out)` beside the version until every copy runs with the new value, and `GET /machines/{name}` answers it as `running_config_version` below `config_version`. A machine asleep takes the new values when it wakes. Read a changed value once the note is gone, not by waiting for a new version.
 - **A build can wait for them.** A machine's `.env.example` names what it needs: a build whose names the machine's env and secrets do not hold waits (`waiting_config`, with `missing_env`) and rolls out once they are there. See [Builds, Logs & Rollback](/docs/machines/builds).
 
-A `palbase/backend` app on a machine needs none of its own keys here: the platform starts every machine with its own secret key (`PALBASE_SECRET_KEY`, listed under **Settings › API keys** as `machine: <name>`) and its webhook secret (`PALBASE_WEBHOOK_SECRET`), beside `PALBASE_URL` and `PALBASE_PROJECT_ID`. A secret of the same name set by hand gives way to them. A value missing or malformed stops the boot, naming it.
+A `palbase/backend` app on a machine needs none of its own keys here: the platform starts every machine with its own secret key (`PALBASE_SECRET_KEY`, listed under **Settings › API keys & webhooks** as `machine: <name>`) and its webhook secret (`PALBASE_WEBHOOK_SECRET`), beside `PALBASE_URL` and `PALBASE_PROJECT_ID`. A secret of the same name set by hand gives way to them. A value missing or malformed stops the boot, naming it.
 
 ## Names and sizes
 
@@ -14876,7 +14920,7 @@ A definition has who enters (`entry`), the steps by id with the first one (`star
 
 | Who enters (`entry`, one of) | |
 |---|---|
-| `event: { name, where }` | A person who does the event — an app's own (`sign_up`), or a module's: `iap.purchase.completed`, `iap.coupon.redeemed`, `audience.entered` — with the properties `where` names, each equal. |
+| `event: { name, where }` | A person who does the event — an app's own (`sign_up`), or a module's: `billing.purchase.completed`, `billing.coupon.redeemed`, `audience.entered` — with the properties `where` names, each equal. |
 | `audience: "<id>"` | A person who comes to be in an analytics audience. |
 | `inactive: { event, for }` | A person who has not done the event for a while (1 hour to 90 days): the moment it passes since their last one. `$session_start` is someone who has not opened the app. |
 | `members_of: "<id>"` | An audience's members, once, as the journey is published. |
@@ -14991,7 +15035,7 @@ A journey is kept as a file and handled with the CLI: saved as a draft, publishe
 
 ```bash
 palbase journeys:validate winback.json             # every problem, at its path, with what to do about it
-palbase journeys:simulate winback.json --event iap.purchase.completed@P1D   # walk a made-up person through it; nothing is sent
+palbase journeys:simulate winback.json --event billing.purchase.completed@P1D   # walk a made-up person through it; nothing is sent
 palbase journeys:push winback.json --publish       # save it as a draft (key: the file's name) and publish it
 palbase journeys                                   # the environment's journeys: key, name, status, way in
 palbase journeys:stats winback                     # who entered, how their runs ended, the goal's conversions
@@ -15312,7 +15356,7 @@ A pattern is `:`-separated segments, as a channel's name is. A segment written `
 | `room:{roomId}` | `room:42` | `room`, `room:42:chat` |
 | `game:{gameId}:team:{team}` | `game:7:team:red` | `game:7:team` |
 
-A pattern is 255 bytes at most, has no `/` and no control character, and names each `{param}` once. The namespaces `roles:`, `flags:`, `iap:`, `payments:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `ai_machines:`, `ai:sessions` and `debug:` are the platform's. A pattern that breaks one of these rules is refused when its class is declared.
+A pattern is 255 bytes at most, has no `/` and no control character, and names each `{param}` once. The namespaces `roles:`, `flags:`, `billing:`, `iap:`, `payments:`, `wallet:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `ai_machines:`, `ai:sessions` and `debug:` are the platform's. A pattern that breaks one of these rules is refused when its class is declared.
 
 When two of an app's patterns match one channel, the more specific one decides it: a named segment beats a `{param}`, from the left, so `lobby:staff` decides `lobby:staff` and `lobby:{id}` every other lobby. Two gateways of the same channels (`room:{roomId}` and `room:{id}`) are refused at boot. Two of the project's machines that declare the same channels have neither: the channel is refused until one of them gives it up.
 
@@ -15596,7 +15640,7 @@ Put the narrow patterns before the wide ones: written the other way round, `room
 
 ## The platform's channels
 
-These namespaces are the platform's and cannot be declared: `roles:`, `flags:`, `iap:`, `payments:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `ai_machines:`, `ai:sessions` (with every name under it) and `debug:`. A pattern in one is refused when it is declared, and a declaration a project made before a namespace became the platform's decides nothing there. Of them, clients join:
+These namespaces are the platform's and cannot be declared: `roles:`, `flags:`, `billing:`, `iap:`, `payments:`, `wallet:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `ai_machines:`, `ai:sessions` (with every name under it) and `debug:`. A pattern in one is refused when it is declared, and a declaration a project made before a namespace became the platform's decides nothing there. Of them, clients join:
 
 | Channel | Who | What it carries |
 |---|---|---|
@@ -15695,11 +15739,11 @@ const picked = chat.find((model) => model.name === "gpt-6.1-terra") ?? chat.find
 const answer = await Palbase.ai.ask("Summarize this review.", { model: picked?.name });
 ```
 
-**The catalog is the providers'.** Every hour Palbase reads each provider's own model list and its own price page, and a model is sold at the price the page states — a new model within the hour, a price change from the pass that reads it and checks it (two readings of the page alike, and the open price lists where they carry the model), never a list kept by hand. A model a provider stops listing is deprecated, not removed: it still runs, and the catalog names the model to use instead. `GET /ai/v1/models` lists them all, and narrows the list: `modality` (`text`, `embedding`, `image`, `video`, `stt`, `tts`, `voice_live`, `decision`), `vendor`, `status` (`active` — the default —, `deprecated` or `all`), `capability` (`tools`, `vision`, `reasoning`, `structured_output`), `max_input_per_mtok` (a token-priced model's input price at most) and `q` (words in its id or what it is for).
+**The catalog is the providers'.** Every hour Palbase reads each provider's own model list and its own price page, and a model is sold at the price the page states — a new model within the hour, a price change from the pass that reads it and checks it (two readings of the page alike, and the open price lists where they carry the model), never a list kept by hand. A model a provider stops listing — or one whose page states no price Palbase can bill it by — is deprecated, not removed: it still runs, and the catalog names the model to use instead. A model is billed in the unit its page prices it in: a live voice by the minute where its page says so, else by the tokens of each of its turns (what it heard, the conversation it read again, what it said — audio and text each at its own price); a text-to-speech model by the character, or by the tokens of the text it read and the audio it made; a picture by the picture or by the megapixel. `GET /ai/v1/models` lists them all, and narrows the list: `modality` (`text`, `embedding`, `image`, `video`, `stt`, `tts`, `voice_live`, `decision`), `vendor`, `status` (`active` — the default —, `deprecated` or `all`), `capability` (`tools`, `vision`, `reasoning`, `structured_output`), `max_input_per_mtok` (a token-priced model's input price at most) and `q` (words in its id or what it is for).
 
 **A request that names no model** runs on your project's default of its kind: the catalog's default the first time the project used one, kept from then on. When a provider releases a newer model of the default's family, new projects start on it; yours stays on the model it ran on until you name another.
 
-**A picker for each place a chat runs.** `GET /ai/models/pickable` lists, before any chat exists, the models a chat may be started with on a target, as a model picker offers them: Palbase's own executor (`?executor=palbase`, the default) and each coding CLI a machine runs (`?executor=acp&harness=claude-code`, `codex`, `gemini-cli` or `antigravity`, [AI on Your Own Machines](/docs/backend/ai-machines)). Each model comes by the name the target's `executor.model` takes, its `display_name`, its `description` where the catalogue has one, and `efforts`, the rungs that target runs it at (`executor.effort`): a chat started there with one of them, at one of its rungs or with none, is not refused for its model or its rung. Palbase's executor runs the project's catalogue, its `default` marked, a deprecated model and one no connection of the project serves left out. A coding CLI runs on its owner's own account: the catalogue's models of the vendors it runs, whatever the project connected, at the rungs it is started with that the model takes, and none is its default (a chat naming no model runs the CLI's own choice); Antigravity CLI the models `agy models` lists on the machine you name (`&machine=<machine id>`, required for it), in its order, each at the efforts it lists, and `not_listed` while its agent has not listed them there yet. The dearest model comes first. There is no price in it, and it is your server's alone: a member picks for a chat they own from the project's lists (`GET /ai/chats/{id}/models`).
+**A picker for each place a chat runs.** `GET /ai/models/pickable` lists, before any chat exists, the models a chat may be started with on a target, as a model picker offers them: Palbase's own executor (`?executor=palbase`, the default) and each coding CLI a machine runs (`?executor=acp&harness=claude-code`, `codex`, `gemini-cli` or `antigravity`, [AI on Your Own Machines](/docs/backend/ai-machines)). Each model comes by the name the target's `executor.model` takes, its `display_name`, its `description` where the catalogue has one, and `efforts`, the rungs that target runs it at (`executor.effort`): a chat started there with one of them, at one of its rungs or with none, is not refused for its model or its rung. Palbase's executor runs the project's catalogue, its `default` marked, a deprecated model and one no connection of the project serves left out — and `auto` first (Palbase picks the model and its effort for each turn: [A model named auto](#a-model-named-auto)), which is no one's default and lists no rung of its own; a project that puts `auto` in its `member_models` offers it to its members first too. A coding CLI runs on its owner's own account: the catalogue's models of the vendors it runs, whatever the project connected, at the rungs it is started with that the model takes, and none is its default (a chat naming no model runs the CLI's own choice); Antigravity CLI the models `agy models` lists on the machine you name (`&machine=<machine id>`, required for it), in its order, each at the efforts it lists, and `not_listed` while its agent has not listed them there yet. The dearest model comes first. There is no price in it, and it is your server's alone: a member picks for a chat they own from the project's lists (`GET /ai/chats/{id}/models`).
 
 A model Palbase no longer recommends is **deprecated**, never taken away: it stays in the catalogue, marked with the name of the model to use instead (`deprecated: { since, use_instead }`), and a call that names it runs on it as before.
 
@@ -15738,6 +15782,61 @@ A call the model's provider does not serve does not have to end the turn: it is 
 The switch holds for the rest of the turn, its later steps included; the next turn starts again on its own model, and a model a person picks for the turn after a switch is answered on the model they picked. A subagent's calls go on the same way. Only a call the provider never took is switched: one it accepted (its 200) and then failed, or whose answer had started streaming, is retried as before. A request the provider refused as such (a 400, a prompt past the model's window) is never switched. A target the turn's money, the person's allowance or the project's month on Palbase's keys cannot hold is skipped, never waited on; one Palbase's relay refuses after the turn went on to it sends the turn back to where it was (`by: reverted`), and the turn ends as the failure it came from.
 
 Whoever watches the turn is told. The chat's stream sends `model.switched` with `from_model` and `to_model`; `from_owner` and `to_owner`, whose key (`project` or `platform`); `from_provider`; `reason`, one of `provider_unavailable`, `rate_limited`, `provider_unreached` or `key_refused`; the provider's `status`; and `by`, which is `palbase_key`, `fallback_models` or `reverted`. `usage()` lists each call under the model and key that served it.
+
+The project's settings say it, from your backend, the CLI (`palbase ai:settings:set --palbase-key-fallback on|off --fallback-models '<json>'`, `none` to empty the lists) or Studio (**AI › Models & keys › Model routing**); one answer may name its own list in place of the project's:
+
+```ts
+import { Palbase } from "palbase/backend";
+
+// Palbase's key when your own fails, then these models, in order.
+await Palbase.ai.settings.put({
+  palbaseKeyFallback: true,
+  fallbackModels: { "gpt-6-luna": ["claude-haiku-5-5"], "*": ["gemini-3.8-flash"] },
+});
+
+// This answer's own list (1 to 3 models), not beside model "auto".
+const notes = await Palbase.ai.ask("Summarize the release notes in three lines.", {
+  model: "gpt-6-luna",
+  fallbackModels: ["claude-haiku-5-5", "gemini-3.8-flash"],
+});
+```
+
+### A model named auto
+
+Name `auto` as the model — on `POST /ai/v1/responses`, on a chat, in an agent's definition or a subagent's — and each turn is given its model and its effort as it begins. A small decision model is asked how demanding the turn is and, after a turn auto chose for, whether its task changed; your project's rules then choose among its models:
+
+- **The models it chooses among** are the catalogue's active text models your project can call — on its own key or Palbase's — that call tools, the newest of each family, whose window holds the turn's history. `auto_allow` in `PUT /ai/settings` narrows them to the models you name (older ones of a family too), and `auto_deny` takes models out; both name active text models, and a model the project cannot call is refused in `auto_allow` with `unsupported_model`. A deprecated model is never chosen.
+- **How it leans** is `auto_leaning`: `cost` takes the cheapest third of those models by price unless the turn is hard, `balanced` (the default) the third its demand reads, `quality` the dearest third unless the turn is trivial. The effort follows the demand (`low`, `medium`, `high`), one rung up when the work is failing, and is a rung the model takes (none for a model that lists none). A request's own `effort` wins.
+- **The choice holds for the whole turn**, every tool call and step of it. The next turn keeps the model while the task is the same, and changes it when the task changed or the turn before was failing — it failed, or its tool calls failed twice, or twice with the same answer — one third up then. A cheaper model is not taken when the turn, its history read without the provider's cache, would cost more on it than on the model the cache holds. Reasoning one model wrote is never sent to another.
+- **A person's allowance** is a threshold: a step it lets through is answered whole. So a turn whose payer has less left than the chosen model's first step would take is given the dearest model that allowance holds.
+- **The decision never fails a turn.** One that does not come within three seconds, or comes as no answer, leaves the turn on the project's own default model (`by: default`). It is billed to the turn as a `decision` use, and counted in its cost and the person's allowance.
+- **When the chosen model's provider fails**, the turn goes on as any turn does: the same model on Palbase's key first, then the next model of the order auto chose in (`by: auto` in `model.switched`). `fallback_models` is not taken beside `auto` (400).
+- **A subagent** that names `auto` is given a choice of its own; one that names no model runs on its parent's.
+- **An app's direct call** (`POST /ai/client/ask`) names its model, or none for the project's default: `auto` there is refused (`400 unsupported_model`).
+
+What was chosen is told: the chat's stream sends `model.chosen` with `model`, `effort`, `tier` (0 the cheapest third, 2 the dearest), `reason` (`demand`, `same_task`, `task_changed`, `failing`, `cache_warm`, `allowance`, `decision_unavailable`, `decision_unreadable`), `by`, `leaning` and `decision_model`; the answer (`GET /ai/responses/{id}`) carries `auto` with the same and a sentence (`words`); and the turn's use in `usage()` names the model, its `effort` and its `reason`, beside the decision's own use.
+
+The settings are `autoLeaning`, `autoAllow`, `autoDeny` and `autoShadow` in `Palbase.ai.settings.put`, `--auto-leaning cost|balanced|quality`, `--auto-allow <models>|none`, `--auto-deny <models>|none` and `--auto-shadow on|off` in `palbase ai:settings:set`, and the Auto group of Studio's **Model routing**:
+
+```ts
+import { Palbase } from "palbase/backend";
+
+await Palbase.ai.settings.put({ autoLeaning: "quality", autoAllow: ["gpt-6-luna", "claude-sonnet-5-5"], autoDeny: null, autoShadow: true });
+const { autoLeaning, autoAllow, autoShadow } = await Palbase.ai.settings.get();
+```
+
+A model picker offers `auto` first, never as the default: `Palbase.ai.pickableModels()` (Palbase's own executor) lists it before the models, `default: false`, and a member's list of a chat's models (`GET /ai/chats/{id}/models`, `pb.ai.chats.models(chatId)` in an app) does where the project's member models name `auto`.
+
+`auto_shadow: true` writes, beside each turn that names its model, what auto would have chosen for it — the answer's `auto` with `shadow: true` — without the turn waiting on it. Its decision is the project's, in no turn's cost and no person's allowance.
+
+What those answers come to is summed for the last days you ask (1 to 90, 30 when none is said): `GET /ai/auto/shadow?days=30`, `Palbase.ai.settings.shadow({ days: 30 })`, `palbase ai:shadow --days 30`, and Studio's **Model routing**, under the shadow. It counts the named turns auto was asked beside that began in the period and have ended; what their own calls cost on the models they named (`cost_nano_usd`); what the same calls would have cost on auto's choices (`auto_cost_nano_usd`); what asking auto cost (`decisions_cost_nano_usd`); and the models auto would have chosen (`choices`) and the ones named (`named`), most turns first. The cost on auto's choices is an estimate: the same prompt, cache reads and answer at the catalogue's price now. A cache write is priced as auto's model's provider would bill it: on Anthropic's models the engine keeps a turn's instructions and conversation head for an hour, so a write is priced at the hour's rate as the turn's own call kept it, or — a call whose provider never says its hour's writes (OpenAI's, Gemini's) — as the engine would write a turn's head there; on other providers every write is the five-minute one. A call the turn makes aside its steps on a model of its own — its advisor's, its goal's judge — counts as it ran on both sides. How many steps auto's model would have taken is not known — no turn ran on it. A turn's subagents are in neither cost, and a turn either cost cannot price is counted in `turns` and `unpriced_turns` and left out of both.
+
+```ts
+import { Palbase } from "palbase/backend";
+
+const s = await Palbase.ai.settings.shadow({ days: 30 });
+console.log(s.turns, s.costNanoUsd, s.autoCostNanoUsd, s.choices[0]?.model);
+```
 
 ## Decisions
 
@@ -16339,6 +16438,26 @@ Managed Linux workspace sessions include Node 24, Python 3, git, a C toolchain, 
 
 A workspace's machine is `ai.workspaces` on the bill: $0.09681 an hour of the time a turn holds it, by the second, with no free hours, beside the models' tokens. A parked machine costs nothing. Its metric is `ai.machines.seconds` ([Usage and limits](/docs/getting-started/usage-and-limits)), its price on the [billing terms](https://palbase.studio/legal/billing).
 
+From your backend, `Palbase.ai.decide` asks it, and `palbase ai:decide --input <text|json> --questions '<json>' [--model <model>]` from a terminal:
+
+```ts
+import { Palbase } from "palbase/backend";
+
+const triage = await Palbase.ai.decide({
+  input: "My invoice charged me twice, fix it today!",
+  questions: {
+    is_complaint: { yes: "The customer is complaining." },
+    topic: { choose: ["billing", "shipping", "other"] },
+    urgency: { score: ["low", "medium", "high"] },
+  },
+});
+if ((triage.answers.is_complaint?.probability ?? 0) > 0.8 && triage.answers.topic?.choice === "billing") {
+  console.log(`billing complaint, ${triage.answers.urgency?.level} urgency, ${triage.usage.input_tokens} input tokens on ${triage.model}`);
+}
+```
+
+The project's default decision model is `decisionModel` in `Palbase.ai.settings.put` (`""`: the catalogue's), `--decision-model <model>|default` in the CLI, and **Decision model** in Studio's **Model routing**.
+
 ## An app's direct calls
 
 An app — web, iOS, Android — may ask a text model (`POST /ai/client/ask`) or a decision model (`POST /ai/client/decide`, the body `POST /ai/decisions` takes) with the project's publishable key and a signed-in person's session, no template and no route of yours between. A template is still the way to keep a prompt, its model and its questions on the server; a direct call is the app's own prompt. Whether the project's apps may (`client_direct` in `PUT /ai/settings`) is on in a project made since 7 December 2026 and off — templates only — in every older one: turning it on is an owner's or an admin's, signed in as themselves (`403 person_required` for a key), and turning it off anyone's (`403 client_direct_off` for every direct call then). What holds a call, before any model is asked:
@@ -16350,6 +16469,8 @@ An app — web, iOS, Android — may ask a text model (`POST /ai/client/ask`) or
 - **Its size.** Everything the model is sent — instructions, prompt and `response_schema`, or a decision's input and its questions — is at most `max_input_chars` (16,000 by default), and the answer `max_output_tokens` (1,024 by default): past them, `413 input_too_large`. What the call may cost at most is held from the person's allowance whole before it is asked: one that would pass what they have left is `429 user_ai_limit_reached`.
 
 Widening the policy — a model more, no device proof, browsers let in by their `Origin`, another Android package, more calls a minute, a larger input or answer — is an owner's or an admin's, signed in; narrowing it is anyone's. A direct call is billed as any call on the project's models, to its person (`kind: "decision"`, or a text use, in `GET /ai/usage`), and read to its end and billed though the app goes before its answer does. The direct calls' counters of a person are listed beside their templates' as `@direct`.
+
+The app SDKs make these calls as the signed-in person — `pb.ai.ask`, `generate`, `stream` and `decide` in `palbase/web`, the iOS SDK and the Android SDK ([web](/docs/web/chats#asking-a-model-from-the-app), [iOS](/docs/ios/gateways#asking-a-model-from-the-app), [Android](/docs/android/ai#asking-a-model-from-the-app)) — and each refusal above is the SDK's error with the module's code. Whether apps may is `clientDirect` in `Palbase.ai.settings.put`, `--client-direct on|off` in the CLI, and **Apps ask models themselves** in Studio's **Model routing**.
 
 A template asks a decision model too (`modality: "decision"`): its `questions` and its `model` (or `auto`) are locked in the version, its `prompt_template` renders the input from the app's `variables`, and the app's `POST /ai/client/templates/{name}/run` is answered `{ template, version, model, answers, usage }`. A body naming `questions` or `model` is refused (`400 template_parameter_locked`).
 
@@ -17426,7 +17547,7 @@ The event's type is the body's `type`. A body may be as large as the app's own `
 
 `secret: { env }` names an environment variable, and the framework reads it when the app is built. Keep it with the project's other secrets:
 
-1. **Environment › Variables**, **Add secret**: the name you gave `env` (`STRIPE_WEBHOOK_SECRET`), and the sender's secret as its value.
+1. **Settings › Secrets**, **Add secrets**: the name you gave `env` (`STRIPE_WEBHOOK_SECRET`), and the sender's secret as its value.
 2. **Cloud › Machines**, the machine, **Edit settings**: start it with the set that holds it (**Secrets: Production secrets**). A machine already started with it rolls out with the new value.
 3. List the name in the machine's `.env.example`. A build whose variables the machine does not have waits for them instead of rolling out an app that cannot start ([Builds, Logs & Rollback](/docs/machines/builds)).
 
@@ -19196,7 +19317,7 @@ import { createClient } from "palbase/web";
 // The project's address. The browser calls it directly, from a page on any site.
 export const pb = createClient({
   url: "https://k3xq81w4m.palbase.studio",
-  // The environment's publishable key, from Studio's Settings › API keys.
+  // The environment's publishable key, from Studio's Settings › API keys & webhooks.
   publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5",
 });
 ```
@@ -19229,7 +19350,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.97.0"
+    "palbase": "^0.100.0"
   }
 }
 ```
@@ -21934,6 +22055,19 @@ What a member does:
 - `handoff(request)` moves the chat to another execution target, `execution()` says where it runs.
 - `close()` lets go; the channel is left with the last handle.
 
+An answer of a turn that names `auto` says what was chosen: `chosen` is the chat's `model.chosen` part — `model`, `effort`, `tier` (0 the cheapest third of the project's models, 2 the dearest), `reason` and `by` — and `switches` each `model.switched` part, in order, when a provider did not serve a call and the turn went on with Palbase's key or another model (`from_model`, `to_model`, `reason`, `by`). Both are codes, each told once however often the channel and a page of the past tell it ([A model named auto](/docs/backend/ai#a-model-named-auto)).
+
+```ts
+// src/chat-model.ts
+import type { ChatResponse } from "palbase/web";
+
+export function modelLine(answer: ChatResponse): string | null {
+  const last = answer.switches.at(-1);
+  if (last) return `${last.from_model} did not answer: ${last.to_model} went on`;
+  return answer.chosen ? `auto chose ${answer.chosen.model}${answer.chosen.effort ? ` (${answer.chosen.effort})` : ""}` : null;
+}
+```
+
 ## Name, archive, model, delete
 
 ```ts
@@ -21958,7 +22092,7 @@ export const archive = (chatId: string, on = true) => pb.ai.chats.archive(chatId
 ```
 
 - `rename(chatId, title)` names the chat for everyone: its owner's, or any member's, as `member_rename` says (`owner_required`, `member_rename_off`). `archive(chatId, on)` archives it from the person's own list alone, as `member_archive` says (`member_archive_off`); a new message brings it back.
-- `models(chatId)` reads what the chat's owner may pick, with no price: each model's `name`, `displayName`, `isDefault` and its `efforts`, the project's `efforts`, and `canChange`. `setModel(chatId, name)` and `setEffort(chatId, rung)` change the chat from its next answer, an empty string going back to the agent's own. The chat's owner's alone (`owner_required`); the project offering none is `model_change_disabled` or `effort_change_disabled`; one it does not offer is `model_not_offered` or `effort_not_offered`.
+- `models(chatId)` reads what the chat's owner may pick, with no price: each model's `name`, `displayName`, `isDefault` and its `efforts`, the project's `efforts`, and `canChange`. Where the project offers `auto`, it comes first and is never the default. `setModel(chatId, name)` and `setEffort(chatId, rung)` change the chat from its next answer, an empty string going back to the agent's own. The chat's owner's alone (`owner_required`); the project offering none is `model_change_disabled` or `effort_change_disabled`; one it does not offer is `model_not_offered` or `effort_not_offered`.
 - `goal(chatId)` reads the chat's goal without a budget or a cost: its `status`, why it stopped (`stopCode`, `stopReason`), what its next turn is, and what it has used in turns and seconds.
 - `delete(chatId)` deletes the chat for everyone, as `member_delete` says (`off`, `owner`, `all`): `member_delete_disabled` otherwise, and the person leaves it instead.
 
@@ -21998,6 +22132,38 @@ export const sleep = (chatId: string, voiceId: string) => pb.ai.chats.sleepVoice
 
 - `allowance()` reads the person's own allowance as shares and dates, never money: `dayPercent` and `monthPercent` (whole, never past 100, `null` where they have no limit), `dayRenewsAt` and `monthRenewsAt`, `working` (their work goes on now) and, while it does not, `renewsAt` (`null` while a block or a limit of 0 holds it, which the project raises). A person is told once a window when a share reaches 80, on their own channel and as the project's event `ai.allowance.warning`. The project's server has no allowance of its own (`user_required`); it reads a person's, in dollars, with its secret key.
 - `wakeVoice(chatId, voiceId)` wakes the person's own call voice where the project lets its members (`member_voice_control`, in the AI settings); `sleepVoice` puts any voice of the chat to sleep (also only where the project has turned `member_voice_control` on: `server_only` otherwise). A voice that is another member's is `voice_owner_only` to wake, a project that has not turned it on is `server_only`, past twenty wakes an hour in a chat is `too_many_wakes` (`retryAfter` says when), and a voice that has ended is `voice_closed`.
+
+## Asking a model from the app
+
+Where the project lets its apps ([An app's direct calls](/docs/backend/ai#an-apps-direct-calls)), the signed-in person asks a text model or a decision model with no template between, paid within their allowance:
+
+```ts
+// src/ask.ts
+import { PalbaseError } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+export async function triage(message: string) {
+  const reply = await pb.ai.ask(message, { instructions: "Answer in one sentence.", maxOutputTokens: 200 });
+  const plan = await pb.ai.generate<{ city: string; days: number }>({
+    prompt: "Plan a weekend in İzmir.",
+    schema: { type: "object", properties: { city: { type: "string" }, days: { type: "integer" } }, required: ["city", "days"], additionalProperties: false },
+  });
+  let streamed = "";
+  for await (const piece of pb.ai.stream("Say hello in Turkish.")) streamed += piece.delta;
+  try {
+    const decided = await pb.ai.decide({ input: message, questions: { complaint: { yes: "The customer is complaining." } } });
+    return { reply: reply.text, plan: plan.output, streamed, complaint: decided.answers.complaint?.probability ?? 0, cost: reply.usage.usd };
+  } catch (e) {
+    if (e instanceof PalbaseError && e.code === "client_direct_off") return { reply: reply.text, plan: plan.output, streamed, complaint: 0, cost: reply.usage.usd };
+    throw e;
+  }
+}
+```
+
+- `ask(prompt, { instructions, model, maxOutputTokens })` answers `{ model, text, usage }`; `generate({ prompt, schema })` reads the answer as a document of the schema's shape (`output`); `stream(prompt)` gives it as the model writes it, a `delta` at a time; `decide({ input, questions, model })` answers each question in one shape, as [Decisions](/docs/backend/ai#decisions) says, with `usage`.
+- A model is one the project lets its apps name, or none for its default. `auto` is a turn's, not a direct call's: it is refused here before anything is sent (`unsupported_model`), as the module would.
+- A refusal is a `PalbaseError` with the module's code: `anonymous_not_allowed` for a guest's session, `client_direct_off` where the project keeps its apps to its templates, `model_not_allowed`, `user_limits_required`, `user_ai_limit_reached`.
+- A stream ends once its answer is whole and billed. One cut short — its provider's connection dropped — gives the pieces that came, then a `PalbaseError` with the code `stream_incomplete`: keep what came as a part of an answer, never as all of it.
 
 ## Related
 
@@ -22168,7 +22334,7 @@ A rule is one to twenty conditions, every one of which holds (`match: "all"`, un
 
 | Condition | Picks a person who… |
 |---|---|
-| `event` | did (`did: true`, `at_least` times, 1 unless said) or did not (`did: false`) an event in the last `within`: `amount` `minutes`, `hours` or `days`, a year at most. The event is an app's own or one of Palbase's (`iap.purchase.completed`, `notification.opened` …). |
+| `event` | did (`did: true`, `at_least` times, 1 unless said) or did not (`did: false`) an event in the last `within`: `amount` `minutes`, `hours` or `days`, a year at most. The event is an app's own or one of Palbase's (`billing.purchase.completed`, `notification.opened` …). |
 | `property` | has a property: `eq`, `neq`, `gt`, `gte`, `lt`, `lte` (numbers), `contains` (text, any case), `set`, `not_set`. |
 | `place` | was last in a `country`, `region` or `city`: `eq`, `neq`, or `in` a list of up to 50. |
 | `platform` | last sent from `ios`, `android` or `web`: `eq`, `neq` or `in`. |
@@ -22752,7 +22918,7 @@ Everything in [Auth](/docs/web/auth) and [Realtime](/docs/web/realtime) works wi
 |---|---|---|
 | `NEXT_PUBLIC_PALBASE_URL` | Build, browser and server | The environment's address, `https://<ref>.palbase.studio`. Read by the browser's client and by the server. |
 | `NEXT_PUBLIC_PALBASE_PUBLISHABLE_KEY` | Build, browser and server | The publishable key, `pb_<ref>_c…`. Public by design. |
-| `PALBASE_SECRET_KEY` | Server only | A secret key, `pb_<ref>_s…`, from Studio's Settings › API keys. Never `NEXT_PUBLIC_`. |
+| `PALBASE_SECRET_KEY` | Server only | A secret key, `pb_<ref>_s…`, from Studio's Settings › API keys & webhooks. Never `NEXT_PUBLIC_`. |
 
 A `NEXT_PUBLIC_` value is built into the bundle, so the address and the key are fixed at build time: build once per environment.
 
@@ -22808,7 +22974,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.31.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.33.1")
 ```
 
 | Product | What it is |
@@ -23852,7 +24018,21 @@ try await chat.answer(callId, text: "42")                 // a tool the app runs
 let runsAt = try await chat.execution()                  // where it runs; state.execution says it live
 ```
 
-`handoff(to:executor:when:graceSeconds:idempotencyKey:)` moves the chat to a machine, a pool or Palbase's cloud, where the project lets its users. `models()` lists what the chat's owner may pick for it (no price; `canChange` says whether the reader may), `setModel(to:)` and `setEffort(to:)` pick from the next answer (`""` goes back to the agent's own), and `goal()` reads the chat's goal without a budget. Each refusal is one error that says what to do, its code kept: `owner_required`, `model_change_disabled`, `effort_change_disabled`, `model_not_offered`, `effort_not_offered`. `pb.ai.chats.delete(_:)` deletes the chat for everyone where the project lets members (`member_delete_disabled` otherwise). `pb.ai.api` has every call the AI module serves an app, as its contract names them.
+`handoff(to:executor:when:graceSeconds:idempotencyKey:)` moves the chat to a machine, a pool or Palbase's cloud, where the project lets its users. `models()` lists what the chat's owner may pick for it (no price; `canChange` says whether the reader may; `auto` first where the project offers it, never the default), `setModel(to:)` and `setEffort(to:)` pick from the next answer (`""` goes back to the agent's own), and `goal()` reads the chat's goal without a budget. Each refusal is one error that says what to do, its code kept: `owner_required`, `model_change_disabled`, `effort_change_disabled`, `model_not_offered`, `effort_not_offered`. `pb.ai.chats.delete(_:)` deletes the chat for everyone where the project lets members (`member_delete_disabled` otherwise). `pb.ai.api` has every call the AI module serves an app, as its contract names them.
+
+An answer of a turn that names `auto` says what was chosen: `chosen` is the chat's `model.chosen` part — `model`, `effort`, `tier` (0 the cheapest third of the project's models, 2 the dearest), `reason`, `by` — and `switches` each `model.switched` part, in order, when a provider did not serve a call and the turn went on with Palbase's key or another model. Both are codes, each folded once however often the channel and a page of the past tell it ([A model named auto](/docs/backend/ai#a-model-named-auto)).
+
+<!-- given: chat: AIChatHandle -->
+```swift
+for item in chat.state.items {
+    guard case .response(let answer) = item else { continue }
+    if let last = answer.switches.last {
+        print("\(last.fromModel) did not answer: \(last.toModel) went on (\(last.reason))")
+    } else if let chosen = answer.chosen {
+        print("auto chose \(chosen.model) at \(chosen.effort ?? "its own effort"): \(chosen.reason)")
+    }
+}
+```
 
 ### The person's chats
 
@@ -23919,6 +24099,46 @@ try await pb.ai.chats.sleepVoice(chatId, voiceId: voiceId)   // any member of th
 ```
 
 `PBChat` folds a chat's parts into its state, and a gateway gives one, as the handle does.
+
+## Asking a model from the app
+
+Where the project lets its apps ([An app's direct calls](/docs/backend/ai#an-apps-direct-calls)), the signed-in person asks a text model or a decision model with no template between, paid within their allowance. Link `PalbaseAI`; a device proof the project asks for is made as the templates' is.
+
+<!-- given: message: String -->
+```swift
+import Palbase
+import PalbaseAI
+
+nonisolated struct Trip: Decodable, Sendable {   // nonisolated: decoded off the main actor
+    let city: String
+    let days: Int
+}
+
+let reply = try await pb.ai.ask(message, instructions: "Answer in one sentence.", maxOutputTokens: 200)
+print(reply.text, reply.model, reply.usage.usd)
+
+let plan = try await pb.ai.generate(Trip.self, prompt: "Plan a weekend in İzmir.", schema: [
+    "type": .string("object"),
+    "properties": .object(["city": .object(["type": .string("string")]), "days": .object(["type": .string("integer")])]),
+    "required": .array([.string("city"), .string("days")]),
+])
+print(plan.output.city, plan.output.days)
+
+var streamed = ""
+for try await piece in pb.ai.stream("Say hello in Turkish.") { streamed += piece.delta }
+
+do {
+    let decided = try await pb.ai.decide(.string(message), questions: [
+        "complaint": AiAPI.DecisionQuestion(yes: "The customer is complaining."),
+        "topic": AiAPI.DecisionQuestion(choose: .decisionOptionList([.decisionOptionName("billing"), .decisionOptionName("shipping")])),
+    ])
+    print(decided.answers["complaint"]?.probability ?? 0, decided.answers["topic"]?.choice ?? "-", decided.usage.costUsd)
+} catch let refusal as PalbaseError where refusal.code == "client_direct_off" {
+    print("the project keeps its apps to its templates")
+}
+```
+
+`ask(_:instructions:model:maxOutputTokens:)` answers the model, its text and what it cost the person's allowance; `generate(_:prompt:schema:…)` decodes the answer as a document of the schema's shape; `stream(_:…)` gives it as the model writes it, a `delta` at a time; `decide(_:questions:model:)` answers each question in one shape, as [Decisions](/docs/backend/ai#decisions) says. A model is one the project lets its apps name, or none for its default; `auto` is a turn's and is refused before anything is sent (`unsupported_model`). Each refusal is a `PalbaseError` with the module's code: `anonymous_not_allowed` for a guest's session, `client_direct_off`, `model_not_allowed`, `user_limits_required`, `user_ai_limit_reached`. A stream cut short gives the pieces that came, then a `PalbaseError` with the code `stream_incomplete`: what came is a part of an answer, never all of it.
 
 ## A person's own machines
 
@@ -24094,7 +24314,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.31.1 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.33.1 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -24326,10 +24546,10 @@ When the person signs out, what the phone kept of their conversations is dropped
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.31.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.33.1")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.31.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.33.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -25369,7 +25589,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.31.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.33.1")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -25595,7 +25815,7 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, iap, payments) is an artifact of its own that hangs off the same client, as `pb.flags`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.26.1**.
+The version on this page is **0.27.0**.
 
 ## Requirements
 
@@ -25640,7 +25860,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.26.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.27.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -25827,7 +26047,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.26.1` (`PalbaseClient.VERSION`).
+Requests also carry `X-Palbase-SDK: android/0.27.0` (`PalbaseClient.VERSION`).
 
 ### Observable state
 
@@ -26190,7 +26410,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.26.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.27.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -26787,7 +27007,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.26.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.27.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // pushes: the FCM token, and the service that draws them
     implementation("studio.palbase:palbase-messaging")  // pb.messaging
@@ -27000,7 +27220,7 @@ The phone's copy is kept in the app's own SQLite, in files not backed up. When t
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.26.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.27.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // the FCM token, and the service a ring arrives through
     implementation("studio.palbase:palbase-calls")      // pb.calls
@@ -27428,7 +27648,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.26.1"
+    id("studio.palbase") version "0.27.0"
 }
 ```
 
@@ -27848,7 +28068,7 @@ The Android SDK at this version draws no paywall, and asks for no placement: the
 
 ## On your server
 
-Check the entitlement where the content is served, not only in the app: `Palbase.iap.getCustomer` and `isEntitled` from `palbase/server`, and the `iap.entitlement.changed` event ([Checking an entitlement](/docs/iap/entitlements#checking-an-entitlement)). The app's answer decides what the app shows; what a purchase opens on your server is checked there.
+Check the entitlement where the content is served, not only in the app: `Palbase.iap.getCustomer` and `isEntitled` from `palbase/server`, and the `billing.entitlement.changed` event ([Checking an entitlement](/docs/iap/entitlements#checking-an-entitlement)). The app's answer decides what the app shows; what a purchase opens on your server is checked there.
 
 ## Related
 
@@ -27943,6 +28163,27 @@ fun Conversation(chatId: String) {
 `PBChat.Item` has more cases than a message and an answer: `Goal`, `Voice`, `HandedOff` (the chat moved to another place), `Compacted` (its context was compacted) and `Skipped`, a part the channel could not carry that stands in its place until the state has read it. A `when` over `item` is exhaustive with all of them, or ends with `else`.
 
 A handle belongs to the person who opened it: once another person is signed in, each call is refused with `session_changed`, and a sign-out ends the handle.
+
+### What auto chose
+
+An answer of a turn that names `auto` says what was chosen: `chosen` is the chat's `model.chosen` part — `model`, `effort`, `tier` (0 the cheapest third of the project's models, 2 the dearest), `reason`, `by` — and `switches` each `model.switched` part, in order, when a provider did not serve a call and the turn went on with Palbase's key or another model. Both are codes, each folded once however often the channel and a page of the past tell it ([A model named auto](/docs/backend/ai#a-model-named-auto)). A model picker's list (`pb.ai.api.getChatModels(chatId)`) has `auto` first where the project offers it, never the default.
+
+<!-- given: chat: AIChatHandle -->
+
+```kotlin
+import studio.palbase.ai.AIChatHandle
+import studio.palbase.realtime.PBChat
+
+for (item in chat.state.value.items) {
+    val answer = (item as? PBChat.Item.Response)?.response ?: continue
+    val last = answer.switches.lastOrNull()
+    val chosen = answer.chosen
+    when {
+        last != null -> println("${last.fromModel} did not answer: ${last.toModel} went on (${last.reason})")
+        chosen != null -> println("auto chose ${chosen.model} at ${chosen.effort ?: "its own effort"}: ${chosen.reason}")
+    }
+}
+```
 
 ## The person's chats
 
@@ -28068,6 +28309,58 @@ try {
 | `server_only` | 403 | The project keeps a voice's commands to its server. |
 | `voice_closed` | 409 | The voice has ended: start a new one. |
 | `too_many_wakes` | 429 | Twenty wakes an hour for each member in a chat; `retryAfter` is when to try again. A refusal is told, not waited out. |
+
+## Asking a model from the app
+
+Where the project lets its apps ([An app's direct calls](/docs/backend/ai#an-apps-direct-calls)), the signed-in person asks a text model or a decision model with no template between, paid within their allowance; a device proof the project asks for is made as the templates' is.
+
+<!-- given: message: String -->
+
+```kotlin
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import studio.palbase.ai.AIAPI
+import studio.palbase.ai.ai
+import studio.palbase.runtime.PalbaseError
+
+val reply = pb.ai.ask(message, instructions = "Answer in one sentence.", maxOutputTokens = 200)
+println("${reply.text} (${reply.model}, ${reply.usage.usd} USD)")
+
+val schema = buildJsonObject {
+    put("type", "object")
+    putJsonObject("properties") {
+        putJsonObject("city") { put("type", "string") }
+        putJsonObject("days") { put("type", "integer") }
+    }
+    putJsonArray("required") { add("city"); add("days") }
+}
+val plan = pb.ai.generate(JsonObject.serializer(), "Plan a weekend in İzmir.", schema)
+println(plan.output["city"])
+
+val streamed = StringBuilder()
+pb.ai.stream("Say hello in Turkish.").collect { streamed.append(it.delta) }
+
+try {
+    val decided = pb.ai.decide(
+        JsonPrimitive(message),
+        mapOf(
+            "complaint" to AIAPI.DecisionQuestion(yes = "The customer is complaining."),
+            "topic" to AIAPI.DecisionQuestion(choose = AIAPI.DecisionQuestion.Choose.DecisionOptionListCase(listOf("billing", "shipping").map { AIAPI.DecisionOptionEntry.DecisionOptionNameCase(it) })),
+        ),
+    )
+    println("${decided.answers["complaint"]?.probability} ${decided.answers["topic"]?.choice} ${decided.usage.costUsd}")
+} catch (refusal: PalbaseError) {
+    if (refusal.code != "client_direct_off") throw refusal
+    println("the project keeps its apps to its templates")
+}
+```
+
+`ask(prompt, instructions, model, maxOutputTokens)` answers the model, its text and what it cost the person's allowance; `generate(serializer, prompt, schema, …)` decodes the answer as a document of the schema's shape; `stream(prompt, …)` is a `Flow` of the answer as the model writes it, a `delta` at a time; `decide(input, questions, model)` answers each question in one shape, as [Decisions](/docs/backend/ai#decisions) says. A model is one the project lets its apps name, or none for its default; `auto` is a turn's and is refused before anything is sent (`unsupported_model`). Each refusal is a `PalbaseError` with the module's code: `anonymous_not_allowed` for a guest's session, `client_direct_off`, `model_not_allowed`, `user_limits_required`, `user_ai_limit_reached`. A stream cut short gives the pieces that came, then a `PalbaseError` with the code `stream_incomplete`: what came is a part of an answer, never all of it.
 
 ## Their allowance
 
@@ -28338,7 +28631,7 @@ await palbase.flags.putUserValue({ path: { user_id: "usr_123", key: "checkout.ne
 
 ## The secret key
 
-An environment has publishable keys (`pb_<ref>_c…`, for apps — each [registered app](/docs/apps/overview) has its own) and any number of named secret keys (`pb_<ref>_s…`, for servers). Make a secret key in Studio under **Settings › API keys › Create secret key**: it is shown **once**, and each one can be revoked on its own without touching the others — one per server is the habit that makes a leak cheap to shut out.
+An environment has publishable keys (`pb_<ref>_c…`, for apps — each [registered app](/docs/apps/overview) has its own) and any number of named secret keys (`pb_<ref>_s…`, for servers). Make a secret key in Studio under **Settings › API keys & webhooks › Create key**: it is shown **once**, and each one can be revoked on its own without touching the others — one per server is the habit that makes a leak cheap to shut out.
 
 A secret key opens the whole project: every user, every file, every secret. `createServer` refuses to run where one could reach a browser:
 
@@ -28499,7 +28792,7 @@ A listing that answers a cursor it has answered before is a loop, and `pages` th
 
 ## From a Palbase machine
 
-A `palbase/backend` app reaches the same client as `Palbase`, imported, never constructed: it is built at boot from `PALBASE_URL` and `PALBASE_SECRET_KEY`, both of which the platform sets automatically on every Palbase machine (for external servers running outside Palbase, create a secret key in **Settings › API keys** — see [Secrets](/docs/backend/secrets)). Everything on this page holds for it: `Palbase.storage.putBucket(…)` is `createServer(…).storage.putBucket(…)`.
+A `palbase/backend` app reaches the same client as `Palbase`, imported, never constructed: it is built at boot from `PALBASE_URL` and `PALBASE_SECRET_KEY`, both of which the platform sets automatically on every Palbase machine (for external servers running outside Palbase, create a secret key in **Settings › API keys & webhooks** — see [Secrets](/docs/backend/secrets)). Everything on this page holds for it: `Palbase.storage.putBucket(…)` is `createServer(…).storage.putBucket(…)`.
 
 ## Related
 
@@ -28868,7 +29161,7 @@ const org = process.env.PALBASE_ORG_ID!;
 
 const { data: endpoint } = await cloud.orgWebhooks.add({
   path: { id: org },
-  body: { url: "https://api.example.com/palbase/billing", events: ["org.billing.limit_reached"] },
+  body: { url: "https://api.example.com/palbase/billing", events: ["org.account.limit_reached"] },
 });
 // endpoint.secret is shown once: verify each delivery's Palbase-Signature with it.
 ```
@@ -28879,8 +29172,8 @@ The organization whose payment account pays for others is told of the account at
 
 | Event | When | What it carries |
 | --- | --- | --- |
-| `org.billing.payment_failed` | every card declined a charge of the account (each day it is tried again) | `amount_micros`, `attempt`, `free_on` (when its projects go Free if it is still unpaid), `hold_at_micros` (what it owes as they go Free sooner), `hold_eta` (about when, at its pace of the last 24 hours; none when not before `free_on`), and `projects`: each one's `project_id`, `ref`, `name`, `organization_id` |
-| `org.billing.held` | the projects it pays for are held to the free quotas | `reason` (`unpaid` or `disputed`) and `projects` |
+| `org.account.payment_failed` | every card declined a charge of the account (each day it is tried again) | `amount_micros`, `attempt`, `free_on` (when its projects go Free if it is still unpaid), `hold_at_micros` (what it owes as they go Free sooner), `hold_eta` (about when, at its pace of the last 24 hours; none when not before `free_on`), and `projects`: each one's `project_id`, `ref`, `name`, `organization_id` |
+| `org.account.held` | the projects it pays for are held to the free quotas | `reason` (`unpaid` or `disputed`) and `projects` |
 
 Neither carries anything of a card: no card's number or brand, no bank's answer.
 
@@ -32259,7 +32552,7 @@ Palbase includes built-in **closed-loop double-entry wallets** (`fiat` store bal
 
 ## Defining wallets
 
-Create wallet definitions in Studio (**Payments › Wallets & Ledger**) or via the CLI (`POST /payments/wallets`, `GET /payments/wallets`):
+Create wallet definitions in Studio (**Payments › Wallets & Ledger**) or via the CLI (`POST /wallet/wallets`, `GET /wallet/wallets`):
 
 ```sh
 # List configured wallets
@@ -32281,11 +32574,11 @@ Each customer's balance tracks five accounting numbers in minor units:
 - **`held`**: Funds currently reserved by active two-phase holds.
 - **`available`**: Spendable balance (`max(0, posted - held)`).
 - **`debt`**: Uncovered chargeback debt (automatically freezes spending until settled or forgiven).
-- **`frozen`**: When `true`, all spends and holds are blocked (`PUT /payments/wallets/customers/{customer_id}/{wallet_key}/freeze`).
+- **`frozen`**: When `true`, all spends and holds are blocked (`PUT /wallet/customers/{customer_id}/{wallet_key}/freeze`).
 
 ## Customer top-ups & live balance updates
 
-Customers top up their wallet via `pb.payments.wallet.topUp()` (`POST /payments/me/wallets/top-up`) or the drop-in `mountWalletTopUpSheet()` component from `palbase/web/payments-ui`.
+Customers top up their wallet via `pb.payments.wallet.topUp()` (`POST /wallet/me/top-up`) or the drop-in `mountWalletTopUpSheet()` component from `palbase/web/payments-ui`.
 
 Subscribe to live balance updates over Realtime (`payments:<ref>:<uid>`) with zero polling:
 
@@ -32340,17 +32633,17 @@ export async function runMeteredRide(customerId: string, rideId: string) {
 
 ### A hold's time, and its commit
 
-A hold lives `ttl_seconds`: 60 to 86400, ten minutes when left out (another is `400` on `ttl_seconds`). Give an open hold more time with `POST /payments/wallets/holds/{hold_id}/extend {"ttl_seconds": 600}`. Its time is Palbase's database clock, never your server's.
+A hold lives `ttl_seconds`: 60 to 86400, ten minutes when left out (another is `400` on `ttl_seconds`). Give an open hold more time with `POST /wallet/holds/{hold_id}/extend {"ttl_seconds": 600}`. Its time is Palbase's database clock, never your server's.
 
-- **Commit** (`POST /payments/wallets/holds/{hold_id}/commit`) takes the whole hold, or `{"amount": …, "currency": …}` of it: the ledger writes what was taken, and the rest goes back to the wallet in a release of its own. The same commit sent again answers the commit made; another amount is `409 hold_already_committed` with `committed_amount`.
-- **After its time** the hold's money is the buyer's again: the next charge, hold or transfer of the wallet lets it go, and the balance counts it as available. A commit then is `409 hold_expired` with `available_now`. Take the amount again from what the wallet has now with `POST /payments/wallets/holds/{hold_id}/retake` — refused `409 insufficient_wallet_balance` as any spend when it is no longer there.
+- **Commit** (`POST /wallet/holds/{hold_id}/commit`) takes the whole hold, or `{"amount": …, "currency": …}` of it: the ledger writes what was taken, and the rest goes back to the wallet in a release of its own. The same commit sent again answers the commit made; another amount is `409 hold_already_committed` with `committed_amount`.
+- **After its time** the hold's money is the buyer's again: the next charge, hold or transfer of the wallet lets it go, and the balance counts it as available. A commit then is `409 hold_expired` with `available_now`. Take the amount again from what the wallet has now with `POST /wallet/holds/{hold_id}/retake` — refused `409 insufficient_wallet_balance` as any spend when it is no longer there.
 - A payment's hold — its wallet share while the payment is authorized, or a capture or a cancellation of it waits for its answer — is never let go of by its own time: the payment's end commits or releases it.
 
 Extend and retake are your backend's in production: an environment's token makes them in a development environment only (`403 token_out_of_scope` in production).
 
 ## Single-use QR spend tokens (`pst_...`)
 
-For in-person POS or kiosk scanning, the customer's app mints a short-lived single-use spend token (`POST /payments/me/wallets/spend-tokens`, default 60 s TTL, max 300 s) and displays it as a QR code using `mountSpendQRView()` from `palbase/web/payments-ui`:
+For in-person POS or kiosk scanning, the customer's app mints a short-lived single-use spend token (`POST /wallet/me/spend-tokens`, default 60 s TTL, max 300 s) and displays it as a QR code using `mountSpendQRView()` from `palbase/web/payments-ui`:
 
 ```ts
 import { createClient } from "palbase/web";
@@ -32372,7 +32665,7 @@ export function showCheckoutQr(container: HTMLElement) {
 }
 ```
 
-Your POS or merchant backend scans the `pst_...` token and charges it atomically with `POST /payments/wallets/charge` (requiring an `Idempotency-Key`):
+Your POS or merchant backend scans the `pst_...` token and charges it atomically with `POST /wallet/charge` (requiring an `Idempotency-Key`):
 
 ```ts
 import { createServer } from "palbase/server";
@@ -32398,21 +32691,21 @@ export async function chargeQrToken(spendToken: string, receiptId: string, amoun
 
 ## Rewards, adjustments & P2P transfers
 
-- **Credit rewards or goodwill**: `POST /payments/wallets/credit` (requires `Idempotency-Key`, optional `expires_at`).
-- **Direct server debit**: `POST /payments/wallets/charge` by `customer_id` or `spend_token` (requires `Idempotency-Key`).
-- **Deadlock-free P2P transfer**: `POST /payments/wallets/transfer` atomically moves balance from `from_customer_id` to `to_customer_id` with ordered row locking (requires `Idempotency-Key`).
+- **Credit rewards or goodwill**: `POST /wallet/credit` (requires `Idempotency-Key`, optional `expires_at`).
+- **Direct server debit**: `POST /wallet/charge` by `customer_id` or `spend_token` (requires `Idempotency-Key`).
+- **Deadlock-free P2P transfer**: `POST /wallet/transfer` atomically moves balance from `from_customer_id` to `to_customer_id` with ordered row locking (requires `Idempotency-Key`).
 
 ## Amounts, currencies and keys
 
 - **An amount is read one way.** It is a JSON whole number of the currency's smallest unit (`1000` for 10.00 TRY), 1 to 10¹². `1000.00`, `1e3`, `"1000"`, `null`, a negative number, a member written twice or written in another case (`AMOUNT`) is refused with `400 invalid_amount` and the member's pointer in `field` — nothing moves.
-- **Send the currency with the amount.** Credit, charge, hold, commit (with an amount), transfer and spend tokens with `max_amount` take `currency`; one other than the wallet's is refused (`422 currency_mismatch`, with `expected` and `got`). A call without it is still taken in this contract and answered with `Palbase-Deprecated: currency-missing`; the project setting `strict_money` refuses it at once (`400 currency_required`), and so does the contract's next major version. A signed-in user's top-up (`POST /payments/me/wallets/top-up`) and spend token (`POST /payments/me/wallets/spend-tokens` with `max_amount`) name their wallet and so their currency: one sent without it is taken even under `strict_money`, so an app installed with an older SDK keeps working.
+- **Send the currency with the amount.** Credit, charge, hold, commit (with an amount), transfer and spend tokens with `max_amount` take `currency`; one other than the wallet's is refused (`422 currency_mismatch`, with `expected` and `got`). A call without it is still taken in this contract and answered with `Palbase-Deprecated: currency-missing`; the project setting `strict_money` refuses it at once (`400 currency_required`), and so does the contract's next major version. A signed-in user's top-up (`POST /wallet/me/top-up`) and spend token (`POST /wallet/me/spend-tokens` with `max_amount`) name their wallet and so their currency: one sent without it is taken even under `strict_money`, so an app installed with an older SDK keeps working.
 - **Too little in the wallet says what is there.** `409 insufficient_wallet_balance` carries `available`, `required`, `missing`, `currency` and `decimals`, so your app can ask the rest by card or say how much more to load.
 - **A key is one operation for good.** The same `Idempotency-Key` with the same body is the same operation at any age; with another amount, person or operation it is refused (`422 idempotency_key_reused`; on a credit, a charge or a transfer the answer's `original` says what the key made). A refusal that moved nothing (too little money, a wallet that does not exist yet, a busy wallet) is not the key's answer: top up and send the same key again. Keys beginning with `palbase:` are the module's own and are refused (`400 reserved_idempotency_key`); any other key is yours, `refund:<order>` included.
 - **A busy wallet is asked again.** Two changes to one wallet at once answer the second `503 wallet_busy` with `Retry-After: 1`; nothing was done, and retrying with the same key is safe.
 
 ## A company's ceilings
 
-A wallet can carry ceilings your company sets, all off unless set: `load_max` (the most one credit may put in), `load_daily_max` (the most one person may be loaded in a day, UTC) and `batch_total_max` (the most one batch load may put in). A credit past one is refused `422 load_limit` with `limit` and `would_be`, and nothing is loaded. Set them on `POST /payments/wallets` with a number from 1 to 10¹² — 0 is never "no limit", and `null` is refused. Turn one off by naming it in `clear`: `{"key":"try", …, "clear":["load_max"]}`. A save that does not name a ceiling leaves it as it is, so renaming a wallet keeps its ceilings. A single credit carries no second figure to check against, so these ceilings are what holds a credit sent with the wrong unit (100 times too much).
+A wallet can carry ceilings your company sets, all off unless set: `load_max` (the most one credit may put in), `load_daily_max` (the most one person may be loaded in a day, UTC) and `batch_total_max` (the most one batch load may put in). A credit past one is refused `422 load_limit` with `limit` and `would_be`, and nothing is loaded. Set them on `POST /wallet/wallets` with a number from 1 to 10¹² — 0 is never "no limit", and `null` is refused. Turn one off by naming it in `clear`: `{"key":"try", …, "clear":["load_max"]}`. A save that does not name a ceiling leaves it as it is, so renaming a wallet keeps its ceilings. A single credit carries no second figure to check against, so these ceilings are what holds a credit sent with the wrong unit (100 times too much).
 
 ## Related
 
@@ -32927,7 +33220,7 @@ Palbase hears of a dispute from Stripe. When Stripe tells of one (`charge.disput
 If the disputed payment was a wallet top-up, the wallet follows the dispute:
 
 1. **Opened (`opened`, `under_review`)**: the wallet is not touched. The top-up's money stays spendable while the dispute is open.
-2. **Lost (`lost`)**: Palbase posts one `chargeback_debit` of the dispute's amount. Money in the wallet whose time has ended is let go first; the wallet's money is taken; what it cannot cover becomes `debt`, the wallet is set `frozen: true` (its spends, holds and transfers are refused, top-ups still land) and `payments.wallet.debt_created` is emitted.
+2. **Lost (`lost`)**: Palbase posts one `chargeback_debit` of the dispute's amount. Money in the wallet whose time has ended is let go first; the wallet's money is taken; what it cannot cover becomes `debt`, the wallet is set `frozen: true` (its spends, holds and transfers are refused, top-ups still land) and `wallet.balance_changed` is told with `kind: "chargeback_debit"`, the balance after and `frozen: true`.
 3. **Won after it was lost (`won`)**: Palbase gives back exactly what the loss took, once, as a `chargeback_reversal`. Like any money in, it pays the wallet's `debt` first; once the debt is zero the wallet is unfrozen.
 4. **Won with nothing taken (`won`)**: a dispute won before it was ever lost moves nothing.
 
@@ -32937,7 +33230,7 @@ Submit evidence in your Stripe dashboard before `evidence_due_at`.
 
 ### iyzico chargebacks are not told to Palbase
 
-iyzico tells Palbase of no chargeback: its webhooks carry none, and Palbase has no route that writes one, so `GET /payments/disputes` lists none of iyzico's. When a cardholder disputes an iyzico payment, iyzico contacts you itself and you answer it by [iyzico's chargeback procedure](https://www.iyzico.com/assets/uploads/pdf/iyzico-ters-ibraz-chargeback-proseduru.pdf). Palbase takes nothing from the wallet of an iyzico top-up so disputed: when iyzico tells you of one, stop that wallet yourself with `PUT /payments/wallets/customers/{customer_id}/{wallet_key}/freeze` and `{"frozen": true}` (its spends, holds and transfers are refused); `{"frozen": false}` lifts it. A wallet frozen by hand that also carries chargeback `debt` is unfrozen when money in pays that debt to zero.
+iyzico tells Palbase of no chargeback: its webhooks carry none, and Palbase has no route that writes one, so `GET /payments/disputes` lists none of iyzico's. When a cardholder disputes an iyzico payment, iyzico contacts you itself and you answer it by [iyzico's chargeback procedure](https://www.iyzico.com/assets/uploads/pdf/iyzico-ters-ibraz-chargeback-proseduru.pdf). Palbase takes nothing from the wallet of an iyzico top-up so disputed: when iyzico tells you of one, stop that wallet yourself with `PUT /wallet/customers/{customer_id}/{wallet_key}/freeze` and `{"frozen": true}` (its spends, holds and transfers are refused); `{"frozen": false}` lifts it. A wallet frozen by hand that also carries chargeback `debt` is unfrozen when money in pays that debt to zero.
 
 ## Related
 
@@ -33596,7 +33889,7 @@ See [Subscriptions](/docs/payments/subscriptions) for every way the money moves.
 
 ## Webhook events
 
-Subscribe to any of the 25 `payments.*` webhook events in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
+Subscribe to any of the 23 `payments.*` webhook events — and the wallet's three `wallet.*` ones, payments' too — in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
 
 | Event | When it fires |
 |---|---|
@@ -33618,9 +33911,9 @@ Subscribe to any of the 25 `payments.*` webhook events in Studio (**Settings ›
 | `payments.dispute.closed` | A provider dispute closed (`won` or `lost`), applying chargeback debits or reversals. |
 | `payments.subscription.changed` | A recurring subscription started, renewed, was not charged, was charged for seats added within its period (`change: "charged"`), or moved on (its period, its status, its seats): `change` says which. |
 | `payments.subscription.canceled` | A recurring subscription's renewal was turned off (`cancel_at_period_end`), or it ended (`status` `canceled`, `ended_at`). |
-| `payments.wallet.balance_changed` | A customer's closed-loop wallet balance changed (also delivered over Realtime). |
-| `payments.wallet.hold_changed` | A two-phase wallet hold was created, committed, released, or expired. |
-| `payments.wallet.vested` | A pending wallet credit vested and moved into available balance. |
+| `wallet.balance_changed` | A customer's wallet balance changed — a load, a spend, a hold or its end, each side of a transfer, a debt, a vesting, a freeze: the balance after, its `kind` and the `amount` it moved of the spendable (also delivered over Realtime). |
+| `wallet.hold_changed` | A two-phase wallet hold was opened (`held`), committed (`committed_amount`), released, or expired. |
+| `wallet.vested` | A pending wallet credit vested and moved into available balance. |
 | `payments.split.approved` | A marketplace split item was approved for seller payout release. |
 | `payments.split.refunded` | A marketplace split item was refunded (with card refund and/or seller clawback). |
 | `payments.sub_merchant.updated` | A marketplace sub-merchant onboarding or payout profile changed status. |
@@ -34334,7 +34627,7 @@ palbase iap:catalog:plan -E production        # then the stores
 
 From a server: `GET /iap/catalog/revisions` (`next_cursor`, sent back as `cursor`, is the next page), `GET /iap/catalog/revisions/{revision}` and `POST /iap/catalog/revisions/{revision}/restore` with `If-Match`.
 
-A saved revision emits `iap.catalog.changed`; one put back says which it came from (`restored_from`). See [`iap:catalog:get`](/docs/cli/reference#palbase-iapcatalogget), [`iap:catalog:put`](/docs/cli/reference#palbase-iapcatalogput) and [`iap:catalog:validate`](/docs/cli/reference#palbase-iapcatalogvalidate).
+A saved revision emits `billing.catalog.changed`; one put back says which it came from (`restored_from`). See [`iap:catalog:get`](/docs/cli/reference#palbase-iapcatalogget), [`iap:catalog:put`](/docs/cli/reference#palbase-iapcatalogput) and [`iap:catalog:validate`](/docs/cli/reference#palbase-iapcatalogvalidate).
 
 ## Bringing the stores to the catalog
 
@@ -34361,7 +34654,7 @@ Web plans need no store sync: when a customer starts a web checkout, `iap` deleg
 
 A plan writes only what changed since a store last took the catalog: a product it already has gets an update step with its new text, price or review details, and a product that did not change has no step. The App Store gives a subscription its new price from the day after tomorrow (UTC) on, in every storefront — App Store Connect schedules a price change a day or two ahead — and its subscribers keep the price they pay; an in-app purchase gets its new price at once; Google Play gives a base plan its new price for new subscribers. A language a store has that the catalog does not is left there. When a store did not answer a confirmed plan written — it stopped part way, or has not answered yet — what it holds of that plan's products is not known: the next plan writes each of them again, all of it, whatever changed.
 
-The App Store and Google Play parts are written after you confirm: the plan in Studio, and `palbase iap:catalog:plan <plan id>`, show what App Store Connect and Google Play hold once they have answered — each product's state, its price, and a subscription's new price with the day it starts — and `palbase iap:doctor` says when App Store Connect took its part. From the confirmation on, a purchase of what the plan sells maps to the catalog's product and plan. Each store's answer emits `iap.catalog.applied`.
+The App Store and Google Play parts are written after you confirm: the plan in Studio, and `palbase iap:catalog:plan <plan id>`, show what App Store Connect and Google Play hold once they have answered — each product's state, its price, and a subscription's new price with the day it starts — and `palbase iap:doctor` says when App Store Connect took its part. From the confirmation on, a purchase of what the plan sells maps to the catalog's product and plan. Each store's answer emits `billing.catalog.applied`.
 
 | Status | Means |
 |---|---|
@@ -34393,7 +34686,7 @@ A product you made in App Store Connect or the Play Console, by hand or with ano
 }
 ```
 
-In Studio, a product's **iOS** and **Android** tabs hold these ids under **Sold at App Store Connect already** and **Sold at the Play Console already**. On Google Play a subscription's plans are base plans of one product: map every plan of it, to the same product. Once the plan is confirmed, the purchases made before the catalog knew the product open what the catalog gives, and their buyers hear `iap.entitlement.changed`. A store id stays once a plan linked it: a catalog that leaves it out is refused (`store_id_kept`), because the next plan would make a second product at the store.
+In Studio, a product's **iOS** and **Android** tabs hold these ids under **Sold at App Store Connect already** and **Sold at the Play Console already**. On Google Play a subscription's plans are base plans of one product: map every plan of it, to the same product. Once the plan is confirmed, the purchases made before the catalog knew the product open what the catalog gives, and their buyers hear `billing.entitlement.changed`. A store id stays once a plan linked it: a catalog that leaves it out is refused (`store_id_kept`), because the next plan would make a second product at the store.
 
 ### What a customer bought stays
 
@@ -34409,7 +34702,7 @@ Unknown fields are refused: the catalog is read strictly.
 |---|---|
 | `base_locale` | The language every product names itself in (`en`, `pt-BR`); the others are translations. Stripe keeps one name: this one's. |
 | `entitlements` | What a customer has or not: each a `key` and a `name`. |
-| `credits` | The kinds of credit the project counts: each a `key`, a `name`, and `low_at`, the balance under which your backend hears `iap.credits.low`. |
+| `credits` | The kinds of credit the project counts: each a `key`, a `name`, and `low_at`, the balance under which your backend hears `billing.credits.low`. |
 | `limits` | The metered quotas: each a `key`, a `name`, a `window` and `free`, what a customer gets with nothing that gives more. `overflow` (`{ "currency": "tokens", "per_unit": 2 }`) spends credits past the limit instead of refusing. |
 | `products` | The products (below). |
 | `offers` | Discounts, trials and grants for a while: see [Offers & Coupons](/docs/iap/offers). |
@@ -34567,9 +34860,9 @@ When `products()` returns fewer products than the catalog sells on iOS, its `dia
 - **A new purchase on it** — a switch of plan, a resubscription, an offer bought — whose `appAccountToken` names another customer moves it to them, whoever reports it, the app or Apple's notification. On an Apple ID shared among the app's accounts (a family's iPhone), the subscription follows who paid, and so does the offer it was bought with. A purchase with no token, a renewal, and a transaction reported again or late move nothing.
 - **A restore** moves a purchase to the restoring customer only from the device StoreKit signed it for, and never from an account to a guest.
 
-A purchase moves at most 3 times in 30 days, restores and new purchases counted together. A restore, or a customer's own new purchase, that leaves a purchase where it was is refused with `403 restore_not_this_device`, `403 restore_account_owned` or `409 restore_limit`, after the rest of it is applied. A move emits `iap.ownership.transferred`, whose `via` is `purchase` or `restore`.
+A purchase moves at most 3 times in 30 days, restores and new purchases counted together. A restore, or a customer's own new purchase, that leaves a purchase where it was is refused with `403 restore_not_this_device`, `403 restore_account_owned` or `409 restore_limit`, after the rest of it is applied. A move emits `billing.ownership.transferred`, whose `via` is `purchase` or `restore`.
 
-**It follows Apple.** A notification about a purchase applies what Apple signed — the transaction, the renewal info, the subscription's status — and the newest by Apple's time is the state. A refund, a revoked Family Sharing purchase or a chargeback turns the entitlement off and takes back the credits it gave (`iap.refund.changed`). A subscription the App Store could not renew keeps its access through Apple's grace period, with `billing_issue` on the entitlement.
+**It follows Apple.** A notification about a purchase applies what Apple signed — the transaction, the renewal info, the subscription's status — and the newest by Apple's time is the state. A refund, a revoked Family Sharing purchase or a chargeback turns the entitlement off and takes back the credits it gave (`billing.refund.changed`). A subscription the App Store could not renew keeps its access through Apple's grace period, with `billing_issue` on the entitlement.
 
 **Production waits for the app's Apple ID.** Production purchases and notifications are taken once the app's Apple ID is known; the environment reads it when it sets the notification address.
 
@@ -34587,7 +34880,7 @@ In the App Store's United States storefront, an app may link out to buy on the w
 palbase iap:apple:disconnect -E staging
 ```
 
-The environment forgets the In-App Purchase key: the App Store's notifications and the app's reports are refused from then on, and purchases already made stay in the ledger. It emits `iap.store.changed`, as connecting does.
+The environment forgets the In-App Purchase key: the App Store's notifications and the app's reports are refused from then on, and purchases already made stay in the ledger. It emits `billing.store.changed`, as connecting does.
 
 ## Related
 
@@ -34913,7 +35206,7 @@ Buying a subscription while the customer has another plan of its group on Play r
 
 **It acknowledges it** once the ledger has it, and consumes a consumable: the SDK never does. Play refunds a purchase not acknowledged in three days. A purchase the catalog does not map gives nothing and is not acknowledged.
 
-**It follows Play.** A notification only says something changed: the purchase is read again from Play, and a voided one from the app's voided purchases. A refund turns the entitlement off and takes back the credits it gave (`iap.refund.changed`).
+**It follows Play.** A notification only says something changed: the purchase is read again from Play, and a voided one from the app's voided purchases. A refund turns the entitlement off and takes back the credits it gave (`billing.refund.changed`).
 
 **Test purchases** are Google Play's license testers': `is_sandbox`, opening entitlements as the [settings](/docs/iap/customers#settings) say.
 
@@ -34929,7 +35222,7 @@ palbase iap:google:disconnect -E staging
 
 Play's notifications stop reaching the environment and the app's reports are refused; purchases already made stay in the ledger. The app's topic stays, for the other environments that read it. `palbase stores:google:disconnect` deletes the environment's service account at Google: Play Console's invite of it then reaches nothing.
 
-Connecting, a test notification arriving and disconnecting each emit `iap.store.changed`.
+Connecting, a test notification arriving and disconnecting each emit `billing.store.changed`.
 
 ## Related
 
@@ -35359,7 +35652,7 @@ A paywall has a **draft** and its **published versions**. The apps see only what
 
 A problem's path is where it is in the file (`root.children[2].content.text`). A **warning** — what App Review expects of a subscription's paywall: a restore button, the legal links — does not stop a save or a publish; a broken rule does (`422 invalid_paywall`, every problem listed). Of two people editing at once, the second is told (`412 paywall_changed`), never overwritten. Publishing checks the paywall as the apps will get it: every package must be one the catalog sells, every asset still the bytes registered. A draft the same as the newest version publishes nothing new.
 
-The newest 50 versions are kept. Each publish emits `iap.paywall.published`; the apps asking for a placement that shows the paywall get the new version at once.
+The newest 50 versions are kept. Each publish emits `billing.paywall.published`; the apps asking for a placement that shows the paywall get the new version at once.
 
 **Look before saving.** `palbase iap:paywalls:preview` draws the file with the SDK's own renderer in a headless browser — Chrome, Chromium, Edge or Brave — as a PNG of the platform's screen; `--all` draws every platform in both appearances at both text sizes. `palbase iap:paywalls:check` measures what is drawn on every screen and lists what is wrong — text cut off, a purchase button not on the first screen, contrast under WCAG's, targets too small — and exits 1 while anything is.
 
@@ -35602,7 +35895,7 @@ A paywall's package sold with an offer the customer may take shows the offer's p
 
 **In the App Store**, a promotional offer is bought under Apple's signature for this customer, which the environment makes with the In-App Purchase key when the app asks — the app holds no key. The signature names an App Store transaction of the Apple account the app runs on, so it buys the offer for that Apple account alone: passed to someone else, it buys nothing. The iOS SDK sends the newest transaction of the group StoreKit holds on the device; without one, the customer's own newest subscription the environment knows is named. Apple gives a promotional offer only to a customer who subscribes, or subscribed, in the group: anyone else's purchase fails as `ineligibleForOffer`, and a customer with neither is signed none (`no_app_store_purchase`). On an Apple ID shared among the app's accounts, the second account is signed on the first's subscription, and what it buys with the offer is its own ([Customers](/docs/iap/customers#restores-and-moved-purchases)). In Xcode, the StoreKit configuration's own Subscription Offers Key signs it ([Test Apple Purchases](/docs/iap/testing-apple)). **On Google Play**, the Android SDK buys a plan with its introductory offer when Play says the user may take it. **On the web**, the checkout carries the offer's coupon.
 
-A grant is claimed with an account: a guest is refused (`403 account_required`) unless a coupon opened the offer to it. An offer taken once is not taken again (`409 offer_taken`); one that is not the customer's to take now is `403 offer_not_open`. Taking one emits `iap.offer.redeemed`.
+A grant is claimed with an account: a guest is refused (`403 account_required`) unless a coupon opened the offer to it. An offer taken once is not taken again (`409 offer_taken`); one that is not the customer's to take now is `403 offer_not_open`. Taking one emits `billing.offer.redeemed`.
 
 ## Coupons
 
@@ -35668,7 +35961,7 @@ A grant is given at once; a discount or a trial is the customer's to buy from th
 | `422 redeem_at_app_store` | An App Store offer code: redeemed in the App Store. |
 | `429 too_many_attempts` | Too many codes tried by this customer or from this network: try again after `retryAfter`. |
 
-Redeeming emits `iap.coupon.redeemed`, and `iap.offer.redeemed` for a grant.
+Redeeming emits `billing.coupon.redeemed`, and `billing.offer.redeemed` for a grant.
 
 ## Related
 
@@ -35844,7 +36137,7 @@ export class SupportService {
 
 A grant pays what the customer owes first. `source` is `promotion` or `support`, and `reason` is the record. `forgiveCredits` takes a debt off — all of it, or `amount` of it — when support lets a refunded spend go. Studio's **Purchases › Customers** gives credits too.
 
-A balance that falls under its credit's `low_at` emits `iap.credits.low`, once until it is back above; one that comes to nothing, `iap.credits.depleted`.
+A balance that falls under its credit's `low_at` emits `billing.credits.low`, once until it is back above; one that comes to nothing, `billing.credits.depleted`.
 
 ## Limits
 
@@ -35889,7 +36182,7 @@ The refusal says what would give the customer more, for the app to offer: `upgra
 
 `setCustomerLimit` gives one customer their own `max` — more for a customer support looks after, less for one who abuses it — until `expires_at` or `clearCustomerLimit`; `grantLimit` gives more units in the window it is in now. Each says why (`reason`).
 
-A window used to 80% emits `iap.quota.threshold`, and used to the end `iap.quota.exhausted`, each once a window.
+A window used to 80% emits `billing.quota.threshold`, and used to the end `billing.quota.exhausted`, each once a window.
 
 ## Events
 
@@ -35910,22 +36203,22 @@ export class PurchaseEvents {
 
 | Type | Sent when | `data` |
 |---|---|---|
-| `iap.customer.changed` | Anything a customer has changed, and their revision rose. | `{ customer_id, revision }` |
-| `iap.entitlement.changed` | An entitlement turned on or off. | `{ customer_id, entitlement, active, expires_at, store, product, is_sandbox }` |
-| `iap.purchase.completed` | A purchase new to the ledger: a subscription's start or a one-time product, in any store. | `{ customer_id, chain_id, product, plan, store, is_sandbox }` |
-| `iap.subscription.changed` | A subscription `started`, `renewed`, was `canceled` or `uncanceled`, had a `billing_issue` or `recovered`, `expired`, or moved to another product (`product_changed`). | `{ customer_id, chain_id, change, product, plan, store, state, expires_at, will_renew, is_sandbox }` |
-| `iap.refund.changed` | A store took a payment back — a `refund`, a `chargeback`, Family Sharing ended (`family`) — or reversed that; its credits are taken back, or given back. | `{ customer_id, chain_id, transaction_id, kind, share_milli, reversed }` |
-| `iap.ownership.transferred` | A purchase moved to another customer: a restore, or another customer's new purchase on a store account they share (`via`). | `{ chain_id, from_customer_id, to_customer_id, product, store, via }` |
-| `iap.credits.low`, `iap.credits.depleted` | A balance fell under its low mark, or to nothing. | `{ customer_id, currency, balance, available, debt, low_at }` |
-| `iap.quota.threshold`, `iap.quota.exhausted` | A window was used to 80%, or to the end. | `{ customer_id, limit, used, max, percent, resets_at, window_id }` |
-| `iap.offer.redeemed` | A customer took an offer. | `{ customer_id, offer, kind, store, product, plan, chain_id, coupon, entitlement }` |
-| `iap.coupon.redeemed` | A customer redeemed a coupon. | `{ customer_id, coupon, offer, store, one_time }` |
-| `iap.customer.merged` | A guest's purchases went to the account it signed in to. | `{ from, into }` |
-| `iap.customer.erased` | A deleted user's purchases record was erased. | `{ customer_id }` |
-| `iap.catalog.changed` | A revision of the catalog was saved. | `{ revision }` |
-| `iap.catalog.applied` | A store's part of a plan was written, or failed. | `{ plan_id, revision, store, status }` |
-| `iap.paywall.published` | A paywall's draft was published. | `{ paywall_id, name, version, schema }` |
-| `iap.store.changed` | A store's connection was made, verified, checked or removed — never its key. | `{ store, change, … }` |
+| `billing.customer.changed` | Anything a customer has changed, and their revision rose. | `{ customer_id, revision }` |
+| `billing.entitlement.changed` | An entitlement turned on or off. | `{ customer_id, entitlement, active, expires_at, store, product, is_sandbox }` |
+| `billing.purchase.completed` | A purchase new to the ledger: a subscription's start or a one-time product, in any store. | `{ customer_id, chain_id, product, plan, store, is_sandbox }` |
+| `billing.subscription.changed` | A subscription `started`, `renewed`, was `canceled` or `uncanceled`, had a `billing_issue` or `recovered`, `expired`, or moved to another product (`product_changed`). | `{ customer_id, chain_id, change, product, plan, store, state, expires_at, will_renew, is_sandbox }` |
+| `billing.refund.changed` | A store took a payment back — a `refund`, a `chargeback`, Family Sharing ended (`family`) — or reversed that; its credits are taken back, or given back. | `{ customer_id, chain_id, transaction_id, kind, share_milli, reversed }` |
+| `billing.ownership.transferred` | A purchase moved to another customer: a restore, or another customer's new purchase on a store account they share (`via`). | `{ chain_id, from_customer_id, to_customer_id, product, store, via }` |
+| `billing.credits.low`, `billing.credits.depleted` | A balance fell under its low mark, or to nothing. | `{ customer_id, currency, balance, available, debt, low_at }` |
+| `billing.quota.threshold`, `billing.quota.exhausted` | A window was used to 80%, or to the end. | `{ customer_id, limit, used, max, percent, resets_at, window_id }` |
+| `billing.offer.redeemed` | A customer took an offer. | `{ customer_id, offer, kind, store, product, plan, chain_id, coupon, entitlement }` |
+| `billing.coupon.redeemed` | A customer redeemed a coupon. | `{ customer_id, coupon, offer, store, one_time }` |
+| `billing.customer.merged` | A guest's purchases went to the account it signed in to. | `{ from, into }` |
+| `billing.customer.erased` | A deleted user's purchases record was erased. | `{ customer_id }` |
+| `billing.catalog.changed` | A revision of the catalog was saved. | `{ revision }` |
+| `billing.catalog.applied` | A store's part of a plan was written, or failed. | `{ plan_id, revision, store, status }` |
+| `billing.paywall.published` | A paywall's draft was published. | `{ paywall_id, name, version, schema }` |
+| `billing.store.changed` | A store's connection was made, verified, checked or removed — never its key. | `{ store, change, … }` |
 
 The customer's own apps hear of their changes on their realtime channel and read what they have again; the SDKs do it for you.
 
@@ -36014,7 +36307,7 @@ palbase iap:customer:revoke <user id> <grant id> -E production
 
 What the customer bought is not touched: the entitlement stays on while a purchase still gives it. Studio's **Purchases › Customers** lists, gives and revokes grants too — **Revoke** on a grant of the list; from a server they are `GET /iap/customers/{customer_id}/grants`, `grantEntitlement` and `revokeGrant`.
 
-In Studio every member of the project reads a customer, their history and their grants; giving or revoking a grant and giving credits is an admin's or the owner's. A grant shows as `store: "promotional"`, `period_type: "promotional"`; turning the entitlement on or off emits `iap.entitlement.changed`.
+In Studio every member of the project reads a customer, their history and their grants; giving or revoking a grant and giving credits is an admin's or the owner's. A grant shows as `store: "promotional"`, `period_type: "promotional"`; turning the entitlement on or off emits `billing.entitlement.changed`.
 
 Credits and quota are given the same way, saying why — [Entitlements, Credits & Limits › Giving credits](/docs/iap/entitlements#giving-credits).
 
@@ -36096,7 +36389,7 @@ export async function signInKeepingPurchases(email: string, password: string): P
 }
 ```
 
-The merge is one step and cannot be undone; asked again with the same proof, it is the same merge. From then on the guest's id points to the account: its session reads `409 customer_merged`. It emits `iap.customer.merged`. The store ids the guest bought with — its `appAccountToken`, its obfuscated account id — go with it, so the stores' later notifications reach the account.
+The merge is one step and cannot be undone; asked again with the same proof, it is the same merge. From then on the guest's id points to the account: its session reads `409 customer_merged`. It emits `billing.customer.merged`. The store ids the guest bought with — its `appAccountToken`, its obfuscated account id — go with it, so the stores' later notifications reach the account.
 
 A guest may restore purchases, but never takes an account's (`403 restore_account_owned`): it signs in to that account instead. A grant offer is an account's unless a coupon opened it, and a coupon may be for signed-in customers alone.
 
@@ -36107,13 +36400,13 @@ A store purchase stays the customer's it was bought by. Two things move it:
 - **A new purchase on it by another customer.** When the app's accounts share one store account (a family's iPhone), a subscription follows who paid: in the App Store, a new purchase on it (a switch of plan, a resubscription, an offer bought) made with another customer's account token moves it to that customer, with the offer it was bought with. On Google Play every new purchase is a purchase of its own, so it is its buyer's from the start.
 - **Restore purchases**, the customer's own action in the app, moves the store account's purchases to whoever restores, so a purchase made while signed in to another of the app's accounts follows the person. In the App Store this works only from the device StoreKit signed the purchase for, and never moves a purchase from an account to a guest.
 
-One purchase moves at most 3 times in 30 days, the two counted together. Each move emits `iap.ownership.transferred`. The project's backend reads a customer's moves, newest first, with what they have (`GET /iap/customers/{customer_id}`, its `transfers`: who had the purchase, who has it since, how and when), and Studio shows them on the customer's page under **Purchases › Customers**. The customer's own apps never read them: `GET /iap/me` names no other customer. See [App Store](/docs/iap/app-store#what-the-environment-does-with-a-transaction) and [Google Play](/docs/iap/google-play#what-the-environment-does-with-a-purchase).
+One purchase moves at most 3 times in 30 days, the two counted together. Each move emits `billing.ownership.transferred`. The project's backend reads a customer's moves, newest first, with what they have (`GET /iap/customers/{customer_id}`, its `transfers`: who had the purchase, who has it since, how and when), and Studio shows them on the customer's page under **Purchases › Customers**. The customer's own apps never read them: `GET /iap/me` names no other customer. See [App Store](/docs/iap/app-store#what-the-environment-does-with-a-transaction) and [Google Play](/docs/iap/google-play#what-the-environment-does-with-a-purchase).
 
 ## When a user is deleted
 
-The user's purchases record is erased — and the guests merged into them — and their id is never a customer again (`iap.customer.erased`). Their renewing web subscriptions stop renewing, keeping the period they paid, unless the settings say otherwise. A subscription bought in the App Store or on Google Play is the customer's to cancel there: no one else can.
+The user's purchases record is erased — and the guests merged into them — and their id is never a customer again (`billing.customer.erased`). Their renewing web subscriptions stop renewing, keeping the period they paid, unless the settings say otherwise. A subscription bought in the App Store or on Google Play is the customer's to cancel there: no one else can.
 
-A guest merged into a user (it signed in) is that user. Deleted on its own, nothing of it is erased and no `iap.customer.erased` is sent for it: what it bought is the user's, and its id still names them. It goes when the user is deleted.
+A guest merged into a user (it signed in) is that user. Deleted on its own, nothing of it is erased and no `billing.customer.erased` is sent for it: what it bought is the user's, and its id still names them. It goes when the user is deleted.
 
 ## Settings
 
@@ -37326,7 +37619,7 @@ Keep bodies only when you need them: a request's body can carry what a person ty
 
 An app is one product on one platform that calls the project: an iOS app, a Mac app, an Android app or a web app. You register it once in the project, then say what it is in each environment: its bundle on iOS and macOS, its package and signing certificates on Android, its origins on the web. From that, each environment gives the app a publishable key of its own, publishes the files Apple and Google read before an app may use the environment's passkeys, and learns which sites may call it and where a sign-in may return to.
 
-Apps are registered with the CLI, or with Studio's API as the CLI does. Studio lists each app's key, by its last characters, under **Settings › API keys**, but has no screen to register an app.
+Apps are registered with the CLI, or with Studio's API as the CLI does. Studio lists each app's key, by its last characters, under **Settings › API keys & webhooks**, but has no screen to register an app.
 
 ## Quick example
 
@@ -37402,7 +37695,7 @@ Each app has its own publishable key in each environment it is set in, `pb_<ref>
 - **An app has one live key.** `palbase keys:list` names it `app: <name>`. Revoking it (`palbase keys:revoke <key id>`) refuses the old key from then on and gives the app a new one in the same step, which `apps:sync` and `apps:sdkconfig` hand out. A build that carries the old key stops reaching the environment until it is rebuilt.
 - One app's key is replaced, or taken out of an environment, without touching another app's.
 
-The environment also has the publishable key it was made with, and any made under **Settings › API keys › Create publishable key** (`palbase keys:create --kind publishable`). Those are shown once, when they are made.
+The environment also has the publishable key it was made with, and any made under **Settings › API keys & webhooks › Create key** (`palbase keys:create --kind publishable`). Those are shown once, when they are made.
 
 ## What the environment publishes
 
@@ -38868,7 +39161,7 @@ The platform starts every machine with these, whatever else it is given:
 | `PALBASE_PROJECT_ID` | The project's id |
 | `PALBASE_REPLICAS` | How many copies of it run |
 | `PALBASE_PLATFORM_SECRET` | The key the platform signs its own calls to this machine with ([crons and tasks](#crons-and-tasks), a backend's contract) |
-| `PALBASE_SECRET_KEY` | The machine's own project secret key (`machine: <name>` under **Settings › API keys**), provided automatically by the platform |
+| `PALBASE_SECRET_KEY` | The machine's own project secret key (`machine: <name>` under **Settings › API keys & webhooks**), provided automatically by the platform |
 | `PALBASE_WEBHOOK_SECRET` | The signing secret for project events delivered to the machine, provided automatically by the platform |
 | `PALBASE_MACHINE` | The machine's own name: what its program puts its tasks on the queue of |
 | `PALBASE_DB_URL` | Given a database: where it answers, as the application's login |

@@ -109,7 +109,7 @@ See [Subscriptions](https://palbase.studio/docs/payments/subscriptions) for ever
 
 ## Webhook events
 
-Subscribe to any of the 25 `payments.*` webhook events in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
+Subscribe to any of the 23 `payments.*` webhook events — and the wallet's three `wallet.*` ones, payments' too — in Studio (**Settings › Webhooks**) or with `@On(...)` in `palbase/backend`:
 
 | Event | When it fires |
 |---|---|
@@ -131,9 +131,9 @@ Subscribe to any of the 25 `payments.*` webhook events in Studio (**Settings ›
 | `payments.dispute.closed` | A provider dispute closed (`won` or `lost`), applying chargeback debits or reversals. |
 | `payments.subscription.changed` | A recurring subscription started, renewed, was not charged, was charged for seats added within its period (`change: "charged"`), or moved on (its period, its status, its seats): `change` says which. |
 | `payments.subscription.canceled` | A recurring subscription's renewal was turned off (`cancel_at_period_end`), or it ended (`status` `canceled`, `ended_at`). |
-| `payments.wallet.balance_changed` | A customer's closed-loop wallet balance changed (also delivered over Realtime). |
-| `payments.wallet.hold_changed` | A two-phase wallet hold was created, committed, released, or expired. |
-| `payments.wallet.vested` | A pending wallet credit vested and moved into available balance. |
+| `wallet.balance_changed` | A customer's wallet balance changed — a load, a spend, a hold or its end, each side of a transfer, a debt, a vesting, a freeze: the balance after, its `kind` and the `amount` it moved of the spendable (also delivered over Realtime). |
+| `wallet.hold_changed` | A two-phase wallet hold was opened (`held`), committed (`committed_amount`), released, or expired. |
+| `wallet.vested` | A pending wallet credit vested and moved into available balance. |
 | `payments.split.approved` | A marketplace split item was approved for seller payout release. |
 | `payments.split.refunded` | A marketplace split item was refunded (with card refund and/or seller clawback). |
 | `payments.sub_merchant.updated` | A marketplace sub-merchant onboarding or payout profile changed status. |

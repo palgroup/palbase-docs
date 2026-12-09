@@ -140,7 +140,7 @@ The platform starts every machine with these, whatever else it is given:
 | `PALBASE_PROJECT_ID` | The project's id |
 | `PALBASE_REPLICAS` | How many copies of it run |
 | `PALBASE_PLATFORM_SECRET` | The key the platform signs its own calls to this machine with ([crons and tasks](#crons-and-tasks), a backend's contract) |
-| `PALBASE_SECRET_KEY` | The machine's own project secret key (`machine: <name>` under **Settings › API keys**), provided automatically by the platform |
+| `PALBASE_SECRET_KEY` | The machine's own project secret key (`machine: <name>` under **Settings › API keys & webhooks**), provided automatically by the platform |
 | `PALBASE_WEBHOOK_SECRET` | The signing secret for project events delivered to the machine, provided automatically by the platform |
 | `PALBASE_MACHINE` | The machine's own name: what its program puts its tasks on the queue of |
 | `PALBASE_DB_URL` | Given a database: where it answers, as the application's login |

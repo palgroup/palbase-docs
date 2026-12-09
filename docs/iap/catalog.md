@@ -91,7 +91,7 @@ palbase iap:catalog:plan -E production        # then the stores
 
 From a server: `GET /iap/catalog/revisions` (`next_cursor`, sent back as `cursor`, is the next page), `GET /iap/catalog/revisions/{revision}` and `POST /iap/catalog/revisions/{revision}/restore` with `If-Match`.
 
-A saved revision emits `iap.catalog.changed`; one put back says which it came from (`restored_from`). See [`iap:catalog:get`](https://palbase.studio/docs/cli/reference#palbase-iapcatalogget), [`iap:catalog:put`](https://palbase.studio/docs/cli/reference#palbase-iapcatalogput) and [`iap:catalog:validate`](https://palbase.studio/docs/cli/reference#palbase-iapcatalogvalidate).
+A saved revision emits `billing.catalog.changed`; one put back says which it came from (`restored_from`). See [`iap:catalog:get`](https://palbase.studio/docs/cli/reference#palbase-iapcatalogget), [`iap:catalog:put`](https://palbase.studio/docs/cli/reference#palbase-iapcatalogput) and [`iap:catalog:validate`](https://palbase.studio/docs/cli/reference#palbase-iapcatalogvalidate).
 
 ## Bringing the stores to the catalog
 
@@ -118,7 +118,7 @@ Web plans need no store sync: when a customer starts a web checkout, `iap` deleg
 
 A plan writes only what changed since a store last took the catalog: a product it already has gets an update step with its new text, price or review details, and a product that did not change has no step. The App Store gives a subscription its new price from the day after tomorrow (UTC) on, in every storefront — App Store Connect schedules a price change a day or two ahead — and its subscribers keep the price they pay; an in-app purchase gets its new price at once; Google Play gives a base plan its new price for new subscribers. A language a store has that the catalog does not is left there. When a store did not answer a confirmed plan written — it stopped part way, or has not answered yet — what it holds of that plan's products is not known: the next plan writes each of them again, all of it, whatever changed.
 
-The App Store and Google Play parts are written after you confirm: the plan in Studio, and `palbase iap:catalog:plan <plan id>`, show what App Store Connect and Google Play hold once they have answered — each product's state, its price, and a subscription's new price with the day it starts — and `palbase iap:doctor` says when App Store Connect took its part. From the confirmation on, a purchase of what the plan sells maps to the catalog's product and plan. Each store's answer emits `iap.catalog.applied`.
+The App Store and Google Play parts are written after you confirm: the plan in Studio, and `palbase iap:catalog:plan <plan id>`, show what App Store Connect and Google Play hold once they have answered — each product's state, its price, and a subscription's new price with the day it starts — and `palbase iap:doctor` says when App Store Connect took its part. From the confirmation on, a purchase of what the plan sells maps to the catalog's product and plan. Each store's answer emits `billing.catalog.applied`.
 
 | Status | Means |
 |---|---|
@@ -150,7 +150,7 @@ A product you made in App Store Connect or the Play Console, by hand or with ano
 }
 ```
 
-In Studio, a product's **iOS** and **Android** tabs hold these ids under **Sold at App Store Connect already** and **Sold at the Play Console already**. On Google Play a subscription's plans are base plans of one product: map every plan of it, to the same product. Once the plan is confirmed, the purchases made before the catalog knew the product open what the catalog gives, and their buyers hear `iap.entitlement.changed`. A store id stays once a plan linked it: a catalog that leaves it out is refused (`store_id_kept`), because the next plan would make a second product at the store.
+In Studio, a product's **iOS** and **Android** tabs hold these ids under **Sold at App Store Connect already** and **Sold at the Play Console already**. On Google Play a subscription's plans are base plans of one product: map every plan of it, to the same product. Once the plan is confirmed, the purchases made before the catalog knew the product open what the catalog gives, and their buyers hear `billing.entitlement.changed`. A store id stays once a plan linked it: a catalog that leaves it out is refused (`store_id_kept`), because the next plan would make a second product at the store.
 
 ### What a customer bought stays
 
@@ -166,7 +166,7 @@ Unknown fields are refused: the catalog is read strictly.
 |---|---|
 | `base_locale` | The language every product names itself in (`en`, `pt-BR`); the others are translations. Stripe keeps one name: this one's. |
 | `entitlements` | What a customer has or not: each a `key` and a `name`. |
-| `credits` | The kinds of credit the project counts: each a `key`, a `name`, and `low_at`, the balance under which your backend hears `iap.credits.low`. |
+| `credits` | The kinds of credit the project counts: each a `key`, a `name`, and `low_at`, the balance under which your backend hears `billing.credits.low`. |
 | `limits` | The metered quotas: each a `key`, a `name`, a `window` and `free`, what a customer gets with nothing that gives more. `overflow` (`{ "currency": "tokens", "per_unit": 2 }`) spends credits past the limit instead of refusing. |
 | `products` | The products (below). |
 | `offers` | Discounts, trials and grants for a while: see [Offers & Coupons](https://palbase.studio/docs/iap/offers). |

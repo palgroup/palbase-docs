@@ -74,7 +74,7 @@ palbase iap:customer:revoke <user id> <grant id> -E production
 
 What the customer bought is not touched: the entitlement stays on while a purchase still gives it. Studio's **Purchases › Customers** lists, gives and revokes grants too — **Revoke** on a grant of the list; from a server they are `GET /iap/customers/{customer_id}/grants`, `grantEntitlement` and `revokeGrant`.
 
-In Studio every member of the project reads a customer, their history and their grants; giving or revoking a grant and giving credits is an admin's or the owner's. A grant shows as `store: "promotional"`, `period_type: "promotional"`; turning the entitlement on or off emits `iap.entitlement.changed`.
+In Studio every member of the project reads a customer, their history and their grants; giving or revoking a grant and giving credits is an admin's or the owner's. A grant shows as `store: "promotional"`, `period_type: "promotional"`; turning the entitlement on or off emits `billing.entitlement.changed`.
 
 Credits and quota are given the same way, saying why — [Entitlements, Credits & Limits › Giving credits](https://palbase.studio/docs/iap/entitlements#giving-credits).
 
@@ -156,7 +156,7 @@ export async function signInKeepingPurchases(email: string, password: string): P
 }
 ```
 
-The merge is one step and cannot be undone; asked again with the same proof, it is the same merge. From then on the guest's id points to the account: its session reads `409 customer_merged`. It emits `iap.customer.merged`. The store ids the guest bought with — its `appAccountToken`, its obfuscated account id — go with it, so the stores' later notifications reach the account.
+The merge is one step and cannot be undone; asked again with the same proof, it is the same merge. From then on the guest's id points to the account: its session reads `409 customer_merged`. It emits `billing.customer.merged`. The store ids the guest bought with — its `appAccountToken`, its obfuscated account id — go with it, so the stores' later notifications reach the account.
 
 A guest may restore purchases, but never takes an account's (`403 restore_account_owned`): it signs in to that account instead. A grant offer is an account's unless a coupon opened it, and a coupon may be for signed-in customers alone.
 
@@ -167,13 +167,13 @@ A store purchase stays the customer's it was bought by. Two things move it:
 - **A new purchase on it by another customer.** When the app's accounts share one store account (a family's iPhone), a subscription follows who paid: in the App Store, a new purchase on it (a switch of plan, a resubscription, an offer bought) made with another customer's account token moves it to that customer, with the offer it was bought with. On Google Play every new purchase is a purchase of its own, so it is its buyer's from the start.
 - **Restore purchases**, the customer's own action in the app, moves the store account's purchases to whoever restores, so a purchase made while signed in to another of the app's accounts follows the person. In the App Store this works only from the device StoreKit signed the purchase for, and never moves a purchase from an account to a guest.
 
-One purchase moves at most 3 times in 30 days, the two counted together. Each move emits `iap.ownership.transferred`. The project's backend reads a customer's moves, newest first, with what they have (`GET /iap/customers/{customer_id}`, its `transfers`: who had the purchase, who has it since, how and when), and Studio shows them on the customer's page under **Purchases › Customers**. The customer's own apps never read them: `GET /iap/me` names no other customer. See [App Store](https://palbase.studio/docs/iap/app-store#what-the-environment-does-with-a-transaction) and [Google Play](https://palbase.studio/docs/iap/google-play#what-the-environment-does-with-a-purchase).
+One purchase moves at most 3 times in 30 days, the two counted together. Each move emits `billing.ownership.transferred`. The project's backend reads a customer's moves, newest first, with what they have (`GET /iap/customers/{customer_id}`, its `transfers`: who had the purchase, who has it since, how and when), and Studio shows them on the customer's page under **Purchases › Customers**. The customer's own apps never read them: `GET /iap/me` names no other customer. See [App Store](https://palbase.studio/docs/iap/app-store#what-the-environment-does-with-a-transaction) and [Google Play](https://palbase.studio/docs/iap/google-play#what-the-environment-does-with-a-purchase).
 
 ## When a user is deleted
 
-The user's purchases record is erased — and the guests merged into them — and their id is never a customer again (`iap.customer.erased`). Their renewing web subscriptions stop renewing, keeping the period they paid, unless the settings say otherwise. A subscription bought in the App Store or on Google Play is the customer's to cancel there: no one else can.
+The user's purchases record is erased — and the guests merged into them — and their id is never a customer again (`billing.customer.erased`). Their renewing web subscriptions stop renewing, keeping the period they paid, unless the settings say otherwise. A subscription bought in the App Store or on Google Play is the customer's to cancel there: no one else can.
 
-A guest merged into a user (it signed in) is that user. Deleted on its own, nothing of it is erased and no `iap.customer.erased` is sent for it: what it bought is the user's, and its id still names them. It goes when the user is deleted.
+A guest merged into a user (it signed in) is that user. Deleted on its own, nothing of it is erased and no `billing.customer.erased` is sent for it: what it bought is the user's, and its id still names them. It goes when the user is deleted.
 
 ## Settings
 

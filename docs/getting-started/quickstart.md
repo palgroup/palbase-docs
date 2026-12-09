@@ -22,7 +22,7 @@ In Studio, **Projects › Create project**: a **Project name**, its **First envi
 Open the environment. Everything in this guide is that environment's — it is a project of its own, with its own address, keys, users, machines and databases:
 
 - its **address**, `https://<ref>.palbase.studio` — the ref is on **Settings**;
-- its **publishable key**, `pb_<ref>_c…`, on **Settings › API keys** — the key apps ship.
+- its **publishable key**, `pb_<ref>_c…`, on **Settings › API keys & webhooks** — the key apps ship.
 
 ## 2. Sign a user up from a web app
 
@@ -31,7 +31,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.97.0",
+    "palbase": "^0.100.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -159,7 +159,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.97.0"
+    "palbase": "^0.100.0"
   }
 }
 ```
@@ -331,7 +331,7 @@ On a Palbase machine, the platform automatically provides `PALBASE_URL`, `PALBAS
 
 For your own settings and third-party API keys (such as `WEB_ORIGINS` for your production frontend origin):
 
-1. Open **Environment › Variables** in Studio and click **Add secret** (for credentials) or configure non-secret variables on the machine's **Edit settings** page.
+1. Open **Settings › Secrets** in Studio and click **Add secrets** (for credentials; a whole `.env` can be pasted) or configure non-secret variables on the machine's **Edit settings** page.
 2. Add `WEB_ORIGINS` with your web app's origin (for example `http://localhost:3000` while testing locally).
 
 Project secrets live in the environment's **production** or **development** set; a machine receives the secret set you choose in the next step.

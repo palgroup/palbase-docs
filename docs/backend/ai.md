@@ -54,11 +54,11 @@ const picked = chat.find((model) => model.name === "gpt-6.1-terra") ?? chat.find
 const answer = await Palbase.ai.ask("Summarize this review.", { model: picked?.name });
 ```
 
-**The catalog is the providers'.** Every hour Palbase reads each provider's own model list and its own price page, and a model is sold at the price the page states — a new model within the hour, a price change from the pass that reads it and checks it (two readings of the page alike, and the open price lists where they carry the model), never a list kept by hand. A model a provider stops listing is deprecated, not removed: it still runs, and the catalog names the model to use instead. `GET /ai/v1/models` lists them all, and narrows the list: `modality` (`text`, `embedding`, `image`, `video`, `stt`, `tts`, `voice_live`, `decision`), `vendor`, `status` (`active` — the default —, `deprecated` or `all`), `capability` (`tools`, `vision`, `reasoning`, `structured_output`), `max_input_per_mtok` (a token-priced model's input price at most) and `q` (words in its id or what it is for).
+**The catalog is the providers'.** Every hour Palbase reads each provider's own model list and its own price page, and a model is sold at the price the page states — a new model within the hour, a price change from the pass that reads it and checks it (two readings of the page alike, and the open price lists where they carry the model), never a list kept by hand. A model a provider stops listing — or one whose page states no price Palbase can bill it by — is deprecated, not removed: it still runs, and the catalog names the model to use instead. A model is billed in the unit its page prices it in: a live voice by the minute where its page says so, else by the tokens of each of its turns (what it heard, the conversation it read again, what it said — audio and text each at its own price); a text-to-speech model by the character, or by the tokens of the text it read and the audio it made; a picture by the picture or by the megapixel. `GET /ai/v1/models` lists them all, and narrows the list: `modality` (`text`, `embedding`, `image`, `video`, `stt`, `tts`, `voice_live`, `decision`), `vendor`, `status` (`active` — the default —, `deprecated` or `all`), `capability` (`tools`, `vision`, `reasoning`, `structured_output`), `max_input_per_mtok` (a token-priced model's input price at most) and `q` (words in its id or what it is for).
 
 **A request that names no model** runs on your project's default of its kind: the catalog's default the first time the project used one, kept from then on. When a provider releases a newer model of the default's family, new projects start on it; yours stays on the model it ran on until you name another.
 
-**A picker for each place a chat runs.** `GET /ai/models/pickable` lists, before any chat exists, the models a chat may be started with on a target, as a model picker offers them: Palbase's own executor (`?executor=palbase`, the default) and each coding CLI a machine runs (`?executor=acp&harness=claude-code`, `codex`, `gemini-cli` or `antigravity`, [AI on Your Own Machines](https://palbase.studio/docs/backend/ai-machines)). Each model comes by the name the target's `executor.model` takes, its `display_name`, its `description` where the catalogue has one, and `efforts`, the rungs that target runs it at (`executor.effort`): a chat started there with one of them, at one of its rungs or with none, is not refused for its model or its rung. Palbase's executor runs the project's catalogue, its `default` marked, a deprecated model and one no connection of the project serves left out. A coding CLI runs on its owner's own account: the catalogue's models of the vendors it runs, whatever the project connected, at the rungs it is started with that the model takes, and none is its default (a chat naming no model runs the CLI's own choice); Antigravity CLI the models `agy models` lists on the machine you name (`&machine=<machine id>`, required for it), in its order, each at the efforts it lists, and `not_listed` while its agent has not listed them there yet. The dearest model comes first. There is no price in it, and it is your server's alone: a member picks for a chat they own from the project's lists (`GET /ai/chats/{id}/models`).
+**A picker for each place a chat runs.** `GET /ai/models/pickable` lists, before any chat exists, the models a chat may be started with on a target, as a model picker offers them: Palbase's own executor (`?executor=palbase`, the default) and each coding CLI a machine runs (`?executor=acp&harness=claude-code`, `codex`, `gemini-cli` or `antigravity`, [AI on Your Own Machines](https://palbase.studio/docs/backend/ai-machines)). Each model comes by the name the target's `executor.model` takes, its `display_name`, its `description` where the catalogue has one, and `efforts`, the rungs that target runs it at (`executor.effort`): a chat started there with one of them, at one of its rungs or with none, is not refused for its model or its rung. Palbase's executor runs the project's catalogue, its `default` marked, a deprecated model and one no connection of the project serves left out — and `auto` first (Palbase picks the model and its effort for each turn: [A model named auto](#a-model-named-auto)), which is no one's default and lists no rung of its own; a project that puts `auto` in its `member_models` offers it to its members first too. A coding CLI runs on its owner's own account: the catalogue's models of the vendors it runs, whatever the project connected, at the rungs it is started with that the model takes, and none is its default (a chat naming no model runs the CLI's own choice); Antigravity CLI the models `agy models` lists on the machine you name (`&machine=<machine id>`, required for it), in its order, each at the efforts it lists, and `not_listed` while its agent has not listed them there yet. The dearest model comes first. There is no price in it, and it is your server's alone: a member picks for a chat they own from the project's lists (`GET /ai/chats/{id}/models`).
 
 A model Palbase no longer recommends is **deprecated**, never taken away: it stays in the catalogue, marked with the name of the model to use instead (`deprecated: { since, use_instead }`), and a call that names it runs on it as before.
 
@@ -97,6 +97,61 @@ A call the model's provider does not serve does not have to end the turn: it is 
 The switch holds for the rest of the turn, its later steps included; the next turn starts again on its own model, and a model a person picks for the turn after a switch is answered on the model they picked. A subagent's calls go on the same way. Only a call the provider never took is switched: one it accepted (its 200) and then failed, or whose answer had started streaming, is retried as before. A request the provider refused as such (a 400, a prompt past the model's window) is never switched. A target the turn's money, the person's allowance or the project's month on Palbase's keys cannot hold is skipped, never waited on; one Palbase's relay refuses after the turn went on to it sends the turn back to where it was (`by: reverted`), and the turn ends as the failure it came from.
 
 Whoever watches the turn is told. The chat's stream sends `model.switched` with `from_model` and `to_model`; `from_owner` and `to_owner`, whose key (`project` or `platform`); `from_provider`; `reason`, one of `provider_unavailable`, `rate_limited`, `provider_unreached` or `key_refused`; the provider's `status`; and `by`, which is `palbase_key`, `fallback_models` or `reverted`. `usage()` lists each call under the model and key that served it.
+
+The project's settings say it, from your backend, the CLI (`palbase ai:settings:set --palbase-key-fallback on|off --fallback-models '<json>'`, `none` to empty the lists) or Studio (**AI › Models & keys › Model routing**); one answer may name its own list in place of the project's:
+
+```ts
+import { Palbase } from "palbase/backend";
+
+// Palbase's key when your own fails, then these models, in order.
+await Palbase.ai.settings.put({
+  palbaseKeyFallback: true,
+  fallbackModels: { "gpt-6-luna": ["claude-haiku-5-5"], "*": ["gemini-3.8-flash"] },
+});
+
+// This answer's own list (1 to 3 models), not beside model "auto".
+const notes = await Palbase.ai.ask("Summarize the release notes in three lines.", {
+  model: "gpt-6-luna",
+  fallbackModels: ["claude-haiku-5-5", "gemini-3.8-flash"],
+});
+```
+
+### A model named auto
+
+Name `auto` as the model — on `POST /ai/v1/responses`, on a chat, in an agent's definition or a subagent's — and each turn is given its model and its effort as it begins. A small decision model is asked how demanding the turn is and, after a turn auto chose for, whether its task changed; your project's rules then choose among its models:
+
+- **The models it chooses among** are the catalogue's active text models your project can call — on its own key or Palbase's — that call tools, the newest of each family, whose window holds the turn's history. `auto_allow` in `PUT /ai/settings` narrows them to the models you name (older ones of a family too), and `auto_deny` takes models out; both name active text models, and a model the project cannot call is refused in `auto_allow` with `unsupported_model`. A deprecated model is never chosen.
+- **How it leans** is `auto_leaning`: `cost` takes the cheapest third of those models by price unless the turn is hard, `balanced` (the default) the third its demand reads, `quality` the dearest third unless the turn is trivial. The effort follows the demand (`low`, `medium`, `high`), one rung up when the work is failing, and is a rung the model takes (none for a model that lists none). A request's own `effort` wins.
+- **The choice holds for the whole turn**, every tool call and step of it. The next turn keeps the model while the task is the same, and changes it when the task changed or the turn before was failing — it failed, or its tool calls failed twice, or twice with the same answer — one third up then. A cheaper model is not taken when the turn, its history read without the provider's cache, would cost more on it than on the model the cache holds. Reasoning one model wrote is never sent to another.
+- **A person's allowance** is a threshold: a step it lets through is answered whole. So a turn whose payer has less left than the chosen model's first step would take is given the dearest model that allowance holds.
+- **The decision never fails a turn.** One that does not come within three seconds, or comes as no answer, leaves the turn on the project's own default model (`by: default`). It is billed to the turn as a `decision` use, and counted in its cost and the person's allowance.
+- **When the chosen model's provider fails**, the turn goes on as any turn does: the same model on Palbase's key first, then the next model of the order auto chose in (`by: auto` in `model.switched`). `fallback_models` is not taken beside `auto` (400).
+- **A subagent** that names `auto` is given a choice of its own; one that names no model runs on its parent's.
+- **An app's direct call** (`POST /ai/client/ask`) names its model, or none for the project's default: `auto` there is refused (`400 unsupported_model`).
+
+What was chosen is told: the chat's stream sends `model.chosen` with `model`, `effort`, `tier` (0 the cheapest third, 2 the dearest), `reason` (`demand`, `same_task`, `task_changed`, `failing`, `cache_warm`, `allowance`, `decision_unavailable`, `decision_unreadable`), `by`, `leaning` and `decision_model`; the answer (`GET /ai/responses/{id}`) carries `auto` with the same and a sentence (`words`); and the turn's use in `usage()` names the model, its `effort` and its `reason`, beside the decision's own use.
+
+The settings are `autoLeaning`, `autoAllow`, `autoDeny` and `autoShadow` in `Palbase.ai.settings.put`, `--auto-leaning cost|balanced|quality`, `--auto-allow <models>|none`, `--auto-deny <models>|none` and `--auto-shadow on|off` in `palbase ai:settings:set`, and the Auto group of Studio's **Model routing**:
+
+```ts
+import { Palbase } from "palbase/backend";
+
+await Palbase.ai.settings.put({ autoLeaning: "quality", autoAllow: ["gpt-6-luna", "claude-sonnet-5-5"], autoDeny: null, autoShadow: true });
+const { autoLeaning, autoAllow, autoShadow } = await Palbase.ai.settings.get();
+```
+
+A model picker offers `auto` first, never as the default: `Palbase.ai.pickableModels()` (Palbase's own executor) lists it before the models, `default: false`, and a member's list of a chat's models (`GET /ai/chats/{id}/models`, `pb.ai.chats.models(chatId)` in an app) does where the project's member models name `auto`.
+
+`auto_shadow: true` writes, beside each turn that names its model, what auto would have chosen for it — the answer's `auto` with `shadow: true` — without the turn waiting on it. Its decision is the project's, in no turn's cost and no person's allowance.
+
+What those answers come to is summed for the last days you ask (1 to 90, 30 when none is said): `GET /ai/auto/shadow?days=30`, `Palbase.ai.settings.shadow({ days: 30 })`, `palbase ai:shadow --days 30`, and Studio's **Model routing**, under the shadow. It counts the named turns auto was asked beside that began in the period and have ended; what their own calls cost on the models they named (`cost_nano_usd`); what the same calls would have cost on auto's choices (`auto_cost_nano_usd`); what asking auto cost (`decisions_cost_nano_usd`); and the models auto would have chosen (`choices`) and the ones named (`named`), most turns first. The cost on auto's choices is an estimate: the same prompt, cache reads and answer at the catalogue's price now. A cache write is priced as auto's model's provider would bill it: on Anthropic's models the engine keeps a turn's instructions and conversation head for an hour, so a write is priced at the hour's rate as the turn's own call kept it, or — a call whose provider never says its hour's writes (OpenAI's, Gemini's) — as the engine would write a turn's head there; on other providers every write is the five-minute one. A call the turn makes aside its steps on a model of its own — its advisor's, its goal's judge — counts as it ran on both sides. How many steps auto's model would have taken is not known — no turn ran on it. A turn's subagents are in neither cost, and a turn either cost cannot price is counted in `turns` and `unpriced_turns` and left out of both.
+
+```ts
+import { Palbase } from "palbase/backend";
+
+const s = await Palbase.ai.settings.shadow({ days: 30 });
+console.log(s.turns, s.costNanoUsd, s.autoCostNanoUsd, s.choices[0]?.model);
+```
 
 ## Decisions
 
@@ -698,6 +753,26 @@ Managed Linux workspace sessions include Node 24, Python 3, git, a C toolchain, 
 
 A workspace's machine is `ai.workspaces` on the bill: $0.09681 an hour of the time a turn holds it, by the second, with no free hours, beside the models' tokens. A parked machine costs nothing. Its metric is `ai.machines.seconds` ([Usage and limits](https://palbase.studio/docs/getting-started/usage-and-limits)), its price on the [billing terms](https://palbase.studio/legal/billing).
 
+From your backend, `Palbase.ai.decide` asks it, and `palbase ai:decide --input <text|json> --questions '<json>' [--model <model>]` from a terminal:
+
+```ts
+import { Palbase } from "palbase/backend";
+
+const triage = await Palbase.ai.decide({
+  input: "My invoice charged me twice, fix it today!",
+  questions: {
+    is_complaint: { yes: "The customer is complaining." },
+    topic: { choose: ["billing", "shipping", "other"] },
+    urgency: { score: ["low", "medium", "high"] },
+  },
+});
+if ((triage.answers.is_complaint?.probability ?? 0) > 0.8 && triage.answers.topic?.choice === "billing") {
+  console.log(`billing complaint, ${triage.answers.urgency?.level} urgency, ${triage.usage.input_tokens} input tokens on ${triage.model}`);
+}
+```
+
+The project's default decision model is `decisionModel` in `Palbase.ai.settings.put` (`""`: the catalogue's), `--decision-model <model>|default` in the CLI, and **Decision model** in Studio's **Model routing**.
+
 ## An app's direct calls
 
 An app — web, iOS, Android — may ask a text model (`POST /ai/client/ask`) or a decision model (`POST /ai/client/decide`, the body `POST /ai/decisions` takes) with the project's publishable key and a signed-in person's session, no template and no route of yours between. A template is still the way to keep a prompt, its model and its questions on the server; a direct call is the app's own prompt. Whether the project's apps may (`client_direct` in `PUT /ai/settings`) is on in a project made since 7 December 2026 and off — templates only — in every older one: turning it on is an owner's or an admin's, signed in as themselves (`403 person_required` for a key), and turning it off anyone's (`403 client_direct_off` for every direct call then). What holds a call, before any model is asked:
@@ -709,6 +784,8 @@ An app — web, iOS, Android — may ask a text model (`POST /ai/client/ask`) or
 - **Its size.** Everything the model is sent — instructions, prompt and `response_schema`, or a decision's input and its questions — is at most `max_input_chars` (16,000 by default), and the answer `max_output_tokens` (1,024 by default): past them, `413 input_too_large`. What the call may cost at most is held from the person's allowance whole before it is asked: one that would pass what they have left is `429 user_ai_limit_reached`.
 
 Widening the policy — a model more, no device proof, browsers let in by their `Origin`, another Android package, more calls a minute, a larger input or answer — is an owner's or an admin's, signed in; narrowing it is anyone's. A direct call is billed as any call on the project's models, to its person (`kind: "decision"`, or a text use, in `GET /ai/usage`), and read to its end and billed though the app goes before its answer does. The direct calls' counters of a person are listed beside their templates' as `@direct`.
+
+The app SDKs make these calls as the signed-in person — `pb.ai.ask`, `generate`, `stream` and `decide` in `palbase/web`, the iOS SDK and the Android SDK ([web](https://palbase.studio/docs/web/chats#asking-a-model-from-the-app), [iOS](https://palbase.studio/docs/ios/gateways#asking-a-model-from-the-app), [Android](https://palbase.studio/docs/android/ai#asking-a-model-from-the-app)) — and each refusal above is the SDK's error with the module's code. Whether apps may is `clientDirect` in `Palbase.ai.settings.put`, `--client-direct on|off` in the CLI, and **Apps ask models themselves** in Studio's **Model routing**.
 
 A template asks a decision model too (`modality: "decision"`): its `questions` and its `model` (or `auto`) are locked in the version, its `prompt_template` renders the input from the app's `variables`, and the app's `POST /ai/client/templates/{name}/run` is answered `{ template, version, model, answers, usage }`. A body naming `questions` or `model` is refused (`400 template_parameter_locked`).
 

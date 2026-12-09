@@ -61,7 +61,7 @@ Buying a subscription while the customer has another plan of its group on Play r
 
 **It acknowledges it** once the ledger has it, and consumes a consumable: the SDK never does. Play refunds a purchase not acknowledged in three days. A purchase the catalog does not map gives nothing and is not acknowledged.
 
-**It follows Play.** A notification only says something changed: the purchase is read again from Play, and a voided one from the app's voided purchases. A refund turns the entitlement off and takes back the credits it gave (`iap.refund.changed`).
+**It follows Play.** A notification only says something changed: the purchase is read again from Play, and a voided one from the app's voided purchases. A refund turns the entitlement off and takes back the credits it gave (`billing.refund.changed`).
 
 **Test purchases** are Google Play's license testers': `is_sandbox`, opening entitlements as the [settings](https://palbase.studio/docs/iap/customers#settings) say.
 
@@ -77,7 +77,7 @@ palbase iap:google:disconnect -E staging
 
 Play's notifications stop reaching the environment and the app's reports are refused; purchases already made stay in the ledger. The app's topic stays, for the other environments that read it. `palbase stores:google:disconnect` deletes the environment's service account at Google: Play Console's invite of it then reaches nothing.
 
-Connecting, a test notification arriving and disconnecting each emit `iap.store.changed`.
+Connecting, a test notification arriving and disconnecting each emit `billing.store.changed`.
 
 ## Related
 

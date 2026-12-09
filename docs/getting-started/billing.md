@@ -72,7 +72,7 @@ And for each environment of it:
 
 A payment account's owners and admins are emailed when a charge is declined (each day it is tried again) and when the projects it pays for are held; a project's organization's, when its month reaches its limit — and before: when, at what it spent in the last day, its month reaches its limit before the month ends (its machines' load scaling them up, say), once a month and once more within a day of it, with what it spent so far, in that day, and about when. What happens at once to several projects comes in one email, naming each.
 
-Each environment's own webhooks are told the same as it happens to its project, as `billing.payment_failed`, `billing.held`, `billing.limit_approaching` and `billing.limit_reached` ([Webhooks](https://palbase.studio/docs/server/webhooks#the-events)), with the environment's `project_id` and `ref` and its Studio project (`studio_project`) — an organization that runs its customers' apps tells them from there. They carry nothing of the account's — no amount, no card's decline, not why it is held — but, for a declined charge, the day the project goes Free (`free_on`).
+Each environment's own webhooks are told the same as it happens to its project, as `account.payment_failed`, `account.held`, `account.limit_approaching` and `account.limit_reached` ([Webhooks](https://palbase.studio/docs/server/webhooks#the-events)), with the environment's `project_id` and `ref` and its Studio project (`studio_project`) — an organization that runs its customers' apps tells them from there. They carry nothing of the account's — no amount, no card's decline, not why it is held — but, for a declined charge, the day the project goes Free (`free_on`).
 
 ## From the terminal
 
@@ -106,6 +106,7 @@ What Studio's Billing page does, an admin's [access token](https://palbase.studi
 | `GET` / `PUT /v1/orgs/{id}/billing/customer` | The name, `address` and `tax_id` (`{ "type": "eu_vat", "value": "…" }`, or `null`) the invoices are made out to |
 | `GET /v1/orgs/{id}/billing/charges?period=2026-10` | The month's charges, by project and item: units, gross and charged, what each owes, and what each of its environments used (`environments`) |
 | `GET /v1/orgs/{id}/billing/charges.csv?period=2026-10` | The same, as CSV |
+| `GET /v1/orgs/{id}/billing/days?period=2026-12` | The month by day (UTC): what each project's items grew by on it, past the free quota. Kept from 9 December 2026 |
 | `GET /v1/orgs/{id}/billing/invoices` | The account's charges' invoices |
 
 `{project}` is the project's id (`palbase projects:list --json` prints each project's `id`). Amounts are in micro-dollars (1,000,000 is $1), in whole cents. A member reads the plans and what was used; amounts and money are an admin's.
