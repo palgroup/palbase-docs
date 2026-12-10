@@ -6,7 +6,7 @@ Studio's **Logs** page lists what happened in an environment, newest first, one 
 
 | Category | A line is | Its source | Its level |
 |---|---|---|---|
-| **Requests** | A request to the environment's address, whichever module it went to, as the platform answered it — refused ones too | The module: `auth`, `storage`, `realtime`, `flags`, `notify`, `analytics`, `secrets`, `machines` (databases included), `stores`, `ai`, `messaging`, `calls`, `payments`, `iap`, `commerce`, `campaigns`, `journeys`, `workspaces`, or `other` for a path no module answers | Info below 400, warn a 4xx, error a 5xx or no answer at all |
+| **Requests** | A request to the environment's address, whichever module it went to, as the platform answered it — refused ones too | The module: `auth`, `storage`, `realtime`, `flags`, `notify`, `analytics`, `secrets`, `machines` (databases included), `stores`, `ai`, `messaging`, `calls`, `payments`, `billing`, `commerce`, `campaigns`, `journeys`, `workspaces`, or `other` for a path no module answers | Info below 400, warn a 4xx, error a 5xx or no answer at all |
 | **Auth** | An event of auth's audit trail: a sign-in, a sign-up, a password or session change | The event, such as `auth.login.success` | Warn a failure |
 | **Notifications** | An email, SMS, WhatsApp message or push sent, and what became of it | The channel | Error one that did not arrive (failed, bounced, rejected, expired) |
 | **Machines** | What a machine wrote, its migration runs included ([Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds#logs)) | The machine | The level the line says of itself |

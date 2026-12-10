@@ -25,11 +25,10 @@ import { createClient } from "palbase/web";
 import {
   mountPaymentSheet,
   mountSavedCardsView,
-  mountSpendQRView,
-  mountWalletTopUpSheet,
   openPaymentSheet,
   type PaymentsAppearance,
 } from "palbase/web/payments-ui";
+import { mountSpendQRView, mountWalletTopUpSheet } from "palbase/web/wallet-ui";
 
 const pb = createClient({
   url: "https://k3xq81w4m.palbase.studio",
@@ -55,7 +54,7 @@ export function initPaymentsViews(opts: {
     onSuccess: (settled) => console.log("Paid:", settled.id),
   });
 
-  const topUp = mountWalletTopUpSheet(opts.topUpEl, pb.payments, {
+  const topUp = mountWalletTopUpSheet(opts.topUpEl, pb, {
     walletKey: "try",
     currency: "TRY",
     presets: [10000, 25000, 50000, 100000],
@@ -69,7 +68,7 @@ export function initPaymentsViews(opts: {
     onChanged: (list) => console.log("Saved cards:", list.length),
   });
 
-  const qr = mountSpendQRView(opts.qrEl, pb.payments, {
+  const qr = mountSpendQRView(opts.qrEl, pb.wallet, {
     walletKey: "try",
     ttlSeconds: 60,
     autoRefresh: true,

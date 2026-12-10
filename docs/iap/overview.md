@@ -17,13 +17,13 @@ import { createClient } from "palbase/web";
 const pb = createClient({ url: "https://<ref>.palbase.studio", publishableKey: "pb_<ref>_c…" });
 
 // Told now, and again whenever it changes: a purchase in any store, a renewal, a refund.
-pb.iap.onCustomerInfo((info) => {
+pb.billing.onCustomerInfo((info) => {
   const pro = info?.entitlements["pro"]?.active === true;
   document.body.classList.toggle("pro", pro);
 });
 
 export async function buyYearly(): Promise<void> {
-  const url = await pb.iap.checkout({
+  const url = await pb.billing.checkout({
     product: "pro",
     plan: "yearly",
     successUrl: "https://app.example.com/thanks",
@@ -43,7 +43,7 @@ const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process
 
 export async function isPro(userId: string): Promise<boolean> {
   // A user who has bought nothing reads as a customer with nothing.
-  const { data } = await palbase.iap.getCustomer({ path: { customer_id: userId } });
+  const { data } = await palbase.billing.getCustomer({ path: { customer_id: userId } });
   return isEntitled(data, "pro");
 }
 ```
@@ -67,9 +67,9 @@ export async function isPro(userId: string): Promise<boolean> {
 
 | Channel | Store | The app buys with | The environment needs | Page |
 |---|---|---|---|---|
-| `ios` | The App Store | StoreKit 2, through `PalbaseIAP` | An In-App Purchase key; an App Store Connect API key to write the catalog | [App Store](https://palbase.studio/docs/iap/app-store) |
-| `android` | Google Play | Play Billing, through `palbase-iap` | A service account your Play Console invites, and the app's notifications topic in Play Console | [Google Play](https://palbase.studio/docs/iap/google-play) |
-| `web` | Payments (Stripe and iyzico) | Web checkout, through `pb.iap.checkout()` | Any connected channel under **Payments › Channels** | [Payments Channels](https://palbase.studio/docs/payments/channels), [Web](https://palbase.studio/docs/iap/web) |
+| `ios` | The App Store | StoreKit 2, through `PalbaseBilling` | An In-App Purchase key; an App Store Connect API key to write the catalog | [App Store](https://palbase.studio/docs/iap/app-store) |
+| `android` | Google Play | Play Billing, through `palbase-billing` | A service account your Play Console invites, and the app's notifications topic in Play Console | [Google Play](https://palbase.studio/docs/iap/google-play) |
+| `web` | Payments (Stripe and iyzico) | Web checkout, through `pb.billing.checkout()` | Any connected channel under **Payments › Channels** | [Payments Channels](https://palbase.studio/docs/payments/channels), [Web](https://palbase.studio/docs/iap/web) |
 
 Each environment connects its own stores and payment channels: `staging` can sell through Sandbox/Test Mode while `production` takes live payments.
 
@@ -91,7 +91,7 @@ An entitlement already on from one store is not sold again in another: the iOS a
 | Your server | A secret key | Everything else: the catalog and its plans, the stores' connections, every customer, grants, credits and limits, paywalls, placements and experiments, offers' figures and coupons, charts, settings. |
 | The stores | None: each signs its own | Their notifications, at the environment's own address. |
 
-In a `palbase/backend` app the module is `Palbase.iap`; from any other server it is `createServer({ url, secretKey }).iap` — the same client, generated from the `iap` contract, one method per operation (`GET /iap/customers/{customer_id}` is `getCustomer`).
+In a `palbase/backend` app the module is `Palbase.billing`; from any other server it is `createServer({ url, secretKey }).billing` — the same client, generated from the `billing` contract, one method per operation (`GET /iap/customers/{customer_id}` is `getCustomer`).
 
 ## Test purchases
 
@@ -101,9 +101,9 @@ Test the iOS side end to end with [Test Apple Purchases](https://palbase.studio/
 
 ## Setting up, in order
 
-1. **Write the catalog** — in Studio, **Purchases › Catalog**, or as a file with `palbase iap:catalog:put`. [Catalog](https://palbase.studio/docs/iap/catalog)
+1. **Write the catalog** — in Studio, **Purchases › Catalog**, or as a file with `palbase billing:catalog:put`. [Catalog](https://palbase.studio/docs/iap/catalog)
 2. **Connect the stores you sell in** — the [App Store](https://palbase.studio/docs/iap/app-store), [Google Play](https://palbase.studio/docs/iap/google-play), and a web [Payments channel](https://palbase.studio/docs/payments/channels) ([Stripe](https://palbase.studio/docs/payments/stripe) or [iyzico](https://palbase.studio/docs/payments/iyzico)).
-3. **Bring the stores to the catalog** — plan it, read what each store will get, and confirm: `palbase iap:catalog:plan`, then `palbase iap:catalog:confirm`. Palbase creates the products and prices in each store.
+3. **Bring the stores to the catalog** — plan it, read what each store will get, and confirm: `palbase billing:catalog:plan`, then `palbase billing:catalog:confirm`. Palbase creates the products and prices in each store.
 4. **Buy from the apps** — [iOS](https://palbase.studio/docs/ios/iap), [Android](https://palbase.studio/docs/android/iap), [the web](https://palbase.studio/docs/iap/web).
 5. **Check access where the content is served** — [Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements).
 6. When the app needs them: [paywalls](https://palbase.studio/docs/iap/paywalls) designed in Studio, [offers and coupons](https://palbase.studio/docs/iap/offers), and [charts](https://palbase.studio/docs/iap/charts) of what sold.
@@ -126,7 +126,7 @@ Each environment's **In-App Purchases** has these screens:
 
 ## The CLI
 
-The `iap` commands cover the catalog, App Store and Google Play connections, paywalls, placements, experiments, charts and customers; the `payments` commands configure web payment channels (Stripe and iyzico); and the `stores` commands connect the App Store Connect and Google Play accounts the catalog is written with. Every command is in the [CLI reference](https://palbase.studio/docs/cli/reference#iap).
+The `billing` commands cover the catalog, App Store and Google Play connections, paywalls, placements, experiments, charts and customers; the `payments` commands configure web payment channels (Stripe and iyzico); and the `stores` commands connect the App Store Connect and Google Play accounts the catalog is written with. Every command is in the [CLI reference](https://palbase.studio/docs/cli/reference#billing).
 
 ## Related
 

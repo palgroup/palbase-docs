@@ -2,14 +2,14 @@
 
 # In-App Purchases
 
-`pb.iap` (the `PalbaseIAP` product) is what the signed-in customer has bought, in any store, as one answer, and buying in the App Store with StoreKit 2. A Pro bought on the web or on Google Play is this app's Pro too. `PalbaseIAPUI` draws the paywall the project publishes, natively in SwiftUI, priced by the App Store. The catalog (products, plans, entitlements, offers) is the project's ([Catalog](https://palbase.studio/docs/iap/catalog)), and the environment verifies every transaction with Apple ([App Store](https://palbase.studio/docs/iap/app-store)).
+`pb.billing` (the `PalbaseBilling` product) is what the signed-in customer has bought, in any store, as one answer, and buying in the App Store with StoreKit 2. A Pro bought on the web or on Google Play is this app's Pro too. `PalbaseBillingUI` draws the paywall the project publishes, natively in SwiftUI, priced by the App Store. The catalog (products, plans, entitlements, offers) is the project's ([Catalog](https://palbase.studio/docs/iap/catalog)), and the environment verifies every transaction with Apple ([App Store](https://palbase.studio/docs/iap/app-store)).
 
 ## Quick example
 
 ```swift
 import Palbase
-import PalbaseIAP
-import PalbaseIAPUI
+import PalbaseBilling
+import PalbaseBillingUI
 import SwiftUI
 
 struct Settings: View {
@@ -18,7 +18,7 @@ struct Settings: View {
     var body: some View {
         List {
             // Drawn again when it changes: a purchase in any store, a renewal or its end, a refund.
-            if pb.iap.state.isEntitled("pro") {
+            if pb.billing.state.isEntitled("pro") {
                 Text("Pro is on")
             } else {
                 Button("Go Pro") { showPaywall = true }
@@ -33,13 +33,13 @@ struct ShopApp: App {
     init() {
         // Touched at launch: what the App Store hands over (a renewal, an approved Ask to Buy, an unfinished
         // purchase) is reported for whoever is signed in.
-        _ = pb.iap
+        _ = pb.billing
     }
 
     var body: some Scene {
         WindowGroup {
             Settings()
-                .palbaseIAP(pb.iap)   // once, at the root: the paywalls below buy through it
+                .palbaseBilling(pb.billing)   // once, at the root: the paywalls below buy through it
                 .paywallLinks(terms: URL(string: "https://example.com/terms"), privacy: URL(string: "https://example.com/privacy"))
         }
     }
@@ -65,21 +65,21 @@ It is kept current over the customer's own realtime channel, theirs alone and re
 
 ```swift
 import Palbase
-import PalbaseIAP
+import PalbaseBilling
 
 func buyFirst() async {
     do {
-        let products = try await pb.iap.products()
+        let products = try await pb.billing.products()
         if let d = products.diagnosis { print(d) } // why some of the catalog is missing
         guard let pro = products.first else { return }
-        switch try await pb.iap.purchase(pro) {
+        switch try await pb.billing.purchase(pro) {
         case .purchased(let info): print("pro:", info.isEntitled("pro"))
         case .alreadyEntitled(let store, let entitlement, _): print("\(entitlement) is already on, from \(store)")
         case .pending: print("waiting for approval")
         case .cancelled: break
         @unknown default: break   // a case a later SDK adds
         }
-    } catch let e as IAPError {
+    } catch let e as BillingError {
         print(e.message, e.code)
     } catch {
         print(error)
@@ -96,7 +96,7 @@ func buyFirst() async {
 
 `purchase(_:)` reads what the customer has first: when an entitlement the product gives is already on from another store, it answers `.alreadyEntitled(store:entitlement:manage:)` and the App Store is never opened, so nothing is charged twice. Otherwise the App Store sells it with the customer's account token, the transaction is reported to the environment, and it is finished only once the environment has it: a report that fails leaves it unfinished, and the App Store hands it over again. `.pending` is Ask to Buy or the bank's approval: the transaction is reported when it comes, and listeners are told.
 
-A purchase needs someone signed in (`session_required`); a guest from `signInAnonymously()` is someone, and what a guest buys stays theirs when they become an account. StoreKit's failures throw `IAPError`, one sentence each, with a `code`: `.cancelled`, `.productUnavailable`, `.purchaseNotAllowed`, `.notAvailableInStorefront`, `.ineligibleForOffer`, `.invalidOffer`, `.networkError`, `.systemError`, `.unverifiedTransaction` (never reported, never finished) and others. The environment's refusals throw `PalbaseError`.
+A purchase needs someone signed in (`session_required`); a guest from `signInAnonymously()` is someone, and what a guest buys stays theirs when they become an account. StoreKit's failures throw `BillingError`, one sentence each, with a `code`: `.cancelled`, `.productUnavailable`, `.purchaseNotAllowed`, `.notAvailableInStorefront`, `.ineligibleForOffer`, `.invalidOffer`, `.networkError`, `.systemError`, `.unverifiedTransaction` (never reported, never finished) and others. The environment's refusals throw `PalbaseError`.
 
 On an Apple ID shared with another of the app's accounts, a purchase made here moves the subscription to this customer, who paid; one that would move it a fourth time in 30 days leaves it where it is, and `purchase(_:)` throws `PalbaseError` with `restore_limit`. A restore moves a purchase to this customer only when StoreKit signed its transaction for this device. When one stays where it was, the rest is still applied, and `restore()` throws `PalbaseError` with `restore_not_this_device`, `restore_account_owned` (a guest restoring an account's: sign in to that account) or `restore_limit`.
 
@@ -106,16 +106,16 @@ The paywall the project publishes at a **placement** ([Paywalls](https://palbase
 
 | | What it does |
 |---|---|
-| `.palbaseIAP(pb.iap)` | Once, at the root: the IAP module the paywalls below buy through. |
+| `.palbaseBilling(pb.billing)` | Once, at the root: the billing module the paywalls below buy through. |
 | `.paywall(placement:attributes:isPresented:onPurchased:)` | Shows the placement's paywall over the screen while `isPresented`. |
 | `.presentPaywallIfNeeded(entitlement:placement:attributes:onPurchased:)` | Shows it once what the customer has is known, only when they do not have the entitlement, and closes it when they come to have it. |
 | `PaywallView(placement:attributes:onPurchased:onClose:)` | The paywall as a view of your own layout. |
 | `.paywallLinks(terms:privacy:)` | The app's terms and privacy policy, which a paywall's links open. |
 | `.paywallComponent(_:_:)` | Draws your own view in place of the component Studio names `id`, in every paywall below. |
 
-The paywall is asked for the signed-in customer (or this install, so an experiment's variant is the same every time) and kept on the device: asked again with its ETag, and shown as it was when the project cannot be asked. With nothing published at the placement, the SDK draws its own from the catalog. `attributes` is what the app says of the person to the placement's targeting rules (`["plan": "free"]`); the rules also read the app's version, the SDK's, the App Store's country and the person's languages. `pb.iap.preloadPaywall(placement:attributes:)` at launch makes a placement shown early open at once, and offline.
+The paywall is asked for the signed-in customer (or this install, so an experiment's variant is the same every time) and kept on the device: asked again with its ETag, and shown as it was when the project cannot be asked. With nothing published at the placement, the SDK draws its own from the catalog. `attributes` is what the app says of the person to the placement's targeting rules (`["plan": "free"]`); the rules also read the app's version, the SDK's, the App Store's country and the person's languages. `pb.billing.preloadPaywall(placement:attributes:)` at launch makes a placement shown early open at once, and offline.
 
-An app that draws its own reads `pb.iap.paywall(placement:attributes:)`, which answers the definition, its offerings, its files and offers, and calls `paywallShown(_:)` each time it puts one on screen.
+An app that draws its own reads `pb.billing.paywall(placement:attributes:)`, which answers the definition, its offerings, its files and offers, and calls `paywallShown(_:)` each time it puts one on screen.
 
 ## Offers and codes
 
@@ -139,15 +139,15 @@ What someone bought on the web with no account waits for the app user who redeem
 
 ```swift
 import Palbase
-import PalbaseIAP
+import PalbaseBilling
 import SwiftUI
 
 struct Root: View {
     var body: some View {
         Text("Shop")
             .onOpenURL { url in
-                guard IAP.redemptionToken(in: url) != nil else { return }
-                Task { _ = try? await pb.iap.redeem(url) }
+                guard Billing.redemptionToken(in: url) != nil else { return }
+                Task { _ = try? await pb.billing.redeem(url) }
             }
     }
 }

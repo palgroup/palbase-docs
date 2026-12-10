@@ -32,7 +32,7 @@ const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process
 const WEEK = 7 * 24 * 3600;
 
 const summary = await palbase.analytics.getSummary({ query: { window_seconds: WEEK } });
-console.log(`${summary.data.total} events by ${summary.data.unique_users} people`);
+console.log(`${summary.data.total} events by ${summary.data.unique_users} people in ${summary.data.unique_sessions} sessions`);
 for (const e of summary.data.events.slice(0, 5)) console.log(e.name, e.count);
 
 const countries = await palbase.analytics.getEventBreakdown({ query: { by: "country", event: "purchase", window_seconds: WEEK, limit: 5 } });
@@ -55,7 +55,7 @@ Every read takes `window_seconds`, how far back to look: an hour unless said, 40
 
 ### Summary
 
-`GET /analytics/summary` (`getSummary`): the window's events — `total`, by how many distinct ids (`unique_users`) — and its 50 most frequent names with their `count`. `window_seconds` in the answer is the window read, after the retention bounded it.
+`GET /analytics/summary` (`getSummary`): the window's events — `total`, by how many distinct ids (`unique_users`), in how many sessions (`unique_sessions`: the distinct `session_id`s of the events that named one; an event sent with none, as a server's or an identify, is no session) — and its 50 most frequent names with their `count`. `window_seconds` in the answer is the window read, after the retention bounded it.
 
 ### Events
 

@@ -26,7 +26,7 @@ Below it, one environment at a time (choose it there when the project has more t
 
 The organization's **Usage** page lists every project's month, each opening to its environments ([Billing](https://palbase.studio/docs/getting-started/billing#what-is-charged)).
 
-Every member of the organization reads it ([Organizations](https://palbase.studio/docs/getting-started/organizations#roles)). The organization's owners are also mailed when a free project has sent 80% of its month's traffic and when it has sent all of it, and when a free database has been awake 80% of its hours and all of them.
+Every member of the organization reads it ([Organizations](https://palbase.studio/docs/getting-started/organizations#roles)). The organization's owners are also mailed when a free project has sent 80% of its month's traffic and when it has sent all of it, and when a project's free databases have been awake 80% of their 400 hours and all of them: on Free that they then sleep until the month ends, on Pay as you go that each hour past the 400 is billed.
 
 ## What is metered
 
@@ -120,7 +120,7 @@ A project is free while it is on the Free plan — every project starts on it �
 - **AI.** $1.00 of Palbase's models a month, its environments together, at the provider's price and 10%. Past it, until the month ends, a call to them is `402 ai_payment_required`; a call under an environment's own provider key goes on ([AI](https://palbase.studio/docs/backend/ai#what-it-costs)).
 - **Domains, site files and journeys.** 20 custom domains, 10 GiB of its sites' files and 2 live journeys, its environments together.
 
-A project on Pay as you go is never slowed for its traffic, and the machines and databases of every environment of it may be of any size, as many as it likes and up to 100 copies of a machine; databases of the `free` size keep their 400 hours on either plan. What its environments use past its free quotas is charged to the payment account that pays for its organization ([Billing](https://palbase.studio/docs/getting-started/billing)).
+A project on Pay as you go is never slowed for its traffic, and the machines and databases of every environment of it may be of any size, as many as it likes and up to 100 copies of a machine; its `free` and preview databases are not put to sleep for their hours or their disk traffic — past the free 400 hours, 100 GB, and a preview database's own 20 GB they run on, billed ($0.0151 an hour, $0.02 a GB), until the project's monthly limit, at which it falls back to the free quotas until the month ends. Its organization's owners are emailed when its free databases have been awake 80% of their 400 hours and all of them, that each hour past the 400 is billed, at what price, and how to keep it down. What its environments use past its free quotas is charged to the payment account that pays for its organization ([Billing](https://palbase.studio/docs/getting-started/billing)).
 
 ## What machines and databases cost
 

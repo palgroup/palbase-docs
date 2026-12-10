@@ -36,7 +36,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.33.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.35.1")
 ```
 
 | Product | What it is |
@@ -48,14 +48,16 @@ In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/pa
 | `PalbaseNotify` | [Push](https://palbase.studio/docs/ios/notifications): this install's token, preferences, topics, the inbox, in-app messages. |
 | `PalbaseNotificationService` | The app's notification service extension: each push reported delivered, its picture shown. |
 | `PalbaseStorage` | [Files](https://palbase.studio/docs/ios/storage): uploads and downloads at URLs your backend signs. |
-| `PalbaseIAP` | [Buying in the App Store](https://palbase.studio/docs/ios/iap), and what the signed-in customer has bought in any store. |
-| `PalbasePayments` | [Direct payments](https://palbase.studio/docs/payments/ios-sdk) (Stripe, iyzico, saved cards, subscriptions, wallets & QR). |
-| `PalbasePaymentsUI` | Optional drop-in PCI-DSS SAQ-A SwiftUI checkout (`PaymentSheet`, `WalletTopUpSheet`, `SavedCardsView`, `SpendQRView`). |
+| `PalbaseBilling` | [Buying in the App Store](https://palbase.studio/docs/ios/iap), and what the signed-in customer has bought in any store. |
+| `PalbasePayments` | [Direct payments](https://palbase.studio/docs/payments/ios-sdk) (Stripe, iyzico, saved cards). |
+| `PalbasePaymentsUI` | Optional drop-in PCI-DSS SAQ-A SwiftUI checkout (`PaymentSheet`, `SavedCardsView`). |
+| `PalbaseWallet` | [A customer's closed-loop wallets](https://palbase.studio/docs/payments/wallet-qr): `pb.wallet` — live balances, top-ups, QR spend tokens. |
+| `PalbaseWalletUI` | Optional drop-in SwiftUI wallet views (`WalletTopUpSheet`, `SpendQRView`). |
 | `PalbaseCommerce` | Storefront & marketplace commerce client (catalog, carts, checkout, orders, returns & seller portal). |
 | `PalbaseMessaging` | [Messaging](https://palbase.studio/docs/ios/messaging): direct and group conversations kept on the device and live, with client-side encrypted attachments. |
 | `PalbaseMessagingNotificationService` | Notification service extension for apps with messaging: downloads incoming messages onto the device while the app is closed. |
 | `PalbaseUI` | The renderer of the screens a project designs (paywalls, in-app messages, inbox cards), in SwiftUI. The two products below bring it. |
-| `PalbaseIAPUI` | The paywall the project publishes, drawn natively. |
+| `PalbaseBillingUI` | The paywall the project publishes, drawn natively. |
 | `PalbaseNotifyUI` | In-app messages shown over the app, and the person's inbox, drawn natively. |
 | `PalbaseDebug` | The [in-app debug console](https://palbase.studio/docs/ios/debug-console)'s screens. |
 | `Palbe` | What the [backend clients](https://palbase.studio/docs/ios/backend-calls) `palbase apps:sync` generates compile against. Link it when the project has a backend. |

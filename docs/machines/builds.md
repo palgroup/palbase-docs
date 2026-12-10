@@ -125,16 +125,38 @@ A **deploy hook** builds the machine's branch's head when its URL is POSTed to �
 
 What the machine writes to stdout and stderr is kept — every copy, every version (one that never came up too), its migration runs, and each new version while its tests ran against it — for **7 days**, up to 1,200 lines a minute per machine for each of those sources (its serving copies, its migration runs, a build's test run); past that, the rest of that minute is not kept — a test run that prints much takes nothing from the version that serves. Write one JSON object a line and each is one line to read back: `Log` from `palbase/backend` does exactly that, with the request's id on every line ([Backend SDK](https://palbase.studio/docs/backend/overview)).
 
-Studio's machine page shows the last hour, the last 100, 500 or 2,000 lines of it. From a server, `readMachineLogs` (`GET /machines/{name}/logs`) answers NDJSON, one line object a line, oldest first:
+Studio's machine page shows the last hour, the last 100, 500 or 2,000 lines of it. From the command line, `palbase machines:logs` reads them:
+
+```sh
+palbase machines:logs backend                           # the newest 200 lines of the last hour
+palbase machines:logs backend --since 2h --lines 1000
+palbase machines:logs backend --since 30m --search /products/idea
+palbase machines:logs backend -f                        # then what it writes next
+```
+
+| Flag | |
+|---|---|
+| `--since <time>` | From when: an RFC 3339 time (`2026-11-10T05:03:00Z`) or a span ago (`10m`, `2h`, `1d`); an hour ago when left out, a week ago at most. The read goes up to now. |
+| `--lines <n>` | How many lines at most, the newest of the window, printed oldest first: 200 by default, 5,000 at most |
+| `--search <text>` | Only the lines that hold this text, in any case: the text itself, no pattern |
+| `-f`, `--follow` | Keep printing what the machine writes next |
+
+Each line is printed with its time, the copy that wrote it (the end of its name), its source when it is not the machine's own (`(migration)`, `(test)`, `(palbase)`) and what was written; with `--json`, each is the line object the API answers ([CLI reference](https://palbase.studio/docs/cli/reference#palbase-machineslogs)).
+
+From a server, `readMachineLogs` (`GET /machines/{name}/logs`) answers NDJSON, one line object a line, oldest first, or newest first with `order=desc`:
 
 | Query | |
 |---|---|
 | `since` | From when, inclusive (RFC 3339); an hour ago when left out, a week ago at most |
-| `until` | Until when, exclusive; now when left out. Not with `follow`. |
-| `lines` | How many lines at most, 1 to 5,000 (500 by default) — for a followed read, before it follows |
+| `until` | Until when, exclusive — inclusive with `order=desc`; now when left out. Not with `follow`. |
+| `lines` | How many lines at most, 1 to 5,000 (500 by default): the oldest of the window, or with `order=desc` the newest — for a followed read, before it follows |
+| `order` | `asc` (the default): oldest first. `desc`: newest first. Not with `follow`. |
+| `q` | Only the lines that hold this text, in any case. It is the text itself, no pattern: `%`, `_` and a backslash are themselves. 256 characters at most. A followed read follows those lines alone. |
 | `follow` | `true` holds the answer open and sends what the machine writes next |
 
-Each line carries `ts` (to the nanosecond), `id` (ids sort as lines do, and the same line read twice has the same id), `stream` (`stdout` or `stderr`), `generation` (the machine's version that wrote it), `source` (`machine`, `migration` for a migration run, or `test` for what a new version printed while its tests ran against it), `line` (what was written) and which copy wrote it.
+A query it cannot read is `400`, naming it: `invalid_since`, `invalid_until`, `invalid_lines`, `invalid_order`, `invalid_q` or `invalid_follow`.
+
+Each line carries `ts` (to the nanosecond), `id` (ids sort as lines do, and the same line read twice has the same id), `stream` (`stdout` or `stderr`), `generation` (the machine's version that wrote it), `source` (`machine`, `migration` for a migration run, `test` for what a new version printed while its tests ran against it, or `palbase` for a line of the platform's own about the machine, on the stream `platform`, such as the [slowing of its traffic](https://palbase.studio/docs/machines/overview#reaching-the-internet)), `line` (what was written) and which copy wrote it.
 
 ```ts
 // scripts/tail.ts
@@ -154,7 +176,35 @@ for (const raw of (await data.text()).split("\n")) {
 }
 ```
 
-A followed read is held open for 5 minutes at most (and ends when the machine is deleted). A project holds 5 followed reads open at once; a sixth is `429 too_many_follows`. A reader whose connection ends goes on with `since=` the time of the last line it had — a line may then come twice, and its `id` says so.
+A followed read is held open for 5 minutes at most (and ends when the machine is deleted). A project holds 5 followed reads open at once; a sixth is `429 too_many_follows`. A reader whose connection ends goes on with `since=` the time of the last line it had — a line may then come twice, and its `id` says so. A newest-first read pages back the same way, with `until=` the time of the last line it had.
+
+### Finding one request
+
+Every answer of a `palbase/backend` app names its request — `X-Request-Id`, and `request_id` in a refusal's [envelope](https://palbase.studio/docs/backend/errors#the-error-envelope) — and every line `Log` writes while the request runs carries it, the framework's own line for a `500` among them. Search for it from a little before the request was made:
+
+```sh
+palbase machines:logs backend --since 2026-11-10T05:03:00Z --search req_6f1c2b9e-0d4a-4f7e-9b1a-3c5d7e9f2a10
+```
+
+The command reads from `--since` up to now. To hold a search to a window with an end — what a route failed with between 05:03 and 05:08 — ask the API with both ends. `Log` writes each line as JSON, so `"level":"error"` keeps the errors, and the framework's own names the method and path:
+
+```ts
+// scripts/errors-in-window.ts
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+const { data } = await palbase.machines.readMachineLogs({
+  path: { name: "backend" },
+  query: { since: "2026-11-10T05:03:00Z", until: "2026-11-10T05:08:00Z", q: '"level":"error"', lines: 5000 },
+});
+
+for (const raw of (await data.text()).split("\n")) {
+  if (raw && raw.includes("/products/idea")) console.log(raw);
+}
+```
+
+Or give `q` the request's id to read that request's lines alone.
 
 ## Running a command in it
 

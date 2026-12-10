@@ -59,19 +59,19 @@ import { createClient } from "palbase/web";
 const pb = createClient({ url: "https://<ref>.palbase.studio", publishableKey: "pb_<ref>_c…" });
 
 export async function takeBestOffer(): Promise<string | null> {
-  const offers = await pb.iap.offers();
+  const offers = await pb.billing.offers();
   const offer = offers[0];
   if (!offer) return null;
-  await pb.iap.offerShown(offer.key); // counted the first time
+  await pb.billing.offerShown(offer.key); // counted the first time
 
   if (offer.kind === "grant") {
-    const grant = await pb.iap.claimOffer(offer.key);
+    const grant = await pb.billing.claimOffer(offer.key);
     return `${grant.entitlement} until ${grant.expires_at}`;
   }
   // A discount or a trial is bought with the offer, on one of its web plans.
   const plan = offer.web?.plans[0];
   if (!offer.product || !plan) return null;
-  return pb.iap.checkout({
+  return pb.billing.checkout({
     product: offer.product,
     plan,
     offer: offer.key,
@@ -83,7 +83,7 @@ export async function takeBestOffer(): Promise<string | null> {
 
 | | Web | iOS |
 |---|---|---|
-| The offers | `pb.iap.offers()` | `pb.iap.offers()` |
+| The offers | `pb.billing.offers()` | `pb.billing.offers()` |
 | Counted as shown | `offerShown(key)` | `offerShown(_:)` |
 | Buy with a discount or a trial | `checkout({ …, offer })` | `purchase(_:offer:)` |
 | Claim a grant | `claimOffer(key)` | `claim(_:)` |
@@ -106,12 +106,12 @@ import { createServer } from "palbase/server";
 const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
 
 // One code anyone may type, 500 times at most.
-await palbase.iap.createCoupon({
+await palbase.billing.createCoupon({
   body: { key: "launch", name: "Launch week", kind: "palbase", offer: "long_trial", code: "LAUNCH26", max_redemptions: 500 },
 });
 
 // 1,000 codes of one use each, to give out.
-await palbase.iap.createCoupon({
+await palbase.billing.createCoupon({
   body: { key: "partners", name: "Partner codes", kind: "palbase", offer: "pro_week", one_time_codes: 1000, signed_in_only: true },
 });
 ```
@@ -138,7 +138,7 @@ const pb = createClient({ url: "https://<ref>.palbase.studio", publishableKey: "
 
 export async function redeemCode(code: string): Promise<string> {
   try {
-    const { offer, grant } = await pb.iap.redeemCoupon(code);
+    const { offer, grant } = await pb.billing.redeemCoupon(code);
     return grant ? `${grant.entitlement} is yours` : `${offer.name} is yours to take`;
   } catch (e) {
     if (e instanceof PalbaseError && e.code === "redeem_at_app_store") return "Redeem this code in the App Store";

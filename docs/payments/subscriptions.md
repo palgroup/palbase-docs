@@ -195,10 +195,10 @@ const pb = createClient({
 });
 
 async function manageMyBilling() {
-  const { subscriptions } = await pb.payments.subscriptions.list();
-  const active = subscriptions.find((s) => s.status === "active");
+  const { subscriptions } = await pb.billing.me();
+  const active = subscriptions.find((s) => s.store === "web" && s.active && s.will_renew);
   if (active) {
-    await pb.payments.subscriptions.cancel(active.id);
+    await pb.billing.cancelSubscription(active.id);
   }
 
   // On Stripe channels, you can also open the hosted Customer Portal:

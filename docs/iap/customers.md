@@ -15,8 +15,8 @@ A person writing in rarely has their user id. In Studio, **Purchases › Custome
 One customer found opens them; several are listed. From a terminal:
 
 ```sh
-palbase iap:customers 2000000873521946 -E production
-palbase iap:customers buyer@example.com -E production
+palbase billing:customers 2000000873521946 -E production
+palbase billing:customers buyer@example.com -E production
 ```
 
 From your server, `GET /iap/customers?q=…` answers the same list (`customer_id`, `matched_by`, the store and product of the purchase found).
@@ -26,7 +26,7 @@ From your server, `GET /iap/customers?q=…` answers the same list (`customer_id
 Their record shows their entitlements and where each is managed, their subscriptions, one-time purchases, credits and quota, test purchases marked. From a terminal:
 
 ```sh
-palbase iap:customer:get 3f6c2a1e-8d4b-4c1a-9b7e-2a5d8c0f1b3e -E production
+palbase billing:customer:get 3f6c2a1e-8d4b-4c1a-9b7e-2a5d8c0f1b3e -E production
 ```
 
 From your server, `getCustomer`:
@@ -38,7 +38,7 @@ import { createServer } from "palbase/server";
 const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
 
 export async function describe(userId: string): Promise<string[]> {
-  const { data } = await palbase.iap.getCustomer({ path: { customer_id: userId } });
+  const { data } = await palbase.billing.getCustomer({ path: { customer_id: userId } });
   return Object.entries(data.entitlements).map(
     ([key, e]) => `${key}: ${e.active ? "on" : "off"} (${e.store}${e.is_sandbox ? ", test" : ""}) until ${e.expires_at ?? "for life"}`,
   );
@@ -52,7 +52,7 @@ A guest merged into an account reads as the account. A user never seen here read
 Their **History**, the newest first, a page at a time: each payment and renewal (and seats added to a web subscription within its period, by what they were charged), a refund (and its kind: refund, chargeback, family sharing), the subscription's renewal turned off or back on, a failed charge, its end, the grants given and taken back, the credits given, taken back, expired and forgiven, the purchases that moved to or from them, what support did at a store (`extension`, `refund_issued`, `cancel_requested`, with its days, the expiry it left, the refund's kind and support's note), and a refund they asked the App Store for (`refund_requested`, with what Apple was told: `answer`) — each with when, who did it (`store`, `customer`, the developer whose Studio or CLI call it was as `developer:…`, or the key as `key:…`) and why. Credits spent are the credits' own entries (**Credits** on the record, or `GET …/credits/entries`).
 
 ```sh
-palbase iap:customer:history <user id> -E production
+palbase billing:customer:history <user id> -E production
 ```
 
 `GET /iap/customers/{customer_id}/history` answers it to your server; `next_cursor`, sent back as `cursor`, is the next page.
@@ -62,14 +62,14 @@ palbase iap:customer:history <user id> -E production
 Support gives one of the catalog's entitlements — for a promotion, a support case, a tester — for a while or for life, saying why:
 
 ```sh
-palbase iap:customer:grant <user id> pro --reason "Ticket 4821: billing mix-up" --for 30d -E production
+palbase billing:customer:grant <user id> pro --reason "Ticket 4821: billing mix-up" --for 30d -E production
 ```
 
 The reason is the record (500 characters at most). Without `--for` or `--until` the grant is for life. Nothing is charged in any store, and a customer not seen before is made. Every grant a customer was given — active, ended and revoked, with who gave it, why, and who revoked it — is listed with its id, which ends it:
 
 ```sh
-palbase iap:customer:grants <user id> -E production
-palbase iap:customer:revoke <user id> <grant id> -E production
+palbase billing:customer:grants <user id> -E production
+palbase billing:customer:revoke <user id> <grant id> -E production
 ```
 
 What the customer bought is not touched: the entitlement stays on while a purchase still gives it. Studio's **Purchases › Customers** lists, gives and revokes grants too — **Revoke** on a grant of the list; from a server they are `GET /iap/customers/{customer_id}/grants`, `grantEntitlement` and `revokeGrant`.
@@ -93,10 +93,10 @@ A refund ends the subscription and the customer's access as it answers; turning 
 A web subscription's payment refunded or lost to a dispute at Stripe itself — from its dashboard — reaches the customer's record too, renewals and seats added within a period as well as the first payment: the money is taken back from the purchase it paid for (the charts count it), and the customer loses access when it was the payment of the period they are in, in full. A renewal before the latest, a part of a payment, or seats added within the period take the money back and leave the access as it was. Stripe keeps the subscription running after a refund at its dashboard: what it tells of it after gives no access back, and its next renewal, paid, does.
 
 ```sh
-palbase iap:customer:get <user id> -E production            # the subscription's id
-palbase iap:customer:extend <user id> <subscription id> --days 7 --reason service_issue --note "Outage of the 21st" -E production
-palbase iap:customer:refund <user id> <subscription id> --mode prorated -E production   # a web subscription's: --mode full
-palbase iap:customer:cancel <user id> <subscription id> -E production
+palbase billing:customer:get <user id> -E production            # the subscription's id
+palbase billing:customer:extend <user id> <subscription id> --days 7 --reason service_issue --note "Outage of the 21st" -E production
+palbase billing:customer:refund <user id> <subscription id> --mode prorated -E production   # a web subscription's: --mode full
+palbase billing:customer:cancel <user id> <subscription id> -E production
 ```
 
 `--reason` is `customer_satisfaction`, `service_issue` or `other`, as Apple asks it. From your server they are `extendSubscription`, `refundSubscription` and `cancelSubscription` (`POST /iap/customers/{customer_id}/subscriptions/{subscription_id}/extend|refund|cancel`), each under an `Idempotency-Key`: sent again with it, it is done once. A store that refuses answers `409 store_refused` with what it said; one that cannot be reached, `502 store_unreachable` — sending again with the same key is safe.
@@ -114,23 +114,23 @@ import { createClient } from "palbase/web";
 const pb = createClient({ url: "https://<ref>.palbase.studio", publishableKey: "pb_<ref>_c…" });
 
 export async function rememberRefundChoice(allowed: boolean): Promise<void> {
-  await pb.iap.setRefundDataConsent(allowed); // PUT /iap/me/refund-data-consent
+  await pb.billing.setRefundDataConsent(allowed); // PUT /iap/me/refund-data-consent
 }
 ```
 
-On iOS it is `pb.iap.setRefundDataConsent(true)`, on Android `pb.iap.setRefundDataConsent(true)`; the latest word counts, for every app of the project. Never asked, or `false`: Apple is told nothing. The customer's page shows what they said and when (`refund_data_consent` on the record), and the history every question Apple asked, with its `answer`: `sent`, `pending`, `not_consented`, or `expired` when Apple could not be reached in its 12 hours.
+On iOS it is `pb.billing.setRefundDataConsent(true)`, on Android `pb.billing.setRefundDataConsent(true)`; the latest word counts, for every app of the project. Never asked, or `false`: Apple is told nothing. The customer's page shows what they said and when (`refund_data_consent` on the record), and the history every question Apple asked, with its `answer`: `sent`, `pending`, `not_consented`, or `expired` when Apple could not be reached in its 12 hours.
 
 ## Credit entries, debts and limits
 
 The customer's page lists every move of their credits — given, spent, taken back by a refund, expired, forgiven — with who did each and why (`GET /iap/customers/{customer_id}/credits/entries`). A refund of credits already spent leaves a debt, paid first from what they get next; support forgives it, all of it or an amount, saying why. A limit's maximum is set for one customer — above or below the catalog's, for a while or until cleared — and more of it given for its current period:
 
 ```sh
-palbase iap:customer:credits <user id> -E production
-palbase iap:customer:credits:give <user id> tokens 50 --reason "Ticket 4821" -E production
-palbase iap:customer:credits:forgive <user id> tokens --reason "Goodwill" -E production
-palbase iap:customer:limit:set <user id> ai_requests 500 --reason "Pilot" --for 30d -E production
-palbase iap:customer:limit:give <user id> ai_requests 20 --reason "A failed job" -E production
-palbase iap:customer:limit:clear <user id> ai_requests -E production
+palbase billing:customer:credits <user id> -E production
+palbase billing:customer:credits:give <user id> tokens 50 --reason "Ticket 4821" -E production
+palbase billing:customer:credits:forgive <user id> tokens --reason "Goodwill" -E production
+palbase billing:customer:limit:set <user id> ai_requests 500 --reason "Pilot" --for 30d -E production
+palbase billing:customer:limit:give <user id> ai_requests 20 --reason "A failed job" -E production
+palbase billing:customer:limit:clear <user id> ai_requests -E production
 ```
 
 In Studio every member reads these; extending, refunding or cancelling a subscription, giving or forgiving credits and setting or giving a limit is an admin's or the owner's.
@@ -149,10 +149,10 @@ import { createClient } from "palbase/web";
 const pb = createClient({ url: "https://<ref>.palbase.studio", publishableKey: "pb_<ref>_c…" });
 
 export async function signInKeepingPurchases(email: string, password: string): Promise<void> {
-  const info = await pb.iap.me();
-  const grant = info.guest ? await pb.iap.mergeGrant() : null;
+  const info = await pb.billing.me();
+  const grant = info.guest ? await pb.billing.mergeGrant() : null;
   await pb.auth.signIn(email, password);
-  if (grant) await pb.iap.merge(grant); // the guest's subscriptions, purchases, grants, credits and quota use
+  if (grant) await pb.billing.merge(grant); // the guest's subscriptions, purchases, grants, credits and quota use
 }
 ```
 
@@ -186,7 +186,7 @@ import { createServer } from "palbase/server";
 const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
 
 // Only the team's testers get anything from test purchases here; quotas' days begin in Istanbul.
-await palbase.iap.updateSettings({
+await palbase.billing.updateSettings({
   body: { sandbox_access: "allowlist", sandbox_allowlist: ["3f6c2a1e-8d4b-4c1a-9b7e-2a5d8c0f1b3e"], time_zone: "Europe/Istanbul" },
 });
 ```
@@ -206,4 +206,4 @@ What becomes of a deleted user's renewing web subscriptions is not an IAP settin
 
 - [Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements): what a customer has, and spending it
 - [Charts](https://palbase.studio/docs/iap/charts): what customers bought, over time
-- CLI: [`iap:customer:get`](https://palbase.studio/docs/cli/reference#palbase-iapcustomerget), [`iap:customer:grant`](https://palbase.studio/docs/cli/reference#palbase-iapcustomergrant), [`iap:customer:revoke`](https://palbase.studio/docs/cli/reference#palbase-iapcustomerrevoke), [`iap:customer:extend`](https://palbase.studio/docs/cli/reference#palbase-iapcustomerextend), [`iap:customer:refund`](https://palbase.studio/docs/cli/reference#palbase-iapcustomerrefund), [`iap:customer:cancel`](https://palbase.studio/docs/cli/reference#palbase-iapcustomercancel)
+- CLI: [`billing:customer:get`](https://palbase.studio/docs/cli/reference#palbase-billingcustomerget), [`billing:customer:grant`](https://palbase.studio/docs/cli/reference#palbase-billingcustomergrant), [`billing:customer:revoke`](https://palbase.studio/docs/cli/reference#palbase-billingcustomerrevoke), [`billing:customer:extend`](https://palbase.studio/docs/cli/reference#palbase-billingcustomerextend), [`billing:customer:refund`](https://palbase.studio/docs/cli/reference#palbase-billingcustomerrefund), [`billing:customer:cancel`](https://palbase.studio/docs/cli/reference#palbase-billingcustomercancel)

@@ -58,14 +58,14 @@ A subscription sold on all three channels, and a pack of credits sold in the App
 ## The catalog as a file
 
 ```sh
-palbase iap:catalog:get --out catalog.json -E staging
+palbase billing:catalog:get --out catalog.json -E staging
 ```
 
 It writes the newest revision and prints its number. Edit the file, then check it and save it on the revision it was edited from:
 
 ```sh
-palbase iap:catalog:validate --file catalog.json -E staging
-palbase iap:catalog:put --file catalog.json --revision 3 -E staging
+palbase billing:catalog:validate --file catalog.json -E staging
+palbase billing:catalog:put --file catalog.json --revision 3 -E staging
 ```
 
 `validate` lists every problem with its path in the file (`products[0].channels.ios.locales.en.name`) and the store whose rule it breaks; it saves nothing. `put` checks the same way and saves nothing when a problem is left (`422 invalid_catalog`, every problem listed); a **warning** — something a store goes without — does not stop it. Of two people editing at once, the second is told the catalog moved past the revision they edited (`412 catalog_changed`) and nothing is saved over the first: read it again, make the edit on it, save that. The first save is on revision `0`.
@@ -73,9 +73,9 @@ palbase iap:catalog:put --file catalog.json --revision 3 -E staging
 Each environment's catalog is its own. To give `production` what `staging` has, get it from one and put it on the other's revision:
 
 ```sh
-palbase iap:catalog:get --out catalog.json -E staging
-palbase iap:catalog:get -E production   # prints production's revision
-palbase iap:catalog:put --file catalog.json --revision 7 -E production
+palbase billing:catalog:get --out catalog.json -E staging
+palbase billing:catalog:get -E production   # prints production's revision
+palbase billing:catalog:put --file catalog.json --revision 7 -E production
 ```
 
 ## Revisions, and putting one back
@@ -83,42 +83,42 @@ palbase iap:catalog:put --file catalog.json --revision 7 -E production
 Every revision is kept. **Purchases › Catalog › Revisions** lists them, the newest first — who saved each, when, what it defines, and when a confirmed plan of it was written to the stores — and opens any of them. **Put this revision back** saves an older revision's catalog as the next revision, the way an edit is saved: on the revision on screen (`If-Match`; `412 catalog_changed` when someone saved since), checked against the catalog's rules today (an older revision may break one added since: `422 invalid_catalog`, every problem listed), and keeping what customers bought. Nothing is written to a store until a plan of the new revision is made and confirmed, as for any edit.
 
 ```sh
-palbase iap:catalog:revisions -E production
-palbase iap:catalog:revision 4 --out catalog-4.json -E production
-palbase iap:catalog:restore 4 -E production   # saved as the next revision
-palbase iap:catalog:plan -E production        # then the stores
+palbase billing:catalog:revisions -E production
+palbase billing:catalog:revision 4 --out catalog-4.json -E production
+palbase billing:catalog:restore 4 -E production   # saved as the next revision
+palbase billing:catalog:plan -E production        # then the stores
 ```
 
 From a server: `GET /iap/catalog/revisions` (`next_cursor`, sent back as `cursor`, is the next page), `GET /iap/catalog/revisions/{revision}` and `POST /iap/catalog/revisions/{revision}/restore` with `If-Match`.
 
-A saved revision emits `billing.catalog.changed`; one put back says which it came from (`restored_from`). See [`iap:catalog:get`](https://palbase.studio/docs/cli/reference#palbase-iapcatalogget), [`iap:catalog:put`](https://palbase.studio/docs/cli/reference#palbase-iapcatalogput) and [`iap:catalog:validate`](https://palbase.studio/docs/cli/reference#palbase-iapcatalogvalidate).
+A saved revision emits `billing.catalog.changed`; one put back says which it came from (`restored_from`). See [`billing:catalog:get`](https://palbase.studio/docs/cli/reference#palbase-billingcatalogget), [`billing:catalog:put`](https://palbase.studio/docs/cli/reference#palbase-billingcatalogput) and [`billing:catalog:validate`](https://palbase.studio/docs/cli/reference#palbase-billingcatalogvalidate).
 
 ## Bringing the stores to the catalog
 
 A plan is what writing the newest revision to each store takes, worked out before anything is written:
 
 ```sh
-palbase iap:catalog:plan -E staging
+palbase billing:catalog:plan -E staging
 ```
 
 It prints each store's part, step by step, and the plan's **hash**. Read it, then write it by naming that hash:
 
 ```sh
-palbase iap:catalog:confirm <plan id> --hash <hash> -E staging
+palbase billing:catalog:confirm <plan id> --hash <hash> -E staging
 ```
 
-The CLI shows what will be written and asks first, in every environment (`-y` confirms without asking); `palbase iap:catalog:decline <plan id>` drops a plan unwritten. In Studio, **In-App Purchases › Stores › Apply the catalog** plans it, shows each store's part, and writes it when you confirm.
+The CLI shows what will be written and asks first, in every environment (`-y` confirms without asking); `palbase billing:catalog:decline <plan id>` drops a plan unwritten. In Studio, **In-App Purchases › Stores › Apply the catalog** plans it, shows each store's part, and writes it when you confirm.
 
 | Store | What its part writes | What to know |
 |---|---|---|
 | The App Store | A subscription group for each group, a subscription or an in-app purchase for each plan, with its text, price and introductory offer — written to App Store Connect with the environment's [App Store Connect API key](https://palbase.studio/docs/iap/app-store#connect-the-app-store). | The price is the App Store's price point nearest to it in the currency's storefront; Apple prices the other storefronts. A product id, once made, is never free again. |
 | Google Play | A subscription for each subscription product, with a base plan for each plan, and a one-time product for each other product — written for the app [Google Play purchases](https://palbase.studio/docs/iap/google-play) are connected for. | Google converts the price to every region. A product id, once made, stays Google's. |
 
-Web plans need no store sync: when a customer starts a web checkout, `iap` delegates the price directly to your connected [Payments channels](https://palbase.studio/docs/payments/channels) on the fly. The plan's hash is its App Store part's (or Google Play's when no App Store steps are planned). A plan is written only as it was shown: once the catalog is saved again, an older plan goes **stale** and is refused, and you plan again.
+Web plans need no store sync: when a customer starts a web checkout, `billing` delegates the price directly to your connected [Payments channels](https://palbase.studio/docs/payments/channels) on the fly. The plan's hash is its App Store part's (or Google Play's when no App Store steps are planned). A plan is written only as it was shown: once the catalog is saved again, an older plan goes **stale** and is refused, and you plan again.
 
 A plan writes only what changed since a store last took the catalog: a product it already has gets an update step with its new text, price or review details, and a product that did not change has no step. The App Store gives a subscription its new price from the day after tomorrow (UTC) on, in every storefront — App Store Connect schedules a price change a day or two ahead — and its subscribers keep the price they pay; an in-app purchase gets its new price at once; Google Play gives a base plan its new price for new subscribers. A language a store has that the catalog does not is left there. When a store did not answer a confirmed plan written — it stopped part way, or has not answered yet — what it holds of that plan's products is not known: the next plan writes each of them again, all of it, whatever changed.
 
-The App Store and Google Play parts are written after you confirm: the plan in Studio, and `palbase iap:catalog:plan <plan id>`, show what App Store Connect and Google Play hold once they have answered — each product's state, its price, and a subscription's new price with the day it starts — and `palbase iap:doctor` says when App Store Connect took its part. From the confirmation on, a purchase of what the plan sells maps to the catalog's product and plan. Each store's answer emits `billing.catalog.applied`.
+The App Store and Google Play parts are written after you confirm: the plan in Studio, and `palbase billing:catalog:plan <plan id>`, show what App Store Connect and Google Play hold once they have answered — each product's state, its price, and a subscription's new price with the day it starts — and `palbase billing:doctor` says when App Store Connect took its part. From the confirmation on, a purchase of what the plan sells maps to the catalog's product and plan. Each store's answer emits `billing.catalog.applied`.
 
 | Status | Means |
 |---|---|

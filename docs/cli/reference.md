@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.100.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.106.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-594 commands in 42 groups.
+597 commands in 42 groups.
 
 ## Global flags
 
@@ -159,20 +159,6 @@ With an environment's token (PALBASE_TOKEN, scope auth:test-users) the test user
       --machine <name>  a machine whose test command (when no command is given) and test users (when --users is not) are run
       --users <names>   the test users to make for the run, comma-separated
       --base-url <url>  where the app under test answers (http://localhost:8080)
-```
-
-### `palbase billing`
-
-Who pays for an organization, how its payment account stands, and each project's plan, month and limit — its environments together
-
-```sh
-palbase billing [--org <org>]
-```
-
-A member reads the plans, what was used and who pays; the money (amounts, the card) is an owner's or an admin's.
-
-```text
-      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
 ```
 
 ### `palbase campaigns`
@@ -336,6 +322,124 @@ A module keeps a change made through Studio as Studio's key's: this says whose i
       --limit <n>  how many at most (default 50)
 ```
 
+### `palbase orgs:billing`
+
+Who pays for an organization, how its payment account stands, and each project's plan, month and limit — its environments together
+
+```sh
+palbase orgs:billing [--org <org>]
+```
+
+A member reads the plans, what was used and who pays; the money (amounts, the card) is an owner's or an admin's.
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase orgs:billing:charges`
+
+A month's charges, by project and item — used, at the price table, charged past each project's free quota — and what each of its environments used, as a table or as CSV
+
+```sh
+palbase orgs:billing:charges [--period <YYYY-MM>] [--csv] [--org <org>]
+```
+
+--csv prints the CSV Studio downloads.
+
+```text
+      --org <org>         the organization (name or id; the one of the project chosen here, or your only one)
+      --period <YYYY-MM>  the month (this one by default)
+      --csv               print it as CSV
+```
+
+### `palbase orgs:billing:invoices`
+
+The invoices of an organization's payment account — each month's charge, and each charge at its threshold: Stripe makes one of each, and emails it
+
+```sh
+palbase orgs:billing:invoices [--org <org>]
+```
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase orgs:billing:project`
+
+A project's place in the bill — its plan and its month's limit, all its environments' — read, or changed
+
+```sh
+palbase orgs:billing:project [-P <project>] [--plan free|pay_as_you_go] [--limit <usd>|none]
+```
+
+With no flag it shows the project: its plan, limit and month, item by item, and what each of its environments used.
+A project is billed as one: its environments' usage together, past its one free quota. Pay as you go: what it uses past its free quota is owed to the payment account that pays for its organization (palbase orgs:billing:payer), charged at the month's end and as it comes to the account's threshold — and every environment of it, a new one too, has the paid sizes. A project is moved to it only while its organization is paid for by an account with a card.
+At its limit it is Free until the month ends; the organization's other projects go on.
+In an organization that is not billed a project starts Free too, held to the free quotas, and is moved to Pay as you go with no payment account and no card: it is then priced and billed to no one, with the paid sizes, and its limit holds nothing — its owners and admins are emailed as its month nears it and when it passes it.
+
+```text
+      --plan <free|pay_as_you_go>  Free (charged nothing, held to the free quotas) or Pay as you go (what its environments use past its free quota is charged)
+      --limit <usd|none>           at most this much a month; none for no limit
+```
+
+### `palbase orgs:billing:env`
+
+An environment frozen or thawed — its requests refused, its machines and databases stopped, its data kept
+
+```sh
+palbase orgs:billing:env [<project/env | ref>] --frozen yes|no [-y]
+```
+
+Frozen, its requests are refused and its machines and databases stopped, its data kept; only what it stores is charged, with its project. Freezing asks first; -y does not.
+Its plan and its limit are its project's: palbase orgs:billing:project.
+
+```text
+      --frozen <yes|no>  frozen: its requests refused, its machines and databases stopped, its data kept
+```
+
+### `palbase orgs:billing:payer`
+
+Link an organization to the payment account that pays for it — an organization of yours whose account it is — or to none
+
+```sh
+palbase orgs:billing:payer <account org | none> [--org <org>]
+```
+
+One payment account pays for many organizations: it is charged for what each one's projects on Pay as you go owe, in one invoice a month (palbase orgs:billing:report).
+An admin of the organization who also manages the account (an owner or an admin of its organization) links it — or their account token. With none, its projects on Pay as you go go Free; what they owed so far stays the account's.
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase orgs:billing:paid`
+
+The organizations an organization's payment account pays for — its managers'
+
+```sh
+palbase orgs:billing:paid [--org <org>]
+```
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase orgs:billing:report`
+
+A payment account's month: each organization it paid for, each project, what it owes — as a table or as CSV (item by item, and each environment's units)
+
+```sh
+palbase orgs:billing:report [--period <YYYY-MM>] [--csv] [--org <org>]
+```
+
+What an organization that pays for its own customers' organizations bills them by: --csv gives each item of each project, what the account is charged for it (owed), and what each of its environments used.
+
+```text
+      --org <org>         the organization (name or id; the one of the project chosen here, or your only one)
+      --period <YYYY-MM>  the month (this one by default)
+      --csv               print it as CSV
+```
+
 ## `tokens`
 
 ### `palbase tokens:list`
@@ -410,112 +514,6 @@ Revoke one of your account tokens (by its name or id): refused from its next req
 
 ```sh
 palbase account:tokens:revoke <name|id>
-```
-
-## `billing`
-
-### `palbase billing:charges`
-
-A month's charges, by project and item — used, at the price table, charged past each project's free quota — and what each of its environments used, as a table or as CSV
-
-```sh
-palbase billing:charges [--period <YYYY-MM>] [--csv] [--org <org>]
-```
-
---csv prints the CSV Studio downloads.
-
-```text
-      --org <org>         the organization (name or id; the one of the project chosen here, or your only one)
-      --period <YYYY-MM>  the month (this one by default)
-      --csv               print it as CSV
-```
-
-### `palbase billing:invoices`
-
-The invoices of an organization's payment account — each month's charge, and each charge at its threshold: Stripe makes one of each, and emails it
-
-```sh
-palbase billing:invoices [--org <org>]
-```
-
-```text
-      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
-```
-
-### `palbase billing:project`
-
-A project's place in the bill — its plan and its month's limit, all its environments' — read, or changed
-
-```sh
-palbase billing:project [-P <project>] [--plan free|pay_as_you_go] [--limit <usd>|none]
-```
-
-With no flag it shows the project: its plan, limit and month, item by item, and what each of its environments used.
-A project is billed as one: its environments' usage together, past its one free quota. Pay as you go: what it uses past its free quota is owed to the payment account that pays for its organization (palbase billing:payer), charged at the month's end and as it comes to the account's threshold — and every environment of it, a new one too, has the paid sizes. A project is moved to it only while its organization is paid for by an account with a card.
-At its limit it is Free until the month ends; the organization's other projects go on.
-In an organization that is not billed a project starts Free too, held to the free quotas, and is moved to Pay as you go with no payment account and no card: it is then priced and billed to no one, with the paid sizes, and its limit holds nothing — its owners and admins are emailed as its month nears it and when it passes it.
-
-```text
-      --plan <free|pay_as_you_go>  Free (charged nothing, held to the free quotas) or Pay as you go (what its environments use past its free quota is charged)
-      --limit <usd|none>           at most this much a month; none for no limit
-```
-
-### `palbase billing:env`
-
-An environment frozen or thawed — its requests refused, its machines and databases stopped, its data kept
-
-```sh
-palbase billing:env [<project/env | ref>] --frozen yes|no [-y]
-```
-
-Frozen, its requests are refused and its machines and databases stopped, its data kept; only what it stores is charged, with its project. Freezing asks first; -y does not.
-Its plan and its limit are its project's: palbase billing:project.
-
-```text
-      --frozen <yes|no>  frozen: its requests refused, its machines and databases stopped, its data kept
-```
-
-### `palbase billing:payer`
-
-Link an organization to the payment account that pays for it — an organization of yours whose account it is — or to none
-
-```sh
-palbase billing:payer <account org | none> [--org <org>]
-```
-
-One payment account pays for many organizations: it is charged for what each one's projects on Pay as you go owe, in one invoice a month (palbase billing:report).
-An admin of the organization who also manages the account (an owner or an admin of its organization) links it — or their account token. With none, its projects on Pay as you go go Free; what they owed so far stays the account's.
-
-```text
-      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
-```
-
-### `palbase billing:paid`
-
-The organizations an organization's payment account pays for — its managers'
-
-```sh
-palbase billing:paid [--org <org>]
-```
-
-```text
-      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
-```
-
-### `palbase billing:report`
-
-A payment account's month: each organization it paid for, each project, what it owes — as a table or as CSV (item by item, and each environment's units)
-
-```sh
-palbase billing:report [--period <YYYY-MM>] [--csv] [--org <org>]
-```
-
-What an organization that pays for its own customers' organizations bills them by: --csv gives each item of each project, what the account is charged for it (owed), and what each of its environments used.
-
-```text
-      --org <org>         the organization (name or id; the one of the project chosen here, or your only one)
-      --period <YYYY-MM>  the month (this one by default)
-      --csv               print it as CSV
 ```
 
 ## `projects`
@@ -2502,7 +2500,7 @@ palbase ai:settings:get
 Change what the environment allows its chats, and its monthly AI budget: a setting left out is left as it is
 
 ```sh
-palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--allow-client-handoff on|off] [--deleted-user-messages keep|delete] [--auto-leaning cost|balanced|quality] [--auto-allow <models>|none] [--auto-deny <models>|none] [--auto-shadow on|off] [--palbase-key-fallback on|off] [--fallback-models <json>|none] [--decision-model <model>|default] [--client-direct on|off]
+palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--allow-client-handoff on|off] [--deleted-user-messages keep|delete] [--auto-leaning cost|balanced|quality] [--auto-allow <models>|none] [--auto-deny <models>|none] [--auto-shadow on|off] [--palbase-key-fallback on|off] [--fallback-models <json>|none] [--decision-model <model>|default] [--client-direct on|off] [--subagent-depth <n>] [--subagents-at-once <n>]
 ```
 
 --open-secrets-for-app-users yes lets the work an app's user starts (a member's message, goal or voice) have the environment's open secrets (ai:env:set --open): anyone who signs in to the app can then drive an agent to read them — asked of you wherever it is turned on (-y confirms it). Off (the default), only the work its developers and its server start has them. Said, yes or no, by an owner or an admin of the organization signed in as themselves, never with a key or a token (PALBASE_TOKEN): refused before anything is sent.
@@ -2513,6 +2511,7 @@ What the app's signed-in members do with their own session: --member-agents name
 --allow-client-handoff on lets a signed-in app user hand a chat off to another target (a machine, the cloud) with their own session (pb.ai.chats.open(...).handoff); off (the default) keeps handoffs to the server. Turning it on is an owner's or an admin's, signed in as themselves.
 Making any of these wider — an agent, a model or an effort added, delete, rename or archive turned wider, a limit or the chats an hour raised, deleted accounts' messages deleted — is an owner's or an admin's, signed in as themselves, never a key's or a token's (PALBASE_TOKEN); narrowing is anyone's.
 A turn of model auto (a chat's, an agent's, POST /ai/v1/responses with model auto) is given its model and effort as it begins: --auto-leaning says how it chooses (cost: the cheapest that will do; balanced, the default; quality: the best), --auto-allow the models it may choose among (comma-separated; none: every text model the environment can call, the newest of each family), --auto-deny those it never chooses (none: no list), --auto-shadow on writes, beside each turn that names its model, what auto would have chosen (its decision is the environment's, in no turn's cost).
+--subagent-depth is how deep the environment's subagents nest (1 to 16; 1, the default: a run starts subagents and a subagent does not start its own) and --subagents-at-once how many one run has working at once (1 to 64; 10 by default); at once to the power of the depth is at most 1,000,000 (64 at once nest at most 3 deep). Raising either is an owner's or an admin's, signed in as themselves, never a key's or a token's; lowering it is anyone's.
 When a model's provider does not serve a call before its answer starts (down, overloaded, rate limited, unreached, its key refused): --palbase-key-fallback on goes on with the same model on Palbase's key for a call on the environment's own key (on by default; turning it back on is an owner's or an admin's, signed in as themselves), and --fallback-models the lists a turn goes on with, by its model (a JSON object: {"gpt-6-luna": ["claude-haiku-5-5"], `"*"`: ["gemini-3.8-flash"]}; none clears them).
 --decision-model is the decision model palbase ai:decide and an app's pb.ai.decide ask when they name none (default: the catalogue's). --client-direct on lets the environment's apps ask its models directly (pb.ai.ask/generate/stream/decide) as a signed-in person, within their allowance; turning it on is an owner's or an admin's, signed in as themselves.
 
@@ -2545,6 +2544,41 @@ When a model's provider does not serve a call before its answer starts (down, ov
       --fallback-models <json|none>           the models a turn goes on with when its model's provider fails, by its model ({"*": [...]} for every model)
       --decision-model <model|default>        the decision model ai:decide and an app ask when they name none
       --client-direct <on|off>                the environment's apps ask its models directly as a signed-in person
+      --subagent-depth <n>                    how deep subagents nest (1–16; 1, the default: a subagent does not start its own)
+      --subagents-at-once <n>                 how many subagents one run has working at once (1–64; 10 by default)
+```
+
+### `palbase ai:pairs:list`
+
+The environment's pairs: a name a turn takes as a model's, whose planner plans the turn and whose executor does the work
+
+```sh
+palbase ai:pairs:list
+```
+
+A pair's name is a model's name wherever one is written — an agent's model, a chat's, the members' models (--member-models), POST /ai/v1/responses. Its planner reads the task and writes the plan; its executor does the work; the turn comes back to the planner when the same check fails twice, when the executor says the plan does not fit, when a person's message changes the task, and once before a big piece of work is called done — three times a turn at most. A pair runs in Palbase's cloud alone. Two providers: the whole conversation goes to both, and each return to the planner sends it again.
+
+### `palbase ai:pairs:set`
+
+Name a pair, or change the one of that name: turns that name it take it from their next turn on
+
+```sh
+palbase ai:pairs:set <name> --planner <model> --executor <model>
+```
+
+Two active text models the environment can call (palbase ai:models), not one model twice, under a name no model has, nor auto; sixteen pairs at most.
+
+```text
+      --planner <model>   the model that reads the task and writes the plan
+      --executor <model>  the model that does the work
+```
+
+### `palbase ai:pairs:remove`
+
+Forget a pair: refused while an agent, a chat or the members' models name it
+
+```sh
+palbase ai:pairs:remove <name>
 ```
 
 ### `palbase ai:agents:list`
@@ -3386,13 +3420,13 @@ palbase stores:apple:keys:make
 ```
 
 With no flag, every key the environment lacks; a key it has is kept. The Apple ID is an Admin or the Account Holder of the team.
-APNs: one key for production and one for the sandbox, scoped to the environment's iOS apps; notify takes them. In-App Purchase: for one iOS app (--bundle with more than one); iap connects it.
+APNs: one key for production and one for the sandbox, scoped to the environment's iOS apps; notify takes them. In-App Purchase: for one iOS app (--bundle with more than one); billing connects it.
 
 ```text
-      --asc             the App Store Connect API key
-      --apns            the APNs keys
-      --iap             the In-App Purchase key
-      --bundle <value>  the iOS app the In-App Purchase key is for, when the environment has more than one
+      --asc              the App Store Connect API key
+      --apns             the APNs keys
+      --in-app-purchase  the In-App Purchase key
+      --bundle <value>   the iOS app the In-App Purchase key is for, when the environment has more than one
 ```
 
 ### `palbase stores:apple:keys:revoke`
@@ -3941,7 +3975,7 @@ palbase stores:review-screenshot <app id> <file.png|file.jpg>
 ```
 
 A PNG or JPEG of 10 MB at most, at an App Store screenshot size — iPhone 6.9" 1320x2868, 1290x2796 or 1260x2736; iPhone 6.5" 1242x2688 or 1284x2778; iPad 13" 2064x2752 or 2048x2732 (or turned): App Review takes an in-app purchase's screenshot at no other.
-Name it in the catalog, channels.ios.review.screenshot = `"sha256:<hex>"`; the next plan (palbase iap:catalog:plan) gives it to App Store Connect, and Apple then has what it needs of the product to review it.
+Name it in the catalog, channels.ios.review.screenshot = `"sha256:<hex>"`; the next plan (palbase billing:catalog:plan) gives it to App Store Connect, and Apple then has what it needs of the product to review it.
 
 ### `palbase stores:listing:plan`
 
@@ -4218,33 +4252,6 @@ Accepts either `{ "rules": [...] }` or a bare JSON array of routing rule objects
 
 ```text
       --file <rules.json>  JSON rules file ('-' or omitted: stdin)
-```
-
-### `palbase payments:wallets`
-
-List configured closed-loop wallet definitions for the environment
-
-```sh
-palbase payments:wallets
-```
-
-### `palbase payments:wallets:put`
-
-Create or update a closed-loop wallet definition (currency, top-up bounds, expiry)
-
-```sh
-palbase payments:wallets:put --key <key> --name <name> --currency <ISO> [--kind fiat|points] [--min <minor units>] [--max <minor units>] [--expires-days <n>] [--inactive]
-```
-
-```text
-      --key <key>           stable lowercase wallet key (e.g. try, usd, store_credit)
-      --name <name>         human-readable wallet display name
-      --currency <ISO>      3-letter ISO 4217 currency code (e.g. TRY, USD)
-      --kind <fiat|points>  wallet kind (default: fiat)
-      --min <minor units>   minimum top-up, in minor units of the currency: digits only, 15000 = 150.00 TRY (default: 100)
-      --max <minor units>   maximum top-up, in minor units of the currency: digits only, 15000 = 150.00 TRY (default: 5000000)
-      --expires-days <n>    optional default lot expiry in days
-      --inactive            create or mark the wallet inactive
 ```
 
 ### `palbase payments:audit:drift`
@@ -4579,6 +4586,35 @@ Mark an open invoice uncollectible (it can still be paid)
 palbase payments:invoices:uncollectible <invoice-id>
 ```
 
+## `wallet`
+
+### `palbase wallet:wallets`
+
+List configured closed-loop wallet definitions for the environment
+
+```sh
+palbase wallet:wallets
+```
+
+### `palbase wallet:wallets:put`
+
+Create or update a closed-loop wallet definition (currency, top-up bounds, expiry)
+
+```sh
+palbase wallet:wallets:put --key <key> --name <name> --currency <ISO> [--kind fiat|points] [--min <minor units>] [--max <minor units>] [--expires-days <n>] [--inactive]
+```
+
+```text
+      --key <key>           stable lowercase wallet key (e.g. try, usd, store_credit)
+      --name <name>         human-readable wallet display name
+      --currency <ISO>      3-letter ISO 4217 currency code (e.g. TRY, USD)
+      --kind <fiat|points>  wallet kind (default: fiat)
+      --min <minor units>   minimum top-up, in minor units of the currency: digits only, 15000 = 150.00 TRY (default: 100)
+      --max <minor units>   maximum top-up, in minor units of the currency: digits only, 15000 = 150.00 TRY (default: 5000000)
+      --expires-days <n>    optional default lot expiry in days
+      --inactive            create or mark the wallet inactive
+```
+
 ## `commerce`
 
 ### `palbase commerce:settings:get`
@@ -4812,29 +4848,29 @@ List committed and reversed promotion redemptions
 palbase promotions:redemptions
 ```
 
-## `iap`
+## `billing`
 
-### `palbase iap:settings`
+### `palbase billing:settings`
 
 The module's settings: how the web's sales are taxed, what test purchases open, a deleted user's subscriptions, the quotas' time zone and the charts' money
 
 ```sh
-palbase iap:settings
+palbase billing:settings
 ```
 
-Changed with palbase iap:settings:set.
+Changed with palbase billing:settings:set.
 
-### `palbase iap:settings:set`
+### `palbase billing:settings:set`
 
 Change the module's settings — the ones the flags name, the rest as they are — asked about first on a production environment
 
 ```sh
-palbase iap:settings:set [--web-tax none|managed] [--sandbox-access everyone|allowlist|nobody] [--sandbox-allowlist <id,…>] [--time-zone <IANA>] [--currency <code>] [--commission standard|small_business] [--web-percent <n>] [--web-fixed <amount>] [--web-fixed-currency <code>] [--app-store-link-percent <n>] [--app-store-link-days <n>]
+palbase billing:settings:set [--web-tax none|managed] [--sandbox-access everyone|allowlist|nobody] [--sandbox-allowlist <id,…>] [--time-zone <IANA>] [--currency <code>] [--commission standard|small_business] [--web-percent <n>] [--web-fixed <amount>] [--web-fixed-currency <code>] [--app-store-link-percent <n>] [--app-store-link-days <n>]
 ```
 
 --web-tax managed is Stripe's Managed Payments: Stripe is the merchant of record and works out, collects and files the tax. It is refused while a channel web checkouts go to cannot sell with it — the Stripe App's (connect a restricted key: palbase payments:stripe:grant) or one not Stripe's — and while a web product has no tax code; turn it on in the Stripe Dashboard (Settings › Managed Payments) too.
 --sandbox-access is what a store's test purchases open (the App Store's sandbox — App Review and TestFlight buy there — Google Play's test cards, Xcode): everyone, the allowlist alone, or nobody.
-The charts' settings (--currency … --app-store-link-days) are those of palbase iap:charts:settings.
+The charts' settings (--currency … --app-store-link-days) are those of palbase billing:charts:settings.
 
 ```text
       --web-tax <tax>               none or managed
@@ -4850,12 +4886,12 @@ The charts' settings (--currency … --app-store-link-days) are those of palbase
       --app-store-link-days <n>     for how many days after the link a purchase owes it
 ```
 
-### `palbase iap:catalog:get`
+### `palbase billing:catalog:get`
 
 The environment's catalog: its newest revision, the products it sells and what they give
 
 ```sh
-palbase iap:catalog:get [--out <catalog.json>]
+palbase billing:catalog:get [--out <catalog.json>]
 ```
 
 --out writes the catalog to a file to edit; catalog:put saves the edit with the revision it was edited from, which is printed.
@@ -4864,52 +4900,52 @@ palbase iap:catalog:get [--out <catalog.json>]
       --out <catalog.json>  write the catalog (the JSON catalog:put takes) to this file
 ```
 
-### `palbase iap:catalog:put`
+### `palbase billing:catalog:put`
 
 Save a new revision of the whole catalog, on the revision it was edited from; nothing is written to a store
 
 ```sh
-palbase iap:catalog:put --file <catalog.json> --revision <n>
+palbase billing:catalog:put --file <catalog.json> --revision <n>
 ```
 
 The module checks it first: a catalog that breaks a rule is refused with every problem, and nothing is saved.
 Of two people editing at once, the second is told — the catalog moved past the revision they edited — never overwritten.
-The stores are brought to it by a plan: palbase iap:catalog:plan.
+The stores are brought to it by a plan: palbase billing:catalog:plan.
 
 ```text
       --file <catalog.json>  the catalog, as catalog:get --out wrote it ('-' or none: stdin)
       --revision <n>         the revision it was edited from (0 for the first), as catalog:get printed it
 ```
 
-### `palbase iap:catalog:validate`
+### `palbase billing:catalog:validate`
 
 Check a catalog without saving it: every problem, with its path and the store whose rule it breaks
 
 ```sh
-palbase iap:catalog:validate --file <catalog.json>
+palbase billing:catalog:validate --file <catalog.json>
 ```
 
 ```text
       --file <catalog.json>  the catalog ('-' or none: stdin)
 ```
 
-### `palbase iap:catalog:plan`
+### `palbase billing:catalog:plan`
 
 Plan bringing the stores to the catalog's newest revision, store by store, before anything is written
 
 ```sh
-palbase iap:catalog:plan [<plan id>]
+palbase billing:catalog:plan [<plan id>]
 ```
 
-A plan is confirmed with its hash (iap:catalog:confirm); the App Store and Google Play parts are written by the stores module once their accounts are connected.
+A plan is confirmed with its hash (billing:catalog:confirm); the App Store and Google Play parts are written by the stores module once their accounts are connected.
 With a plan's id it makes none: it shows that plan, and once confirmed what each store answered — the state of every product written, and a price that changes on a later day.
 
-### `palbase iap:catalog:confirm`
+### `palbase billing:catalog:confirm`
 
 Write a plan to App Store Connect and Google Play through the stores module: it names the hash of the plan that was shown, and is asked about first
 
 ```sh
-palbase iap:catalog:confirm <plan id> --hash <hash>
+palbase billing:catalog:confirm <plan id> --hash <hash>
 ```
 
 What it writes is shown, then asked about — in every environment: a product made in App Store Connect or Google Play never goes away. -y confirms without asking.
@@ -4918,35 +4954,35 @@ What it writes is shown, then asked about — in every environment: a product ma
       --hash <hash>  the hash the plan printed
 ```
 
-### `palbase iap:catalog:decline`
+### `palbase billing:catalog:decline`
 
 Decline a plan: its Stripe part is never written
 
 ```sh
-palbase iap:catalog:decline <plan id>
+palbase billing:catalog:decline <plan id>
 ```
 
-### `palbase iap:catalog:revisions`
+### `palbase billing:catalog:revisions`
 
 Every revision the catalog was saved as, the newest first: who saved it, when, and when a plan of it was written to the stores
 
 ```sh
-palbase iap:catalog:revisions [--limit <n>] [--cursor <next>]
+palbase billing:catalog:revisions [--limit <n>] [--cursor <next>]
 ```
 
-iap:catalog:revision `<n>` reads one; iap:catalog:restore `<n>` puts it back as the next revision.
+billing:catalog:revision `<n>` reads one; billing:catalog:restore `<n>` puts it back as the next revision.
 
 ```text
       --limit <n>      revisions a page (default 50, at most 200)
       --cursor <next>  the next page, as the last one printed it
 ```
 
-### `palbase iap:catalog:revision`
+### `palbase billing:catalog:revision`
 
 The catalog as it was saved at a revision
 
 ```sh
-palbase iap:catalog:revision <revision> [--out <catalog.json>]
+palbase billing:catalog:revision <revision> [--out <catalog.json>]
 ```
 
 --out writes that revision's catalog to a file, as catalog:get --out writes the newest.
@@ -4955,44 +4991,44 @@ palbase iap:catalog:revision <revision> [--out <catalog.json>]
       --out <catalog.json>  write the revision's catalog to this file
 ```
 
-### `palbase iap:catalog:restore`
+### `palbase billing:catalog:restore`
 
 Put an older revision of the catalog back, as its next revision; nothing is written to a store
 
 ```sh
-palbase iap:catalog:restore <revision>
+palbase billing:catalog:restore <revision>
 ```
 
 It is saved as an edit is: checked against today's rules, what customers bought kept in it — a revision that breaks one is refused with every problem.
-The stores are brought to it by a plan, confirmed: palbase iap:catalog:plan.
+The stores are brought to it by a plan, confirmed: palbase billing:catalog:plan.
 
-### `palbase iap:customers`
+### `palbase billing:customers`
 
 Find customers by what a person writing in has: their id, an id their store gave a purchase, or the email they bought with on the web
 
 ```sh
-palbase iap:customers <query>
+palbase billing:customers <query>
 ```
 
 The query is a customer's id; Apple's original transaction id or any transaction id; a Google order id (GPA.…, a renewal's ..N or not); Stripe's subscription, payment intent, invoice or customer id; or an email address.
 An email finds a buyer who had no account at checkout, matched whole (case aside): the address is never kept, an HMAC of it is.
 
-### `palbase iap:customer:get`
+### `palbase billing:customer:get`
 
 What a customer has, whatever store they bought in: entitlements, subscriptions, purchases, credits and limits
 
 ```sh
-palbase iap:customer:get <customer id>
+palbase billing:customer:get <customer id>
 ```
 
 The customer is the user's id; a guest merged into an account answers as the account.
 
-### `palbase iap:customer:history`
+### `palbase billing:customer:history`
 
 What happened to a customer, the newest first: payments, refunds, cancellations, grants, credits, moves — with who did each, and why
 
 ```sh
-palbase iap:customer:history <customer id> [--limit <n>] [--cursor <next>]
+palbase billing:customer:history <customer id> [--limit <n>] [--cursor <next>]
 ```
 
 Credits spent are the credits' own entries; here are the credits given, taken back, expired and forgiven.
@@ -5002,25 +5038,25 @@ Credits spent are the credits' own entries; here are the credits given, taken ba
       --cursor <next>  the next page, as the last one printed it
 ```
 
-### `palbase iap:customer:grants`
+### `palbase billing:customer:grants`
 
 The entitlements given a customer — active, ended and revoked — with each grant's id, reason and who gave it
 
 ```sh
-palbase iap:customer:grants <customer id>
+palbase billing:customer:grants <customer id>
 ```
 
-End one: palbase iap:customer:revoke `<customer id>` `<grant id>`.
+End one: palbase billing:customer:revoke `<customer id>` `<grant id>`.
 
-### `palbase iap:customer:grant`
+### `palbase billing:customer:grant`
 
 Give a customer one of the catalog's entitlements, for a while or for life, saying why — a promotion, a support case, a tester
 
 ```sh
-palbase iap:customer:grant <customer id> <entitlement> --reason <why> [--for 30d | --until <date>]
+palbase billing:customer:grant <customer id> <entitlement> --reason <why> [--for 30d | --until <date>]
 ```
 
-The reason is the record. Without --for or --until the grant is for life. It prints the grant's id: iap:customer:revoke ends it.
+The reason is the record. Without --for or --until the grant is for life. It prints the grant's id: billing:customer:revoke ends it.
 A customer not seen before is made; nothing is charged, in any store.
 
 ```text
@@ -5029,25 +5065,25 @@ A customer not seen before is made; nothing is charged, in any store.
       --until <date>  when it ends (2026-12-31, or a time)
 ```
 
-### `palbase iap:customer:revoke`
+### `palbase billing:customer:revoke`
 
 End a granted entitlement now; what the customer bought is not touched
 
 ```sh
-palbase iap:customer:revoke <customer id> <grant id>
+palbase billing:customer:revoke <customer id> <grant id>
 ```
 
-The grant's id is the one iap:customer:grant printed. The entitlement stays on while a purchase still gives it.
+The grant's id is the one billing:customer:grant printed. The entitlement stays on while a purchase still gives it.
 
-### `palbase iap:customer:extend`
+### `palbase billing:customer:extend`
 
 Move a customer's subscription renewal days later, for free: the App Store's extension, Google Play's deferral, Stripe's next charge moved
 
 ```sh
-palbase iap:customer:extend <customer id> <subscription id> --days <1-90> --reason customer_satisfaction|service_issue|other [--note <why>]
+palbase billing:customer:extend <customer id> <subscription id> --days <1-90> --reason customer_satisfaction|service_issue|other [--note <why>]
 ```
 
-The subscription's id is the one iap:customer:get prints. The App Store extends a paid, active subscription, at most 90 days and twice a year.
+The subscription's id is the one billing:customer:get prints. The App Store extends a paid, active subscription, at most 90 days and twice a year.
 The store is asked again after: the new expiry is printed, and the customer's history keeps it with who did it.
 
 ```text
@@ -5056,12 +5092,12 @@ The store is asked again after: the new expiry is printed, and the customer's hi
       --note <why>    what support writes of it (500 characters at most): the record
 ```
 
-### `palbase iap:customer:refund`
+### `palbase billing:customer:refund`
 
 Refund a customer's subscription — its latest payment, or what is left of its period — and end it now: Google Play and Stripe
 
 ```sh
-palbase iap:customer:refund <customer id> <subscription id> --mode full|prorated [--note <why>]
+palbase billing:customer:refund <customer id> <subscription id> --mode full|prorated [--note <why>]
 ```
 
 The customer's access ends as it answers. The App Store decides its own refunds: the customer asks Apple, which asks the app what they used — Palbase answers it when they consented in the app.
@@ -5071,12 +5107,12 @@ The customer's access ends as it answers. The App Store decides its own refunds:
       --note <why>   what support writes of it (500 characters at most): the record
 ```
 
-### `palbase iap:customer:cancel`
+### `palbase billing:customer:cancel`
 
 Turn a customer's subscription renewal off: it ends at its period's end, the customer keeping what they paid for — Google Play and Stripe
 
 ```sh
-palbase iap:customer:cancel <customer id> <subscription id> [--note <why>]
+palbase billing:customer:cancel <customer id> <subscription id> [--note <why>]
 ```
 
 An App Store subscription's renewal is the customer's to turn off (Settings › Apple ID › Subscriptions).
@@ -5085,12 +5121,12 @@ An App Store subscription's renewal is the customer's to turn off (Settings › 
       --note <why>  what support writes of it (500 characters at most): the record
 ```
 
-### `palbase iap:customer:credits`
+### `palbase billing:customer:credits`
 
 A customer's credit entries, the newest first: given, spent, taken back, expired, forgiven — with who did each, and why
 
 ```sh
-palbase iap:customer:credits <customer id> [--credits <key>] [--limit <n>] [--cursor <next>]
+palbase billing:customer:credits <customer id> [--credits <key>] [--limit <n>] [--cursor <next>]
 ```
 
 ```text
@@ -5099,12 +5135,12 @@ palbase iap:customer:credits <customer id> [--credits <key>] [--limit <n>] [--cu
       --cursor <next>  the next page, as the last one printed it
 ```
 
-### `palbase iap:customer:credits:give`
+### `palbase billing:customer:credits:give`
 
 Give a customer credits, saying why — a support case, a promotion — for a while or until spent
 
 ```sh
-palbase iap:customer:credits:give <customer id> <credits> <amount> --reason <why> [--source support|promotion] [--for 30d | --until <date>]
+palbase billing:customer:credits:give <customer id> <credits> <amount> --reason <why> [--source support|promotion] [--for 30d | --until <date>]
 ```
 
 What they owe is paid first from what is given. Nothing is charged, in any store.
@@ -5116,12 +5152,12 @@ What they owe is paid first from what is given. Nothing is charged, in any store
       --until <date>   when they expire (2026-12-31, or a time)
 ```
 
-### `palbase iap:customer:credits:forgive`
+### `palbase billing:customer:credits:forgive`
 
 Forgive what a customer owes of a credit — all of it, or an amount — saying why
 
 ```sh
-palbase iap:customer:credits:forgive <customer id> <credits> --reason <why> [--amount <n>]
+palbase billing:customer:credits:forgive <customer id> <credits> --reason <why> [--amount <n>]
 ```
 
 ```text
@@ -5129,12 +5165,12 @@ palbase iap:customer:credits:forgive <customer id> <credits> --reason <why> [--a
       --amount <n>    how much of it (default: all they owe)
 ```
 
-### `palbase iap:customer:limit:set`
+### `palbase billing:customer:limit:set`
 
 Set a customer's own maximum of a limit — above or below the catalog's — saying why, for a while or until cleared
 
 ```sh
-palbase iap:customer:limit:set <customer id> <limit> <max> --reason <why> [--for 30d | --until <date>]
+palbase billing:customer:limit:set <customer id> <limit> <max> --reason <why> [--for 30d | --until <date>]
 ```
 
 ```text
@@ -5143,20 +5179,20 @@ palbase iap:customer:limit:set <customer id> <limit> <max> --reason <why> [--for
       --until <date>  when it ends (2026-12-31, or a time)
 ```
 
-### `palbase iap:customer:limit:clear`
+### `palbase billing:customer:limit:clear`
 
 Clear a customer's own maximum of a limit: the catalog's counts again
 
 ```sh
-palbase iap:customer:limit:clear <customer id> <limit>
+palbase billing:customer:limit:clear <customer id> <limit>
 ```
 
-### `palbase iap:customer:limit:give`
+### `palbase billing:customer:limit:give`
 
 Give a customer more of a limit for its current period, saying why — a gift on top of their maximum
 
 ```sh
-palbase iap:customer:limit:give <customer id> <limit> <amount> --reason <why> [--source support|promotion]
+palbase billing:customer:limit:give <customer id> <limit> <amount> --reason <why> [--source support|promotion]
 ```
 
 ```text
@@ -5164,12 +5200,12 @@ palbase iap:customer:limit:give <customer id> <limit> <amount> --reason <why> [-
       --source <kind>  support (the default) or promotion
 ```
 
-### `palbase iap:storekit`
+### `palbase billing:storekit`
 
 An Xcode StoreKit configuration of the environment's iOS products, under palbase/: a build Xcode runs buys them with no App Store
 
 ```sh
-palbase iap:storekit [--app <app>] [--out <palbase/….storekit>] [--storefront <code>]
+palbase billing:storekit [--app <app>] [--out <palbase/….storekit>] [--storefront <code>]
 ```
 
 Each plan is the App Store product its store id names, with its text in every language the catalog has and its price; a subscription is in its group, at its tier's level, with its introductory offer and the catalog's offers on it as promotional offers (a grant has no store).
@@ -5182,20 +5218,20 @@ Made again, the file is made whole from the catalog — the same catalog, the sa
       --storefront <code>         the App Store storefront prices are in, by its three letters (USA, DEU, TUR, GBR, JPN …)
 ```
 
-### `palbase iap:apple`
+### `palbase billing:apple`
 
 The environment's App Store connection: the In-App Purchase key, where the App Store reports, whether Xcode's purchases are taken
 
 ```sh
-palbase iap:apple
+palbase billing:apple
 ```
 
-### `palbase iap:apple:connect`
+### `palbase billing:apple:connect`
 
 Connect an In-App Purchase key for an iOS app: it goes from this computer straight to the environment, never through Studio
 
 ```sh
-palbase iap:apple:connect --key-file <SubscriptionKey_KEYID.p8> [--key-id <KEYID>] [--issuer-id <issuer id>] [--app <app>] | --print-link
+palbase billing:apple:connect --key-file <SubscriptionKey_KEYID.p8> [--key-id <KEYID>] [--issuer-id <issuer id>] [--app <app>] | --print-link
 ```
 
 App Store Connect → Users and Access → Integrations → In-App Purchase makes the key (`SubscriptionKey_<KEYID>.p8`) and shows the Issuer ID — the team's, the same as its App Store Connect API keys': left out, the one stores:apple connected is taken.
@@ -5210,23 +5246,23 @@ Studio is asked for a one-time grant alone; the key is posted with it to the env
       --print-link                           only print a link that takes the key in a browser (valid 30 minutes, once)
 ```
 
-### `palbase iap:apple:disconnect`
+### `palbase billing:apple:disconnect`
 
 Forget the environment's In-App Purchase key: the App Store's purchases and notifications are refused from then on (what was bought stays)
 
 ```sh
-palbase iap:apple:disconnect
+palbase billing:apple:disconnect
 ```
 
-### `palbase iap:apple:xcode-certificate`
+### `palbase billing:apple:xcode-certificate`
 
 Take the purchases Xcode's StoreKit Testing signs with this certificate, as test purchases — never on production; --remove stops
 
 ```sh
-palbase iap:apple:xcode-certificate <certificate.cer> | --remove
+palbase billing:apple:xcode-certificate <certificate.cer> | --remove
 ```
 
-Xcode saves the certificate: select the .storekit file (palbase iap:storekit makes it), then Editor › Save Public Certificate.
+Xcode saves the certificate: select the .storekit file (palbase billing:storekit makes it), then Editor › Save Public Certificate.
 From then on what the app reports signed with it — Xcode's own purchases, on a developer's Mac — is a test purchase of the environment, with or without an In-App Purchase key; nothing of it is asked of Apple. Set again, it replaces the one before.
 The production environment takes only what the App Store signed: it is refused there.
 
@@ -5234,43 +5270,43 @@ The production environment takes only what the App Store signed: it is refused t
       --remove  stop taking Xcode's purchases (those taken stay)
 ```
 
-### `palbase iap:google`
+### `palbase billing:google`
 
 The environment's Google Play purchases: the app they are made in, the topic its Play Console names, whether Play's test notification arrived
 
 ```sh
-palbase iap:google
+palbase billing:google
 ```
 
-### `palbase iap:google:connect`
+### `palbase billing:google:connect`
 
 Sell on Google Play in one of the project's Android apps: Palbase makes the app's notifications topic and has it pushed to this environment
 
 ```sh
-palbase iap:google:connect [--app <app>]
+palbase billing:google:connect [--app <app>]
 ```
 
 The project's Play connection (palbase stores:google:connect) is the account Palbase reads and acknowledges the app's purchases as: its Play Console invites it with View financial data and Manage orders and subscriptions.
-Then, in Play Console: Monetize with Play › Monetization setup › Real-time developer notifications, the topic this prints, Save, and Send test notification — palbase iap:google says when it arrived.
+Then, in Play Console: Monetize with Play › Monetization setup › Real-time developer notifications, the topic this prints, Save, and Send test notification — palbase billing:google says when it arrived.
 
 ```text
       --app <app>  the Android app (default: the one this checkout syncs, or the project's only one)
 ```
 
-### `palbase iap:google:disconnect`
+### `palbase billing:google:disconnect`
 
 Stop taking the environment's Google Play purchases: Play's notifications stop reaching it, and the app's reports are refused (what was bought stays)
 
 ```sh
-palbase iap:google:disconnect
+palbase billing:google:disconnect
 ```
 
-### `palbase iap:doctor`
+### `palbase billing:doctor`
 
-Whether the environment sells where its catalog sells — the App Store (App Store Connect and iap) and the web (its payment channels, tax, events) — check by check, with the fix of each that fails
+Whether the environment sells where its catalog sells — the App Store (App Store Connect and billing) and the web (its payment channels, tax, events) — check by check, with the fix of each that fails
 
 ```sh
-palbase iap:doctor [--app <app>]
+palbase billing:doctor [--app <app>]
 ```
 
 The App Store: Apple is asked now — the keys, the agreements, the app's App Store Connect record, where the App Store reports, the sandbox testers, each product's state, the catalog's last confirmation; and whether Xcode's purchases are taken. A catalog that sells nothing there is told so, and none of it counts.
@@ -5281,40 +5317,40 @@ It exits 1 while a check that is not informational fails: run it again until eve
       --app <app>  the iOS app (default: the environment's one linked app)
 ```
 
-### `palbase iap:paywalls`
+### `palbase billing:paywalls`
 
 The environment's paywalls: each one's draft revision, the version published, and the placements that show it
 
 ```sh
-palbase iap:paywalls
+palbase billing:paywalls
 ```
 
-A paywall is a JSON definition: iap:paywalls:get writes one to a file, iap:paywalls:put saves the edit as its draft, iap:paywalls:publish makes the draft what the apps draw.
+A paywall is a JSON definition: billing:paywalls:get writes one to a file, billing:paywalls:put saves the edit as its draft, billing:paywalls:publish makes the draft what the apps draw.
 An app sees a paywall once it is published and a placement shows it.
-How a definition is written — every component and field, and three to start from: palbase iap:paywalls:guide
+How a definition is written — every component and field, and three to start from: palbase billing:paywalls:guide
 
-### `palbase iap:paywalls:get`
+### `palbase billing:paywalls:get`
 
 Write a paywall's draft — or a version published — to a file to edit, with the revision it is at
 
 ```sh
-palbase iap:paywalls:get <name|id> [--out <palbase/paywalls/name.json>] [--version <n>]
+palbase billing:paywalls:get <name|id> [--out <palbase/paywalls/name.json>] [--version <n>]
 ```
 
-The file is the definition alone, as iap:paywalls:put takes it, under palbase/paywalls/. Its first line names its JSON Schema, written beside it (palbase/paywalls/paywall.schema.json), so an editor checks the file as it is edited.
-The revision printed is the one an edit is saved on: iap:paywalls:put --revision.
+The file is the definition alone, as billing:paywalls:put takes it, under palbase/paywalls/. Its first line names its JSON Schema, written beside it (palbase/paywalls/paywall.schema.json), so an editor checks the file as it is edited.
+The revision printed is the one an edit is saved on: billing:paywalls:put --revision.
 
 ```text
       --out <file>   where under palbase/ (default: palbase/paywalls/<name>.json)
       --version <n>  a published version instead of the draft
 ```
 
-### `palbase iap:paywalls:validate`
+### `palbase billing:paywalls:validate`
 
 Check a paywall definition as publishing it would, without saving it: every problem, by its path
 
 ```sh
-palbase iap:paywalls:validate --file <paywall.json>
+palbase billing:paywalls:validate --file <paywall.json>
 ```
 
 Every rule of the schema is checked, and every package against the environment's catalog as it is. A warning (what App Review expects of a paywall, say) does not stop a save or a publish.
@@ -5324,31 +5360,31 @@ It exits 1 while a problem that is not a warning is left; --json prints { valid,
       --file <paywall.json>  the definition ('-' or none: stdin)
 ```
 
-### `palbase iap:paywalls:put`
+### `palbase billing:paywalls:put`
 
 Save a definition as a paywall's draft, on the revision it was edited from — or make the paywall, at revision 0; --publish publishes it too
 
 ```sh
-palbase iap:paywalls:put <name|id> --file <paywall.json> --revision <n> [--publish]
+palbase billing:paywalls:put <name|id> --file <paywall.json> --revision <n> [--publish]
 ```
 
 The module checks it first: a definition that breaks a rule is refused with every problem, and nothing is saved.
 Of two people editing at once, the second is told — the draft moved past the revision they edited — never overwritten.
-What the apps draw changes only when the draft is published (--publish, or iap:paywalls:publish). A new paywall takes the name its definition gives.
-How a definition is written: palbase iap:paywalls:guide
+What the apps draw changes only when the draft is published (--publish, or billing:paywalls:publish). A new paywall takes the name its definition gives.
+How a definition is written: palbase billing:paywalls:guide
 
 ```text
-      --file <paywall.json>  the definition, as iap:paywalls:get wrote it ('-' or none: stdin)
-      --revision <n>         the draft revision it was edited from, as iap:paywalls:get printed it (0 makes a new paywall)
+      --file <paywall.json>  the definition, as billing:paywalls:get wrote it ('-' or none: stdin)
+      --revision <n>         the draft revision it was edited from, as billing:paywalls:get printed it (0 makes a new paywall)
       --publish              publish the saved draft as the next version
 ```
 
-### `palbase iap:paywalls:publish`
+### `palbase billing:paywalls:publish`
 
 Publish a paywall's draft as its next version: what the apps asking for a placement that shows it draw from then on
 
 ```sh
-palbase iap:paywalls:publish <name|id> [--revision <n>]
+palbase billing:paywalls:publish <name|id> [--revision <n>]
 ```
 
 It is checked as the apps will get it: every package must be sold by the catalog, every asset still what was registered.
@@ -5359,57 +5395,57 @@ A draft the same as the newest version publishes nothing new.
       --revision <n>  the draft revision looked at (default: the draft as it is now)
 ```
 
-### `palbase iap:paywalls:delete`
+### `palbase billing:paywalls:delete`
 
 Delete a paywall and its versions; one a placement or a running experiment shows is not deleted
 
 ```sh
-palbase iap:paywalls:delete <name|id>
+palbase billing:paywalls:delete <name|id>
 ```
 
-### `palbase iap:paywalls:schema`
+### `palbase billing:paywalls:schema`
 
 The JSON Schema of a paywall definition: every component, its fields and their bounds, for an editor or an agent to check a file against
 
 ```sh
-palbase iap:paywalls:schema [--out <palbase/paywalls/paywall.schema.json>]
+palbase billing:paywalls:schema [--out <palbase/paywalls/paywall.schema.json>]
 ```
 
-It is the module's contract, as the CLI was built with it: a file that passes may still be refused for what only the module knows (the catalog's packages, the project's assets) — iap:paywalls:validate asks it.
-iap:paywalls:get writes it too, and names it on the first line of each file ("$schema").
+It is the module's contract, as the CLI was built with it: a file that passes may still be refused for what only the module knows (the catalog's packages, the project's assets) — billing:paywalls:validate asks it.
+billing:paywalls:get writes it too, and names it on the first line of each file ("$schema").
 
 ```text
       --out <file>  where under palbase/ (default: palbase/paywalls/paywall.schema.json); --json prints it instead
 ```
 
-### `palbase iap:paywalls:guide`
+### `palbase billing:paywalls:guide`
 
 How a paywall definition is written by hand — for an agent or a person: the flow, every component and field in the contract's words, three definitions to start from
 
 ```sh
-palbase iap:paywalls:guide [--out <palbase/paywalls/GUIDE.txt>]
+palbase billing:paywalls:guide [--out <palbase/paywalls/GUIDE.txt>]
 ```
 
-It is made from the definition's JSON Schema the CLI carries (iap:paywalls:schema), so it says what this version of the CLI checks.
+It is made from the definition's JSON Schema the CLI carries (billing:paywalls:schema), so it says what this version of the CLI checks.
 
 ```text
       --out <file>  write it to a file under palbase/ instead of printing it
 ```
 
-### `palbase iap:paywalls:assets`
+### `palbase billing:paywalls:assets`
 
 The project's paywall assets: the images, videos, fonts and HTML blocks a definition names `asset:<id>`
 
 ```sh
-palbase iap:paywalls:assets
+palbase billing:paywalls:assets
 ```
 
-### `palbase iap:paywalls:assets:upload`
+### `palbase billing:paywalls:assets:upload`
 
 Upload a file to the project's storage and register it for paywalls: it answers the `asset:<id>` a definition names
 
 ```sh
-palbase iap:paywalls:assets:upload <file> [--kind image|video|font|html]
+palbase billing:paywalls:assets:upload <file> [--kind image|video|font|html]
 ```
 
 The file goes to the project's public bucket paywall-assets (made when there is none; a private one is left as it is, and refuses). The module then reads it there, says what it is by its bytes, and keeps their SHA-256: an app draws what it downloads only when it is that.
@@ -5419,26 +5455,26 @@ An image is PNG, JPEG or WebP, at most 2 MiB; a video MP4 or MOV, 50 MiB; a font
       --kind <kind>  what the file is meant to be: one whose bytes are another kind is refused
 ```
 
-### `palbase iap:paywalls:assets:delete`
+### `palbase billing:paywalls:assets:delete`
 
 Forget a paywall asset no paywall names, and remove its file from the project's storage
 
 ```sh
-palbase iap:paywalls:assets:delete <asset:id|id>
+palbase billing:paywalls:assets:delete <asset:id|id>
 ```
 
-### `palbase iap:paywalls:preview`
+### `palbase billing:paywalls:preview`
 
 A picture of a paywall as an app draws it — the SDK's own renderer, in a headless browser — to look at before it is saved
 
 ```sh
-palbase iap:paywalls:preview <name|id> | --file <paywall.json> [--platform ios|android|web|macos] [--appearance light|dark] [--locale <tag>] [--text-size default|largest] [--package <key>] [--state tab=<id>,switch=on|off,sheet=<id>] [--full] [--all] [--out <png>] [--html <file>]
+palbase billing:paywalls:preview <name|id> | --file <paywall.json> [--platform ios|android|web|macos] [--appearance light|dark] [--locale <tag>] [--text-size default|largest] [--package <key>] [--state tab=<id>,switch=on|off,sheet=<id>] [--full] [--all] [--out <png>] [--html <file>]
 ```
 
 It draws the file being edited (--file), or a paywall's draft by its name. The picture is the platform's screen: its status bar and home indicator kept clear, as on a phone. --full draws the whole paywall instead: the part that scrolls in full, the header and the footer once.
 Prices are the environment's catalog's, as the platform sells each package; a package it does not sell there is drawn at a sample price, and named. The project's assets are downloaded and drawn when their bytes are the ones registered.
 It needs Chrome, Chromium, Edge or Brave (PALBASE_BROWSER names another; PALBASE_BROWSER_ARGS adds to its arguments, as --no-sandbox in a container that has no sandbox for it). Without one the page is written as HTML to open, and it exits 3; when the browser or the renderer cannot draw it, 4.
---all draws every platform in both appearances at both text sizes into one folder (`palbase/paywalls/.preview/<name>/`). --html writes the page alone, to open in a browser. iap:paywalls:check measures what is drawn and lists what is wrong.
+--all draws every platform in both appearances at both text sizes into one folder (`palbase/paywalls/.preview/<name>/`). --html writes the page alone, to open in a browser. billing:paywalls:check measures what is drawn and lists what is wrong.
 
 ```text
       --file <paywall.json>      the definition to draw ('-': stdin)
@@ -5456,12 +5492,12 @@ It needs Chrome, Chromium, Edge or Brave (PALBASE_BROWSER names another; PALBASE
       --html <file>              write the page alone, as HTML under palbase/, to open in a browser
 ```
 
-### `palbase iap:paywalls:check`
+### `palbase billing:paywalls:check`
 
 Measure a paywall as an app draws it, on every screen, and list what is wrong — code — where — what — exiting 1 while anything is
 
 ```sh
-palbase iap:paywalls:check <name|id> | --file <paywall.json> [--platform …] [--appearance …] [--text-size …] [--locale <tag>] [--package <key>] [--state …]
+palbase billing:paywalls:check <name|id> | --file <paywall.json> [--platform …] [--appearance …] [--text-size …] [--locale <tag>] [--package <key>] [--state …]
 ```
 
 It draws the paywall with the SDK's own renderer in a headless browser — every platform, light and dark, at the default and the largest text size, unless a flag names one — and measures what shows:
@@ -5482,50 +5518,50 @@ It exits 0 when nothing is wrong, 1 when something is (and on a refusal: --json 
       --text-size <size>         default or largest alone (default: both)
 ```
 
-### `palbase iap:paywalls:templates`
+### `palbase billing:paywalls:templates`
 
 The module's designed paywalls to start from: each one's key, what it looks like, and the packages it sells
 
 ```sh
-palbase iap:paywalls:templates
+palbase billing:paywalls:templates
 ```
 
-palbase iap:paywalls:new `<name>` --template `<key>` writes one to a file, selling the catalog's own packages.
+palbase billing:paywalls:new `<name>` --template `<key>` writes one to a file, selling the catalog's own packages.
 
-### `palbase iap:paywalls:new`
+### `palbase billing:paywalls:new`
 
 Write a new paywall's definition to a file from one of the module's templates, selling the catalog's own packages, its pictures uploaded to the project
 
 ```sh
-palbase iap:paywalls:new <name> --template <key> [--package <template package>=<product.plan> …] [--out <palbase/paywalls/name.json>]
+palbase billing:paywalls:new <name> --template <key> [--package <template package>=<product.plan> …] [--out <palbase/paywalls/name.json>]
 ```
 
 A template sells pro.monthly, pro.yearly, family.monthly, family.yearly and lifetime.once: each is renamed to the catalog's package that stands for it — the same one when the catalog sells it, else a plan of the same period. One that nothing stands for is said, and stays: --package `pro.yearly=<product>.<plan>` names it.
 A template's pictures are uploaded to the project's public bucket paywall-assets (made when there is none; a private one is left as it is, and nothing is written) and registered; the definition names the project's assets in their place.
-Nothing is saved to the environment but those assets: the file is edited, checked and looked at (iap:paywalls:validate, :preview, :check), then saved with iap:paywalls:put `<name>` --file `<file>` --revision 0.
+Nothing is saved to the environment but those assets: the file is edited, checked and looked at (billing:paywalls:validate, :preview, :check), then saved with billing:paywalls:put `<name>` --file `<file>` --revision 0.
 
 ```text
-      --template <key>     the template, as iap:paywalls:templates lists them
+      --template <key>     the template, as billing:paywalls:templates lists them
       --package <from=to>  a template's package and the catalog's that stands for it (repeat it, or a comma list)
       --out <file>         where under palbase/ (default: palbase/paywalls/<name>.json)
 ```
 
-### `palbase iap:placements`
+### `palbase billing:placements`
 
 The environment's placements: each one's default paywall, its rules and the experiment running on it
 
 ```sh
-palbase iap:placements
+palbase billing:placements
 ```
 
-An app asks for a placement by its key (pb.iap.paywall("onboarding")): an experiment running for everyone there decides first, then the first of its rules that holds for the viewer, then its default paywall.
+An app asks for a placement by its key (pb.billing.paywall("onboarding")): an experiment running for everyone there decides first, then the first of its rules that holds for the viewer, then its default paywall.
 
-### `palbase iap:placements:set`
+### `palbase billing:placements:set`
 
 Give a placement its default paywall — what it shows whoever none of its rules holds for — making the placement when it is new
 
 ```sh
-palbase iap:placements:set <placement> --paywall <name|id>
+palbase billing:placements:set <placement> --paywall <name|id>
 ```
 
 The apps asking for it get the paywall's newest version they can draw; a paywall never published is nothing yet: they draw their own until it is.
@@ -5534,20 +5570,20 @@ The apps asking for it get the paywall's newest version they can draw; a paywall
       --paywall <name|id>  the paywall it shows
 ```
 
-### `palbase iap:placements:delete`
+### `palbase billing:placements:delete`
 
 Forget a placement and its rules: the apps that ask for it draw their own paywall
 
 ```sh
-palbase iap:placements:delete <placement>
+palbase billing:placements:delete <placement>
 ```
 
-### `palbase iap:placements:rules:get`
+### `palbase billing:placements:rules:get`
 
 A placement's rules, in the order they are read — each with its conditions, schedule and target — and their revision
 
 ```sh
-palbase iap:placements:rules:get <placement> [--out <palbase/….json>]
+palbase billing:placements:rules:get <placement> [--out <palbase/….json>]
 ```
 
 --out writes them to a file to edit ({ "rules": [ … ] }); rules:put saves the edit on the revision printed.
@@ -5556,16 +5592,16 @@ palbase iap:placements:rules:get <placement> [--out <palbase/….json>]
       --out <file>  write the rules to this file, under palbase/
 ```
 
-### `palbase iap:placements:rules:put`
+### `palbase billing:placements:rules:put`
 
 Replace a placement's rules — all of them, in the order they are to be read — on the revision they were edited from
 
 ```sh
-palbase iap:placements:rules:put <placement> --file <rules.json> --revision <n>
+palbase billing:placements:rules:put <placement> --file <rules.json> --revision <n>
 ```
 
 The first rule in effect whose conditions all hold for a viewer shows its target: a published paywall, or the variant of the experiment running on the placement for the rules. At most 50 rules of at most 10 conditions.
-A condition reads country, platform, app, app_version, sdk_version, locale, entitlement, first_seen_days or an attribute the app sends; iap:placements:preview tries rules against a viewer before they are saved (--rules).
+A condition reads country, platform, app, app_version, sdk_version, locale, entitlement, first_seen_days or an attribute the app sends; billing:placements:preview tries rules against a viewer before they are saved (--rules).
 Of two people editing at once, the second is told — the rules moved past the revision they edited — never overwritten.
 
 ```text
@@ -5573,12 +5609,12 @@ Of two people editing at once, the second is told — the rules moved past the r
       --revision <n>       the revision they were edited from, as rules:get printed it
 ```
 
-### `palbase iap:placements:preview`
+### `palbase billing:placements:preview`
 
 What a placement shows a viewer, and why: the experiment, the rule that decided — every rule, condition by condition — or the default
 
 ```sh
-palbase iap:placements:preview <placement> [--platform ios|android|web|macos] [--country TR] [--app-version 2.1.0] [--sdk palbase-swift@0.2.0] [--locale tr-TR] [--attr key=value …] [--user <id>] [--rules <file>] [--at <RFC3339>]
+palbase billing:placements:preview <placement> [--platform ios|android|web|macos] [--country TR] [--app-version 2.1.0] [--sdk palbase-swift@0.2.0] [--locale tr-TR] [--attr key=value …] [--user <id>] [--rules <file>] [--at <RFC3339>]
 ```
 
 The viewer is what its app would send. With --user, the user's entitlements and the days since they were first seen are the project's; the user (else an installation) is who an experiment's variant is drawn for.
@@ -5596,12 +5632,12 @@ The viewer is what its app would send. With --user, the user's entitlements and 
       --at <RFC 3339>          the moment (default: now)
 ```
 
-### `palbase iap:placements:results`
+### `palbase billing:placements:results`
 
 What each of a placement's rules showed and what its viewers did — exposures, viewers, purchases, conversion, revenue — beside the rules since removed, an experiment's variants and the default
 
 ```sh
-palbase iap:placements:results <placement> [--days <n>] [--window-days <n>] [--sandbox]
+palbase billing:placements:results <placement> [--days <n>] [--window-days <n>] [--sandbox]
 ```
 
 What was shown in the last days (30 unless said, at most 90). The rules come in the order they are read, then the rules the placement no longer has, the variants of an experiment for everyone there, its default.
@@ -5613,39 +5649,39 @@ A purchase counts once, for what its buyer saw first at the placement, within th
       --sandbox          count the stores' test purchases too
 ```
 
-### `palbase iap:placements:attributes`
+### `palbase billing:placements:attributes`
 
 The attribute keys the environment's apps sent with a placement's paywall, as they said them — suggestions for attribute conditions, the most used first, each with its JSON type and the hours it was seen in
 
 ```sh
-palbase iap:placements:attributes
+palbase billing:placements:attributes
 ```
 
-An app sends what it says of the viewer as attributes (pb.iap.paywall(placement, { attributes })); the keys are kept, never the values. They are what apps said, unverified — anyone with the publishable key can send one —: a help to write rules, not a list of what the app defines.
+An app sends what it says of the viewer as attributes (pb.billing.paywall(placement, { attributes })); the keys are kept, never the values. They are what apps said, unverified — anyone with the publishable key can send one —: a help to write rules, not a list of what the app defines.
 A key is seen again at most once an hour, and counted in one more hour as often. At most 200 are kept: past them a new key takes the place of the key seen longest ago once that one was last seen over a day ago, so keys sent once age out.
 
-### `palbase iap:experiments`
+### `palbase billing:experiments`
 
 The environment's paywall experiments: the placement each runs on, its variants and their shares, and how it ended
 
 ```sh
-palbase iap:experiments [--placement <placement>]
+palbase billing:experiments [--placement <placement>]
 ```
 
 ```text
       --placement <placement>  one placement's alone
 ```
 
-### `palbase iap:experiments:start`
+### `palbase billing:experiments:start`
 
 Start an experiment on a placement: each viewer is shown one of 2 to 4 published paywalls, by weight, the same one every time
 
 ```sh
-palbase iap:experiments:start <placement> --variants <paywall>=<weight>,<paywall>=<weight>[,…] [--audience placement|rules] [--name <name>]
+palbase billing:experiments:start <placement> --variants <paywall>=<weight>,<paywall>=<weight>[,…] [--audience placement|rules] [--name <name>]
 ```
 
 audience placement (the default): everyone at the placement, decided before its rules; the placement is made when new and keeps its default for when the experiment ends.
-audience rules: only the viewers the placement's rules send to it — a rule's target names the experiment (iap:placements:rules:put).
+audience rules: only the viewers the placement's rules send to it — a rule's target names the experiment (billing:placements:rules:put).
 The first variant is what a stop keeps. One experiment runs on a placement at a time; each variant's paywall must be published.
 
 ```text
@@ -5654,36 +5690,36 @@ The first variant is what a stop keeps. One experiment runs on a placement at a 
       --name <name>                  the experiment's name (default: the placement and its paywalls)
 ```
 
-### `palbase iap:experiments:stop`
+### `palbase billing:experiments:stop`
 
 Stop a running experiment, at once: what it showed becomes its first variant's paywall; its results stay
 
 ```sh
-palbase iap:experiments:stop <id|name>
+palbase billing:experiments:stop <id|name>
 ```
 
-### `palbase iap:experiments:winner`
+### `palbase billing:experiments:winner`
 
 End a running experiment with its winner: the winner's paywall becomes the placement's default — or, with --as-rule, a rule shows it to everyone
 
 ```sh
-palbase iap:experiments:winner <id|name> --variant <key> [--as-rule]
+palbase billing:experiments:winner <id|name> --variant <key> [--as-rule]
 ```
 
 For an experiment for everyone at the placement, --as-rule rolls the winner out as a live rule at the top of its rules (to narrow later) and leaves the default as it is. For one for the rules, the rules that targeted it show the winner's paywall.
-iap:experiments:results says which variant leads and whether calling it is sound yet.
+billing:experiments:results says which variant leads and whether calling it is sound yet.
 
 ```text
       --variant <key>  the winning variant's key
       --as-rule        roll the winner out as a rule for everyone, at the top of the placement's rules
 ```
 
-### `palbase iap:experiments:results`
+### `palbase billing:experiments:results`
 
 What each variant's viewers did — exposures, viewers, purchases, conversion, revenue — each one's chance to convert best, and whether calling the leader is sound
 
 ```sh
-palbase iap:experiments:results <id|name> [--window-days <n>] [--sandbox]
+palbase billing:experiments:results <id|name> [--window-days <n>] [--sandbox]
 ```
 
 A purchase counts for the first variant its buyer saw, within the window after seeing it (7 days unless said): the purchases the stores confirmed, never what an app reports. Revenue is what was paid to date, renewals in, refunds out.
@@ -5694,22 +5730,22 @@ The chance to win is Bayesian (each variant's rate a Beta distribution): how lik
       --sandbox          count the stores' test purchases too
 ```
 
-### `palbase iap:charts`
+### `palbase billing:charts`
 
 The purchase charts, each with its definition: what it counts, over which period, and how refunds, product changes, resubscriptions and test purchases count
 
 ```sh
-palbase iap:charts
+palbase billing:charts
 ```
 
-A chart is read with iap:charts:get `<chart>`; the figures of now with iap:charts:overview.
+A chart is read with billing:charts:get `<chart>`; the figures of now with billing:charts:overview.
 
-### `palbase iap:charts:overview`
+### `palbase billing:charts:overview`
 
 The project's figures at a glance: MRR, active subscriptions and trials now; revenue, new customers and active customers over the last 28 days
 
 ```sh
-palbase iap:charts:overview [--revenue-type gross|net_of_taxes|proceeds] [--currency <code>] [--sandbox]
+palbase billing:charts:overview [--revenue-type gross|net_of_taxes|proceeds] [--currency <code>] [--sandbox]
 ```
 
 ```text
@@ -5718,23 +5754,23 @@ palbase iap:charts:overview [--revenue-type gross|net_of_taxes|proceeds] [--curr
       --sandbox              count the stores' test purchases too
 ```
 
-### `palbase iap:charts:get`
+### `palbase billing:charts:get`
 
 One purchase chart, period by period — a table of its periods and segments, or the module's CSV
 
 ```sh
-palbase iap:charts:get <chart> [--from <YYYY-MM-DD>] [--to <YYYY-MM-DD>] [--resolution day|week|month] [--segment <dimension>] [--filter <dimension:value>]… [--revenue-type <type>] [--currency <code>] [--window-days <n>] [--cohort new_customers|new_paying_customers] [--sandbox] [--csv [--out <palbase/….csv>]]
+palbase billing:charts:get <chart> [--from <YYYY-MM-DD>] [--to <YYYY-MM-DD>] [--resolution day|week|month] [--segment <dimension>] [--filter <dimension:value>]… [--revenue-type <type>] [--currency <code>] [--window-days <n>] [--cohort new_customers|new_paying_customers] [--sandbox] [--csv [--out <palbase/….csv>]]
 ```
 
 Days are UTC; from and to are both included, at most two years apart (by default the last 30 days, 12 weeks or 12 months). A period marked `*` is not over: its value may still change.
-Money is in the reporting currency (iap:charts:settings) at the European Central Bank's rate of the day it was paid; proceeds take off the store's commission and Stripe's fee, which the ledger does not hold: they are estimated, and so are taxes a store did not state.
+Money is in the reporting currency (billing:charts:settings) at the European Central Bank's rate of the day it was paid; proceeds take off the store's commission and Stripe's fee, which the ledger does not hold: they are estimated, and so are taxes a store did not state.
 --csv prints the module's CSV (a row a segment and period) — on the terminal its control characters escaped —; with --out it is written to that file, under palbase/. A cell that would start a spreadsheet formula (=, +, -, @) begins with a quote.
 
 ```text
       --from <YYYY-MM-DD>         the first day
       --to <YYYY-MM-DD>           the last day, included (default today)
       --resolution <resolution>   day (default), week or month
-      --segment <dimension>       split by a dimension (iap:charts lists them)
+      --segment <dimension>       split by a dimension (billing:charts lists them)
       --filter <dimension:value>  keep only this value, one each --filter: --filter store:app_store --filter country:TR
       --revenue-type <type>       gross (default), net_of_taxes or proceeds
       --currency <code>           the currency to report money in (default: the reporting currency)
@@ -5745,12 +5781,12 @@ Money is in the reporting currency (iap:charts:settings) at the European Central
       --out <file>                with --csv, write it to this file, under palbase/
 ```
 
-### `palbase iap:charts:settings`
+### `palbase billing:charts:settings`
 
 The charts' settings — the reporting currency, the stores' commission, web payment processing fee and the App Store's fee on web purchases linked out of the app — read, or changed with the flags given
 
 ```sh
-palbase iap:charts:settings [--currency <code>] [--commission standard|small_business] [--web-percent <n>] [--web-fixed <amount>] [--web-fixed-currency <code>] [--app-store-link-percent <n>] [--app-store-link-days <n>]
+palbase billing:charts:settings [--currency <code>] [--commission standard|small_business] [--web-percent <n>] [--web-fixed <amount>] [--web-fixed-currency <code>] [--app-store-link-percent <n>] [--app-store-link-days <n>]
 ```
 
 Every amount is converted to the reporting currency at the European Central Bank's rate of the day it was paid; the ledger keeps what was paid as it was paid, so a change redraws every chart from its first day.
@@ -5903,7 +5939,7 @@ Walk a made-up person through a journey — a file, or a key — as it would run
 palbase journeys:simulate <file|key> [--user <id>] [--property name=value]… [--audience <id>]… [--timezone <zone>] [--event name@PT2H]… [--start <time>]
 ```
 
-The person enters at --start (now unless it says) and does each --event a while after entering: --event iap.purchase.completed@P1D.
+The person enters at --start (now unless it says) and does each --event a while after entering: --event billing.purchase.completed@P1D.
 Their --property values are what branches read, --audience the audiences they are in, --timezone where a wait until a time of day is.
 
 ```text
@@ -6525,19 +6561,21 @@ The machine is the project's: the command acts in the environment it is bound to
 
 ### `palbase machines:logs`
 
-A machine's log: the last hour, or since a time; -f follows what it writes next
+A machine's log: the last hour, or a window of time (--since, --until); -f follows what it writes next
 
 ```sh
-palbase machines:logs [name] [-f] [--since <time>] [--lines <n>] [--search <text>]
+palbase machines:logs [name] [-f] [--since <time>] [--until <time>] [--lines <n>] [--search <text>]
 ```
 
 Besides the machine's own lines: its migration runs' (migration), and what a build printed while its tests ran against it (test) — the error it answered a test with, and that request's id: palbase machines:logs `<name>` --search `<request_id>`.
+A window that has ended, read directly: palbase machines:logs `<name>` --since 2026-11-10T05:03:00Z --until 2026-11-10T05:08:00Z --search /products/idea. Its newest lines, as many as --lines, printed oldest first; --until alone reads the hour before it. The log keeps a week.
 The machine is the project's: the command acts in the environment it is bound to. -E picks it where two environments hold its name, and is refused when it names another.
 Named by none, it is the only machine of the environment chosen for this directory or named by -E — never one bound elsewhere — else, when neither says, the project's only one; or the one this directory's code is built into.
 
 ```text
   -f, --follow         keep printing what the machine writes
-      --since <time>   from when: an RFC 3339 time, or 10m, 2h, 1d ago
+      --since <time>   from when: an RFC 3339 time with its zone, or how long ago — 10m, 2h, 1d
+      --until <time>   until when (not with -f): an RFC 3339 time with its zone, or how long ago — --until 30m ends the window 30 minutes ago
       --lines <n>      how many lines at most (default 200)
       --search <text>  only the lines that hold this text
 ```
@@ -7023,7 +7061,8 @@ Build a site's branch head now and serve it, as a push does — following the bu
 palbase hosting:build [--site <name>] [--no-wait]
 ```
 
-It ends as the build does: 0 once the site serves it (its address printed), 1 when it failed or was cancelled — the site serves what it served.
+It ends as the build does: 0 once the site serves it (its address printed), 1 when it failed, was cancelled or skipped — the site serves what it served.
+Where its environment waits for a commit's checks or for a member's approval, the build waits first, and what for is said.
 Ctrl-C stops following it, not the build: hosting:builds:cancel cancels it.
 The site is the project's: the command acts in the environment it is bound to. -E picks it where two environments hold its name, and is refused when it names another.
 

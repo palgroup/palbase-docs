@@ -10,10 +10,10 @@ Create wallet definitions in Studio (**Payments › Wallets & Ledger**) or via t
 
 ```sh
 # List configured wallets
-palbase payments:wallets
+palbase wallet:wallets
 
 # Create or update a TRY closed-loop wallet
-palbase payments:wallets:put \
+palbase wallet:wallets:put \
   --key try \
   --name "TRY Wallet" \
   --kind fiat \
@@ -32,9 +32,9 @@ Each customer's balance tracks five accounting numbers in minor units:
 
 ## Customer top-ups & live balance updates
 
-Customers top up their wallet via `pb.payments.wallet.topUp()` (`POST /wallet/me/top-up`) or the drop-in `mountWalletTopUpSheet()` component from `palbase/web/payments-ui`.
+Customers top up their wallet via `pb.wallet.topUp()` (`POST /wallet/me/top-up`) or the drop-in `mountWalletTopUpSheet()` component from `palbase/web/wallet-ui`.
 
-Subscribe to live balance updates over Realtime (`payments:<ref>:<uid>`) with zero polling:
+Subscribe to live balance updates over Realtime (the customer's own `wallet:<ref>:<uid>` channel, where `wallet.balance_changed` and `wallet.hold_changed` are told) with zero polling:
 
 ```ts
 import { createClient } from "palbase/web";
@@ -44,7 +44,7 @@ const pb = createClient({
   publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5",
 });
 
-const stop = pb.payments.wallet.onChange((balances) => {
+const stop = pb.wallet.onChange((balances) => {
   if (!balances) return;
   for (const b of balances) {
     console.log(b.wallet_key, b.available, b.held, b.frozen);
@@ -97,11 +97,11 @@ Extend and retake are your backend's in production: an environment's token makes
 
 ## Single-use QR spend tokens (`pst_...`)
 
-For in-person POS or kiosk scanning, the customer's app mints a short-lived single-use spend token (`POST /wallet/me/spend-tokens`, default 60 s TTL, max 300 s) and displays it as a QR code using `mountSpendQRView()` from `palbase/web/payments-ui`:
+For in-person POS or kiosk scanning, the customer's app mints a short-lived single-use spend token (`POST /wallet/me/spend-tokens`, default 60 s TTL, max 300 s) and displays it as a QR code using `mountSpendQRView()` from `palbase/web/wallet-ui`:
 
 ```ts
 import { createClient } from "palbase/web";
-import { mountSpendQRView } from "palbase/web/payments-ui";
+import { mountSpendQRView } from "palbase/web/wallet-ui";
 
 const pb = createClient({
   url: "https://k3xq81w4m.palbase.studio",
@@ -109,7 +109,7 @@ const pb = createClient({
 });
 
 export function showCheckoutQr(container: HTMLElement) {
-  return mountSpendQRView(container, pb.payments, {
+  return mountSpendQRView(container, pb.wallet, {
     walletKey: "try",
     maxAmount: 50000,
     ttlSeconds: 60,
@@ -130,7 +130,7 @@ const palbase = createServer({
 });
 
 export async function chargeQrToken(spendToken: string, receiptId: string, amountMinor: number) {
-  const { data } = await palbase.payments.chargeWallet({
+  const { data } = await palbase.wallet.chargeWallet({
     headers: { "Idempotency-Key": `pos:${receiptId}` },
     body: {
       spend_token: spendToken,

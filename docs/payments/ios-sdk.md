@@ -2,28 +2,31 @@
 
 # iOS SDK
 
-`PalbasePayments` and `PalbasePaymentsUI` bring provider-agnostic card checkout (Stripe and iyzico), 3D Secure (`ASWebAuthenticationSession` + `WKWebView`), saved cards, BIN installments, billing portal, recurring subscriptions, and closed-loop wallets with CoreImage QR spend tokens to iOS 18+ and macOS 15+ apps.
+`PalbasePayments` and `PalbasePaymentsUI` bring provider-agnostic card checkout (Stripe and iyzico), 3D Secure (`ASWebAuthenticationSession` + `WKWebView`), saved cards, BIN installments and the billing portal to iOS 18+ and macOS 15+ apps. A customer's closed-loop wallets, with CoreImage QR spend tokens, are `PalbaseWallet`'s and `PalbaseWalletUI`'s; a customer's subscriptions are `pb.billing`'s ([In-App Purchases](https://palbase.studio/docs/ios/iap)).
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.26.1 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets:
+Add `https://github.com/palgroup/palbase-swift` (0.35.1 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.26.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.35.1")
 ```
 
-Attach `.palbasePayments(pb.payments)` once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
+Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
 
 ```swift
 import Palbase
 import PalbasePayments
 import PalbasePaymentsUI
+import PalbaseWallet
+import PalbaseWalletUI
 import SwiftUI
 
 struct ShopRootView: View {
     var body: some View {
         CheckoutScreen()
             .palbasePayments(pb.payments)
+            .palbaseWallet(pb.wallet)
             .onOpenURL { url in
                 _ = pb.payments.handleReturnURL(url)
             }
@@ -65,9 +68,10 @@ struct CheckoutScreen: View {
 | Return links | `handleReturnURL(_:)`, `Payments.parseReturnURL(_:)` | Resumes in-flight `ASWebAuthenticationSession` or deep-link redirects. |
 | Saved cards | `methods.list()`, `methods.add(channel:vault:phone:returnURL:cancelURL:)`, `methods.remove(_:)` | Lists, vaults (on a Stripe channel), and removes tokenized cards. |
 | Billing profile | `profile.get()`, `profile.update(_:)` | Reads and updates buyer identity and address fields required by Turkish card processors. |
-| Wallets & QR | `wallet.state`, `wallet.balances()`, `wallet.balance(_:)`, `wallet.topUp(_:)`, `wallet.createSpendToken(walletKey:maxAmount:ttlSeconds:)`, `wallet.balancesUpdates` | `@Observable` live balances over `payments:<ref>:<uid>`, card-to-wallet top-ups, and single-use `pst_...` QR spend tokens. |
-| Subscriptions | `subscriptions.list(limit:cursor:)`, `subscriptions.cancel(_:)`, `portal(returnURL:channel:)` | Lists/cancels recurring subscriptions and opens a self-service billing portal session. |
+| Billing portal | `portal(returnURL:channel:)` | Opens a self-service billing portal session. A customer's subscriptions are `pb.billing`'s (PalbaseBilling): `customerInfo().subscriptions`, `cancelSubscription(_:)`. |
 | Plugins | `register(_:)`, `unregisterPlugin(id:)` | Optional `PaymentMethodPlugin` extension slot for native wallets. |
+
+A customer's wallets are `pb.wallet` (PalbaseWallet): `state` (`@Observable` balances kept live over the customer's own `wallet:<ref>:<uid>` channel), `balances()`, `balance(_:)`, `topUp(_:)` (its payment intent presented with `pb.payments.present`), `createSpendToken(walletKey:maxAmount:currency:ttlSeconds:)`, `balancesUpdates` and `events`.
 
 ```swift
 import Palbase
@@ -85,12 +89,14 @@ func confirmAndPresent(intentId: String, clientSecret: String?) async throws -> 
 
 ## Drop-in SwiftUI components (`PalbasePaymentsUI`)
 
-Every component in `PalbasePaymentsUI` is PCI-DSS SAQ-A compliant (raw PAN and CVV never enter your app) and styled with `PaymentAppearance` (`.paymentAppearance(...)`):
+Every component in `PalbasePaymentsUI` and `PalbaseWalletUI` is PCI-DSS SAQ-A compliant (raw PAN and CVV never enter your app) and styled with `PaymentAppearance` (`.paymentAppearance(...)`). The wallet's views — `SpendQRView`, `WalletTopUpSheet` — are `PalbaseWalletUI`'s, reading `pb.wallet` (PalbaseWallet):
 
 ```swift
 import Palbase
 import PalbasePayments
 import PalbasePaymentsUI
+import PalbaseWallet
+import PalbaseWalletUI
 import SwiftUI
 
 struct WalletHubView: View {
@@ -98,7 +104,7 @@ struct WalletHubView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            if let wallet = pb.payments.wallet.state.balance(for: "try") {
+            if let wallet = pb.wallet.state.balance(for: "try") {
                 Text("Available: \(PaymentFormatting.format(minorUnits: wallet.available, currency: wallet.currency))")
             }
             SpendQRView(walletKey: "try", ttlSeconds: 60)

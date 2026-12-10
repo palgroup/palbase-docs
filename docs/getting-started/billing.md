@@ -79,13 +79,13 @@ Each environment's own webhooks are told the same as it happens to its project, 
 The CLI does what the Billing page does, as you or with an admin's [access token](https://palbase.studio/docs/getting-started/access-tokens) in CI — save opening the payment account and saving a card on Stripe's page, which are a person's:
 
 ```bash
-palbase billing                                   # who pays, the account's standing, each project's plan, month and limit
-palbase billing:project -P shop                   # a project's own: its plan, limit and month, and each environment's usage
-palbase billing:project -P shop --plan pay_as_you_go --limit 25
-palbase billing:project -P shop --plan free
-palbase billing:env shop/staging --frozen yes     # an environment frozen (--frozen no thaws it)
-palbase billing:invoices                          # the account's charges' invoices
-palbase billing:charges --period 2026-10 --csv    # the month's charges by project and item, then each environment's use, as the page downloads them
+palbase orgs:billing                                   # who pays, the account's standing, each project's plan, month and limit
+palbase orgs:billing:project -P shop                   # a project's own: its plan, limit and month, and each environment's usage
+palbase orgs:billing:project -P shop --plan pay_as_you_go --limit 25
+palbase orgs:billing:project -P shop --plan free
+palbase orgs:billing:env shop/staging --frozen yes     # an environment frozen (--frozen no thaws it)
+palbase orgs:billing:invoices                          # the account's charges' invoices
+palbase orgs:billing:charges --period 2026-10 --csv    # the month's charges by project and item, then each environment's use, as the page downloads them
 ```
 
 The project is `-P`'s, else the one chosen for the directory; the environment is `project/environment` or its ref; the organization is `--org`'s, else the project's. Amounts are in US dollars, to the cent. A member reads the plans; the money is an owner's or an admin's.

@@ -147,7 +147,7 @@ A missing object is a `404` refusal (a `PalbaseError`). `Range` (one byte range,
 | URL | Who may read it | Made by |
 |---|---|---|
 | `https://<ref>.palbase.studio/storage/public/{bucket}/{path}` | Anyone, with no credential — an `<img src>`, a CDN. A private bucket's object is `403`. | Nothing to make: the bucket is `public`. |
-| `https://cdn.palbase.studio/<ref>/signed/{bucket}/{path}?…&sig=…` | Anyone holding the URL, until it expires (7 days at most). | `createSignedUrl` |
+| `https://cdn.palbase.studio/<ref>/signed/{bucket}/{path}?…&sig=…` (a video's, or a file's larger than 25 MiB: `https://<ref>.palbase.studio/storage/signed/…`) | Anyone holding the URL, until it expires (7 days at most). | `createSignedUrl` |
 | `GET /storage/buckets/{bucket}/objects/{path}` | Your backend, with the secret key. | — |
 
 The `{path}` in a URL is **one** percent-encoded segment: `a/b.jpg` is `a%2Fb.jpg`. `?variant=thumb` reads a rendition on all three.
@@ -166,14 +166,14 @@ export function publicUrl(bucket: string, path: string, variant?: string): strin
 }
 ```
 
-A signed URL is absolute, at the CDN's address under the project's ref, and opens nothing of another project's. Every parameter of it is covered by its signature: a URL changed by one character, expired, or naming another object is `403`. The object must exist when the URL is signed, and the URL names its bytes as they were: one signed after the object changed is another URL. A public object is read the same way at `https://cdn.palbase.studio/<ref>/public/{bucket}/{path}`.
+A signed URL is absolute, at the CDN's address under the project's ref — a video's, or a file's larger than 25 MiB, at the project's own address, where it is read ([The CDN](#the-cdn)) — and opens nothing of another project's. Every parameter of it is covered by its signature: a URL changed by one character, expired, or naming another object is `403`. The object must exist when the URL is signed, and the URL names its bytes as they were: one signed after the object changed is another URL. A public object is read the same way at `https://cdn.palbase.studio/<ref>/public/{bucket}/{path}`.
 
 ## The CDN
 
 `cdn.palbase.studio` is served through Palbase's global CDN: a file read there is cached near whoever reads it, and subsequent reads near them are answered from cache without reaching your project.
 
 - **A minute at most.** A public object is kept 60 seconds (`Cache-Control: public, max-age=60`), browsers included; a signed URL's object 60 seconds or until the URL expires, whichever comes first. A file deleted or replaced is gone from every copy within a minute. A refusal — `403`, `404` — is never kept.
-- **Pictures and files, not video.** A video, or a file larger than 25 MiB, is not kept: the CDN's address answers `302` with the same path and query at the project's own address (`https://<ref>.palbase.studio/storage/…`), and it is read there. A client following redirects, as browsers and every SDK do, sees nothing of it.
+- **Pictures and files, not video.** A video, or a file larger than 25 MiB, is not kept: it is read at the project's own address (`https://<ref>.palbase.studio/storage/…`). A signed URL to one is made there, and is read with no redirect, by a client that follows none too; a public one asked at the CDN's address is answered `302` with the same path and query there — a client following redirects, as browsers and every SDK do, sees nothing of it.
 - **No credential.** The CDN's address reads public and signed files alone — `GET` and `HEAD` — and no key or token sent there is read: what is kept is what anyone holding the URL is given.
 - **Counted when it reaches storage.** A read answered from the CDN's copy is not your project's traffic: it is not counted, nor slowed. One that reaches storage is, as at the project's own address.
 

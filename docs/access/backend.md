@@ -122,7 +122,7 @@ export class ProductsController {
 }
 ```
 
-`can`, `objects` and `held` are about **the request's caller** — the access token's `sub` — and run on the request's own transaction, so they see what the request has written. With nobody signed in (a route with `auth: false`) the caller is a visitor: they hold what the schema opens to the [`public`](https://palbase.studio/docs/access/open), and a name the public cannot hold is answered no without the database being asked.
+`can`, `objects` and `held` are about **the request's caller** — the access token's `sub` — and run on the request's own transaction, so they see what the request has written. They only read: a request that asked them [gives its connection back](#a-connection-while-the-request-waits) while it waits on something else. With nobody signed in (a route with `auth: false`) the caller is a visitor: they hold what the schema opens to the [`public`](https://palbase.studio/docs/access/open), and a name the public cannot hold is answered no without the database being asked.
 
 | | Answers |
 |---|---|
@@ -209,6 +209,32 @@ export async function examples(): Promise<void> {
 - `{ until }` — a `Date`, or ISO 8601 text — gives it until that moment: [Until a Moment](https://palbase.studio/docs/access/expiring).
 
 `relationships` and `history` take a filter — `{ object: { type, id? }, relation?, subject?, limit? }`, 100 rows unless `limit` says otherwise, 1,000 at most.
+
+### A connection while the request waits
+
+**Asking writes nothing.** `can`, `objects` and `held`, and on `$asService()` `check`, `objectsOf`, `subjects`, `openTo`, `relationships` and `history`, go to the database as plain reads. A request that asked Access and otherwise only read gives its connections back while its handler [waits on something else](https://palbase.studio/docs/backend/database#a-handler-that-waits-on-something-else) — a model, GitHub, another service — as a request that only read rows does. This holds from 0.81.1 of the `palbase` and `palgres` packages; before it, a question held its connection to the end of the request as a write does.
+
+**Giving and taking write.** `grant`, `revoke` and `sweep` write in the service role's transaction, and a request that has written keeps its connections — that transaction's and its own transaction's beside it — until it ends and commits. A call to another service made after one of them waits with them held, and the pool is small — twelve connections on the pooled port ([Connections and drivers](https://palbase.studio/docs/backend/database#connections-and-drivers)): a few requests like that leave none for the rest, which wait about a second in line and are answered `429 too_many_requests` ("Database queue deadline exceeded"). Make the outside call before you give or take.
+
+```ts
+// src/modules/products/invites.controller.ts
+import { Body, Controller, Database, Forbidden, Param, Post, z } from "palbase/backend";
+
+const Invite = z.object({ user: z.string(), email: z.string() });
+type Invite = z.infer<typeof Invite>;
+
+@Controller("/products/{id}/invites")
+export class InvitesController {
+  @Post("")
+  async invite(@Param("id") id: string, @Body(Invite) body: Invite): Promise<{ given: boolean }> {
+    // A question: nothing is held while the mail goes.
+    if (!(await Database.$access.can("manage", { type: "product", id }))) throw new Forbidden();
+    await fetch("https://mail.example.com/send", { method: "POST", body: JSON.stringify({ to: body.email }) });
+    // The write comes last: its connection is held only until the answer goes.
+    return { given: await Database.$asService().$access.grant({ type: "product", id }, "tester", body.user) };
+  }
+}
+```
 
 ### What is refused
 

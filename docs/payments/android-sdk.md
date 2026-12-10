@@ -2,19 +2,21 @@
 
 # Android SDK
 
-`studio.palbase:palbase-payments` and `studio.palbase:palbase-payments-ui` bring provider-agnostic card checkout (Stripe and iyzico), 3D Secure (Custom Tabs + `WebView` cookie/`JavascriptInterface` bridge), saved cards, BIN installments, billing portal, recurring subscriptions, and closed-loop wallets with pure-Kotlin ISO/IEC 18004 QR spend tokens to Android (`minSdk` 26, Kotlin 2.2+).
+`studio.palbase:palbase-payments` and `studio.palbase:palbase-payments-ui` bring provider-agnostic card checkout (Stripe and iyzico), 3D Secure (Custom Tabs + `WebView` cookie/`JavascriptInterface` bridge), saved cards, BIN installments and the billing portal to Android (`minSdk` 26, Kotlin 2.2+). A customer's closed-loop wallets, with pure-Kotlin ISO/IEC 18004 QR spend tokens, are `studio.palbase:palbase-wallet`'s and `palbase-wallet-ui`'s; a customer's subscriptions are `pb.billing`'s ([In-App Purchases](https://palbase.studio/docs/android/iap)).
 
 ## Install
 
-Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optional drop-in PCI-DSS SAQ-A Jetpack Compose screens:
+Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optional drop-in PCI-DSS SAQ-A Jetpack Compose screens; `palbase-wallet` and `palbase-wallet-ui` when the app shows the customer's wallets:
 
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.21.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.29.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-payments")
     implementation("studio.palbase:palbase-payments-ui")
+    implementation("studio.palbase:palbase-wallet")
+    implementation("studio.palbase:palbase-wallet-ui")
 }
 ```
 
@@ -40,9 +42,10 @@ class CheckoutActivity : ComponentActivity() {
 | Return links | `handleRedirectIntent(intent)`, `handleRedirectUrl(url)`, `parsePaymentReturnUrl(...)` | Delivers Custom Tab / deep-link callbacks to active `present(...)` flows. |
 | Saved cards | `savedMethods()`, `addSavedMethod(request)`, `deleteSavedMethod(methodId)` | Lists, vaults (on a Stripe channel), and removes tokenized cards. |
 | Billing profile | `profile()`, `updateProfile(buyer)` | Reads and updates buyer identity and address fields required by Turkish card processors. |
-| Wallets & QR | `walletState`, `walletUpdates`, `wallets()`, `topUpWallet(...)`, `createSpendToken(walletKey, maxAmount, ttlSeconds)` | `StateFlow<WalletState>` kept live over `payments:<ref>:<uid>`, card-to-wallet top-ups, and single-use `pst_...` QR spend tokens. |
-| Subscriptions | `subscriptions(limit, cursor)`, `cancelSubscription(subscriptionId)`, `billingPortal(returnUrl, channel)` | Lists/cancels recurring subscriptions and opens a self-service billing portal URL. |
+| Billing portal | `billingPortal(returnUrl, channel)` | Opens a self-service billing portal URL. A customer's subscriptions are `pb.billing`'s (palbase-billing): `customerInfo().subscriptions`, `cancelSubscription(id)`. |
 | Plugins | `registerPlugin(plugin)`, `unregisterPlugin(id)`, `availablePlugins(context)` | Optional `PaymentMethodPlugin` extension slot for native wallets. |
+
+A customer's wallets are `pb.wallet` (`palbase-wallet`): `state` (a `StateFlow<WalletState>` kept live over the customer's own `wallet:<ref>:<uid>` channel), `balances()`, `balance(walletKey)`, `topUp(...)` (its payment intent presented with `pb.payments.present`), `createSpendToken(walletKey, maxAmount, currency, ttlSeconds)` and `events`.
 
 ```kotlin
 import studio.palbase.payments.PaymentResult
@@ -62,9 +65,9 @@ suspend fun confirmAndPresent(activity: Activity, intentId: String, clientSecret
 }
 ```
 
-## Drop-in Compose components (`palbase-payments-ui`)
+## Drop-in Compose components (`palbase-payments-ui`, `palbase-wallet-ui`)
 
-Every component in `palbase-payments-ui` is PCI-DSS SAQ-A compliant (raw PAN and CVV never enter your app) and styled with `PaymentAppearance` (`LocalPaymentAppearance`):
+Every component in `palbase-payments-ui` and `palbase-wallet-ui` (the wallet's `SpendQRView` and `WalletTopUpSheet`) is PCI-DSS SAQ-A compliant (raw PAN and CVV never enter your app) and styled with `PaymentAppearance` (`LocalPaymentAppearance`):
 
 ```kotlin
 import studio.palbase.payments.PaymentResult
@@ -72,14 +75,15 @@ import studio.palbase.payments.formatMinorAmount
 import studio.palbase.payments.payments
 import studio.palbase.payments.ui.PaymentAppearance
 import studio.palbase.payments.ui.SavedCardsView
-import studio.palbase.payments.ui.SpendQRView
-import studio.palbase.payments.ui.WalletTopUpSheet
 import studio.palbase.payments.ui.rememberPaymentSheet
+import studio.palbase.wallet.ui.SpendQRView
+import studio.palbase.wallet.ui.WalletTopUpSheet
+import studio.palbase.wallet.wallet
 
 @Composable
 fun PaymentsScreen(intentId: String) {
     val sheet = rememberPaymentSheet(pb, appearance = PaymentAppearance.Default)
-    val walletState by pb.payments.walletState.collectAsState()
+    val walletState by pb.wallet.state.collectAsState()
     var status by remember { mutableStateOf("") }
 
     Column {

@@ -106,8 +106,8 @@ function base64url(bytes: ArrayBuffer | Uint8Array): string {
   return btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** clientKey: the provider's browser client, whose return URIs hold this page's address. */
-export async function withProvider(clientKey: string): Promise<void> {
+/** clientKey: the provider's browser client, whose return URIs hold this page's address; anotherAccount: its account chooser. */
+export async function withProvider(clientKey: string, anotherAccount = false): Promise<void> {
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
   const challenge = base64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
   const begun = await pb.auth.api.socialBegin({
@@ -118,6 +118,7 @@ export async function withProvider(clientKey: string): Promise<void> {
       purpose: "sign_in",
       return_uri: "https://app.example.com/oauth/login",
       auth_request_id: authRequestId,
+      account_chooser: anotherAccount,
     },
   });
   sessionStorage.setItem(`social:${begun.data.transaction_id}`, verifier);
@@ -217,7 +218,7 @@ What the client asks of the sign-in is held to it, as other providers hold it:
 | `prompt=none` | Answered at once at the client's `redirect_uri` with `error=login_required`: the provider keeps no session of its own — every authorization is a sign-in on your page — so it can never answer without showing it. |
 | `prompt=login`, `max_age` | Met by this provider: the sign-in that completes the request is made after the client asked, on your page, and the ID token's `auth_time` says when. A provider the person signs in with may use its own session: Microsoft is told `prompt=login` and asks for the password again; Google, Apple and GitHub take no such parameter. A client that needs proof of a fresh credential asks for `acr_values=urn:nist:800-63:aal2`: a second factor's code, typed now. |
 | `acr_values` | The sign-in must reach the least level the values name, of those the provider knows (`urn:nist:800-63:aal1`, `urn:nist:800-63:aal2`). With `aal2` the password sign-in asks for an authenticator app's or a text's code — even on a trusted device — and an account with none is refused (`400 auth_request_invalid`); a provider's, an email link's and a phone code's sign-in complete the request after the second factor they ask for (after a phone code, an authenticator app: a second text adds nothing); a passkey reaches it alone; a new account, which has no second factor yet, is refused before it is opened. When the second factor named in `factors` is `webauthn`, the account's passkey, the page signs in with the passkey instead. A request asking only for `urn:nist:800-63:aal3`, which no sign-in here reaches yet, is answered at once at the client's `redirect_uri` with `error=unmet_authentication_requirements`. Values the provider does not know ask nothing; at most 8 values of 128 characters. |
-| `prompt=consent`, `select_account` | Your page decides: the provider shows no consent screen of its own. A client you register is one you allow on your users' behalf. |
+| `prompt=consent`, `select_account` | Your page decides: the provider shows no consent screen of its own. A client you register is one you allow on your users' behalf. To let the person pick another of their provider's accounts, the page begins its sign-in with `account_chooser: true` (`withProvider(clientKey, true)` above): Google, GitHub and Microsoft show their account chooser, Apple has none; for a request that asked for a fresh sign-in, Microsoft is told `prompt=login` instead, which asks for credentials anew, for any account. |
 
 A request asking for a sensitive scope (`cli:admin` by default) needs `urn:nist:800-63:aal2` the same way. A second factor's code that cannot reach the level a request needs — a recovery code, an email code — is refused before it is spent.
 

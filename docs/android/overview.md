@@ -2,9 +2,9 @@
 
 # Android SDK
 
-The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, iap, payments) is an artifact of its own that hangs off the same client, as `pb.flags`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
+The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, billing, payments, wallet) is an artifact of its own that hangs off the same client, as `pb.flags`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.27.0**.
+The version on this page is **0.29.0**.
 
 ## Requirements
 
@@ -49,7 +49,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.27.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.29.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -66,9 +66,11 @@ dependencies {
 | `palbase-ui` | Shared Compose renderer for designed screens (paywalls, in-app messages, inbox cards) | Brought by `palbase-notify-ui` |
 | `palbase-notify-ui` | The inbox and in-app messages, drawn in Compose | `InboxView`, `PalbaseInAppMessages` ([Notifications](https://palbase.studio/docs/android/notifications#the-inbox)) |
 | `palbase-storage` | Files through URLs your backend signed, and public buckets | `pb.storage` ([Storage](https://palbase.studio/docs/android/storage)) |
-| `palbase-iap` | What the customer has, in any store, and buying on Google Play (Play Billing 9) | `pb.iap` ([In-App Purchases](https://palbase.studio/docs/android/iap)) |
-| `palbase-payments` | Direct payments (Stripe, iyzico, saved cards, subscriptions, wallets & QR) | `pb.payments` ([Payments](https://palbase.studio/docs/payments/android-sdk)) |
-| `palbase-payments-ui` | Optional drop-in PCI-DSS SAQ-A Compose checkout (`PaymentSheet`, `WalletTopUpSheet`, `SavedCardsView`, `SpendQRView`) | `rememberPaymentSheet`, `PaymentSheet` ([Payments](https://palbase.studio/docs/payments/android-sdk)) |
+| `palbase-billing` | What the customer has, in any store, and buying on Google Play (Play Billing 9) | `pb.billing` ([In-App Purchases](https://palbase.studio/docs/android/iap)) |
+| `palbase-payments` | Direct payments (Stripe, iyzico, saved cards) | `pb.payments` ([Payments](https://palbase.studio/docs/payments/android-sdk)) |
+| `palbase-payments-ui` | Optional drop-in PCI-DSS SAQ-A Compose checkout (`PaymentSheet`, `SavedCardsView`) | `rememberPaymentSheet`, `PaymentSheet` ([Payments](https://palbase.studio/docs/payments/android-sdk)) |
+| `palbase-wallet` | A customer's closed-loop wallets: live balances, top-ups, QR spend tokens | `pb.wallet` ([Wallets & QR](https://palbase.studio/docs/payments/wallet-qr)) |
+| `palbase-wallet-ui` | Optional drop-in Compose wallet views (`WalletTopUpSheet`, `SpendQRView`) | `WalletTopUpSheet`, `SpendQRView` ([Payments](https://palbase.studio/docs/payments/android-sdk)) |
 | `palbase-commerce` | Storefront & marketplace commerce client (catalog, carts, checkout, orders, returns & seller portal) | `pb.commerce` ([Commerce](https://palbase.studio/docs/commerce/overview)) |
 | `palbase-messaging` | Direct and group conversations kept on the device and live, with encrypted attachments | `pb.messaging` ([Messaging](https://palbase.studio/docs/android/messaging)) |
 | `palbase-ai` | Guardrailed client AI templates (decision templates among them; where the project lets its apps, a signed-in person's direct calls to a model or a decision model too: `POST /ai/client/ask`, `POST /ai/client/decide`, [An app's direct calls](https://palbase.studio/docs/backend/ai#an-apps-direct-calls)), and a member's chats with no gateway — followed live, written to, stopped; the person's own machines, watched live | `pb.ai` ([Gateways](https://palbase.studio/docs/android/gateways#a-chat-with-no-gateway), [machines](https://palbase.studio/docs/android/gateways#a-persons-own-machines)) |
@@ -80,9 +82,9 @@ dependencies {
 | `palbase-gradle-plugin` | Optional Gradle plugin (`id("studio.palbase")`) for automatic network request timing in `palbase-analytics` | [Analytics](https://palbase.studio/docs/android/analytics) |
 | `palbase-bom` | One version for all of them | `platform(…)` |
 
-WebRTC comes only with `palbase-voice` and `palbase-calls`, Play Billing only with `palbase-iap` and Compose only with `palbase-debug` and the `-ui` modules, so an app that takes none of them carries none of them.
+WebRTC comes only with `palbase-voice` and `palbase-calls`, Play Billing only with `palbase-billing` and Compose only with `palbase-debug` and the `-ui` modules, so an app that takes none of them carries none of them.
 
-Each module is an extension property on the client, imported from the module's package: `import studio.palbase.flags.flags`, `import studio.palbase.notify.notify`, `import studio.palbase.storage.storage`, `import studio.palbase.realtime.realtime`, `import studio.palbase.iap.iap`, `import studio.palbase.payments.payments`, `import studio.palbase.messaging.messaging`, `import studio.palbase.calls.calls`, `import studio.palbase.analytics.analytics`.
+Each module is an extension property on the client, imported from the module's package: `import studio.palbase.flags.flags`, `import studio.palbase.notify.notify`, `import studio.palbase.storage.storage`, `import studio.palbase.realtime.realtime`, `import studio.palbase.billing.billing`, `import studio.palbase.payments.payments`, `import studio.palbase.messaging.messaging`, `import studio.palbase.calls.calls`, `import studio.palbase.analytics.analytics`.
 
 ## Registering the app
 
@@ -236,7 +238,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.27.0` (`PalbaseClient.VERSION`).
+Requests also carry `X-Palbase-SDK: android/0.29.0` (`PalbaseClient.VERSION`).
 
 ### Observable state
 

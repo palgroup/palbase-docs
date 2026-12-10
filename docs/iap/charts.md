@@ -9,9 +9,9 @@ In Studio, **Purchases › Charts** shows them, each with its definition, and th
 ## Quick example
 
 ```sh
-palbase iap:charts:overview -E production
-palbase iap:charts:get mrr --resolution month --segment store -E production
-palbase iap:charts:get revenue --from 2026-09-01 --to 2026-09-30 --filter country:TR --revenue-type proceeds --csv --out palbase/revenue-tr.csv -E production
+palbase billing:charts:overview -E production
+palbase billing:charts:get mrr --resolution month --segment store -E production
+palbase billing:charts:get revenue --from 2026-09-01 --to 2026-09-30 --filter country:TR --revenue-type proceeds --csv --out palbase/revenue-tr.csv -E production
 ```
 
 The overview is the project's figures at a glance: MRR, active subscriptions and active trials now; revenue, new customers and active customers over the last 28 days. From a server:
@@ -22,7 +22,7 @@ import { createServer } from "palbase/server";
 
 const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
 
-const { data } = await palbase.iap.getChart({
+const { data } = await palbase.billing.getChart({
   path: { chart: "mrr" },
   query: { resolution: "month", segment: "store" },
 });
@@ -31,7 +31,7 @@ console.log(data);
 
 ## The charts
 
-`palbase iap:charts` lists every chart with its definition — what it counts, over which period, and how refunds, product changes, resubscriptions and test purchases count — and the dimensions it is split by.
+`palbase billing:charts` lists every chart with its definition — what it counts, over which period, and how refunds, product changes, resubscriptions and test purchases count — and the dimensions it is split by.
 
 | | Charts |
 |---|---|
@@ -75,7 +75,7 @@ The same request within a minute is answered from a cache, which a change of the
 How the charts count money:
 
 ```sh
-palbase iap:charts:settings --currency EUR --commission small_business -E production
+palbase billing:charts:settings --currency EUR --commission small_business -E production
 ```
 
 | Flag | Setting | Default | What it is |
@@ -91,4 +91,4 @@ Without flags, the command prints the settings. They are the purchases module's 
 
 - [Customers](https://palbase.studio/docs/iap/customers): one customer's purchases
 - [Paywalls](https://palbase.studio/docs/iap/paywalls): a placement's and an experiment's own results
-- CLI: [`iap:charts:get`](https://palbase.studio/docs/cli/reference#palbase-iapchartsget), [`iap:charts:settings`](https://palbase.studio/docs/cli/reference#palbase-iapchartssettings)
+- CLI: [`billing:charts:get`](https://palbase.studio/docs/cli/reference#palbase-billingchartsget), [`billing:charts:settings`](https://palbase.studio/docs/cli/reference#palbase-billingchartssettings)

@@ -159,7 +159,7 @@ export class TodosPrintService {
 
 What is held to the end of the request, because ending it there could change what comes after:
 
-- **after a write** (`insert`, `update`, `delete`, `put`, …), **a lock** (`lock` on `findUnique`, `$lockRows`, `$lockRowsWhere`, `$advisoryXactLock`), **a savepoint** (`$attempt`, `$transaction`) or **SQL of your own** (`$query` — the engine cannot know what it does): everything after it is the same transaction, so a throw still undoes all of it;
+- **after a write** (`insert`, `update`, `delete`, `put`, …, and `$access`'s `grant`, `revoke` and `sweep`), **a lock** (`lock` on `findUnique`, `$lockRows`, `$lockRowsWhere`, `$advisoryXactLock`), **a savepoint** (`$attempt`, `$transaction`) or **SQL of your own** (`$query` — the engine cannot know what it does): everything after it is the same transaction, so a throw still undoes all of it;
 - **under a database whose default isolation is repeatable read or serializable**, where one snapshot spans the transaction's statements;
 - **while an `$atomic` of the request is open** — it is a transaction of its own, and nothing of the request is given back beside it.
 
@@ -632,6 +632,7 @@ const openEverywhere = await Database.$asService().public.todos.count({ where: {
 ```
 
 - **It is a second transaction, on a second connection**, opened by its first use. The role is bound once, when a transaction begins, so a sibling on the request's own transaction would still run as the caller.
+- **Its connection goes back as the request's does.** While it has only read — its tables, or [`$access`'s questions](https://palbase.studio/docs/access/backend#a-connection-while-the-request-waits) — it gives its connection back when the handler [waits on something else](#a-handler-that-waits-on-something-else). Once it has written — a row, or `$access.grant`, `revoke` or `sweep` — the request keeps its connections, this one and its own transaction's, until it ends and commits: make a slow call to another service before the write, not after it.
 - **It keeps the caller's claims.** It changes what may be touched, not who is asking.
 - **The two commit as two** — the caller's first — and neither is atomic with the other. Do not write the same row from both in one request: the service side waits at most 5 seconds for a lock the caller's transaction holds, then fails.
 - **It does not see what the request wrote.** The caller's transaction has not committed while the handler runs, so a row written through `Database` and read back through `$asService()` reads as it was before: a route that saves a profile and then answers it as the service answers the old one. Read it back through `Database`, or do the write and the read both as the service in one `$asService().$atomic(cb)`.

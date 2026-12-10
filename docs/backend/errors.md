@@ -87,7 +87,7 @@ Every refusal, whether the framework's, a handler's or the database's, is:
 | `error` | yes | A stable code in snake_case. Branch on this. |
 | `error_description` | yes | What went wrong, for a person. Do not parse it. |
 | `status` | yes | The HTTP status, the same as the response's. |
-| `request_id` | yes | The request's id, also in `X-Request-Id` and in every `Log` line of the request. Quote it when you look for the request in the machine's logs. |
+| `request_id` | yes | The request's id, also in `X-Request-Id` and in every `Log` line of the request. Search the machine's logs for it — `palbase machines:logs <machine> --since 15m --search <request_id>`, or `q` in `GET /machines/{name}/logs` — to read what the request wrote: [Finding one request](https://palbase.studio/docs/machines/builds#finding-one-request). |
 | `data` | when there are details | A validation's `fields`, a token's `reason`, a limit's `retryAfter`, or what your own error carries. |
 
 A refusal that ends with time also carries a `Retry-After` header in seconds: `429` and `503` always do.
@@ -175,7 +175,7 @@ export class FilesService {
 
 ## What is logged
 
-The caller sees the envelope. The machine's logs see more:
+The caller sees the envelope. The machine's logs see more ([reading them](https://palbase.studio/docs/machines/builds#logs)):
 
 - an `HttpError` with a status of 500 or more is logged with the route and the error;
 - anything that is not an `HttpError` is logged as `unhandled error in <route>`, with its stack. The caller sees only `The request could not be completed`, never the message, which may hold a query or a value;

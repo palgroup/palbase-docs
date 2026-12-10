@@ -152,6 +152,39 @@ await cloud.project(ref).machines.deleteMachinePreview({ path: { name: "backend"
 
 The branch must be one of the repository's own: a fork's pull request is not built with the environment's secrets (`branch_not_found`) — who may open one is yours to decide before you put it. A commit named must be the branch's head: a put heard after a newer push answers `commit_not_head`, and a commit already built is not built again. Your app writes on its pull request itself; Palbase writes nothing there. A put takes an admin's full credential: no narrowed environment token puts one. `palbase machines:previews:open` reopens no preview of a machine read with tokens (`preview_needs_token`): put it again.
 
+### A site, for platforms
+
+A platform builds its users' [sites](https://palbase.studio/docs/machines/hosting) the same way: it makes the site with `source.access: "token"` and a token, then deploys each commit with a new one — the same installation token, for the site's repository alone, read-only. What the build runs is found in the source, as for any site ([Built from GitHub](https://palbase.studio/docs/machines/hosting#built-from-github)), or said in `build`: `install_command`, `command`, `output_dir`, and `env` — what its pages are sent, never a secret.
+
+```ts
+// platform-server.ts
+import { PalbaseCloud } from "palbase/cloud";
+
+const cloud = new PalbaseCloud({ token: process.env.PALBASE_TOKEN! });
+const ref = process.env.CUSTOMER_ENV_REF!;
+// Your GitHub App's installation token for this repository alone, read-only.
+const token = process.env.REPOSITORY_TOKEN!;
+
+// Opened with a token: its first build is the branch's head (or `commit`).
+await cloud.project(ref).machines.createSite({ body: {
+  name: "web", spa: true,
+  source: { repository: "customer/shop", branch: "main", path: "apps/web", access: "token" },
+  build: { command: "npm run build", output_dir: "dist" },
+  git_access_token: token,
+} });
+
+// Each push your app hears of: a new token, and the commit to build.
+await cloud.project(ref).machines.deploySite({ path: { name: "web" }, body: {
+  commit: "4f6e1c2a9b0d7e3f5a8c1b2d4e6f7a9c0b1d2e3f",
+  git_access_token: token,
+} });
+
+// Its builds, newest first — queued, building, then succeeded or failed (with why):
+const { data } = await cloud.project(ref).machines.listSiteBuilds({ path: { name: "web" } });
+```
+
+A site read with tokens is deployed by its platform, as such a machine is: no push GitHub delivers to Palbase builds it, no check is put on its commits, it does not wait for checks, and it has no previews (`previews_need_app`). Every deploy takes a token (`token_required`; a person's token is refused, `invalid_token`). A commit named must be the branch's head — a deploy heard after a newer push answers `commit_not_head` — and is built once while a build of it waits or the site serves what it built; a deploy that names none builds the head again. A change of its branch or directory is built at its next deploy. How it is read is chosen when it is made (`access_fixed`), and it keeps a source (`source_kept`). Everything else is any site's: its releases and rollback, its domains ([Hosting](https://palbase.studio/docs/machines/hosting)).
+
 ## What GitHub shows
 
 Each build puts a check on its commit, named **Palbase Cloud · `<ref>`** for the `backend` machine and **Palbase Cloud · `<name>-<ref>`** for another: *Queued*, *Building*, *Waiting for configuration*, then *Rolled out*, *Build failed* or *Did not come up* — or *Left behind* when a newer commit of the branch is built first. The commit's checks are the quickest way to see what a push did; Studio's machine page has the same builds with their logs ([Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds)).

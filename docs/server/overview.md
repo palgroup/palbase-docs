@@ -58,15 +58,16 @@ It answers a `PalbaseServer`:
 | `cache` | short-lived shared key-value cache and counters ([Cache](https://palbase.studio/docs/backend/cache)) | cache |
 | `calls` | the calls settings and hook, the project's calls read and ended, an agent's ticket ([Calls](https://palbase.studio/docs/calls/server)) | calls |
 | `campaigns` | broadcasts, slide-ins, links and referrals ([Campaigns](https://palbase.studio/docs/campaigns/overview)) | campaigns |
+| `billing` | catalog, paywalls, offers, coupons, customers, their subscriptions and entitlements ([In-App Purchases](https://palbase.studio/docs/iap/overview)) | billing |
 | `commerce` | storefronts, products, carts, orders, returns and promotions ([Commerce](https://palbase.studio/docs/commerce/overview)) | commerce |
 | `fields` | field-level encryption and blind-index lookups ([Field Encryption](https://palbase.studio/docs/backend/encryption)) | secrets |
 | `flags` | definitions, users' values, publishing ([Flags](https://palbase.studio/docs/backend/flags)) | flags |
-| `iap` | catalog, paywalls, offers, coupons, customers and entitlements ([In-App Purchases](https://palbase.studio/docs/iap/overview)) | iap |
 | `journeys` | lifecycle journeys, simulation, publishing and stats ([Journeys](https://palbase.studio/docs/backend/journeys)) | journeys |
 | `machines` | machines, builds, logs, databases and sites ([Machines](https://palbase.studio/docs/machines/overview)) | machines |
 | `messaging` | conversations, messages, moderation reports and settings ([Messaging](https://palbase.studio/docs/messaging/overview)) | messaging |
 | `notify` | email, push, SMS, WhatsApp, templates, topics ([Notifications](https://palbase.studio/docs/backend/notifications)) | notify |
-| `payments` | payment intents, channels, routing, wallets, subscriptions and marketplace splits ([Payments](https://palbase.studio/docs/payments/overview)) | payments |
+| `payments` | payment intents, channels, routing and marketplace splits ([Payments](https://palbase.studio/docs/payments/overview)) | payments |
+| `wallet` | a customer's closed-loop wallets: definitions, balances, credits and charges, holds (`withWalletHold`), transfers ([Wallets & QR](https://palbase.studio/docs/payments/wallet-qr)) | wallet |
 | `realtime` | broadcast, state, the channel declaration, limits ([Realtime](https://palbase.studio/docs/backend/realtime)) | realtime |
 | `secrets` | the project's secrets, by environment ([Secrets](https://palbase.studio/docs/backend/secrets)) | secrets |
 | `storage` | buckets, objects, signed URLs ([Storage](https://palbase.studio/docs/backend/storage)) | storage |

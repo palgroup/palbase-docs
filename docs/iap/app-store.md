@@ -2,7 +2,7 @@
 
 # App Store
 
-The catalog's `ios` products are sold in the App Store with StoreKit 2: the app buys through `PalbaseIAP`, Apple takes the payment, and the environment verifies each transaction with Apple and keeps it in the ledger. Apple's App Store Server Notifications bring renewals, cancellations, billing issues and refunds to the environment, with the app closed.
+The catalog's `ios` products are sold in the App Store with StoreKit 2: the app buys through `PalbaseBilling`, Apple takes the payment, and the environment verifies each transaction with Apple and keeps it in the ledger. Apple's App Store Server Notifications bring renewals, cancellations, billing issues and refunds to the environment, with the app closed.
 
 An environment that sells in the App Store holds two of Apple's keys:
 
@@ -31,7 +31,7 @@ palbase stores:apple:connect --key-file AuthKey_ABC123DEF4.p8 --issuer-id 572465
 **3. Connect the In-App Purchase key**, for the app:
 
 ```sh
-palbase iap:apple:connect --key-file SubscriptionKey_XYZ987WVU6.p8 --app shop -E staging
+palbase billing:apple:connect --key-file SubscriptionKey_XYZ987WVU6.p8 --app shop -E staging
 ```
 
 Apple is asked, with a call that changes nothing, whether it takes the key for the app; then the environment keeps it, and has App Store Connect send the app's notifications — sandbox and production — to the environment's address. The key's id is read from the file's name, and the issuer is the one step 2 connected. In Studio, **Purchases › App Store** connects it. `--print-link` prints a link that takes the key in a browser instead, once, for 30 minutes. A key connected again replaces the one before.
@@ -41,7 +41,7 @@ Apple is asked, with a call that changes nothing, whether it takes the key for t
 **5. Check what selling still needs:**
 
 ```sh
-palbase iap:doctor -E staging
+palbase billing:doctor -E staging
 ```
 
 Apple is asked now. Each line is one check — ✓ holds, ✗ does not, `i` only informs — with the command or the place in App Store Connect that fixes it, and the command exits 1 until every check that is not informational holds. Studio's **Purchases › App Store** shows the same list.
@@ -56,15 +56,15 @@ Apple is asked now. Each line is one check — ✓ holds, ✗ does not, `i` only
 | Test purchases | Informs: what test purchases open here ([settings](https://palbase.studio/docs/iap/customers#settings)). |
 | Xcode's purchases | Informs: whether Xcode's StoreKit Testing purchases are taken ([Test Apple Purchases](https://palbase.studio/docs/iap/testing-apple)). |
 
-When the app's notifications already go to another server, the environment does not take them over: the check says so. Clear both addresses in App Store Connect (**Apps › the app › App Information › App Store Server Notifications**), then run `palbase iap:apple:connect` again.
+When the app's notifications already go to another server, the environment does not take them over: the check says so. Clear both addresses in App Store Connect (**Apps › the app › App Information › App Store Server Notifications**), then run `palbase billing:apple:connect` again.
 
-`palbase iap:apple` shows the connection as it is: the app, the key's id, the app's Apple ID once known, and where the App Store reports — never the key.
+`palbase billing:apple` shows the connection as it is: the app, the key's id, the app's Apple ID once known, and where the App Store reports — never the key.
 
 ## Buying in the app
 
-The app links `PalbaseIAP`, and `PalbaseIAPUI` for paywalls drawn natively. `pb.iap.products()` returns the catalog's iOS plans as the App Store has them for this user; `purchase(_:)` buys one; `restore()` is the user's own "Restore purchases". The SDK names the customer to StoreKit with their `appAccountToken`, reports each transaction to the environment and finishes it only once the environment has it, and listens to StoreKit's updates for whoever is signed in — so a renewal, an approved Ask to Buy or an interrupted purchase is reported too. See [iOS › In-App Purchases](https://palbase.studio/docs/ios/iap), and [Test Apple Purchases](https://palbase.studio/docs/iap/testing-apple) for the whole flow in Xcode and the sandbox.
+The app links `PalbaseBilling`, and `PalbaseBillingUI` for paywalls drawn natively. `pb.billing.products()` returns the catalog's iOS plans as the App Store has them for this user; `purchase(_:)` buys one; `restore()` is the user's own "Restore purchases". The SDK names the customer to StoreKit with their `appAccountToken`, reports each transaction to the environment and finishes it only once the environment has it, and listens to StoreKit's updates for whoever is signed in — so a renewal, an approved Ask to Buy or an interrupted purchase is reported too. See [iOS › In-App Purchases](https://palbase.studio/docs/ios/iap), and [Test Apple Purchases](https://palbase.studio/docs/iap/testing-apple) for the whole flow in Xcode and the sandbox.
 
-When `products()` returns fewer products than the catalog sells on iOS, its `diagnosis` says which and the likely causes: a product not ready in App Store Connect, the Paid Apps agreement not active, a bundle id that is not the project's, a StoreKit configuration file that lacks them. `palbase iap:doctor` checks each.
+When `products()` returns fewer products than the catalog sells on iOS, its `diagnosis` says which and the likely causes: a product not ready in App Store Connect, the Paid Apps agreement not active, a bundle id that is not the project's, a StoreKit configuration file that lacks them. `palbase billing:doctor` checks each.
 
 ## What the environment does with a transaction
 
@@ -92,7 +92,7 @@ In the App Store's United States storefront, an app may link out to buy on the w
 ## Disconnecting
 
 ```sh
-palbase iap:apple:disconnect -E staging
+palbase billing:apple:disconnect -E staging
 ```
 
 The environment forgets the In-App Purchase key: the App Store's notifications and the app's reports are refused from then on, and purchases already made stay in the ledger. It emits `billing.store.changed`, as connecting does.
@@ -100,7 +100,7 @@ The environment forgets the In-App Purchase key: the App Store's notifications a
 ## Related
 
 - [Test Apple Purchases](https://palbase.studio/docs/iap/testing-apple): buying before anyone pays, in Xcode and in the sandbox
-- [iOS › In-App Purchases](https://palbase.studio/docs/ios/iap): `pb.iap` in a Swift app
+- [iOS › In-App Purchases](https://palbase.studio/docs/ios/iap): `pb.billing` in a Swift app
 - [Catalog](https://palbase.studio/docs/iap/catalog) · [Offers & Coupons](https://palbase.studio/docs/iap/offers)
 - [Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements): checking access on your server
-- CLI: [`iap:apple:connect`](https://palbase.studio/docs/cli/reference#palbase-iapappleconnect), [`iap:doctor`](https://palbase.studio/docs/cli/reference#palbase-iapdoctor), [`stores:apple:connect`](https://palbase.studio/docs/cli/reference#palbase-storesappleconnect)
+- CLI: [`billing:apple:connect`](https://palbase.studio/docs/cli/reference#palbase-billingappleconnect), [`billing:doctor`](https://palbase.studio/docs/cli/reference#palbase-billingdoctor), [`stores:apple:connect`](https://palbase.studio/docs/cli/reference#palbase-storesappleconnect)

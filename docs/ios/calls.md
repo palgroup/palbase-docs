@@ -9,10 +9,10 @@
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.33.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.35.1")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.33.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.35.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -24,7 +24,7 @@ The app:
 A call that comes while the app is closed, in the background or the phone is locked rings by a **VoIP push** (PushKit), which wakes the app, and is handed to **CallKit** at once: iOS draws its own call screen — the caller's name, the app's name and icon, its ringtone — and the call is answered or declined there.
 
 - **The APNs key.** VoIP pushes go through the project's APNs key, the same `.p8` its notifications use ([Notifications](https://palbase.studio/docs/backend/notifications#every-channel-but-one-needs-a-provider-of-yours)): the platform sends them to the app's bundle id with `.voip` after it. Nothing else is set up.
-- **The token.** `PalbaseCalls` registers the app's PushKit token with the project's notifications as a device of its own (platform `ios_voip`), beside the app's notification token, for the person signed in. The app writes no PushKit code.
+- **The token.** `PalbaseCalls` registers the app's PushKit token with the project's notifications as a device of its own (platform `ios_voip`), beside the app's notification token, for the person signed in. The app writes no PushKit code. A call that rings in the open app's own screen is reported to CallKit too, because iOS requires each VoIP push to be, and is ended there at once: that end is not the person declining it.
 - **Configure at launch.** `pb.calls.configure(_:)` sets the system's call screen and the VoIP pushes up. Call it once, before `application(_:didFinishLaunchingWithOptions:)` returns — a VoIP push that launched the app must find it there: iOS stops sending VoIP pushes to an app that does not report each one to CallKit at once.
 
 ```swift
@@ -45,7 +45,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
 | Field | What it is |
 |---|---|
-| `callKit` | Whether the system's call screen carries the calls: `.inBackground` (the default) — a call that comes while the app is in the background, locked or closed rings on the system's screen, and in the open app the app's own screen rings; `.always` — every call, in the app too; `.never` — none: calls ring in the app alone, while it runs, and no VoIP push is taken |
+| `callKit` | Whether the system's call screen carries the calls: `.inBackground` (the default) — a call that comes while the app is in the background, locked or closed rings on the system's screen, and in the open app the app's own screen rings; `.always` — every call, in the app too; `.never` — none: calls ring in the app alone, while it runs, and no VoIP push is taken (a VoIP token registered before is registered no more). On the iOS Simulator CallKit is never used, whatever the setting: it has no call screen to host a call, so the calls run with `.never` there — they ring in the app over the person's channel, and `pb.calls.configuration.callKit` says `.never` |
 | `iconTemplateImageName` | A 40-point template image of the app's assets, on the system's call screen |
 | `ringtoneSound` | A sound file of the app's bundle the system rings with — and the app's own ring; the system's ringtone when `nil` |
 | `includesCallsInRecents` | The calls are listed in the Phone app's recents (`true` by default) |

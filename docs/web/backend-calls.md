@@ -237,7 +237,7 @@ A route's answer is its JSON, typed by its contract, or `undefined` for a route 
 | `message` | The envelope's `error_description`. |
 | `fields` | A `400`'s fields: `{ field, message }` for each. |
 | `retryAfter` | Seconds to wait, when the answer said. |
-| `requestId` | The request's id. Quote it to find the call in the machine's logs. |
+| `requestId` | The request's id. Search the machine's logs for it to find the call: [Finding one request](https://palbase.studio/docs/machines/builds#finding-one-request). |
 | `data` | The envelope's `data`, as the route sent it. |
 
 An error the route throws that its contract names (palbase/backend reads them from the route's source as it writes the contract) comes as its own generated class instead, with its `code`, `status`, typed `data` and the `BackendError` as its `cause`. See [Responses & Errors](https://palbase.studio/docs/backend/errors).

@@ -22,7 +22,7 @@ type Retried = z.infer<typeof Retried>;
 export class SummariesController {
   @Get("/archive")
   async archive(@User() user: UserT): Promise<{ pro: true }> {
-    const { data } = await Palbase.iap.getCustomer({ path: { customer_id: user.id } });
+    const { data } = await Palbase.billing.getCustomer({ path: { customer_id: user.id } });
     if (!isEntitled(data, "pro")) throw new Forbidden("Pro is needed", "entitlement_required");
     return { pro: true };
   }
@@ -74,7 +74,7 @@ An entitlement:
 | `period_type` | `normal`, `trial` (a free trial) or `promotional` (a grant). |
 | `billing_issue` | The store could not charge the renewal: the customer keeps access through its grace period. |
 | `is_sandbox` | A test purchase gives it. |
-| `manage` | Where it is managed: the store, and its page (`url`) — none for `web`, whose billing portal is opened on request via `pb.iap.portal()`. |
+| `manage` | Where it is managed: the store, and its page (`url`) — none for `web`, whose billing portal is opened on request via `pb.billing.portal()`. |
 | `sources` | Everything that gives it, active ones first. |
 
 An entitlement is read from the source that gives it longest: one for life wins, a real purchase wins over a test one.
@@ -83,15 +83,15 @@ A subscription's `state` is `trial`, `active` or `grace` while it gives access, 
 
 ## Checking an entitlement
 
-**On your server**, read the customer and ask `isEntitled(info, key)` from `palbase/server`: the entitlement is active and, unless it is for life, ends after now. It reads the `CustomerInfo` alone, so one kept a while still ends when its entitlement does. In a `palbase/backend` app the module is `Palbase.iap`; from any server, `createServer({ url, secretKey }).iap`. Reading a customer writes nothing: a user who has bought nothing reads as a customer with nothing — and with every limit's free tier.
+**On your server**, read the customer and ask `isEntitled(info, key)` from `palbase/server`: the entitlement is active and, unless it is for life, ends after now. It reads the `CustomerInfo` alone, so one kept a while still ends when its entitlement does. In a `palbase/backend` app the module is `Palbase.billing`; from any server, `createServer({ url, secretKey }).billing`. Reading a customer writes nothing: a user who has bought nothing reads as a customer with nothing — and with every limit's free tier.
 
 **In the app**, what the customer has is kept current on its own:
 
 | Platform | |
 |---|---|
-| Web | `pb.iap.onCustomerInfo((info) => …)`; `info.entitlements["pro"]?.active`. |
-| iOS | `pb.iap.isEntitled("pro")`; in SwiftUI, `pb.iap.state.isEntitled("pro")` draws the view again when it changes. |
-| Android | `pb.iap.isEntitled("pro")`; `pb.iap.customerInfoUpdates`, a `Flow`. |
+| Web | `pb.billing.onCustomerInfo((info) => …)`; `info.entitlements["pro"]?.active`. |
+| iOS | `pb.billing.isEntitled("pro")`; in SwiftUI, `pb.billing.state.isEntitled("pro")` draws the view again when it changes. |
+| Android | `pb.billing.isEntitled("pro")`; `pb.billing.customerInfoUpdates`, a `Flow`. |
 
 The app's answer decides what the app shows. What a purchase opens on your server — content, an API, a download — is checked on the server: the app's word is the app's.
 
@@ -122,7 +122,7 @@ import { Injectable, Palbase } from "palbase/backend";
 export class ExportsService {
   /** Takes 5 tokens for the export: the same exportId again is the same spend, never a second. */
   async charge(userId: string, exportId: string): Promise<number> {
-    const { data } = await Palbase.iap.spend({
+    const { data } = await Palbase.billing.spend({
       path: { customer_id: userId },
       headers: { "Idempotency-Key": `export-${exportId}` },
       body: { credits: "tokens", amount: 5, metadata: { export: exportId } },
@@ -152,7 +152,7 @@ import { Injectable, Palbase } from "palbase/backend";
 @Injectable()
 export class SupportService {
   async apologize(userId: string, ticket: string): Promise<void> {
-    await Palbase.iap.grantCredits({
+    await Palbase.billing.grantCredits({
       path: { customer_id: userId },
       headers: { "Idempotency-Key": `ticket-${ticket}` },
       body: { credits: "tokens", amount: 50, source: "support", reason: `Ticket ${ticket}: export failed twice`, expires_at: "2027-01-01T00:00:00Z" },
@@ -183,7 +183,7 @@ A limit is spent as credits are — `spend`, `holdSpend`, `withReservation` — 
 import { Palbase } from "palbase/backend";
 
 export async function countRequest(userId: string, requestId: string): Promise<void> {
-  await Palbase.iap.spend({
+  await Palbase.billing.spend({
     path: { customer_id: userId },
     headers: { "Idempotency-Key": requestId },
     body: { limit: "ai_requests", amount: 1 },
@@ -219,8 +219,8 @@ Each change of what a customer has emits an event to the project's webhooks and 
 import { Log, On, type PlatformEvent } from "palbase/backend";
 
 export class PurchaseEvents {
-  @On("iap.subscription.changed")
-  changed(event: PlatformEvent<"iap.subscription.changed">): void {
+  @On("billing.subscription.changed")
+  changed(event: PlatformEvent<"billing.subscription.changed">): void {
     const { customer_id, product, change, store, expires_at } = event.data;
     if (change === "billing_issue") Log.warn("renewal not charged", { customer_id, product, store, expires_at });
   }

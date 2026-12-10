@@ -229,8 +229,8 @@ function base64url(bytes: ArrayBuffer | Uint8Array): string {
   return btoa(String.fromCharCode(...u)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** On the sign-in page: open the provider. */
-export async function startGoogle(): Promise<void> {
+/** On the sign-in page: open the provider. anotherAccount: the *Use another account* button — Google's account chooser. */
+export async function startGoogle(anotherAccount = false): Promise<void> {
   const config = await pb.auth.api.socialConfig({ query: { application_key: "web", platform: "web", variant: "production" } });
   const google = config.data.clients.find((c) => c.provider === "google" && "mode" in c && c.mode === "browser");
   if (!google) throw new Error("no Google browser client is set up for this application");
@@ -244,6 +244,7 @@ export async function startGoogle(): Promise<void> {
       completion_challenge_method: "S256",
       purpose: "sign_in",
       return_uri: "https://app.example.com/signin/callback",
+      account_chooser: anotherAccount,
     },
   });
   sessionStorage.setItem(`social:${begun.data.transaction_id}`, verifier);
@@ -272,6 +273,8 @@ export async function finishSocial(): Promise<string> {
   return "linked";
 }
 ```
+
+A browser signed in to one Google or GitHub account goes straight through with it. To let the person choose another — a *Use another account* button — begin with `account_chooser: true` in the body: Google, GitHub and Microsoft show their account chooser (`prompt=select_account`); Apple has no such step and signs in as without it. A Microsoft sign-in for an [OpenID request](https://palbase.studio/docs/auth/openid-provider) that asked for a fresh sign-in is sent `prompt=login` instead, which asks for credentials anew, for whichever account the person names. Without it, or with `false`, the provider is asked what it was before. A native client's sign-in shows the provider's own chooser on the device, and is refused the field (`400`, `/account_chooser`).
 
 What the provider reported, a refusal or a cancel included, comes back from `socialComplete` as a `PalbaseError`. The callback itself always sends the user back. A transaction expires (`auth_transaction_expired`, 410), and the result code is good for a minute after the provider sends the user back. Completing again with the same body answers the same result. `socialCancel` abandons one that has not completed.
 
