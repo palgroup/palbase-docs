@@ -2,7 +2,7 @@
 
 # CLI reference
 
-Every command of `palbase` 0.106.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.106.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
 597 commands in 42 groups.
 
@@ -2563,14 +2563,15 @@ A pair's name is a model's name wherever one is written — an agent's model, a 
 Name a pair, or change the one of that name: turns that name it take it from their next turn on
 
 ```sh
-palbase ai:pairs:set <name> --planner <model> --executor <model>
+palbase ai:pairs:set <name> --planner <model|auto> --executor <model|auto>
 ```
 
 Two active text models the environment can call (palbase ai:models), not one model twice, under a name no model has, nor auto; sixteen pairs at most.
+Either model may be auto: auto chooses the executor of each turn by its demand, and the planner as the most demanding turn's, among the environment's models of every provider.
 
 ```text
-      --planner <model>   the model that reads the task and writes the plan
-      --executor <model>  the model that does the work
+      --planner <model>   the model that reads the task and writes the plan, or auto
+      --executor <model>  the model that does the work, or auto
 ```
 
 ### `palbase ai:pairs:remove`

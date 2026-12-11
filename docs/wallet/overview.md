@@ -6,7 +6,7 @@ Palbase includes built-in **closed-loop double-entry wallets** (`fiat` store bal
 
 ## Defining wallets
 
-Create wallet definitions in Studio (**Payments › Wallets & Ledger**) or via the CLI (`POST /wallet/wallets`, `GET /wallet/wallets`):
+Create wallet definitions in Studio (**Wallets**) or via the CLI (`POST /wallet/wallets`, `GET /wallet/wallets`):
 
 ```sh
 # List configured wallets

@@ -38,7 +38,7 @@ It reads the environment's iOS offerings and writes one file, `palbase/environme
 palbase billing:apple:xcode-certificate ~/Desktop/StoreKitTestCertificate.cer -E staging
 ```
 
-The environment now takes purchases signed with that certificate and records them as test purchases. Studio does the same under **Purchases › App Store › Xcode StoreKit Testing**. On the production environment both refuse.
+The environment now takes purchases signed with that certificate and records them as test purchases. Studio does the same under **Purchases › App Store › Xcode StoreKit Testing**. On the production environment Studio, the CLI and the API all refuse it (`production_environment`), and a certificate left there from before takes nothing.
 
 **5. Run the app and buy.** Xcode shows its own payment sheet; no Apple account is asked for. The customer has the entitlement as soon as the app reports the purchase:
 
@@ -114,7 +114,7 @@ To buy the same products again, or to be eligible for an introductory offer agai
 palbase stores:apple:sandbox-testers:clear tester@example.com -E staging
 ```
 
-Then sign out of the sandbox account on the device and in again. `--interrupt on` makes the tester's next purchases stop halfway, as when a bank asks for a confirmation. Studio's **In-App Purchases › App Store › Sandbox testers** changes the same settings and clears the same history.
+Then sign out of the sandbox account on the device and in again. `--interrupt on` makes the tester's next purchases stop halfway, as when a bank asks for a confirmation. Studio's **Billing › App Store › Sandbox testers** changes the same settings and clears the same history.
 
 The device has the same settings under **Settings › Developer › Sandbox Apple Account › Manage**.
 
@@ -240,9 +240,9 @@ A test purchase is marked: `is_sandbox` is `true` in its events and in what the 
 
 ## Related
 
-- [App Store](https://palbase.studio/docs/iap/app-store): the keys, the server notifications, and what the environment does with each transaction
-- [Catalog](https://palbase.studio/docs/iap/catalog): the products the StoreKit file is made from
-- [Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements): `CustomerInfo`, `isEntitled` and every `iap.*` event
+- [App Store](https://palbase.studio/docs/billing/app-store): the keys, the server notifications, and what the environment does with each transaction
+- [Catalog](https://palbase.studio/docs/billing/catalog): the products the StoreKit file is made from
+- [Entitlements, Credits & Limits](https://palbase.studio/docs/billing/entitlements): `CustomerInfo`, `isEntitled` and every `billing.*` event
 - [Event Hooks](https://palbase.studio/docs/backend/hooks): `@On` handlers in a `palbase/backend` app
 - [Webhooks](https://palbase.studio/docs/server/webhooks): the same events in any server, with `palbase/server`
 - [Server SDK Overview](https://palbase.studio/docs/server/overview): `createServer`, refusals and retries

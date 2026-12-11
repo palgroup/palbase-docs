@@ -1,7 +1,7 @@
 # Palbase
 
 > Palbase — the backend for apps. Every project has auth, storage, realtime,
-> flags, notifications, secrets, analytics, AI, payments and in-app purchases,
+> flags, notifications, secrets, analytics, AI, payments, billing and wallets,
 > called from web apps with the publishable key (`palbase/web`), from iOS
 > (Swift) and Android (Kotlin) with the native SDKs, and from servers with the
 > secret key (`palbase/server`). Your own backend runs on a machine built from
@@ -105,7 +105,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Consent](https://palbase.studio/docs/ios/consent)
 - [Notifications](https://palbase.studio/docs/ios/notifications)
 - [Storage](https://palbase.studio/docs/ios/storage)
-- [In-App Purchases](https://palbase.studio/docs/ios/iap)
+- [Billing](https://palbase.studio/docs/ios/billing)
 - [Voice](https://palbase.studio/docs/ios/voice)
 - [Debug Console](https://palbase.studio/docs/ios/debug-console)
 
@@ -123,7 +123,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Analytics](https://palbase.studio/docs/android/analytics)
 - [Notifications](https://palbase.studio/docs/android/notifications)
 - [Storage](https://palbase.studio/docs/android/storage)
-- [In-App Purchases](https://palbase.studio/docs/android/iap)
+- [Billing](https://palbase.studio/docs/android/billing)
 - [AI Chats](https://palbase.studio/docs/android/ai)
 - [Voice](https://palbase.studio/docs/android/voice)
 - [Debug Console](https://palbase.studio/docs/android/debug-console)
@@ -171,8 +171,6 @@ Every page is named below. What each one covers is in its section's index — th
 - [Stripe](https://palbase.studio/docs/payments/stripe)
 - [iyzico](https://palbase.studio/docs/payments/iyzico)
 - [Checkout & PaymentSheet](https://palbase.studio/docs/payments/checkout)
-- [Wallets & QR Spend Tokens](https://palbase.studio/docs/payments/wallet-qr)
-- [Subscriptions](https://palbase.studio/docs/payments/subscriptions)
 - [Payers & Invoices](https://palbase.studio/docs/payments/invoices)
 - [Moving from Stripe](https://palbase.studio/docs/payments/adopt)
 - [Refunds & Disputes](https://palbase.studio/docs/payments/refunds-disputes)
@@ -183,6 +181,11 @@ Every page is named below. What each one covers is in its section's index — th
 - [Android SDK](https://palbase.studio/docs/payments/android-sdk)
 - [Server & Backend SDK](https://palbase.studio/docs/payments/server-sdk)
 - [Calling a Channel's Own API](https://palbase.studio/docs/payments/channel-calls)
+
+## Wallets
+
+- [Wallets: what each page covers](https://palbase.studio/llms/wallet.txt)
+- [Wallets & QR Spend Tokens](https://palbase.studio/docs/wallet/overview)
 
 ## Commerce
 
@@ -195,20 +198,21 @@ Every page is named below. What each one covers is in its section's index — th
 - [Campaigns: what each page covers](https://palbase.studio/llms/campaigns.txt)
 - [Overview](https://palbase.studio/docs/campaigns/overview)
 
-## In-App Purchases
+## Billing
 
-- [In-App Purchases: what each page covers](https://palbase.studio/llms/iap.txt)
-- [Overview](https://palbase.studio/docs/iap/overview)
-- [Catalog](https://palbase.studio/docs/iap/catalog)
-- [App Store](https://palbase.studio/docs/iap/app-store)
-- [Test Apple Purchases](https://palbase.studio/docs/iap/testing-apple)
-- [Google Play](https://palbase.studio/docs/iap/google-play)
-- [Web](https://palbase.studio/docs/iap/web)
-- [Paywalls](https://palbase.studio/docs/iap/paywalls)
-- [Offers & Coupons](https://palbase.studio/docs/iap/offers)
-- [Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements)
-- [Customers](https://palbase.studio/docs/iap/customers)
-- [Charts](https://palbase.studio/docs/iap/charts)
+- [Billing: what each page covers](https://palbase.studio/llms/billing.txt)
+- [Overview](https://palbase.studio/docs/billing/overview)
+- [Catalog](https://palbase.studio/docs/billing/catalog)
+- [App Store](https://palbase.studio/docs/billing/app-store)
+- [Test Apple Purchases](https://palbase.studio/docs/billing/testing-apple)
+- [Google Play](https://palbase.studio/docs/billing/google-play)
+- [Web](https://palbase.studio/docs/billing/web)
+- [Paywalls](https://palbase.studio/docs/billing/paywalls)
+- [Offers & Coupons](https://palbase.studio/docs/billing/offers)
+- [Entitlements, Credits & Limits](https://palbase.studio/docs/billing/entitlements)
+- [Customers](https://palbase.studio/docs/billing/customers)
+- [Subscriptions](https://palbase.studio/docs/billing/subscriptions)
+- [Charts](https://palbase.studio/docs/billing/charts)
 
 ## Messaging
 

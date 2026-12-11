@@ -4,7 +4,7 @@
 
 The catalog is the project's one definition of what it sells. Each product is written **once** — its kind, its plans and prices, its name in each language, the channels it is sold on and what it gives — and each channel adds only what is its own there: the App Store's shorter name, a web price without the stores' commission.
 
-It is one JSON document, saved in **revisions**. Edit it in Studio (**In-App Purchases › Catalog**) or keep it as a file in your repository and save it with the CLI. Saving a revision writes nothing to a store: a **plan** brings the App Store and Google Play to it, store by store, after you have read what each will get and confirmed it; web plans run directly through your connected [Payments channels](https://palbase.studio/docs/payments/channels).
+It is one JSON document, saved in **revisions**. Edit it in Studio (**Billing › Catalog**) or keep it as a file in your repository and save it with the CLI. Saving a revision writes nothing to a store: a **plan** brings the App Store and Google Play to it, store by store, after you have read what each will get and confirmed it; web plans run directly through your connected [Payments channels](https://palbase.studio/docs/payments/channels).
 
 Each environment has its own catalog.
 
@@ -89,7 +89,7 @@ palbase billing:catalog:restore 4 -E production   # saved as the next revision
 palbase billing:catalog:plan -E production        # then the stores
 ```
 
-From a server: `GET /iap/catalog/revisions` (`next_cursor`, sent back as `cursor`, is the next page), `GET /iap/catalog/revisions/{revision}` and `POST /iap/catalog/revisions/{revision}/restore` with `If-Match`.
+From a server: `GET /billing/catalog/revisions` (`next_cursor`, sent back as `cursor`, is the next page), `GET /billing/catalog/revisions/{revision}` and `POST /billing/catalog/revisions/{revision}/restore` with `If-Match`.
 
 A saved revision emits `billing.catalog.changed`; one put back says which it came from (`restored_from`). See [`billing:catalog:get`](https://palbase.studio/docs/cli/reference#palbase-billingcatalogget), [`billing:catalog:put`](https://palbase.studio/docs/cli/reference#palbase-billingcatalogput) and [`billing:catalog:validate`](https://palbase.studio/docs/cli/reference#palbase-billingcatalogvalidate).
 
@@ -107,12 +107,12 @@ It prints each store's part, step by step, and the plan's **hash**. Read it, the
 palbase billing:catalog:confirm <plan id> --hash <hash> -E staging
 ```
 
-The CLI shows what will be written and asks first, in every environment (`-y` confirms without asking); `palbase billing:catalog:decline <plan id>` drops a plan unwritten. In Studio, **In-App Purchases › Stores › Apply the catalog** plans it, shows each store's part, and writes it when you confirm.
+The CLI shows what will be written and asks first, in every environment (`-y` confirms without asking); `palbase billing:catalog:decline <plan id>` drops a plan unwritten. In Studio, **Billing › Stores › Apply the catalog** plans it, shows each store's part, and writes it when you confirm.
 
 | Store | What its part writes | What to know |
 |---|---|---|
-| The App Store | A subscription group for each group, a subscription or an in-app purchase for each plan, with its text, price and introductory offer — written to App Store Connect with the environment's [App Store Connect API key](https://palbase.studio/docs/iap/app-store#connect-the-app-store). | The price is the App Store's price point nearest to it in the currency's storefront; Apple prices the other storefronts. A product id, once made, is never free again. |
-| Google Play | A subscription for each subscription product, with a base plan for each plan, and a one-time product for each other product — written for the app [Google Play purchases](https://palbase.studio/docs/iap/google-play) are connected for. | Google converts the price to every region. A product id, once made, stays Google's. |
+| The App Store | A subscription group for each group, a subscription or an in-app purchase for each plan, with its text, price and introductory offer — written to App Store Connect with the environment's [App Store Connect API key](https://palbase.studio/docs/billing/app-store#connect-the-app-store). | The price is the App Store's price point nearest to it in the currency's storefront; Apple prices the other storefronts. A product id, once made, is never free again. |
+| Google Play | A subscription for each subscription product, with a base plan for each plan, and a one-time product for each other product — written for the app [Google Play purchases](https://palbase.studio/docs/billing/google-play) are connected for. | Google converts the price to every region. A product id, once made, stays Google's. |
 
 Web plans need no store sync: when a customer starts a web checkout, `billing` delegates the price directly to your connected [Payments channels](https://palbase.studio/docs/payments/channels) on the fly. The plan's hash is its App Store part's (or Google Play's when no App Store steps are planned). A plan is written only as it was shown: once the catalog is saved again, an older plan goes **stale** and is refused, and you plan again.
 
@@ -169,11 +169,11 @@ Unknown fields are refused: the catalog is read strictly.
 | `credits` | The kinds of credit the project counts: each a `key`, a `name`, and `low_at`, the balance under which your backend hears `billing.credits.low`. |
 | `limits` | The metered quotas: each a `key`, a `name`, a `window` and `free`, what a customer gets with nothing that gives more. `overflow` (`{ "currency": "tokens", "per_unit": 2 }`) spends credits past the limit instead of refusing. |
 | `products` | The products (below). |
-| `offers` | Discounts, trials and grants for a while: see [Offers & Coupons](https://palbase.studio/docs/iap/offers). |
+| `offers` | Discounts, trials and grants for a while: see [Offers & Coupons](https://palbase.studio/docs/billing/offers). |
 
 A key is lowercase letters, digits and `_`, starting with a letter, 40 at most.
 
-A limit's `window` is `calendar_month` or `calendar_day` — from midnight in the project's time zone ([settings](https://palbase.studio/docs/iap/customers#settings)) — or `billing_period`: the period of the subscription that gives it, a calendar month without one.
+A limit's `window` is `calendar_month` or `calendar_day` — from midnight in the project's time zone ([settings](https://palbase.studio/docs/billing/customers#settings)) — or `billing_period`: the period of the subscription that gives it, a calendar month without one.
 
 ### A product
 
@@ -195,10 +195,10 @@ A limit's `window` is `calendar_month` or `calendar_day` — from midnight in th
 | Field | What it is |
 |---|---|
 | `key` | Its key. |
-| `price` | `{ "currency": "USD", "amount": 999 }`: the amount in the currency's minor units (999 is 9.99). Each store prices the other currencies its own way; `overrides` (`{ "EUR": 999 }`) sets amounts by hand. On the web, `tax_behavior` (`inclusive` or `exclusive`) says whether the amount holds the tax, and `tax_behaviors` (`{ "TRY": "exclusive" }`) says it for one currency; unsaid, the Stripe account's default decides ([Tax](https://palbase.studio/docs/iap/web#tax)). |
+| `price` | `{ "currency": "USD", "amount": 999 }`: the amount in the currency's minor units (999 is 9.99). Each store prices the other currencies its own way; `overrides` (`{ "EUR": 999 }`) sets amounts by hand. On the web, `tax_behavior` (`inclusive` or `exclusive`) says whether the amount holds the tax, and `tax_behaviors` (`{ "TRY": "exclusive" }`) says it for one currency; unsaid, the Stripe account's default decides ([Tax](https://palbase.studio/docs/billing/web#tax)). |
 | `period` | A subscription's billing period, ISO 8601: `P1W`, `P1M`, `P2M`, `P3M`, `P6M`, `P1Y` in every store; Google Play also sells `P4W`, `P4M`, `P8M`; Stripe bills at most once a year. |
 | `duration` | A non-renewing product's: how long it lasts (`P1M`). |
-| `max_quantity` | How many seats a customer may buy the plan with at checkout, for an app [sold by the seat](https://palbase.studio/docs/iap/web#selling-by-the-seat): `price` is one seat's. `1` when left out. A subscription's alone, and sold on the web alone. A later change of seats (`POST /iap/customers/{customer_id}/subscriptions/{id}/quantity`) is held to it too, as the catalog says it when the change is asked. |
+| `max_quantity` | How many seats a customer may buy the plan with at checkout, for an app [sold by the seat](https://palbase.studio/docs/billing/web#selling-by-the-seat): `price` is one seat's. `1` when left out. A subscription's alone, and sold on the web alone. A later change of seats (`POST /billing/customers/{customer_id}/subscriptions/{id}/quantity`) is held to it too, as the catalog says it when the change is asked. |
 | `intro` | A subscription plan's introductory offer, once per customer across every channel: `mode` `free_trial`, `pay_as_you_go` (a `price` for a number of `periods`) or `pay_up_front` (one `price` for the whole `duration`; the web sells the plan without it). The App Store's free trials last `P3D`, `P1W`, `P2W`, `P1M`, `P2M`, `P3M`, `P6M` or `P1Y`. |
 
 ### A channel
@@ -210,7 +210,7 @@ A limit's `window` is `calendar_month` or `calendar_day` — from midnight in th
 | `family_shareable` | `ios` | Family Sharing for the purchase. |
 | `review` | `ios` | What App Review sees: a `note` and the `screenshot` of the product in the app. |
 | `store_ids` | `ios`, `android` | The store's own ids of the plans, by plan key: [products a store already sells](#products-a-store-already-sells). |
-| `tax_code` | `web` | Stripe's tax code for the product, `txcd_` and eight digits: what Stripe taxes it as. Applying the catalog writes it on the product at Stripe; [Managed Payments](https://palbase.studio/docs/iap/web#tax) needs one on every web product. Leaving it out later leaves Stripe's as it is. |
+| `tax_code` | `web` | Stripe's tax code for the product, `txcd_` and eight digits: what Stripe taxes it as. Applying the catalog writes it on the product at Stripe; [Managed Payments](https://palbase.studio/docs/billing/web#tax) needs one on every web product. Leaving it out later leaves Stripe's as it is. |
 
 ### Review screenshots
 
@@ -240,7 +240,7 @@ When the shared text is too long for one store, give that channel its own (`"ios
 
 ## Related
 
-- [Purchases](https://palbase.studio/docs/iap/overview): how the catalog, the stores and the customers fit together
-- [Offers & Coupons](https://palbase.studio/docs/iap/offers): the catalog's `offers`, and the codes that open them
-- [Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements): what the catalog's entitlements, credits and limits do for a customer
-- [App Store](https://palbase.studio/docs/iap/app-store) · [Google Play](https://palbase.studio/docs/iap/google-play) · [Connect Stripe](https://palbase.studio/docs/payments/stripe)
+- [Purchases](https://palbase.studio/docs/billing/overview): how the catalog, the stores and the customers fit together
+- [Offers & Coupons](https://palbase.studio/docs/billing/offers): the catalog's `offers`, and the codes that open them
+- [Entitlements, Credits & Limits](https://palbase.studio/docs/billing/entitlements): what the catalog's entitlements, credits and limits do for a customer
+- [App Store](https://palbase.studio/docs/billing/app-store) · [Google Play](https://palbase.studio/docs/billing/google-play) · [Connect Stripe](https://palbase.studio/docs/payments/stripe)

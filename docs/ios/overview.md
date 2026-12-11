@@ -48,10 +48,10 @@ In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/pa
 | `PalbaseNotify` | [Push](https://palbase.studio/docs/ios/notifications): this install's token, preferences, topics, the inbox, in-app messages. |
 | `PalbaseNotificationService` | The app's notification service extension: each push reported delivered, its picture shown. |
 | `PalbaseStorage` | [Files](https://palbase.studio/docs/ios/storage): uploads and downloads at URLs your backend signs. |
-| `PalbaseBilling` | [Buying in the App Store](https://palbase.studio/docs/ios/iap), and what the signed-in customer has bought in any store. |
+| `PalbaseBilling` | [Buying in the App Store](https://palbase.studio/docs/ios/billing), and what the signed-in customer has bought in any store. |
 | `PalbasePayments` | [Direct payments](https://palbase.studio/docs/payments/ios-sdk) (Stripe, iyzico, saved cards). |
 | `PalbasePaymentsUI` | Optional drop-in PCI-DSS SAQ-A SwiftUI checkout (`PaymentSheet`, `SavedCardsView`). |
-| `PalbaseWallet` | [A customer's closed-loop wallets](https://palbase.studio/docs/payments/wallet-qr): `pb.wallet` — live balances, top-ups, QR spend tokens. |
+| `PalbaseWallet` | [A customer's closed-loop wallets](https://palbase.studio/docs/wallet/overview): `pb.wallet` — live balances, top-ups, QR spend tokens. |
 | `PalbaseWalletUI` | Optional drop-in SwiftUI wallet views (`WalletTopUpSheet`, `SpendQRView`). |
 | `PalbaseCommerce` | Storefront & marketplace commerce client (catalog, carts, checkout, orders, returns & seller portal). |
 | `PalbaseMessaging` | [Messaging](https://palbase.studio/docs/ios/messaging): direct and group conversations kept on the device and live, with client-side encrypted attachments. |
@@ -222,7 +222,7 @@ Four things are the Mac's own:
 - **The keychain.** A Mac has two. An app signed with an App ID (one a provisioning profile gives) keeps the SDK's items in the data protection keychain, the one iOS has: in the configuration's `keychain_group` when it has the **Keychain Sharing** capability, which its extensions need to share the session, and in its App ID's own group otherwise. An app signed without an App ID (Developer ID with no profile) has only the person's login keychain, whose names are every app's: the SDK keeps its items there under a service of the app's own, `studio.palbase.sdk (<bundle id>)`, so no two apps read or overwrite each other's. An item there is its signature's as well: macOS lets the signature that made it read it, and asks the person for their keychain's password when any other does. So the release, signed with a Developer ID, keeps that name from version to version, and a build signed otherwise (one from Xcode, which carries the release's bundle id) keeps its own, `studio.palbase.sdk (<bundle id>, development)`: both run on one Mac and neither asks.
 - **Renewal.** A Mac app is in the foreground while it runs: the access token is renewed ahead of its end while the Mac is awake, and after it wakes, a token that lapsed in its sleep is renewed before the next call goes.
 - **Consent.** A choice that could not be sent is sent again when the Mac wakes, as it is when an iPhone's app returns to the foreground.
-- **Its platform.** A Mac app is `macos` wherever Palbase asks the app's platform (`PalbaseClient.platform`): a placement's and a flag's platform rules, a paywall's and a message's `visible.platform`, a web checkout's source — so the [charts](https://palbase.studio/docs/iap/charts) count its web purchases on the Mac. It buys through the App Store as an iPhone app does, on the `ios` channel.
+- **Its platform.** A Mac app is `macos` wherever Palbase asks the app's platform (`PalbaseClient.platform`): a placement's and a flag's platform rules, a paywall's and a message's `visible.platform`, a web checkout's source — so the [charts](https://palbase.studio/docs/billing/charts) count its web purchases on the Mac. It buys through the App Store as an iPhone app does, on the `ios` channel.
 
 ### A session the app keeps itself
 

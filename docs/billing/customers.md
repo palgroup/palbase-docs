@@ -2,7 +2,7 @@
 
 # Customers
 
-A **customer** is a user of the project — a guest included — and the customer's id is the user's id. There is nothing to create: a user becomes a customer when something is theirs, a purchase, a grant or credits, or when their app first reads what they have. What they have is the same answer in every app and on your server, whatever store they bought in ([Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements#what-a-customer-has)).
+A **customer** is a user of the project — a guest included — and the customer's id is the user's id. There is nothing to create: a user becomes a customer when something is theirs, a purchase, a grant or credits, or when their app first reads what they have. What they have is the same answer in every app and on your server, whatever store they bought in ([Entitlements, Credits & Limits](https://palbase.studio/docs/billing/entitlements#what-a-customer-has)).
 
 ## Finding a customer
 
@@ -19,7 +19,7 @@ palbase billing:customers 2000000873521946 -E production
 palbase billing:customers buyer@example.com -E production
 ```
 
-From your server, `GET /iap/customers?q=…` answers the same list (`customer_id`, `matched_by`, the store and product of the purchase found).
+From your server, `GET /billing/customers?q=…` answers the same list (`customer_id`, `matched_by`, the store and product of the purchase found).
 
 ## Looking a customer up
 
@@ -55,7 +55,7 @@ Their **History**, the newest first, a page at a time: each payment and renewal 
 palbase billing:customer:history <user id> -E production
 ```
 
-`GET /iap/customers/{customer_id}/history` answers it to your server; `next_cursor`, sent back as `cursor`, is the next page.
+`GET /billing/customers/{customer_id}/history` answers it to your server; `next_cursor`, sent back as `cursor`, is the next page.
 
 ## Giving an entitlement
 
@@ -72,11 +72,11 @@ palbase billing:customer:grants <user id> -E production
 palbase billing:customer:revoke <user id> <grant id> -E production
 ```
 
-What the customer bought is not touched: the entitlement stays on while a purchase still gives it. Studio's **Purchases › Customers** lists, gives and revokes grants too — **Revoke** on a grant of the list; from a server they are `GET /iap/customers/{customer_id}/grants`, `grantEntitlement` and `revokeGrant`.
+What the customer bought is not touched: the entitlement stays on while a purchase still gives it. Studio's **Purchases › Customers** lists, gives and revokes grants too — **Revoke** on a grant of the list; from a server they are `GET /billing/customers/{customer_id}/grants`, `grantEntitlement` and `revokeGrant`.
 
 In Studio every member of the project reads a customer, their history and their grants; giving or revoking a grant and giving credits is an admin's or the owner's. A grant shows as `store: "promotional"`, `period_type: "promotional"`; turning the entitlement on or off emits `billing.entitlement.changed`.
 
-Credits and quota are given the same way, saying why — [Entitlements, Credits & Limits › Giving credits](https://palbase.studio/docs/iap/entitlements#giving-credits).
+Credits and quota are given the same way, saying why — [Entitlements, Credits & Limits › Giving credits](https://palbase.studio/docs/billing/entitlements#giving-credits).
 
 ## A subscription, at its store
 
@@ -99,7 +99,7 @@ palbase billing:customer:refund <user id> <subscription id> --mode prorated -E p
 palbase billing:customer:cancel <user id> <subscription id> -E production
 ```
 
-`--reason` is `customer_satisfaction`, `service_issue` or `other`, as Apple asks it. From your server they are `extendSubscription`, `refundSubscription` and `cancelSubscription` (`POST /iap/customers/{customer_id}/subscriptions/{subscription_id}/extend|refund|cancel`), each under an `Idempotency-Key`: sent again with it, it is done once. A store that refuses answers `409 store_refused` with what it said; one that cannot be reached, `502 store_unreachable` — sending again with the same key is safe.
+`--reason` is `customer_satisfaction`, `service_issue` or `other`, as Apple asks it. From your server they are `extendSubscription`, `refundSubscription` and `cancelSubscription` (`POST /billing/customers/{customer_id}/subscriptions/{subscription_id}/extend|refund|cancel`), each under an `Idempotency-Key`: sent again with it, it is done once. A store that refuses answers `409 store_refused` with what it said; one that cannot be reached, `502 store_unreachable` — sending again with the same key is safe.
 
 ## A refund the customer asks the App Store for
 
@@ -114,7 +114,7 @@ import { createClient } from "palbase/web";
 const pb = createClient({ url: "https://<ref>.palbase.studio", publishableKey: "pb_<ref>_c…" });
 
 export async function rememberRefundChoice(allowed: boolean): Promise<void> {
-  await pb.billing.setRefundDataConsent(allowed); // PUT /iap/me/refund-data-consent
+  await pb.billing.setRefundDataConsent(allowed); // PUT /billing/me/refund-data-consent
 }
 ```
 
@@ -122,7 +122,7 @@ On iOS it is `pb.billing.setRefundDataConsent(true)`, on Android `pb.billing.set
 
 ## Credit entries, debts and limits
 
-The customer's page lists every move of their credits — given, spent, taken back by a refund, expired, forgiven — with who did each and why (`GET /iap/customers/{customer_id}/credits/entries`). A refund of credits already spent leaves a debt, paid first from what they get next; support forgives it, all of it or an amount, saying why. A limit's maximum is set for one customer — above or below the catalog's, for a while or until cleared — and more of it given for its current period:
+The customer's page lists every move of their credits — given, spent, taken back by a refund, expired, forgiven — with who did each and why (`GET /billing/customers/{customer_id}/credits/entries`). A refund of credits already spent leaves a debt, paid first from what they get next; support forgives it, all of it or an amount, saying why. A limit's maximum is set for one customer — above or below the catalog's, for a while or until cleared — and more of it given for its current period:
 
 ```sh
 palbase billing:customer:credits <user id> -E production
@@ -140,7 +140,7 @@ In Studio every member reads these; extending, refunding or cancelling a subscri
 A guest — a user signed in with no account, on one device — buys like anyone else: in the App Store, on Google Play, on the web, with a coupon. What a guest buys is theirs, and goes with them:
 
 - **The guest becomes an account** (it signs up, adds a passkey, links a provider): it keeps its id, and everything it bought with it. Nothing to do.
-- **The guest signs in to an account that already exists:** its purchases are handed over in two calls. With the guest's session, before signing in, the app asks for a proof (`POST /iap/me/merge-grant`, good for 5 minutes); with the account's session, after, it spends it (`POST /iap/me/merge`).
+- **The guest signs in to an account that already exists:** its purchases are handed over in two calls. With the guest's session, before signing in, the app asks for a proof (`POST /billing/me/merge-grant`, good for 5 minutes); with the account's session, after, it spends it (`POST /billing/me/merge`).
 
 ```ts
 // app/sign-in.ts
@@ -167,7 +167,7 @@ A store purchase stays the customer's it was bought by. Two things move it:
 - **A new purchase on it by another customer.** When the app's accounts share one store account (a family's iPhone), a subscription follows who paid: in the App Store, a new purchase on it (a switch of plan, a resubscription, an offer bought) made with another customer's account token moves it to that customer, with the offer it was bought with. On Google Play every new purchase is a purchase of its own, so it is its buyer's from the start.
 - **Restore purchases**, the customer's own action in the app, moves the store account's purchases to whoever restores, so a purchase made while signed in to another of the app's accounts follows the person. In the App Store this works only from the device StoreKit signed the purchase for, and never moves a purchase from an account to a guest.
 
-One purchase moves at most 3 times in 30 days, the two counted together. Each move emits `billing.ownership.transferred`. The project's backend reads a customer's moves, newest first, with what they have (`GET /iap/customers/{customer_id}`, its `transfers`: who had the purchase, who has it since, how and when), and Studio shows them on the customer's page under **Purchases › Customers**. The customer's own apps never read them: `GET /iap/me` names no other customer. See [App Store](https://palbase.studio/docs/iap/app-store#what-the-environment-does-with-a-transaction) and [Google Play](https://palbase.studio/docs/iap/google-play#what-the-environment-does-with-a-purchase).
+One purchase moves at most 3 times in 30 days, the two counted together. Each move emits `billing.ownership.transferred`. The project's backend reads a customer's moves, newest first, with what they have (`GET /billing/customers/{customer_id}`, its `transfers`: who had the purchase, who has it since, how and when), and Studio shows them on the customer's page under **Purchases › Customers**. The customer's own apps never read them: `GET /billing/me` names no other customer. See [App Store](https://palbase.studio/docs/billing/app-store#what-the-environment-does-with-a-transaction) and [Google Play](https://palbase.studio/docs/billing/google-play#what-the-environment-does-with-a-purchase).
 
 ## When a user is deleted
 
@@ -194,9 +194,9 @@ await palbase.billing.updateSettings({
 | Setting | Default | What it says |
 |---|---|---|
 | `sandbox_access` | `everyone` | Whether test purchases — the App Store's sandbox (where TestFlight and App Review buy), Xcode's, Google Play's license testers', Stripe's test mode — open entitlements and credits: for `everyone`, only the customers on `sandbox_allowlist` (`allowlist`, 1,000 at most), or `nobody`. App Review buys in the sandbox: limit them only while no build of the app is in review against this environment. |
-| `web_tax` | `none` | How the web's sales are taxed: `none`, no tax worked out, or `managed`, through Stripe Managed Payments, Stripe the merchant of record ([Web › Tax](https://palbase.studio/docs/iap/web#tax)). |
+| `web_tax` | `none` | How the web's sales are taxed: `none`, no tax worked out, or `managed`, through Stripe Managed Payments, Stripe the merchant of record ([Web › Tax](https://palbase.studio/docs/billing/web#tax)). |
 | `time_zone` | `UTC` | Where the quotas' calendar days and months begin: an IANA name such as `Europe/Istanbul`. |
-| `reporting_currency`, `store_commission`, `web_fee_bps`, `web_fee_fixed_micros`, `web_fee_fixed_currency`, `app_store_link_fee_bps`, `app_store_link_attribution_days` | `USD`, `standard`, 2.9% + 0.30 USD, 0%, 7 days | How the charts count money: see [Charts › Settings](https://palbase.studio/docs/iap/charts#settings). |
+| `reporting_currency`, `store_commission`, `web_fee_bps`, `web_fee_fixed_micros`, `web_fee_fixed_currency`, `app_store_link_fee_bps`, `app_store_link_attribution_days` | `USD`, `standard`, 2.9% + 0.30 USD, 0%, 7 days | How the charts count money: see [Charts › Settings](https://palbase.studio/docs/billing/charts#settings). |
 
 `getSettings` reads them; a change touches only the fields it gives.
 
@@ -204,6 +204,6 @@ What becomes of a deleted user's renewing web subscriptions is not an IAP settin
 
 ## Related
 
-- [Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements): what a customer has, and spending it
-- [Charts](https://palbase.studio/docs/iap/charts): what customers bought, over time
+- [Entitlements, Credits & Limits](https://palbase.studio/docs/billing/entitlements): what a customer has, and spending it
+- [Charts](https://palbase.studio/docs/billing/charts): what customers bought, over time
 - CLI: [`billing:customer:get`](https://palbase.studio/docs/cli/reference#palbase-billingcustomerget), [`billing:customer:grant`](https://palbase.studio/docs/cli/reference#palbase-billingcustomergrant), [`billing:customer:revoke`](https://palbase.studio/docs/cli/reference#palbase-billingcustomerrevoke), [`billing:customer:extend`](https://palbase.studio/docs/cli/reference#palbase-billingcustomerextend), [`billing:customer:refund`](https://palbase.studio/docs/cli/reference#palbase-billingcustomerrefund), [`billing:customer:cancel`](https://palbase.studio/docs/cli/reference#palbase-billingcustomercancel)

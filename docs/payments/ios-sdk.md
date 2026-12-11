@@ -2,7 +2,7 @@
 
 # iOS SDK
 
-`PalbasePayments` and `PalbasePaymentsUI` bring provider-agnostic card checkout (Stripe and iyzico), 3D Secure (`ASWebAuthenticationSession` + `WKWebView`), saved cards, BIN installments and the billing portal to iOS 18+ and macOS 15+ apps. A customer's closed-loop wallets, with CoreImage QR spend tokens, are `PalbaseWallet`'s and `PalbaseWalletUI`'s; a customer's subscriptions are `pb.billing`'s ([In-App Purchases](https://palbase.studio/docs/ios/iap)).
+`PalbasePayments` and `PalbasePaymentsUI` bring provider-agnostic card checkout (Stripe and iyzico), 3D Secure (`ASWebAuthenticationSession` + `WKWebView`), saved cards, BIN installments and the billing portal to iOS 18+ and macOS 15+ apps. A customer's closed-loop wallets, with CoreImage QR spend tokens, are `PalbaseWallet`'s and `PalbaseWalletUI`'s; a customer's subscriptions are `pb.billing`'s ([Billing](https://palbase.studio/docs/ios/billing)).
 
 ## Install
 
@@ -123,5 +123,5 @@ struct WalletHubView: View {
 
 ## Related
 
-- [Checkout & PaymentSheet](https://palbase.studio/docs/payments/checkout) · [Wallets & QR Spend Tokens](https://palbase.studio/docs/payments/wallet-qr)
-- [iOS SDK Overview](https://palbase.studio/docs/ios/overview) · [iOS In-App Purchases](https://palbase.studio/docs/ios/iap)
+- [Checkout & PaymentSheet](https://palbase.studio/docs/payments/checkout) · [Wallets & QR Spend Tokens](https://palbase.studio/docs/wallet/overview)
+- [iOS SDK Overview](https://palbase.studio/docs/ios/overview) · [iOS Billing](https://palbase.studio/docs/ios/billing)

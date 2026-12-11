@@ -46,7 +46,7 @@ export class OrdersController {
 
 `palbase/server` exports ergonomic helpers built directly on `createServer().payments`:
 
-- **`withWalletHold(server, reservation, fn)`** & **`settleWalletHold(commitAmount, value)`**: Two-phase wallet holds with automatic rollback on throw and partial settlement support. See [Wallets & QR Spend Tokens](https://palbase.studio/docs/payments/wallet-qr#two-phase-holds-withwallethold).
+- **`withWalletHold(server, reservation, fn)`** & **`settleWalletHold(commitAmount, value)`**: Two-phase wallet holds with automatic rollback on throw and partial settlement support. See [Wallets & QR Spend Tokens](https://palbase.studio/docs/wallet/overview#two-phase-holds-withwallethold).
 - **`isRetryableDecline(code)`**: Reports whether a canonical `DeclineCode` (`insufficient_funds`, `three_ds_failed`, `provider_unavailable`, etc.) can safely be retried.
 - **`isPaymentsEvent(event)`**: Type-narrows a verified `PalbaseEvent` from `verifyWebhook()` to `PaymentsWebhookEvent`.
 
@@ -89,23 +89,23 @@ See [Calling a Channel's Own API](https://palbase.studio/docs/payments/channel-c
 
 ## Seats
 
-A subscription sold by the seat changes its seats from your server, never from Stripe's billing portal: your app's own seat screen asks, and `server.payments.changeSubscriptionQuantity` does it. More seats are charged at once for the days left (`proration: "charge_now"`, the default), off session; a card that declines adds nothing (`402 seat_payment_failed`). Fewer seats keep the ones paid for until the period's end and renew with fewer (`renewal_quantity`). The answer's `charged_now` is what the change charged at once, in minor units.
+A subscription sold by the seat changes its seats from your server, never from Stripe's billing portal: your app's own seat screen asks, and billing's `server.billing.changeSubscriptionQuantity` does it — a subscription is billing's, whatever channel sold it. More seats are charged at once for the days left (`proration: "charge_now"`, the default), off session; a card that declines adds nothing (`402 seat_payment_failed`). Fewer seats keep the ones paid for until the period's end and renew with fewer (`renewal_quantity`). The answer's `charged_now` is what the change charged at once, in minor units.
 
 ```ts
 import { createServer } from "palbase/server";
 
 const server = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
 
-export async function setSeats(subscriptionId: string, seats: number) {
-  const { data } = await server.payments.changeSubscriptionQuantity({
-    path: { subscription_id: subscriptionId },
+export async function setSeats(customerId: string, subscriptionId: string, seats: number) {
+  const { data } = await server.billing.changeSubscriptionQuantity({
+    path: { customer_id: customerId, subscription_id: subscriptionId },
     body: { quantity: seats },
   });
-  return { seats: data.quantity, fromNextRenewal: data.renewal_quantity, chargedNow: data.charged_now };
+  return { seats: data.subscription.quantity, fromNextRenewal: data.subscription.renewal_quantity, chargedNow: data.charged_now };
 }
 ```
 
-See [Subscriptions](https://palbase.studio/docs/payments/subscriptions) for every way the money moves.
+See [Subscriptions](https://palbase.studio/docs/billing/subscriptions) for every way the money moves.
 
 ## Webhook events
 

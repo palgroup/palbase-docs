@@ -104,5 +104,5 @@ export function formatFailure(code: string | undefined): string {
 ## Related
 
 - [Checkout & PaymentSheet](https://palbase.studio/docs/payments/checkout)
-- [Wallets & QR Spend Tokens](https://palbase.studio/docs/payments/wallet-qr)
+- [Wallets & QR Spend Tokens](https://palbase.studio/docs/wallet/overview)
 - [Web SDK Overview](https://palbase.studio/docs/web/overview)

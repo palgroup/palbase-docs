@@ -66,10 +66,10 @@ dependencies {
 | `palbase-ui` | Shared Compose renderer for designed screens (paywalls, in-app messages, inbox cards) | Brought by `palbase-notify-ui` |
 | `palbase-notify-ui` | The inbox and in-app messages, drawn in Compose | `InboxView`, `PalbaseInAppMessages` ([Notifications](https://palbase.studio/docs/android/notifications#the-inbox)) |
 | `palbase-storage` | Files through URLs your backend signed, and public buckets | `pb.storage` ([Storage](https://palbase.studio/docs/android/storage)) |
-| `palbase-billing` | What the customer has, in any store, and buying on Google Play (Play Billing 9) | `pb.billing` ([In-App Purchases](https://palbase.studio/docs/android/iap)) |
+| `palbase-billing` | What the customer has, in any store, and buying on Google Play (Play Billing 9) | `pb.billing` ([Billing](https://palbase.studio/docs/android/billing)) |
 | `palbase-payments` | Direct payments (Stripe, iyzico, saved cards) | `pb.payments` ([Payments](https://palbase.studio/docs/payments/android-sdk)) |
 | `palbase-payments-ui` | Optional drop-in PCI-DSS SAQ-A Compose checkout (`PaymentSheet`, `SavedCardsView`) | `rememberPaymentSheet`, `PaymentSheet` ([Payments](https://palbase.studio/docs/payments/android-sdk)) |
-| `palbase-wallet` | A customer's closed-loop wallets: live balances, top-ups, QR spend tokens | `pb.wallet` ([Wallets & QR](https://palbase.studio/docs/payments/wallet-qr)) |
+| `palbase-wallet` | A customer's closed-loop wallets: live balances, top-ups, QR spend tokens | `pb.wallet` ([Wallets & QR](https://palbase.studio/docs/wallet/overview)) |
 | `palbase-wallet-ui` | Optional drop-in Compose wallet views (`WalletTopUpSheet`, `SpendQRView`) | `WalletTopUpSheet`, `SpendQRView` ([Payments](https://palbase.studio/docs/payments/android-sdk)) |
 | `palbase-commerce` | Storefront & marketplace commerce client (catalog, carts, checkout, orders, returns & seller portal) | `pb.commerce` ([Commerce](https://palbase.studio/docs/commerce/overview)) |
 | `palbase-messaging` | Direct and group conversations kept on the device and live, with encrypted attachments | `pb.messaging` ([Messaging](https://palbase.studio/docs/android/messaging)) |
@@ -299,7 +299,7 @@ Your backend's refusals are a typed error of their own: [Calling Your Backend](h
 - [Analytics](https://palbase.studio/docs/android/analytics): events, screens, timings and diagnostics behind consent
 - [Notifications](https://palbase.studio/docs/android/notifications): FCM push, automatic delivery and open reporting, inbox, in-app messages, preferences and topics
 - [Storage](https://palbase.studio/docs/android/storage): files through signed URLs, and public buckets
-- [In-App Purchases](https://palbase.studio/docs/android/iap): what the customer has, and buying on Google Play
+- [Billing](https://palbase.studio/docs/android/billing): what the customer has, and buying on Google Play
 - [Payments](https://palbase.studio/docs/payments/android-sdk): direct Stripe and iyzico checkout, saved cards, wallets & QR
 - [Voice](https://palbase.studio/docs/android/voice): a chat's live voice over WebRTC
 - [Debug Console](https://palbase.studio/docs/android/debug-console): the in-app console, opened for one user

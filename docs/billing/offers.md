@@ -14,7 +14,7 @@ A **coupon** is a code that opens an offer to whoever types it: a code many shar
 
 ## Offers are part of the catalog
 
-An offer is written in the catalog's `offers`, and goes to the stores with the rest of it when a plan is confirmed ([Catalog](https://palbase.studio/docs/iap/catalog#bringing-the-stores-to-the-catalog)): a discount or a trial becomes the App Store's **promotional offer** and Google Play's **developer-determined offer** (tagged `palbase`), each by the offer's key. On the web a trial is the checkout's trial days, and a discount a **Stripe coupon** of its terms — `palbase-<percent>pct-once`, or `palbase-<percent>pct-<months>m` — made at the first checkout that takes it and used again by every checkout of the same terms. In Studio, **Purchases › Offers** adds and edits them, and shows how many customers were shown each and took it, by store.
+An offer is written in the catalog's `offers`, and goes to the stores with the rest of it when a plan is confirmed ([Catalog](https://palbase.studio/docs/billing/catalog#bringing-the-stores-to-the-catalog)): a discount or a trial becomes the App Store's **promotional offer** and Google Play's **developer-determined offer** (tagged `palbase`), each by the offer's key. On the web a trial is the checkout's trial days, and a discount a **Stripe coupon** of its terms — `palbase-<percent>pct-once`, or `palbase-<percent>pct-<months>m` — made at the first checkout that takes it and used again by every checkout of the same terms. In Studio, **Purchases › Offers** adds and edits them, and shows how many customers were shown each and took it, by store.
 
 ```json
 {
@@ -91,7 +91,7 @@ export async function takeBestOffer(): Promise<string | null> {
 
 A paywall's package sold with an offer the customer may take shows the offer's price as `{{offer_price}}`, and its purchase button buys with it.
 
-**In the App Store**, a promotional offer is bought under Apple's signature for this customer, which the environment makes with the In-App Purchase key when the app asks — the app holds no key. The signature names an App Store transaction of the Apple account the app runs on, so it buys the offer for that Apple account alone: passed to someone else, it buys nothing. The iOS SDK sends the newest transaction of the group StoreKit holds on the device; without one, the customer's own newest subscription the environment knows is named. Apple gives a promotional offer only to a customer who subscribes, or subscribed, in the group: anyone else's purchase fails as `ineligibleForOffer`, and a customer with neither is signed none (`no_app_store_purchase`). On an Apple ID shared among the app's accounts, the second account is signed on the first's subscription, and what it buys with the offer is its own ([Customers](https://palbase.studio/docs/iap/customers#restores-and-moved-purchases)). In Xcode, the StoreKit configuration's own Subscription Offers Key signs it ([Test Apple Purchases](https://palbase.studio/docs/iap/testing-apple)). **On Google Play**, the Android SDK buys a plan with its introductory offer when Play says the user may take it. **On the web**, the checkout carries the offer's coupon.
+**In the App Store**, a promotional offer is bought under Apple's signature for this customer, which the environment makes with the In-App Purchase key when the app asks — the app holds no key. The signature names an App Store transaction of the Apple account the app runs on, so it buys the offer for that Apple account alone: passed to someone else, it buys nothing. The iOS SDK sends the newest transaction of the group StoreKit holds on the device; without one, the customer's own newest subscription the environment knows is named. Apple gives a promotional offer only to a customer who subscribes, or subscribed, in the group: anyone else's purchase fails as `ineligibleForOffer`, and a customer with neither is signed none (`no_app_store_purchase`). On an Apple ID shared among the app's accounts, the second account is signed on the first's subscription, and what it buys with the offer is its own ([Customers](https://palbase.studio/docs/billing/customers#restores-and-moved-purchases)). In Xcode, the StoreKit configuration's own Subscription Offers Key signs it ([Test Apple Purchases](https://palbase.studio/docs/billing/testing-apple)). **On Google Play**, the Android SDK buys a plan with its introductory offer when Play says the user may take it. **On the web**, the checkout carries the offer's coupon.
 
 A grant is claimed with an account: a guest is refused (`403 account_required`) unless a coupon opened the offer to it. An offer taken once is not taken again (`409 offer_taken`); one that is not the customer's to take now is `403 offer_not_open`. Taking one emits `billing.offer.redeemed`.
 
@@ -124,7 +124,7 @@ await palbase.billing.createCoupon({
 | `signed_in_only` | A guest cannot redeem it. |
 | `expires_at` | When it ends. An App Store batch's codes must end. |
 
-`listCouponCodes` (`GET /iap/coupons/{coupon_key}/codes`) lists a batch's codes — whom each was given to, who redeemed it — and answers a CSV file to hand out when asked for `text/csv`. `revokeCoupon` ends one: no code of it is redeemed from then on, and what was redeemed stays. An App Store coupon's `apple.state` says how App Store Connect took it: `pending`, `applied` or `failed`.
+`listCouponCodes` (`GET /billing/coupons/{coupon_key}/codes`) lists a batch's codes — whom each was given to, who redeemed it — and answers a CSV file to hand out when asked for `text/csv`. `revokeCoupon` ends one: no code of it is redeemed from then on, and what was redeemed stays. An App Store coupon's `apple.state` says how App Store Connect took it: `pending`, `applied` or `failed`.
 
 ### Redeeming a code
 
@@ -163,7 +163,7 @@ Redeeming emits `billing.coupon.redeemed`, and `billing.offer.redeemed` for a gr
 
 ## Related
 
-- [Catalog](https://palbase.studio/docs/iap/catalog): where offers are written
-- [Paywalls](https://palbase.studio/docs/iap/paywalls): packages sold with an offer
-- [Web](https://palbase.studio/docs/iap/web) · [App Store](https://palbase.studio/docs/iap/app-store) · [Google Play](https://palbase.studio/docs/iap/google-play)
+- [Catalog](https://palbase.studio/docs/billing/catalog): where offers are written
+- [Paywalls](https://palbase.studio/docs/billing/paywalls): packages sold with an offer
+- [Web](https://palbase.studio/docs/billing/web) · [App Store](https://palbase.studio/docs/billing/app-store) · [Google Play](https://palbase.studio/docs/billing/google-play)
 - [Web Analytics](https://palbase.studio/docs/web/analytics): the audiences an offer is for

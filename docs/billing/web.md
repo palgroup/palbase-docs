@@ -4,7 +4,7 @@
 
 The catalog's `web` products are sold through your environment's connected [Payments channels](https://palbase.studio/docs/payments/channels) (Stripe or iyzico): Payments collects the card payment or recurring subscription using your deterministic routing rules and keeps the IAP entitlement ledger current on renewals, cancellations, refunds, and disputes. Connect a channel first under **Payments › Channels** ([Stripe](https://palbase.studio/docs/payments/stripe) or [iyzico](https://palbase.studio/docs/payments/iyzico)).
 
-In a browser, `pb.billing` — the `palbase/web` client's In-App Purchases module — reads the offerings, opens web checkout and the customer portal, and keeps what the signed-in customer has current. Every call here takes the publishable key; what is the customer's takes their session too.
+In a browser, `pb.billing` — the `palbase/web` client's Billing module — reads the offerings, opens web checkout and the customer portal, and keeps what the signed-in customer has current. Every call here takes the publishable key; what is the customer's takes their session too.
 
 ## Quick example
 
@@ -117,12 +117,12 @@ A plan can be sold by the seat — a team's plan, a company's. Its catalog entry
 { "key": "monthly", "period": "P1M", "max_quantity": 500, "price": { "currency": "USD", "amount": 2000 } }
 ```
 
-A plan of several seats is sold on the web alone: the App Store and Google Play sell a subscription as one, and `validate` says so on their channel (`quantity_web_only`). It needs a payment channel whose [capabilities](https://palbase.studio/docs/payments/channels#capabilities-matrix) say `subscription_quantity` (Stripe); on another, a checkout of more than one seat is refused with `422 quantity_not_supported`. So is an [offer's discount](https://palbase.studio/docs/iap/offers) where the channel's capabilities do not say `subscription_discount`: `422 discount_not_supported` — the buyer is never charged the full price of a plan shown at a discount. At a discount Stripe takes the percentage of the whole — five seats of 9.99 at 33 % off are 33.47, not five of 6.69 (33.45) — so show a total of seats as the percentage of their sum.
+A plan of several seats is sold on the web alone: the App Store and Google Play sell a subscription as one, and `validate` says so on their channel (`quantity_web_only`). It needs a payment channel whose [capabilities](https://palbase.studio/docs/payments/channels#capabilities-matrix) say `subscription_quantity` (Stripe); on another, a checkout of more than one seat is refused with `422 quantity_not_supported`. So is an [offer's discount](https://palbase.studio/docs/billing/offers) where the channel's capabilities do not say `subscription_discount`: `422 discount_not_supported` — the buyer is never charged the full price of a plan shown at a discount. At a discount Stripe takes the percentage of the whole — five seats of 9.99 at 33 % off are 33.47, not five of 6.69 (33.45) — so show a total of seats as the percentage of their sum.
 
 Your server opens the checkout, with its secret key, for the customer the seats are for — the team, not the person who clicked:
 
 ```http
-POST /iap/checkout
+POST /billing/checkout
 
 {
   "product": "team",
@@ -139,7 +139,7 @@ POST /iap/checkout
 | `quantity` | How many seats: 1 when left out, at most the plan's `max_quantity` (`400 invalid_quantity`). The subscription is charged the plan's price times the seats, each period. |
 | `customer_id` | The customer the purchase is for. They become a customer if they were not one, and the purchase is theirs once paid: there is nothing to redeem. Only your secret key may name one (`403 customer_id_not_allowed` otherwise): a signed-in customer buys for themselves. |
 
-Once paid, the customer has the plan's entitlement — one, however many seats: who sits on a seat is your app's own rule — and their subscription says its seats ([What a customer has](https://palbase.studio/docs/iap/entitlements#what-a-customer-has)):
+Once paid, the customer has the plan's entitlement — one, however many seats: who sits on a seat is your app's own rule — and their subscription says its seats ([What a customer has](https://palbase.studio/docs/billing/entitlements#what-a-customer-has)):
 
 ```json
 {
@@ -151,7 +151,7 @@ Once paid, the customer has the plan's entitlement — one, however many seats: 
 More or fewer seats are a change of that subscription, not another purchase, asked by your server with its secret key — up to the plan's `max_quantity`:
 
 ```http
-POST /iap/customers/team_42/subscriptions/5f0c…/quantity
+POST /billing/customers/team_42/subscriptions/5f0c…/quantity
 
 { "quantity": 6 }
 ```
@@ -161,7 +161,7 @@ Seats added are charged at once for the days left of the period (`proration: "ch
 The team's billing page is the provider's portal, opened by your server for the customer it names:
 
 ```http
-POST /iap/portal
+POST /billing/portal
 
 { "customer_id": "team_42", "return_url": "https://app.example.com/billing" }
 ```
@@ -172,12 +172,12 @@ It answers the portal's `url`: send whoever manages the team's billing there. Wh
 
 By default Checkout charges a plan's price as it is and works out no tax: collecting and filing VAT or sales tax is yours. Set the environment's `web_tax` to `managed` and it sells through [Stripe Managed Payments](https://docs.stripe.com/payments/managed-payments): Stripe is the merchant of record — it works out, collects, files and remits the tax of the buyer's country, sends them the invoice, and takes their refunds, disputes and fraud. Stripe charges 3.5% for it on top of its payment fees.
 
-1. **Connect Stripe with a restricted key.** Managed Payments does not work through Stripe Connect, which is what the [Stripe App](https://palbase.studio/docs/payments/stripe) connects with: the channel web checkouts go to is one connected with `palbase payments:stripe:grant`. While web checkouts go to the App's channel, or to one not Stripe's — the default, or the first routing rule that takes them — `web_tax` managed is refused, and while it is managed a write that would send them to one is too: the default, the routing rules, a channel connected; all `409 managed_payments_needs_key`. A project that takes its other payments elsewhere keeps doing so: a rule of `payment_kind` `iap_web` and no currency to the key's channel, before the rest, sends every web checkout there.
+1. **Connect Stripe with a restricted key.** Managed Payments does not work through Stripe Connect, which is what the [Stripe App](https://palbase.studio/docs/payments/stripe) connects with: the channel web checkouts go to is one connected with `palbase payments:stripe:grant`. While web checkouts go to the App's channel, or to one not Stripe's — the default, or the first routing rule that takes them — `web_tax` managed is refused, and while it is managed a write that would send them to one is too: the default, the routing rules, a channel connected; all `409 managed_payments_needs_key`. A project that takes its other payments elsewhere keeps doing so: a rule of `payment_kind` `billing_web` and no currency to the key's channel, before the rest, sends every web checkout there.
 2. **Turn it on at Stripe.** In the Stripe Dashboard, **Settings › Managed Payments**. Stripe reviews a live account before it sells this way; try it in a sandbox first. Stripe's API does not say whether it is on: `palbase billing:doctor` reminds you of it.
 3. **Give every web product a tax code.** The catalog's `channels.web.tax_code`: one of [Stripe's tax codes](https://docs.stripe.com/tax/tax-codes) that Managed Payments takes — `txcd_10103000` is software as a service for personal use. It goes with every checkout of the product.
-4. **Set it.** `palbase billing:settings:set --web-tax managed`, Studio's **IAP › Settings › Tax on web sales**, or `PUT /iap/settings` with the secret key and `{"web_tax": "managed"}`. While a product sold on the web has no tax code it is refused, `409 tax_code_missing`, naming them.
+4. **Set it.** `palbase billing:settings:set --web-tax managed`, Studio's **Billing › Settings › Tax on web sales**, or `PUT /billing/settings` with the secret key and `{"web_tax": "managed"}`. While a product sold on the web has no tax code it is refused, `409 tax_code_missing`, naming them.
 
-From then on every Checkout session sells through Managed Payments. A checkout that meets a channel that cannot is refused before Stripe is asked (`409 managed_payments_needs_key`); one Stripe refuses — Managed Payments not on for the account, a product without an eligible tax code — answers with Stripe's reason. What a buyer paid in tax is in the ledger, a credit pack's as well as a subscription's, so the [charts](https://palbase.studio/docs/iap/charts) take it off the revenue; add Managed Payments' 3.5% to Stripe's fee in the [charts' settings](https://palbase.studio/docs/iap/charts#settings) for their proceeds.
+From then on every Checkout session sells through Managed Payments. A checkout that meets a channel that cannot is refused before Stripe is asked (`409 managed_payments_needs_key`); one Stripe refuses — Managed Payments not on for the account, a product without an eligible tax code — answers with Stripe's reason. What a buyer paid in tax is in the ledger, a credit pack's as well as a subscription's, so the [charts](https://palbase.studio/docs/billing/charts) take it off the revenue; add Managed Payments' 3.5% to Stripe's fee in the [charts' settings](https://palbase.studio/docs/billing/charts#settings) for their proceeds.
 
 ### Whether a price holds the tax
 
@@ -198,7 +198,7 @@ A price that says neither is taxed as the Stripe account's **Include tax in pric
 
 `pb.billing.onCustomerInfo(listener)` tells the listener once it is read, then each time it changes — a purchase in any store, a renewal or its end, a refund, credits spent — and `null` while no one is signed in; it answers the function that stops it. The first listener joins the customer's own realtime channel, the last one's stop leaves it. A new user signing in is read anew.
 
-What a page shows from it is for the page. The content a purchase opens is served by your server, which checks the entitlement itself: [Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements).
+What a page shows from it is for the page. The content a purchase opens is served by your server, which checks the entitlement itself: [Entitlements, Credits & Limits](https://palbase.studio/docs/billing/entitlements).
 
 ## Managing what was bought
 
@@ -243,11 +243,11 @@ export async function showPaywall(container: HTMLElement): Promise<void> {
 }
 ```
 
-Its purchase button opens Checkout for the package selected. The web has no restore button: a web purchase is the account's, wherever it signs in. See [Paywalls](https://palbase.studio/docs/iap/paywalls).
+Its purchase button opens Checkout for the package selected. The web has no restore button: a web purchase is the account's, wherever it signs in. See [Paywalls](https://palbase.studio/docs/billing/paywalls).
 
 ## Offers and coupons
 
-`pb.billing.offers()` lists the catalog's offers the signed-in customer may take now. A discount or a free trial is bought with `checkout({ …, offer: key })`; a grant is taken with `claimOffer(key)`; a code the customer typed is `redeemCoupon(code)`; `offerShown(key)` counts an offer seen. See [Offers & Coupons](https://palbase.studio/docs/iap/offers).
+`pb.billing.offers()` lists the catalog's offers the signed-in customer may take now. A discount or a free trial is bought with `checkout({ …, offer: key })`; a grant is taken with `claimOffer(key)`; a code the customer typed is `redeemCoupon(code)`; `offerShown(key)` counts an offer seen. See [Offers & Coupons](https://palbase.studio/docs/billing/offers).
 
 ## Guests
 
@@ -256,7 +256,7 @@ A guest — a user signed in with no account yet — buys like anyone else, and 
 - A guest that **becomes** an account keeps its id, and its purchases with it: nothing to do.
 - A guest that **signs in to an existing account** hands its purchases over. Before signing in, ask for the proof (`pb.billing.mergeGrant()`, good for 5 minutes); once signed in, spend it (`pb.billing.merge(grant)`): everything the guest bought goes to the account, for good.
 
-See [Customers › Guests](https://palbase.studio/docs/iap/customers#guests).
+See [Customers › Guests](https://palbase.studio/docs/billing/customers#guests).
 
 ## From a native app
 
@@ -271,13 +271,13 @@ if await pb.billing.canOpenWebCheckout() {
 }
 ```
 
-Elsewhere `openWebCheckout` throws `web_checkout_not_allowed` and asks nothing. Checkout sends the customer back to the app's own scheme, its bundle id. The checkout records where it was opened — the app's platform (`ios`, or `macos` in a Mac app) and the storefront — so the [charts](https://palbase.studio/docs/iap/charts) count the purchase on that platform and can take off what the App Store may charge on one from an iOS app (nothing today).
+Elsewhere `openWebCheckout` throws `web_checkout_not_allowed` and asks nothing. Checkout sends the customer back to the app's own scheme, its bundle id. The checkout records where it was opened — the app's platform (`ios`, or `macos` in a Mac app) and the storefront — so the [charts](https://palbase.studio/docs/billing/charts) count the purchase on that platform and can take off what the App Store may charge on one from an iOS app (nothing today).
 
 **A redemption link** opens the app with `<scheme>://palbase/redeem?token=…`: hand it to `pb.billing.redeem(_:)` on iOS, `pb.billing.redeem(link)` on Android, and the web purchase is the app user's.
 
 ## Related
 
 - [Connect Stripe](https://palbase.studio/docs/payments/stripe): the environment's Stripe account
-- [Paywalls](https://palbase.studio/docs/iap/paywalls) · [Offers & Coupons](https://palbase.studio/docs/iap/offers)
-- [Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements): checking access on your server
+- [Paywalls](https://palbase.studio/docs/billing/paywalls) · [Offers & Coupons](https://palbase.studio/docs/billing/offers)
+- [Entitlements, Credits & Limits](https://palbase.studio/docs/billing/entitlements): checking access on your server
 - [Web SDK](https://palbase.studio/docs/web/overview): `createClient` and its options

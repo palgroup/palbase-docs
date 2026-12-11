@@ -2,69 +2,26 @@
 
 # Subscriptions
 
-Manage recurring card subscriptions across **Stripe** and **iyzico** channels through one canonical API — with trials, period tracking, support extensions, self-service cancellation, and `payments.subscription.*` webhook events.
+A subscription is billing's: one door for every store's — the App Store's, Google Play's and the web's — whatever channel sold it. Billing lists them with the customer each is of, extends them, turns their renewal off, ends a web one now, refunds and changes their seats; a web subscription's money moves underneath through your [Payments channels](https://palbase.studio/docs/payments/channels) (Stripe or iyzico): its renewal charges, retries and the provider's portal.
 
-> Looking for mobile app-store subscriptions (StoreKit 2 & Google Play Billing) paired with paywalls and entitlements? See [In-App Purchases](https://palbase.studio/docs/iap/overview).
+## Selling a subscription
 
-## Creating a recurring subscription
+A subscription is sold from the [catalog](https://palbase.studio/docs/billing/catalog): a plan with an `interval`, bought in the app through the store (StoreKit, Play Billing) or on the web through billing's checkout (`POST /billing/checkout`, [Web](https://palbase.studio/docs/billing/web)). What it gives the customer — entitlements, credits — is [`CustomerInfo`](https://palbase.studio/docs/billing/entitlements).
 
-Create a subscription from your server via `POST /payments/subscriptions`. If the channel requires an initial card capture or 3D Secure verification, the returned `SubscriptionView` includes a `next_action` you hand off to the customer:
-
-```ts
-import { createServer } from "palbase/server";
-
-const palbase = createServer({
-  url: process.env.PALBASE_URL!,
-  secretKey: process.env.PALBASE_SECRET_KEY!,
-});
-
-export async function startSubscription(customerId: string, planRef: string) {
-  const { data: sub } = await palbase.payments.createSubscription({
-    headers: { "Idempotency-Key": `sub:${customerId}:${planRef}` },
-    body: {
-      customer_id: customerId,
-      product_name: "Pro Monthly",
-      amount: 19900,
-      currency: "TRY",
-      interval: "month",
-      interval_count: 1,
-      description: "Pro Monthly",
-      return_url: "https://app.example.com/billing",
-      cancel_url: "https://app.example.com/pricing",
-    },
-  });
-  return sub;
-}
-```
+A subscription the catalog does not hold — a price made for one customer at the provider — is the provider's own: create it with the provider's API through a [channel call](https://palbase.studio/docs/payments/channel-calls). Billing knows only what its catalog sells.
 
 ## Seats
 
-A subscription can be of several of its unit: seats, for an app sold by the seat. `amount` is what one costs a period, `quantity` how many:
+A plan sold by the seat (its `max_quantity` above one) is bought with a `quantity` at checkout ([Selling by the seat](https://palbase.studio/docs/billing/web#selling-by-the-seat)): a plan of 20.00 a seat bought with `quantity: 5` is a subscription that says `quantity: 5` and `unit_amount: 2000`, and its first payment is of all five. Without a `quantity` it is of one.
 
-```http
-POST /payments/subscriptions
-
-{
-  "customer_id": "team_42",
-  "product_name": "Pro seat",
-  "amount": 2000,
-  "currency": "USD",
-  "interval": "month",
-  "quantity": 5,
-  "return_url": "https://app.example.com/billing"
-}
-```
-
-The subscription then says `quantity: 5`, `unit_amount: 2000` and `amount: 10000` — what a period costs — and its first payment is of all five. Without a `quantity` it is of one, and `amount` is its `unit_amount`.
-
-Seats are sold on a channel whose [capabilities](https://palbase.studio/docs/payments/channels#capabilities-matrix) say `subscription_quantity` (Stripe). Elsewhere a quantity above one is refused with `422 quantity_not_supported`: a subscription is never sold as one seat in silence.
+Seats are sold on a channel whose [capabilities](https://palbase.studio/docs/payments/channels#capabilities-matrix) say `subscription_quantity` (Stripe). Elsewhere a quantity above one is refused with `422 quantity_not_supported`: a subscription is never sold as one seat in silence. A store's subscription is sold as one.
 
 ### Changing the quantity
 
-`POST /payments/subscriptions/{subscription_id}/quantity` makes a running subscription of another quantity. It takes your secret key: who sits on a seat, and who may buy one, is your app's own rule. A subscription sold from [In-App Purchases](https://palbase.studio/docs/iap/web#selling-by-the-seat)' catalog is changed there, held to its plan's `max_quantity`: here it is refused with `409 sold_by_iap`.
+`POST /billing/customers/{customer_id}/subscriptions/{subscription_id}/quantity` makes a running web subscription of another quantity, held to its plan's `max_quantity`. It takes your secret key: who sits on a seat, and who may buy one, is your app's own rule.
 
 ```http
-POST /payments/subscriptions/8d3a…/quantity
+POST /billing/customers/team_42/subscriptions/5f0c…/quantity
 
 { "quantity": 6 }
 ```
@@ -91,7 +48,7 @@ Seats are changed through this call alone. Leave quantity changes off in the pay
 
 A subscription you [extend](#operator--support-actions) keeps its seats through the days given: fewer seats asked for the next renewal are billed when those days end.
 
-A subscription bought at a discount (an [In-App Purchases offer](https://palbase.studio/docs/iap/offers)) has its seats prorated by the provider's rules for that discount. While a discount of some months lasts, seats added are charged at the discounted price, and the days given back for fewer seats are credited at it. A discount of the first charge alone is over once that charge is paid: the days given back are credited at what was paid for them — the discounted price — and the days left of the new quantity are charged at the full price. Lowering seats at once with `next_invoice` in the first period of such a subscription can therefore put a small charge, not a credit, on the next invoice; lowering them at the period's end (the default) charges and credits nothing.
+A subscription bought at a discount (a [Billing offer](https://palbase.studio/docs/billing/offers)) has its seats prorated by the provider's rules for that discount. While a discount of some months lasts, seats added are charged at the discounted price, and the days given back for fewer seats are credited at it. A discount of the first charge alone is over once that charge is paid: the days given back are credited at what was paid for them — the discounted price — and the days left of the new quantity are charged at the full price. Lowering seats at once with `next_invoice` in the first period of such a subscription can therefore put a small charge, not a credit, on the next invoice; lowering them at the period's end (the default) charges and credits nothing.
 
 #### When the charge is not paid
 
@@ -106,21 +63,25 @@ Every change tells `payments.subscription.changed` (`change: "updated"`) with `q
 
 ## Subscription states
 
-| Status | Meaning |
-|---|---|
-| `pending` | Created and awaiting initial payment / 3DS completion. |
-| `trialing` | Active in a free trial window (`trial_end`). |
-| `active` | Paid and renewing automatically until canceled. |
-| `past_due` | Renewal charge failed; provider retry schedule is active. |
-| `paused` | Collection is paused at the provider. |
-| `canceled` | Ended (`ended_at` says when): it gives nothing more. One only set not to renew stays `active`, with `cancel_at_period_end`. |
-| `expired` | Ended without renewal. |
+`state` says where a subscription is, the same for every store:
 
-A subscription is `pending` until its first payment is made; from then on its row names the provider's subscription (`provider_sub_id`) and follows it — whoever changes it: your server, support, or the customer in the provider's portal.
+| `state` | Meaning |
+|---|---|
+| `pending` | Bought, its first payment not made yet (a web checkout waiting for 3-D Secure). |
+| `trial` | In a free trial: access given. |
+| `active` | Paid for and running: access given. |
+| `grace` | A renewal's payment failed and the store keeps access while it tries again. |
+| `billing_retry` | A renewal's payment failed and the store tries again without access. |
+| `paused` | Paused at its store (Google Play). |
+| `expired` | Ended: it gives nothing more. |
+| `revoked` | Refunded: it gives nothing more. |
+| `replaced` | Another purchase took it over (a plan change). |
+
+`active` says whether it gives access now, `will_renew` whether it renews, and `expires_at` when access ends. One whose renewal was turned off stays `active` until `expires_at`, with `will_renew: false`.
 
 ## Events
 
-Each change of a subscription is told once, to the project's webhooks and to a `palbase/backend` app's `@On` handlers ([Webhooks](https://palbase.studio/docs/server/webhooks)):
+What the customer has by a subscription is told as billing's `billing.*` events ([Entitlements](https://palbase.studio/docs/billing/entitlements)). A web subscription's provider side is told underneath as payments' events: each change of it is told once, to the project's webhooks and to a `palbase/backend` app's `@On` handlers ([Webhooks](https://palbase.studio/docs/server/webhooks)):
 
 | Type | Sent when |
 |---|---|
@@ -158,13 +119,13 @@ export class SubscriptionEvents {
 }
 ```
 
-A plan bought through [In-App Purchases' web checkout](https://palbase.studio/docs/iap/web) is a subscription here as well — listed, canceled and extended like any other, the list naming the catalog's `iap_product` and `iap_plan` it was bought as — and its events carry `iap_context` (the catalog's `product_key` and `plan_key`). What the customer has by it is In-App Purchases' to say: read [`CustomerInfo`](https://palbase.studio/docs/iap/entitlements), not these events.
+Their events carry `billing_context` (the catalog's `product_key` and `plan_key`) for a plan the catalog sold.
 
-A subscription a buyer with no account bought that way is nobody's here: its `customer_id` is empty, it is listed without a `customer_id` filter, and its events are told all the same. Whoever redeems the purchase has it in In-App Purchases — their [`CustomerInfo`](https://palbase.studio/docs/iap/entitlements) — while the subscription here stays without a customer, managed from your server.
+A subscription a buyer with no account bought on the web is nobody's at the provider: its events carry an empty `customer_id`, and are told all the same. Whoever redeems the purchase has it in Billing — their [`CustomerInfo`](https://palbase.studio/docs/billing/entitlements) —, and from then on it is listed with their `customer_id` and acted on by it. Until it is redeemed it is nobody's: `GET /billing/subscriptions` lists it with a null `customer_id`, your customer search finds it by the buyer's email (`GET /billing/customers?q=`), and it is cancelled by its id ([below](#operator--support-actions)).
 
-When a user is deleted, their subscriptions stop renewing at the provider, at the period's end, before their record is erased; with [`cancel_on_delete`](https://palbase.studio/docs/payments/channels#project-settings-3ds--velocity-controls) turned off they stay at the provider as they are, yours to end there from its dashboard, and [`payments.customer.left_at_provider`](https://palbase.studio/docs/payments/server-sdk#webhook-events) names each by the provider's id. One bought through In-App Purchases follows the same setting, whichever module hears of the deletion first, and its subscription stays listed here, without a `customer_id`, until the provider ends it.
+When a user is deleted, their subscriptions stop renewing at the provider, at the period's end, before their record is erased; with [`cancel_on_delete`](https://palbase.studio/docs/payments/channels#project-settings-3ds--velocity-controls) turned off they stay at the provider as they are, yours to end there from its dashboard, and [`payments.customer.left_at_provider`](https://palbase.studio/docs/payments/server-sdk#webhook-events) names each by the provider's id. One bought through Billing follows the same setting, whichever module hears of the deletion first; it leaves `GET /billing/subscriptions` with its customer.
 
-A renewal or an end the provider told of and that did not arrive is found again. A subscription whose period is over and of which nothing was heard is asked about at its provider, within the hour. A renewal's payment is read from its invoice: a provider charges a renewal some time after the period turns (Stripe about an hour after), so a renewal whose payment was not told is asked about from an hour and a half after the turn, and its `payments.subscription.changed` (`change: "renewed"`) follows then — hourly for a day, then daily, while the provider still tries the charge. A subscription the provider no longer knows by the channel's keys — the channel was connected to another account, or moved from test to live — stays listed as it was: nothing says it ended, so it is not told as canceled. Canceling it from your server ends it here — the answer carries `provider_unknown: true` — and changes nothing at the provider: end it there if it still renews in the other account. A customer's own cancel of such a subscription is refused (`409 subscription_unknown_at_provider`): only your server ends it here.
+A renewal or an end the provider told of and that did not arrive is found again. A subscription whose period is over and of which nothing was heard is asked about at its provider, within the hour. A renewal's payment is read from its invoice: a provider charges a renewal some time after the period turns (Stripe about an hour after), so a renewal whose payment was not told is asked about from an hour and a half after the turn, and its `payments.subscription.changed` (`change: "renewed"`) follows then — hourly for a day, then daily, while the provider still tries the charge. A subscription the provider no longer knows by the channel's keys — the channel was connected to another account, or moved from test to live — stays listed as it was: nothing says it ended, so it is not told as canceled. Support's cancel ([below](#operator--support-actions)) ends it in Palbase, now — the answer and the customer's history say `provider_unknown: true` — and changes nothing at the provider: end it there if it still renews in the other account. A customer's own cancel of such a subscription is refused (`409 subscription_unknown_at_provider`, saying to contact your support): were it renewing in an account the keys no longer reach, they would be told it is canceled and go on being charged.
 
 ## A subscription's charges are payments
 
@@ -172,15 +133,19 @@ Each charge of a subscription after its first — a period's renewal, seats char
 
 So a renewal is refunded like any payment (`POST /payments/refunds` with its `intent_id`), and a refund or a dispute made of it at Stripe — from its dashboard — reaches it: the refund is written on it and told as `payments.refund.succeeded` (with `actor: "provider"`), the dispute as `payments.dispute.opened` and `.closed`. Their events name such a charge by its invoice — `invoice_id`, the `transaction.id` its subscription's event told — beside `provider_subscription_id`; a subscription's first payment keeps the names its own payment's event gave it. Both carry, for any payment of a subscription, `payment_amount` and `refunded_amount`: what the payment took, and how much of it is given back by now. A refund made at the provider's dashboard leaves the subscription as the provider holds it — Stripe keeps it renewing.
 
-Support's refund of a web subscription ([In-App Purchases' support actions](https://palbase.studio/docs/iap/customers)) gives back the payment of the newest period: the newest paid invoice that paid for a period — a renewal's, the first one's, or the one a trial ended early at Stripe charged its period on —, however many invoices of seats came after it. A period the card was charged nothing for (a free trial, the customer's credit balance at Stripe) has nothing to give back: the refund is refused (`409 nothing_to_refund`), and an older period's payment is not refunded in its place. All that is left of the payment at Stripe goes back, whatever went back of it before. Asked again — the subscription not ended the first time —, it refunds the payment the first asking chose, and no renewal paid since. On iyzico, a subscription's charges after its first are not payments here: refund them at iyzico.
+Support's refund of a web subscription ([Billing's support actions](https://palbase.studio/docs/billing/customers)) gives back the payment of the newest period: the newest paid invoice that paid for a period — a renewal's, the first one's, or the one a trial ended early at Stripe charged its period on —, however many invoices of seats came after it. A period the card was charged nothing for (a free trial, the customer's credit balance at Stripe) has nothing to give back: the refund is refused (`409 nothing_to_refund`), and an older period's payment is not refunded in its place. All that is left of the payment at Stripe goes back, whatever went back of it before. Asked again — the subscription not ended the first time —, it refunds the payment the first asking chose, and no renewal paid since. On iyzico, a subscription's charges after its first are not payments here: refund them at iyzico.
 
 ## Operator & support actions
 
-From Studio (**Payments › Subscriptions**) or your backend (`palbase/server`):
+From Studio (**Billing › Subscriptions**, and a customer's page) or your server with the secret key:
 
-- **List subscriptions**: `GET /payments/subscriptions` (filterable by `customer_id`, cursor-paginated).
-- **Extend billing period**: `POST /payments/subscriptions/{subscription_id}/extend` shifts the renewal date forward by 1–90 days for free.
-- **Cancel subscription**: `POST /payments/subscriptions/{subscription_id}/cancel` with `{ at_period_end: true }` (default, keeps access through `current_period_end`) or `{ at_period_end: false }` (immediate cancellation).
+- **List subscriptions**: `GET /billing/subscriptions` — every store's, by `customer_id`, `product`, `state` or `store`, a page at a time (`next_cursor`). Each names its `kind`: a `subscription` renews; a `non_renewing` pass was bought for a time, and support acts on a subscription alone.
+- **Extend**: `POST /billing/customers/{customer_id}/subscriptions/{subscription_id}/extend` with `days` (1–90) and `reason` (`customer_satisfaction`, `service_issue` or `other`; Apple asks it): the App Store's renewal-date extension, Google Play's deferral, or a web subscription's next charge moved later, for free.
+- **Turn the renewal off**: `POST /billing/customers/{customer_id}/subscriptions/{subscription_id}/cancel` — it ends at its period's end, the customer keeping what they paid for. With `{"when": "now"}` a web subscription ends at once and nothing is refunded; Google Play ends one now only refunded (`409 store_ends_by_refund`: refund it), and an App Store subscription's renewal is the customer's to turn off (`409 customer_cancels`).
+- **Cancel one that is nobody's**: `POST /billing/subscriptions/{subscription_id}/cancel`, with the same `when` — for a web purchase whose link nobody redeemed yet. A customer's is cancelled as theirs (`409 subscription_has_customer`). Its payment is refunded as any payment is (`POST /payments/refunds`).
+- **Refund**: `POST /billing/customers/{customer_id}/subscriptions/{subscription_id}/refund` gives back the newest period's payment — in full, or what is left of the period (`mode: prorated`) — and ends it now ([Customers](https://palbase.studio/docs/billing/customers)).
+
+Each action is named by its `Idempotency-Key`, and kept in the customer's history with who did it.
 
 ## Customer self-service
 
@@ -211,6 +176,7 @@ void manageMyBilling;
 
 ## Related
 
+- [Web](https://palbase.studio/docs/billing/web) · [Customers](https://palbase.studio/docs/billing/customers) · [Entitlements, Credits & Limits](https://palbase.studio/docs/billing/entitlements)
 - [Channels & Routing](https://palbase.studio/docs/payments/channels)
 - [Refunds & Disputes](https://palbase.studio/docs/payments/refunds-disputes)
 - [Server & Backend SDK](https://palbase.studio/docs/payments/server-sdk)

@@ -104,4 +104,4 @@ When building a custom checkout UI with `pb.payments.confirm()` and `pb.payments
 
 - [Web SDK](https://palbase.studio/docs/payments/web-sdk)
 - [Server & Backend SDK](https://palbase.studio/docs/payments/server-sdk)
-- [Wallets & QR Spend Tokens](https://palbase.studio/docs/payments/wallet-qr)
+- [Wallets & QR Spend Tokens](https://palbase.studio/docs/wallet/overview)

@@ -45,11 +45,11 @@ palbase billing:google -E staging
 
 It says when the test notification arrived — the topic is set — and what is left to do. Every environment of the project that sells in the app reads the same topic.
 
-**5. Bring Google Play to the catalog:** plan the catalog and confirm it ([Catalog › Bringing the stores to the catalog](https://palbase.studio/docs/iap/catalog#bringing-the-stores-to-the-catalog)). Each subscription product is created on Play with a base plan per plan, each other product as a one-time product, for the app connected in step 3.
+**5. Bring Google Play to the catalog:** plan the catalog and confirm it ([Catalog › Bringing the stores to the catalog](https://palbase.studio/docs/billing/catalog#bringing-the-stores-to-the-catalog)). Each subscription product is created on Play with a base plan per plan, each other product as a one-time product, for the app connected in step 3.
 
 ## Buying in the app
 
-The app takes `studio.palbase:palbase-billing`, which brings Play Billing with it. `pb.billing.products()` returns the catalog's Android plans as Play has them for this user — a subscription once per base plan — with a `diagnosis` when Play returned fewer than the catalog sells; `purchase(activity, product)` opens Play's purchase sheet; `restore()` is the user's own "Restore purchases". Touch `pb.billing` at launch: what Play holds unreported — a report that failed, a pending purchase since paid, one made outside the app — is reported then. See [Android › In-App Purchases](https://palbase.studio/docs/android/iap).
+The app takes `studio.palbase:palbase-billing`, which brings Play Billing with it. `pb.billing.products()` returns the catalog's Android plans as Play has them for this user — a subscription once per base plan — with a `diagnosis` when Play returned fewer than the catalog sells; `purchase(activity, product)` opens Play's purchase sheet; `restore()` is the user's own "Restore purchases". Touch `pb.billing` at launch: what Play holds unreported — a report that failed, a pending purchase since paid, one made outside the app — is reported then. See [Android › Billing](https://palbase.studio/docs/android/billing).
 
 Buying a subscription while the customer has another plan of its group on Play replaces it, as `PlanChange` says: by default an upgrade now and a downgrade at the renewal, as Google recommends.
 
@@ -63,11 +63,11 @@ Buying a subscription while the customer has another plan of its group on Play r
 
 **It follows Play.** A notification only says something changed: the purchase is read again from Play, and a voided one from the app's voided purchases. A refund turns the entitlement off and takes back the credits it gave (`billing.refund.changed`).
 
-**Test purchases** are Google Play's license testers': `is_sandbox`, opening entitlements as the [settings](https://palbase.studio/docs/iap/customers#settings) say.
+**Test purchases** are Google Play's license testers': `is_sandbox`, opening entitlements as the [settings](https://palbase.studio/docs/billing/customers#settings) say.
 
 ## Offers
 
-A catalog offer on an Android subscription is written to Play as a developer-determined offer of the subscription's base plans, tagged `palbase`. The Android SDK buys a plan with its introductory offer when the catalog's plan has one and Play says the user may take it. See [Offers & Coupons](https://palbase.studio/docs/iap/offers).
+A catalog offer on an Android subscription is written to Play as a developer-determined offer of the subscription's base plans, tagged `palbase`. The Android SDK buys a plan with its introductory offer when the catalog's plan has one and Play says the user may take it. See [Offers & Coupons](https://palbase.studio/docs/billing/offers).
 
 ## Disconnecting
 
@@ -81,7 +81,7 @@ Connecting, a test notification arriving and disconnecting each emit `billing.st
 
 ## Related
 
-- [Android › In-App Purchases](https://palbase.studio/docs/android/iap): `pb.billing` in a Kotlin app
-- [Catalog](https://palbase.studio/docs/iap/catalog) · [Offers & Coupons](https://palbase.studio/docs/iap/offers)
-- [Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements): checking access on your server
+- [Android › Billing](https://palbase.studio/docs/android/billing): `pb.billing` in a Kotlin app
+- [Catalog](https://palbase.studio/docs/billing/catalog) · [Offers & Coupons](https://palbase.studio/docs/billing/offers)
+- [Entitlements, Credits & Limits](https://palbase.studio/docs/billing/entitlements): checking access on your server
 - CLI: [`stores:google:connect`](https://palbase.studio/docs/cli/reference#palbase-storesgoogleconnect), [`billing:google:connect`](https://palbase.studio/docs/cli/reference#palbase-billinggoogleconnect), [`billing:google`](https://palbase.studio/docs/cli/reference#palbase-billinggoogle)

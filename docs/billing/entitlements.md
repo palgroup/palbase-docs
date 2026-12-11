@@ -48,13 +48,13 @@ A customer without 10 tokens available is refused before the job runs: the purch
 
 ## What a customer has
 
-`CustomerInfo` is what `GET /iap/me` answers the customer's app and `GET /iap/customers/{customer_id}` answers your server — the same document:
+`CustomerInfo` is what `GET /billing/me` answers the customer's app and `GET /billing/customers/{customer_id}` answers your server — the same document:
 
 | Field | What it is |
 |---|---|
 | `customer_id` | The user's id. A guest merged into an account reads as the account. |
 | `entitlements` | Every entitlement the customer has or had, by key (below). |
-| `subscriptions` | Their subscriptions and non-renewing periods, oldest first: `product`, `plan`, `store`, `state`, `active`, `expires_at`, `will_renew`, `is_sandbox`, `manage`. A web subscription also says its seats: `quantity` (how many it has in the period), `renewal_quantity` (how many the next renewal bills, when fewer), `unit_amount` and `currency` (what one costs a period), `interval` and `interval_count` — changed by your server with [`POST /iap/customers/{customer_id}/subscriptions/{id}/quantity`](https://palbase.studio/docs/iap/web#selling-by-the-seat) — and `payments_subscription_id`, its name in [Payments](https://palbase.studio/docs/payments/subscriptions#seats). |
+| `subscriptions` | Their subscriptions and non-renewing periods, oldest first: `product`, `plan`, `store`, `state`, `active`, `expires_at`, `will_renew`, `is_sandbox`, `manage`. A web subscription also says its seats: `quantity` (how many it has in the period), `renewal_quantity` (how many the next renewal bills, when fewer), `unit_amount` and `currency` (what one costs a period), `interval` and `interval_count` — changed by your server with [`POST /billing/customers/{customer_id}/subscriptions/{id}/quantity`](https://palbase.studio/docs/billing/web#selling-by-the-seat) — and `payments_subscription_id`, its name in [Payments](https://palbase.studio/docs/billing/subscriptions#seats). |
 | `purchases` | Their one-time purchases, oldest first: `product`, `store`, `state`, `purchased_at`, `is_sandbox`. |
 | `credits` | Their balance in each credit (below). |
 | `limits` | Their use of each limit in its current window (below). |
@@ -250,7 +250,7 @@ The customer's own apps hear of their changes on their realtime channel and read
 
 ## Related
 
-- [Customers](https://palbase.studio/docs/iap/customers): one customer's page, grants, guests and settings
-- [Catalog](https://palbase.studio/docs/iap/catalog): the entitlements, credits and limits a product gives
+- [Customers](https://palbase.studio/docs/billing/customers): one customer's page, grants, guests and settings
+- [Catalog](https://palbase.studio/docs/billing/catalog): the entitlements, credits and limits a product gives
 - [Server SDK](https://palbase.studio/docs/server/overview): `createServer`, refusals as `PalbaseError`, retries
 - [Event Hooks](https://palbase.studio/docs/backend/hooks): `@On` in a `palbase/backend` app

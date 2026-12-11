@@ -2,7 +2,7 @@
 
 # Stripe
 
-Connect your environment's own Stripe account to accept international cards, 3D Secure payments, Apple Pay / Google Pay through Checkout, saved cards, recurring subscriptions, refunds, disputes, and the Stripe Customer Portal — as well as web checkouts for [In-App Purchases](https://palbase.studio/docs/iap/web).
+Connect your environment's own Stripe account to accept international cards, 3D Secure payments, Apple Pay / Google Pay through Checkout, saved cards, recurring subscriptions, refunds, disputes, and the Stripe Customer Portal — as well as web checkouts for [Billing](https://palbase.studio/docs/billing/web).
 
 ## Connecting Stripe
 
@@ -32,7 +32,7 @@ A Stripe account the App is already installed for in another Palbase project is 
 
 The App asks for invoice write access, so that a channel it connects makes [invoices](https://palbase.studio/docs/payments/invoices): an account that installed an earlier version of the App accepts the new permission in its Stripe Dashboard (**Settings › Installed apps**, where Stripe asks it), and until then the channel answers an invoice with `409 invoice_permission_required`.
 
-The App calls Stripe through Stripe Connect, which [Managed Payments](https://docs.stripe.com/payments/managed-payments) does not support: to sell In-App Purchases' web checkouts with `web_tax` managed ([Tax](https://palbase.studio/docs/iap/web#tax)), connect the account with a restricted key (Option 2). While `web_tax` is managed, an App channel is not made the default, a routing rule's or installed where web checkouts would go to it (`409 managed_payments_needs_key`); behind a rule that sends them to a key's channel, it may.
+The App calls Stripe through Stripe Connect, which [Managed Payments](https://docs.stripe.com/payments/managed-payments) does not support: to sell Billing's web checkouts with `web_tax` managed ([Tax](https://palbase.studio/docs/billing/web#tax)), connect the account with a restricted key (Option 2). While `web_tax` is managed, an App channel is not made the default, a routing rule's or installed where web checkouts would go to it (`409 managed_payments_needs_key`); behind a rule that sends them to a key's channel, it may.
 
 ### Option 2: Restricted API key
 

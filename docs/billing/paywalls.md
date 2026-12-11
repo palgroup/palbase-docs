@@ -52,7 +52,7 @@ struct SettingsView: View {
 // RootView().palbaseBilling(pb.billing).paywallLinks(terms: termsURL, privacy: privacyURL)
 ```
 
-In Studio, **In-App Purchases › Paywalls** does all of it: start from a template, edit its components, texts and colors with a live preview, publish, and give a placement its paywall.
+In Studio, **Billing › Paywalls** does all of it: start from a template, edit its components, texts and colors with a live preview, publish, and give a placement its paywall.
 
 ## The definition
 
@@ -264,15 +264,15 @@ The SDK asks for the placement in the newest schema it draws, with the app's ver
 
 | Platform | How |
 |---|---|
-| Web | `pb.billing.paywall(placement, { attributes })`, then `render(container, { successUrl, cancelUrl, links, onClose })`. The purchase button opens Stripe Checkout; the web has no restore button. See [Web › A paywall on the web](https://palbase.studio/docs/iap/web#a-paywall-on-the-web). |
-| iOS | `PaywallView(placement:)`, `.paywall(placement:isPresented:)`, or `.presentPaywallIfNeeded(entitlement:placement:)`, under `.palbaseBilling(pb.billing)`. Its purchase button buys with StoreKit, its restore button restores, and it closes after a purchase. `.paywallComponent(id)` draws the app's own view in place of a component Studio named. See [iOS › In-App Purchases](https://palbase.studio/docs/ios/iap). |
+| Web | `pb.billing.paywall(placement, { attributes })`, then `render(container, { successUrl, cancelUrl, links, onClose })`. The purchase button opens Stripe Checkout; the web has no restore button. See [Web › A paywall on the web](https://palbase.studio/docs/billing/web#a-paywall-on-the-web). |
+| iOS | `PaywallView(placement:)`, `.paywall(placement:isPresented:)`, or `.presentPaywallIfNeeded(entitlement:placement:)`, under `.palbaseBilling(pb.billing)`. Its purchase button buys with StoreKit, its restore button restores, and it closes after a purchase. `.paywallComponent(id)` draws the app's own view in place of a component Studio named. See [iOS › Billing](https://palbase.studio/docs/ios/billing). |
 | Android | The Android SDK does not draw paywalls: an Android app shows the products from `pb.billing.products()` in its own screen. |
 
-Any other client reads the placement with the publishable key: `GET /iap/placements/{placement}/paywall` answers the definition and what it sells, or `204` when the app is to draw its own.
+Any other client reads the placement with the publishable key: `GET /billing/placements/{placement}/paywall` answers the definition and what it sells, or `204` when the app is to draw its own.
 
 ## Related
 
-- [Catalog](https://palbase.studio/docs/iap/catalog): the packages a paywall sells
-- [Offers & Coupons](https://palbase.studio/docs/iap/offers): a package sold with an offer shows `{{offer_price}}`
-- [Charts](https://palbase.studio/docs/iap/charts): revenue and subscriptions by paywall and experiment
+- [Catalog](https://palbase.studio/docs/billing/catalog): the packages a paywall sells
+- [Offers & Coupons](https://palbase.studio/docs/billing/offers): a package sold with an offer shows `{{offer_price}}`
+- [Charts](https://palbase.studio/docs/billing/charts): revenue and subscriptions by paywall and experiment
 - CLI: [`billing:paywalls`](https://palbase.studio/docs/cli/reference#palbase-billingpaywalls), [`billing:placements`](https://palbase.studio/docs/cli/reference#palbase-billingplacements), [`billing:experiments`](https://palbase.studio/docs/cli/reference#palbase-billingexperiments)

@@ -21,7 +21,7 @@ Run the reconciliation verifier at any time to confirm that:
 1. Every double-entry transaction's debit legs equal its credit legs.
 2. Every customer's live wallet balance (`posted`, `held`, `available`, `debt`) matches the exact sum of its immutable ledger legs, active holds, and FIFO lots.
 
-- **In Studio**: Open **Payments › Wallets & Ledger** and click **Re-check drift**.
+- **In Studio**: Open **Wallets** and click **Re-check drift**.
 - **In the CLI**:
 
 ```sh
@@ -34,7 +34,7 @@ A healthy environment returns `{ ok: true, transactions_checked, accounts_checke
 
 ## Cashflow summary
 
-Aggregate card gross, provider fees, tax, refunds, net settlement, wallet top-ups, wallet spends, instant wallet refunds, promotional rewards, transfers, and chargeback debits grouped by currency via `GET /payments/audit/cashflow`. A subscription's renewals and seats charged within a period are in it, each the day it was paid ([a subscription's charges are payments](https://palbase.studio/docs/payments/subscriptions#a-subscriptions-charges-are-payments)); one paid before charges were payments is counted once a refund, a dispute or a support refund asks after it. Such a charge is counted as the card paid it — tax inside its gross, none beside it — and with no provider fee: Stripe's fee of an invoice's payment is not read, so its net is before that fee. A subscription's first payment is counted at its price, with the tax Stripe added on top beside it:
+Aggregate card gross, provider fees, tax, refunds, net settlement, wallet top-ups, wallet spends, instant wallet refunds, promotional rewards, transfers, and chargeback debits grouped by currency via `GET /payments/audit/cashflow`. A subscription's renewals and seats charged within a period are in it, each the day it was paid ([a subscription's charges are payments](https://palbase.studio/docs/billing/subscriptions#a-subscriptions-charges-are-payments)); one paid before charges were payments is counted once a refund, a dispute or a support refund asks after it. Such a charge is counted as the card paid it — tax inside its gross, none beside it — and with no provider fee: Stripe's fee of an invoice's payment is not read, so its net is before that fee. A subscription's first payment is counted at its price, with the tax Stripe added on top beside it:
 
 ```ts
 import { createServer } from "palbase/server";
@@ -56,7 +56,7 @@ export async function monthlyCashflow(fromIso: string, toIso: string) {
 
 Export filtered double-entry entries by `customer_id`, `wallet_key`, `kind`, `from`, and `to`:
 
-- **In Studio**: Open **Payments › Wallets & Ledger** and click **Export CSV** (`GET /payments/audit/ledger/export`) or **Export JSON** (`GET /payments/audit/ledger`).
+- **In Studio**: Open **Wallets** and click **Export CSV** (`GET /payments/audit/ledger/export`) or **Export JSON** (`GET /payments/audit/ledger`).
 - **In the CLI**:
 
 ```sh
@@ -69,6 +69,6 @@ palbase payments:audit:export --wallet try --json > ledger.json
 
 ## Related
 
-- [Wallets & QR Spend Tokens](https://palbase.studio/docs/payments/wallet-qr)
+- [Wallets & QR Spend Tokens](https://palbase.studio/docs/wallet/overview)
 - [Refunds & Disputes](https://palbase.studio/docs/payments/refunds-disputes)
 - [CLI Overview](https://palbase.studio/docs/cli/overview)

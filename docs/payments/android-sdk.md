@@ -2,7 +2,7 @@
 
 # Android SDK
 
-`studio.palbase:palbase-payments` and `studio.palbase:palbase-payments-ui` bring provider-agnostic card checkout (Stripe and iyzico), 3D Secure (Custom Tabs + `WebView` cookie/`JavascriptInterface` bridge), saved cards, BIN installments and the billing portal to Android (`minSdk` 26, Kotlin 2.2+). A customer's closed-loop wallets, with pure-Kotlin ISO/IEC 18004 QR spend tokens, are `studio.palbase:palbase-wallet`'s and `palbase-wallet-ui`'s; a customer's subscriptions are `pb.billing`'s ([In-App Purchases](https://palbase.studio/docs/android/iap)).
+`studio.palbase:palbase-payments` and `studio.palbase:palbase-payments-ui` bring provider-agnostic card checkout (Stripe and iyzico), 3D Secure (Custom Tabs + `WebView` cookie/`JavascriptInterface` bridge), saved cards, BIN installments and the billing portal to Android (`minSdk` 26, Kotlin 2.2+). A customer's closed-loop wallets, with pure-Kotlin ISO/IEC 18004 QR spend tokens, are `studio.palbase:palbase-wallet`'s and `palbase-wallet-ui`'s; a customer's subscriptions are `pb.billing`'s ([Billing](https://palbase.studio/docs/android/billing)).
 
 ## Install
 
@@ -117,5 +117,5 @@ fun PaymentsScreen(intentId: String) {
 
 ## Related
 
-- [Checkout & PaymentSheet](https://palbase.studio/docs/payments/checkout) · [Wallets & QR Spend Tokens](https://palbase.studio/docs/payments/wallet-qr)
-- [Android SDK Overview](https://palbase.studio/docs/android/overview) · [Android In-App Purchases](https://palbase.studio/docs/android/iap)
+- [Checkout & PaymentSheet](https://palbase.studio/docs/payments/checkout) · [Wallets & QR Spend Tokens](https://palbase.studio/docs/wallet/overview)
+- [Android SDK Overview](https://palbase.studio/docs/android/overview) · [Android Billing](https://palbase.studio/docs/android/billing)

@@ -1,10 +1,10 @@
 > The full documentation index: https://palbase.studio/llms.txt
 
-# In-App Purchases
+# Billing
 
 `pb.billing` (`studio.palbase:palbase-billing`) is what the signed-in customer has, whatever store they bought in, and buying on Google Play. What they have is one answer, `CustomerInfo`, the same the web, the iOS app and the project's backend read: a Pro bought on the web is this app's Pro too. Buying goes through Google Play Billing 9, which the artifact brings with it.
 
-Google Play is connected to the environment first: the service account Play Console invites, the Android app linked, and Play's notifications ([Google Play](https://palbase.studio/docs/iap/google-play)). The catalog's `android` plans are what the app sells ([Catalog](https://palbase.studio/docs/iap/catalog)).
+Google Play is connected to the environment first: the service account Play Console invites, the Android app linked, and Play's notifications ([Google Play](https://palbase.studio/docs/billing/google-play)). The catalog's `android` plans are what the app sells ([Catalog](https://palbase.studio/docs/billing/catalog)).
 
 ## Quick example
 
@@ -124,18 +124,18 @@ A link works once (`409 already_redeemed`). One past its hour (`410 redemption_e
 
 ## Paywalls
 
-The Android SDK at this version draws no paywall, and asks for no placement: the app shows its own screen, from `products()`, which carries Play's prices, and from `offerings()`, which carries the catalog's text. The paywalls the project publishes are drawn by the iOS and web SDKs ([Paywalls › In the app](https://palbase.studio/docs/iap/paywalls#in-the-app)).
+The Android SDK at this version draws no paywall, and asks for no placement: the app shows its own screen, from `products()`, which carries Play's prices, and from `offerings()`, which carries the catalog's text. The paywalls the project publishes are drawn by the iOS and web SDKs ([Paywalls › In the app](https://palbase.studio/docs/billing/paywalls#in-the-app)).
 
 ## On your server
 
-Check the entitlement where the content is served, not only in the app: `Palbase.billing.getCustomer` and `isEntitled` from `palbase/server`, and the `billing.entitlement.changed` event ([Checking an entitlement](https://palbase.studio/docs/iap/entitlements#checking-an-entitlement)). The app's answer decides what the app shows; what a purchase opens on your server is checked there.
+Check the entitlement where the content is served, not only in the app: `Palbase.billing.getCustomer` and `isEntitled` from `palbase/server`, and the `billing.entitlement.changed` event ([Checking an entitlement](https://palbase.studio/docs/billing/entitlements#checking-an-entitlement)). The app's answer decides what the app shows; what a purchase opens on your server is checked there.
 
 ## Related
 
-- [In-App Purchases](https://palbase.studio/docs/iap/overview): the catalog, the stores and how a purchase becomes access
+- [Billing](https://palbase.studio/docs/billing/overview): the catalog, the stores and how a purchase becomes access
 - [Payments › Android SDK](https://palbase.studio/docs/payments/android-sdk): direct Stripe and iyzico checkout, saved cards, wallets & QR
-- [Google Play](https://palbase.studio/docs/iap/google-play): connecting the environment to Google Play
-- [Catalog](https://palbase.studio/docs/iap/catalog): the products and plans the app sells
-- [Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements): what `CustomerInfo` holds, and spending credits
-- [Paywalls](https://palbase.studio/docs/iap/paywalls): the paywalls the project publishes
+- [Google Play](https://palbase.studio/docs/billing/google-play): connecting the environment to Google Play
+- [Catalog](https://palbase.studio/docs/billing/catalog): the products and plans the app sells
+- [Entitlements, Credits & Limits](https://palbase.studio/docs/billing/entitlements): what `CustomerInfo` holds, and spending credits
+- [Paywalls](https://palbase.studio/docs/billing/paywalls): the paywalls the project publishes
 - [Auth](https://palbase.studio/docs/android/auth#guests): guests, whose purchases stay theirs when they become an account

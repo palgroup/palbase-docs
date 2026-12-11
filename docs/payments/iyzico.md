@@ -99,9 +99,9 @@ iyzico has no invoices of its own: an invoice for a payer ([Payers & Invoices](h
 
 ## Subscriptions
 
-A recurring subscription on iyzico needs iyzico's subscription add-on on the merchant account: iyzico turns it on at the merchant's asking. On an account without it `POST /payments/subscriptions` answers `422 subscriptions_not_enabled`, opens nothing and charges nothing. (It was once sold as an ordinary payment there: charged once, and never renewed.)
+A recurring subscription on iyzico needs iyzico's subscription add-on on the merchant account: iyzico turns it on at the merchant's asking. On an account without it a subscription's checkout (`POST /billing/checkout`) answers `422 subscriptions_not_enabled`, opens nothing and charges nothing. (It was once sold as an ordinary payment there: charged once, and never renewed.)
 
-An iyzico subscription is of one: iyzico's plans have no quantity. A `quantity` above one, and `POST /payments/subscriptions/{subscription_id}/quantity`, answer `422 quantity_not_supported`; the channel's capabilities say `subscription_quantity: false`. Sell [seats](https://palbase.studio/docs/payments/subscriptions#seats) on a Stripe channel.
+An iyzico subscription is of one: iyzico's plans have no quantity. A `quantity` above one, at checkout or in `POST /billing/customers/{customer_id}/subscriptions/{subscription_id}/quantity`, answers `422 quantity_not_supported`; the channel's capabilities say `subscription_quantity: false`. Sell [seats](https://palbase.studio/docs/billing/subscriptions#seats) on a Stripe channel.
 
 ## Same-day cancel vs refund
 

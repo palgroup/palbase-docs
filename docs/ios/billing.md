@@ -1,8 +1,8 @@
 > The full documentation index: https://palbase.studio/llms.txt
 
-# In-App Purchases
+# Billing
 
-`pb.billing` (the `PalbaseBilling` product) is what the signed-in customer has bought, in any store, as one answer, and buying in the App Store with StoreKit 2. A Pro bought on the web or on Google Play is this app's Pro too. `PalbaseBillingUI` draws the paywall the project publishes, natively in SwiftUI, priced by the App Store. The catalog (products, plans, entitlements, offers) is the project's ([Catalog](https://palbase.studio/docs/iap/catalog)), and the environment verifies every transaction with Apple ([App Store](https://palbase.studio/docs/iap/app-store)).
+`pb.billing` (the `PalbaseBilling` product) is what the signed-in customer has bought, in any store, as one answer, and buying in the App Store with StoreKit 2. A Pro bought on the web or on Google Play is this app's Pro too. `PalbaseBillingUI` draws the paywall the project publishes, natively in SwiftUI, priced by the App Store. The catalog (products, plans, entitlements, offers) is the project's ([Catalog](https://palbase.studio/docs/billing/catalog)), and the environment verifies every transaction with Apple ([App Store](https://palbase.studio/docs/billing/app-store)).
 
 ## Quick example
 
@@ -59,7 +59,7 @@ struct ShopApp: App {
 | `onCustomerInfo(_:)` | Told what the customer has, once read and each time it changes; `nil` while no one is signed in. Returns what stops it. |
 | `customerInfoUpdates` | The same as an `AsyncStream`, the newest when the reader falls behind. |
 
-It is kept current over the customer's own realtime channel, theirs alone and read-only: when what they have changes anywhere, it is read again. When another user signs in, `nil` is told until theirs is read, so one user's is never shown as the next one's. Check the entitlement on your server too, where the content is served ([Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements#checking-an-entitlement)).
+It is kept current over the customer's own realtime channel, theirs alone and read-only: when what they have changes anywhere, it is read again. When another user signs in, `nil` is told until theirs is read, so one user's is never shown as the next one's. Check the entitlement on your server too, where the content is served ([Entitlements, Credits & Limits](https://palbase.studio/docs/billing/entitlements#checking-an-entitlement)).
 
 ## Buying in the App Store
 
@@ -102,7 +102,7 @@ On an Apple ID shared with another of the app's accounts, a purchase made here m
 
 ## The paywall
 
-The paywall the project publishes at a **placement** ([Paywalls](https://palbase.studio/docs/iap/paywalls)), designed in Studio, is drawn natively by `PaywallView`: its theme, components, packages, tabs, carousels, videos and fonts, with the App Store's prices for this user in their currency, its texts in the app's language, Dynamic Type, Reduce Motion and VoiceOver. Its purchase button buys with `purchase(_:)`, with an offer while the customer may take it; a restore button is `restore()`; an offer code button opens the App Store's sheet.
+The paywall the project publishes at a **placement** ([Paywalls](https://palbase.studio/docs/billing/paywalls)), designed in Studio, is drawn natively by `PaywallView`: its theme, components, packages, tabs, carousels, videos and fonts, with the App Store's prices for this user in their currency, its texts in the app's language, Dynamic Type, Reduce Motion and VoiceOver. Its purchase button buys with `purchase(_:)`, with an offer while the customer may take it; a restore button is `restore()`; an offer code button opens the App Store's sheet.
 
 | | What it does |
 |---|---|
@@ -119,7 +119,7 @@ An app that draws its own reads `pb.billing.paywall(placement:attributes:)`, whi
 
 ## Offers and codes
 
-Offers and coupons are the catalog's ([Offers & Coupons](https://palbase.studio/docs/iap/offers)).
+Offers and coupons are the catalog's ([Offers & Coupons](https://palbase.studio/docs/billing/offers)).
 
 | Method | What it does |
 |---|---|
@@ -133,7 +133,7 @@ Offers and coupons are the catalog's ([Offers & Coupons](https://palbase.studio/
 
 ## Buying on the web from the app
 
-In the App Store's United States storefront, an app may link out to buy on the web beside In-App Purchase (App Review Guideline 3.1.1(a)). `canOpenWebCheckout()` says whether the customer's storefront is one where it may; show the web button only then, no more prominent than the In-App Purchase. `openWebCheckout(product:plan:channel:currency:offer:successURL:cancelURL:)` opens web checkout through your connected Payments channel in the system browser for the signed-in customer, a guest too, and records where it was opened. Elsewhere it throws `web_checkout_not_allowed` and asks nothing. Checkout sends the customer back to the app's own scheme, its bundle id (`<bundle>://palbase/checkout?result=…`), and what they have is read again when the app is in front. See [Web Purchases](https://palbase.studio/docs/iap/web#from-a-native-app).
+In the App Store's United States storefront, an app may link out to buy on the web beside In-App Purchase (App Review Guideline 3.1.1(a)). `canOpenWebCheckout()` says whether the customer's storefront is one where it may; show the web button only then, no more prominent than the In-App Purchase. `openWebCheckout(product:plan:channel:currency:offer:successURL:cancelURL:)` opens web checkout through your connected Payments channel in the system browser for the signed-in customer, a guest too, and records where it was opened. Elsewhere it throws `web_checkout_not_allowed` and asks nothing. Checkout sends the customer back to the app's own scheme, its bundle id (`<bundle>://palbase/checkout?result=…`), and what they have is read again when the app is in front. See [Web Purchases](https://palbase.studio/docs/billing/web#from-a-native-app).
 
 What someone bought on the web with no account waits for the app user who redeems it: its one-time link opens the app, and `redeem(_:)` takes it for the signed-in user.
 
@@ -155,14 +155,14 @@ struct Root: View {
 
 ## Testing
 
-In Xcode with a StoreKit file made from the catalog, or in the App Store sandbox with a tester: see [Test Apple Purchases](https://palbase.studio/docs/iap/testing-apple). A test purchase is marked: `isSandbox` is true on what it gives.
+In Xcode with a StoreKit file made from the catalog, or in the App Store sandbox with a tester: see [Test Apple Purchases](https://palbase.studio/docs/billing/testing-apple). A test purchase is marked: `isSandbox` is true on what it gives.
 
 ## Related
 
-- [In-App Purchases](https://palbase.studio/docs/iap/overview): the catalog, the stores and how a purchase becomes access
+- [Billing](https://palbase.studio/docs/billing/overview): the catalog, the stores and how a purchase becomes access
 - [Payments › iOS SDK](https://palbase.studio/docs/payments/ios-sdk): direct Stripe and iyzico checkout, saved cards, wallets & QR
-- [App Store](https://palbase.studio/docs/iap/app-store): connecting it, and what the environment does with a transaction
-- [Test Apple Purchases](https://palbase.studio/docs/iap/testing-apple): buying before anyone pays
-- [Web Purchases](https://palbase.studio/docs/iap/web): web checkout through Payments, and a buyer with no account
-- [Paywalls](https://palbase.studio/docs/iap/paywalls) · [Offers & Coupons](https://palbase.studio/docs/iap/offers) · [Entitlements, Credits & Limits](https://palbase.studio/docs/iap/entitlements)
+- [App Store](https://palbase.studio/docs/billing/app-store): connecting it, and what the environment does with a transaction
+- [Test Apple Purchases](https://palbase.studio/docs/billing/testing-apple): buying before anyone pays
+- [Web Purchases](https://palbase.studio/docs/billing/web): web checkout through Payments, and a buyer with no account
+- [Paywalls](https://palbase.studio/docs/billing/paywalls) · [Offers & Coupons](https://palbase.studio/docs/billing/offers) · [Entitlements, Credits & Limits](https://palbase.studio/docs/billing/entitlements)
 - [Notifications](https://palbase.studio/docs/ios/notifications#in-app-messages): an in-app message's paywall and offer buttons

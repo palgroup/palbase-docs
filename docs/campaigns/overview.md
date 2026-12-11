@@ -10,7 +10,7 @@ Broadcasts dispatch targeted messages across `email`, `sms`, `whatsapp`, `push`,
 
 - **Holdout lift:** set `holdout_bps` (for example `1000` for a 10% holdout) to measure true incremental conversions against an unmessaged control group.
 - **A/B variants:** define weighted `variants` summing to 100 and compare conversions and attributed revenue per variant.
-- **Incentives:** attach a `commerce_promo`, `iap_coupon`, or `iap_offer` incentive and control exhaustion behavior via `on_promo_exhausted` (`pause`, `skip`, or `send_without_promo`).
+- **Incentives:** attach a `commerce_promo`, `billing_coupon`, or `billing_offer` incentive and control exhaustion behavior via `on_promo_exhausted` (`pause`, `skip`, or `send_without_promo`).
 
 ## On-Site & In-App Messages
 

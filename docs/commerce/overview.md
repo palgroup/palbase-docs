@@ -4,15 +4,15 @@
 
 Palbase **Commerce** is the unified catalog, inventory, cart, single-transaction checkout, multi-seller marketplace, split order management (OMS), returns (RMA), invoicing, and seller settlement module. It pairs directly with [Marketplace Payments](https://palbase.studio/docs/payments/marketplace) for split card escrow and [Promotions](https://palbase.studio/docs/commerce/promotions) for discount evaluation.
 
-## Commerce vs In-App Purchases
+## Commerce vs Billing
 
 | Module | What it owns | SDK surface |
 |---|---|---|
 | **Commerce** (`/commerce/*`) | First-party D2C stores, multi-seller marketplaces (shared canonical catalog, per-seller listings, Buy Box ranking), physical & digital fulfillment, FBM/FBA inventory, guest and customer carts, blocking checkout hooks, split seller orders, RMA returns, VUK/TTK invoices, and seller settlements. | `pb.commerce`, `pb.commerce.seller(storeId)`, `createServer().commerce`, `Palbase.commerce`, `Commerce` |
 | **Promotions** (`/promotions/*`) | Standalone and cart-integrated discount rules, coupon codes, stackable priority groups, budget caps, per-customer usage limits, and exact penny-level allocation across lines with zero rounding drift. | `createServer().commerce`, `Promotions` |
-| **In-App Purchases** (`/iap/*`) | App Store StoreKit 2, Google Play Billing, unified digital subscription catalog, paywalls, placements, store offers, and cross-platform entitlements. | `pb.billing`, `createServer().billing`, `Palbase.billing` |
+| **Billing** (`/billing/*`) | App Store StoreKit 2, Google Play Billing, unified digital subscription catalog, paywalls, placements, store offers, and cross-platform entitlements. | `pb.billing`, `createServer().billing`, `Palbase.billing` |
 
-For hybrid brands that sell a digital course or membership on the web storefront and unlock mobile app access, set `grants_entitlement_key` on a digital variant — when checkout succeeds, `commerce` grants the matching entitlement in [In-App Purchases](https://palbase.studio/docs/iap/entitlements) automatically.
+For hybrid brands that sell a digital course or membership on the web storefront and unlock mobile app access, set `grants_entitlement_key` on a digital variant — when checkout succeeds, `commerce` grants the matching entitlement in [Billing](https://palbase.studio/docs/billing/entitlements) automatically.
 
 ## Storefront & Seller Portal (`palbase/web`)
 

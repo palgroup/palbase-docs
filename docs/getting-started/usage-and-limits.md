@@ -32,7 +32,7 @@ Every member of the organization reads it ([Organizations](https://palbase.studi
 
 | Metric | What counts |
 |---|---|
-| `requests` | **API requests**: each request to the environment's address that a module answers. Not among them: the cache's calls, the stores' reports to purchases (`/iap/webhooks/…`), and the files the platform moves for a module's own work, such as an AI workspace's |
+| `requests` | **API requests**: each request to the environment's address that a module answers. Not among them: the cache's calls, the stores' reports to purchases (`/billing/webhooks/…`), and the files the platform moves for a module's own work, such as an AI workspace's |
 | `auth.mau` | **Monthly active users**: the users who signed in or kept a session alive in the month |
 | `notify.email`, `notify.push`, `notify.sms`, `notify.whatsapp` | **Email**, **Push**, **SMS** and **WhatsApp** sent: an email through any sender (those through Palbase's shared sender are also `notify.email.shared`), a push delivered to a user on any of their devices, a text or a verification code, a WhatsApp message |
 | `notify.sms.shared` | **Verification codes through Palbase's shared channel**, in nano-dollars at carrier cost: each code's text at the country rate, plus $0.05 for each code approved. An environment with no SMS provider or verification service of its own sends its codes (phone sign-in, SMS second factor, `/notify/verifications`) this way: its texts identify your project when the environment has paid rights, and Palbase otherwise. Billed at carrier cost plus 10%, with the first $4 of a month free; a free environment past that quota sends no more until the month ends (`429 quota_exceeded`) |
