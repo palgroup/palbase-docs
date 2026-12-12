@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.106.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.110.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-597 commands in 42 groups.
+598 commands in 42 groups.
 
 ## Global flags
 
@@ -3446,17 +3446,30 @@ Share the environment's Apple ID session with another environment of the project
 palbase stores:apple:share <environment>
 ```
 
-An environment of the same project alone: Palbase refuses another project's, of your organization or not (other_project).
-You are an owner or an admin of both environments; a key or an environment token does not share.
-Signed out, or signed in again, the session serves none it was shared with: share it again. stores:apple:unshare takes it back.
+You are an owner or an admin of both environments; a key or an environment token does not share. An environment that has an Apple ID signed in of its own, or uses one another environment lends it, is refused (borrower_signed_in, already_shared).
+An environment of another project of your organization is lent it by the organization's token confirming for a person (Palbase-For), the token an owner or an admin of both: your platform's call, PUT `/stores/apple/session/shares/<environment>` — this command shares within the project. Each organization needs one person to mint a confirming token once; an account token confirms for no one.
+It is lent to the lending environment's owners and admins — a person, or the organization's token —, never to the other environment's key or token.
+Signed out, or signed in as another Apple ID or team, the session serves none it was shared with, and each is told once (stores.apple.session.changed); Apple ending it, each is told too, and one sign-in again of the same Apple ID and team serves them all again. stores:apple:unshare takes it back; stores:apple:unborrow, run in the other environment, stops it using it.
 
 ### `palbase stores:apple:unshare`
 
-Take the environment's Apple ID session back from another environment of the project
+Take the environment's Apple ID session back from another environment it shares it with, or lends it to
 
 ```sh
 palbase stores:apple:unshare <environment>
 ```
+
+An environment of the project by its slug or ref; one of another project, or of another organization since, by its ref: the session's share is the environment's that lent it to take back, wherever the other environment is now. The other environment is told once (stores.apple.session.changed).
+
+### `palbase stores:apple:unborrow`
+
+Stop using the Apple ID session another environment lends this one
+
+```sh
+palbase stores:apple:unborrow
+```
+
+Run in the environment that uses it: the lending environment keeps its session, and this one is told once (stores.apple.session.changed). Sign an Apple ID in here, or have one shared again, for what needs one.
 
 ### `palbase stores:google`
 
@@ -6302,6 +6315,7 @@ The environment needs its GitHub link first: palbase github:connect.
       --preview-forks                     preview a fork's pull requests without asking (fork protection off): anyone's code runs with this environment's settings and secrets — a person's to do, signed in with palbase login
       --no-preview-forks                  a fork's pull request waits for an admin to authorize each push (fork protection, the default): previews:authorize
       --health <path>                     where it answers 2xx while well; a release that does not is not rolled out
+      --start-seconds <s>                 how long its program has to answer its health path (--health, or its build's) once it starts, 10 to 300 (default 90): past it, it is started again — give a program that downloads or migrates before it serves the time it takes. With no health path it is asked only whether it listens, and is not started again: past its window, the machine says nothing answers on its port
       --openapi-path <path>               where its app serves its OpenAPI contract, when it is not a Palbase backend (apps:sync makes its client from it); "" for a Palbase backend's own
       --db <database>                     a database of the project it is given, whichever environment keeps it (PALBASE_DB_URL); "" for none
       --migrations                        run the database's migrations before each release (a Palbase backend's)
@@ -6342,6 +6356,7 @@ Named by none, it is the only machine of the environment chosen for this directo
       --preview-forks                     preview a fork's pull requests without asking (fork protection off): anyone's code runs with this environment's settings and secrets — a person's to do, signed in with palbase login
       --no-preview-forks                  a fork's pull request waits for an admin to authorize each push (fork protection, the default): previews:authorize
       --health <path>                     where it answers 2xx while well; a release that does not is not rolled out
+      --start-seconds <s>                 how long its program has to answer its health path (--health, or its build's) once it starts, 10 to 300 (default 90): past it, it is started again — give a program that downloads or migrates before it serves the time it takes. With no health path it is asked only whether it listens, and is not started again: past its window, the machine says nothing answers on its port
       --openapi-path <path>               where its app serves its OpenAPI contract, when it is not a Palbase backend (apps:sync makes its client from it); "" for a Palbase backend's own
       --db <database>                     a database of the project it is given, whichever environment keeps it (PALBASE_DB_URL); "" for none
       --migrations                        run the database's migrations before each release (a Palbase backend's)

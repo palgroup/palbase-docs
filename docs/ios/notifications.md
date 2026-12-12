@@ -62,10 +62,37 @@ func turnOnNotifications() async {
 | `register(apnsToken:locale:)` | Records the APNs token, at every launch and whenever it changes, with the device's time zone and the app's version: a push for the person's own hour goes at that hour here, and their quiet hours are on this clock. |
 | `requestPushAuthorization(options:)` | Shows the system's prompt (`.alert`, `.badge`, `.sound` by default) and, allowed, registers for remote notifications. The app's alone: an extension has no application to register. |
 | `didReceive(_:)` | Reports a push opened, dismissed (a category with `.customDismissAction`), or a button tapped. It returns at once. |
+| `report(_:) async` | The same, waited for: it returns once the report is sent, or kept for the next launch. |
+| `registerButtonSets(_:)` | Registers the sets of buttons a push can show, by the key its `button_set` names ([below](#buttons-on-a-push)). |
 | `willPresent(_:)` | Reports a push delivered while the app was in the foreground. |
 | `unregister()` | Forgets this device for the signed-in user: it receives nothing until registered again. |
 | `devices()` | The signed-in user's devices. |
 | `deviceId` | This install's device, as the project names it: `ios-<installation id>`. |
+
+### Buttons on a push
+
+A push shows buttons the app registered, in sets: the project's server names a set in the push (`button_set`, [Notifications](https://palbase.studio/docs/backend/notifications#buttons-on-a-push)), and the set's key is the notification category iOS shows. Register the sets at every launch, before the first push can come:
+
+```swift
+import Palbase
+import PalbaseNotify
+
+func registerPaymentButtons() async {
+    do {
+        // A tap of a button that does not open the app is answered in the background.
+        try await pb.notify.registerButtonSets([
+            "payment_due": [
+                PushButton(id: "paid", title: "Paid", systemImage: "checkmark"),
+                PushButton(id: "tomorrow", title: "Ask tomorrow"),
+            ],
+        ])
+    } catch {
+        print("not registered: \(error)")
+    }
+}
+```
+
+A set has one to four buttons, and a key or an id is 1 to 64 of letters, digits and `_ . -`: anything else is refused with a `PushButtonSetError` that says why. The app's own categories, under other ids, stay. A button is answered without opening the app unless it says `opensApp: true`; `destructive` and `requiresUnlock` are iOS's own. A tap is reported with the button's id, and the project's backend hears it as `notification.action` with the push's metadata. Answer `userNotificationCenter(_:didReceive:) async` with `await pb.notify.report(response)`, which returns once the report is sent or kept: iOS gives a tap in the background only so long, and the report goes before the app gives it back.
 
 **The token is the install's, then the user's.** With no one signed in it is registered with the publishable key and the install's secret, and a push that names the install reaches it, so an app reaches people who never signed up. When someone signs in it is registered again with their session, and it is theirs. When their session ends (they sign out, or it is ended anywhere) the project forgets their device, and the app registers it as the install's again: the next person on a phone does not get the last one's notifications. The SDK does each of these by itself once it has a token.
 

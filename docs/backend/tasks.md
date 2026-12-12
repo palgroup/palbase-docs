@@ -104,6 +104,8 @@ What `Tasks.enqueue` takes is checked as it is written: the payload is what the 
 
 A task carries 64 KiB of JSON at most, kept and handed to `run` as the bytes it was given: name what it works on — an id — and read it where it runs. A project's queues hold 100,000 tasks not yet done, or 256 MiB of what the tasks kept carry; past that, `Tasks.enqueue` is refused (`429`, `queue_full`) until some are done.
 
+**A task put by work that writes waits for its writes.** In a request's handler, a cron or a task, `Tasks.enqueue` writes the task in the work's own transaction and puts it on the queue once the work commits: a task never runs before what it is about is there, and work that rolls back puts none. It answers at once with the id the task is put under; until the work commits the queue does not know it (`Tasks.get` and `Tasks.cancel` of it there answer `404`). A put the queue does not take at once is put again by the app under the same id, so the queue takes it once. Work with no transaction (an event hook) puts at once.
+
 `Tasks.cancel(id)` takes a task that is waiting off the queue; `Tasks.get(id)` reads one as it is now. A task of another of the project's machines is put by its type's name: `Tasks.enqueue("rebuild-index", payload, { machine: "search" })`.
 
 ## Options

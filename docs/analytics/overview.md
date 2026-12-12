@@ -31,9 +31,11 @@ Every event is someone's, by a **distinct id**:
 - **An anonymous visitor.** With no one signed in, the SDK makes an anonymous id for the browser or the install, and sends under it.
 - **What a server names.** With the secret key, the distinct id is what the body says.
 
-An **identify** ties the anonymous id a person had to the user they signed in as: their events before and after are one person's in funnels, retention and their timeline. The web SDK identifies on its own when someone signs in, and forgets the anonymous id when they sign out ([Web Analytics](https://palbase.studio/docs/web/analytics#pbanalytics)). An **alias** says two ids are one user (`POST /analytics/alias`, `{ from, to }`, the event kept under `to`).
+An **identify** ties the anonymous id a person had to the user they signed in as: their events before and after are one person's in funnels, retention and their timeline. The web SDK identifies on its own when someone signs in, and forgets the anonymous id when they sign out ([Web Analytics](https://palbase.studio/docs/web/analytics#pbanalytics)). An **alias** links one id to another's person the same way (`POST /analytics/alias`, `{ from, to }`, the event kept under `to`): `from` is `to`'s person from then on.
 
-A **person** is a user, with the anonymous ids identified as them, or an anonymous id no one has identified. `GET /analytics/people?query=…` finds one by any id they went by or their email, and `GET /analytics/people/{person_id}` is what is known of them: the ids, the installs their events came from, their properties, when they were first and last seen, and where their newest event came from. See [People](https://palbase.studio/docs/web/analytics#people) and [Audiences](https://palbase.studio/docs/web/analytics#audiences).
+A link is made by whom the ids are of. An app links only to its signed-in user, with their token: with no one signed in it links no id to another (`400 distinct_id_not_yours`). Your server, with the secret key, links whom it means. A user's id is never linked to another person: two users are never one (`400 invalid_distinct_id`). The first link of an id to reach the platform stands, and an id is its person's along its links, three at most (an anonymous id your server identified as its own id for someone, which it then identified as a user, is that user); an id whose links lead on past three is its own person, and a user's id is always a person. `$identify` and `$alias` are not sent as events (`capture`, `batch`): they link ids, at their own paths (`400 reserved_event_name`).
+
+A **person** is a user, with every id identified or aliased as them, or an id no one has linked. Every read counts people, not ids: a summary's users, a breakdown's, a funnel's and a retention's, an audience's members. `GET /analytics/people?query=…` finds one by any id they went by or an email set of them, and `GET /analytics/people/{person_id}` is what is known of them: the ids, the installs their events came from, their properties, when they were first and last seen, and where their newest event came from. See [People](https://palbase.studio/docs/web/analytics#people) and [Audiences](https://palbase.studio/docs/web/analytics#audiences).
 
 A **session** is the SDK's: half an hour without an event ends one, and each event carries its `session_id`.
 
@@ -81,7 +83,7 @@ palbase analytics:settings:set retention_days=30 perf_sample_pct=10
 
 A server reads them with `GET /analytics/settings` and changes them with `PUT /analytics/settings`, which takes all four ([CLI reference](https://palbase.studio/docs/cli/reference#analytics)).
 
-**A deleted user's analytics go with them**: everything under any id they went by — their own, the anonymous ids identified as them, the ids aliased to those — and the events of their installs from while no one was signed in. They leave every audience and come back to none.
+**A deleted user's analytics go with them**: everything under any id they went by — their own, and every id identified or aliased as them, along the links (three at most, as every read finds them) — and the events of their installs from while no one was signed in. They leave every audience and come back to none.
 
 ## Limits
 

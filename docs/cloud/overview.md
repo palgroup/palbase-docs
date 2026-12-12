@@ -181,3 +181,17 @@ The organization whose payment account pays for others is told of the account at
 | `org.account.held` | the projects it pays for are held to the free quotas | `reason` (`unpaid` or `disputed`) and `projects` |
 
 Neither carries anything of a card: no card's number or brand, no bank's answer.
+
+## Your customers' stores: events, not Palbase's emails
+
+Palbase emails an organization's people about its apps in the stores: when Apple ends an Apple ID's session, the person who signed it in (or the organization's owners); when App Review approves or rejects a version, the owners. A platform that runs its customers' stores from its own pages tells them itself. Turn the organization's store emails off — Studio's **Organization › Settings › Store emails**, or `PUT /v1/orgs/{id}/store-mail` on Studio's API with `{"store_mail": false}`, sent with the organization's admin access token or the account token that opened it — and Palbase emails nobody of that organization about its stores. Turning it on again brings the emails back; an organization that never turned it off gets them.
+
+The events reach each environment's own endpoints as before ([Webhooks](https://palbase.studio/docs/server/webhooks)), whichever way the setting is:
+
+| Event | When |
+| --- | --- |
+| `stores.apple.session.expired` | Apple ended the Apple ID's session the environment uses — its own, or one shared with it (`shared_from` names the environment that signed it in). One sign-in of the same Apple ID brings back every environment it was shared with. |
+| `stores.version.changed` | A version's state changed at Apple; App Review's verdict carries `result` |
+| `stores.review.message` | App Review wrote to the app in the Resolution Center |
+
+What to do is a code beside each sentence, so your server tells your users in your own words and your own pages. A refusal of the stores module carries `action_code` beside `error_description` when a step of someone's mends it — `sign_in_again` for `409 apple_id_expired`, `create_record` for `409 app_record_missing`, `connect_key` for a key Apple no longer takes, `publish_privacy` for a version that lacks only its App Privacy. So do an Apple account, an Apple ID session and a Play connection that wait on someone (`action_code` beside `action`), a delivery that failed (beside `error`), and every sandbox readiness check that does not hold (`fix_code` beside `fix`, the CLI's line). The codes are listed in the stores module's reference (`NextStep`); a refusal of the request itself carries none.

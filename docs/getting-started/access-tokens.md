@@ -80,7 +80,7 @@ They answer `403 token_out_of_scope` (or `person_only`), whoever minted the toke
 - set a user's password or email: create or import users, change a user's email (test users are its to make);
 - create an OAuth client or a service account, rotate one's key, or change where an OAuth client's codes go;
 - make, change or remove an auth hook, whose claims go into every user's token, an app's role among them;
-- in a production environment, define an app's role or give or take one from a user (see below);
+- in a production environment, define an app's role or give or take one from a user, or change a help desk's settings — the roles its admins give (see below);
 - create a database, or make new passwords for one: both answers show its passwords;
 - read a secret's value, a task's payload (it may carry a token) or a coupon's one-time codes. Setting a secret is allowed;
 - set or remove a sign-in provider's client secret, or change which apps' sign-ins with it the environment takes (its client ids);
@@ -88,6 +88,7 @@ They answer `403 token_out_of_scope` (or `person_only`), whoever minted the toke
 - connect or remove a payment channel with its keys, or change which channel a payment goes to (the default channel, the routing rules);
 - set where a marketplace's seller is paid: a sub-merchant's or a store's payout account, the onboarding link whoever opens sets it at, or who the members of a store that is there are (its owner sets where it is paid — a token still opens a new store, with its first owner);
 - take a connected App Store Connect key, In-App Purchase key or Apple ID away;
+- add, change or remove a member of a help desk's staff: adding one invites an account for an address with none and gives a role, changing one gives and takes a role, removing one takes it;
 - override or remove a template that carries a sign-in or reset credential — a reset or magic-sign-in link, a verification or invitation link, a one-time code — on email, SMS or WhatsApp. The app's own notification templates stay open, so an agent still brands them.
 
 The last three close the roundabout ways to a user's own credential: a sign-in provider's client of one's own, a message provider aimed at a server of one's own, or a reset template that tucks the link into one it fetches, would catch a sign-in the way signing in as the user would.
@@ -102,7 +103,7 @@ A link to hand over a key sets up what is not there yet, and replaces nothing: w
 
 Test users, and the sign-ins made for them, are open: they are test fixtures, and `auth:test-users` is for them.
 
-An app's roles are the token's in any environment but a production one: in a development environment an agent defines them (`palbase auth:roles:set`) and gives them to its test users (`PUT /admin/users/{uid}/roles/{role}`), at its minter's role, where the app is built. In a production environment, and in one not known to be a development environment (one of no Studio project, or not known yet), those calls answer `403 token_out_of_scope`, saying what does them there: a person, signed in; the app's backend, with its secret key; or the default role ([Users & Roles](https://palbase.studio/docs/auth/users#who-defines-and-gives-them)). A test user it makes holds the default role, in production too, as every new account does.
+An app's roles are the token's in any environment but a production one: in a development environment an agent defines them (`palbase auth:roles:set`) and gives them to its test users (`PUT /admin/users/{uid}/roles/{role}`), at its minter's role, where the app is built. In a production environment, and in one not known to be a development environment (one of no Studio project, or not known yet), those calls answer `403 token_out_of_scope`, saying what does them there: a person, signed in; the app's backend, with its secret key; or the default role ([Users & Roles](https://palbase.studio/docs/auth/users#who-defines-and-gives-them)). A test user it makes holds the default role, in production too, as every new account does. A help desk's settings (`PUT /support/settings`: whether it runs, and which of the app's roles its admins give people) are the same: the token's in a development environment, refused in a production one.
 
 ### Narrowing it
 

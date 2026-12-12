@@ -75,7 +75,7 @@ Each module's contract names what it emits. Among them:
 | `file.uploaded`, `file.deleted`, `file.moved` | storage |
 | `secret.changed` | secrets (its name, never its value) |
 | `notification.sent`, `notification.failed` | notify |
-| `machine.created`, `machine.updated`, `machine.deleted` | machines |
+| `machine.created`, `machine.updated`, `machine.deleted`, `machine.restarted` | machines |
 | `database.created`, `database.deleted`, `database.password_changed`, … | machines |
 
 Type `data` for the events you handle: `WebhookEvent<{ user_id: string }>`. The framework checks only the envelope (`id`, `type`, `project_id`, `created_at`, `data`).

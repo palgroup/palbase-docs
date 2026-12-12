@@ -86,7 +86,7 @@ Put the narrow patterns before the wide ones: written the other way round, `room
 
 ## The platform's channels
 
-These namespaces are the platform's and cannot be declared: `roles:`, `flags:`, `billing:`, `payments:`, `wallet:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `ai_machines:`, `ai:sessions` (with every name under it) and `debug:`. A pattern in one is refused when it is declared, and a declaration a project made before a namespace became the platform's decides nothing there. Of them, clients join:
+These namespaces are the platform's and cannot be declared: `roles:`, `flags:`, `billing:`, `payments:`, `wallet:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `support:`, `ai_machines:`, `ai:sessions` (with every name under it) and `debug:`. A pattern in one is refused when it is declared, and a declaration a project made before a namespace became the platform's decides nothing there. Of them, clients join:
 
 | Channel | Who | What it carries |
 |---|---|---|

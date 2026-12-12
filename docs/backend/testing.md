@@ -83,7 +83,7 @@ Each `isolated()` is a container of its own: one instance of each class within i
 
 ## The services the code reads: `withServices()`
 
-`Database`, [`Cache`](https://palbase.studio/docs/backend/cache), `Secrets`, `Storage`, `Notifications`, `Flags`, `Realtime` and `Log` are read where the code needs them, not passed in. `withServices(given, fn)` runs `fn` as a request does, with the services given: `Database` is the client given (`fakeDatabase().raw`), each other service the object given. A service the code reads and the test did not give is refused **by name** — its real calls would reach a platform no test serves — and `Log` writes as it always does.
+`Database`, [`Cache`](https://palbase.studio/docs/backend/cache), `Secrets`, `Storage`, `Notifications`, `Flags`, `Realtime` and `Log` are read where the code needs them, not passed in — and so are the modules a service calls through `Palbase`: `Palbase.billing` is the `Billing` given, `Palbase.wallet` the `Wallet`. `withServices(given, fn)` runs `fn` as a request does, with the services given: `Database` is the client given (`fakeDatabase().raw`), each other service the object given. A service the code reads and the test did not give is refused **by name** — its real calls would reach a platform no test serves — and `Log` writes as it always does.
 
 ```ts
 // src/modules/notes/notes.service.ts
@@ -127,6 +127,39 @@ describe("NotesService", () => {
   });
 });
 ```
+
+A service that calls a module of the project through `Palbase` is tested with a stand-in for it — here an adapter over billing's seats that tells a card asking for its holder's confirmation from one that declines:
+
+```ts
+// tests/seats.test.ts
+import { expect, it } from "vitest";
+import { Palbase } from "palbase/backend";
+import { withServices, type RuntimeServices } from "palbase/backend/test";
+
+async function addSeats(customer: string, subscription: string, seats: number, read: number) {
+  try {
+    await Palbase.billing.changeSubscriptionQuantity({
+      path: { customer_id: customer, subscription_id: subscription },
+      body: { quantity: seats, expected_quantity: read },
+    });
+    return "added";
+  } catch (e) {
+    if ((e as { status?: number }).status === undefined) throw e;
+    return (e as { code: string }).code;
+  }
+}
+
+it("tells a card that asks for its holder's confirmation", async () => {
+  const Billing = {
+    changeSubscriptionQuantity: async () => {
+      throw Object.assign(new Error("confirm"), { status: 402, code: "seat_payment_requires_action" });
+    },
+  } as unknown as RuntimeServices["Billing"];
+  expect(await withServices({ Billing }, () => addSeats("team_42", "5f0c", 6, 5))).toBe("seat_payment_requires_action");
+});
+```
+
+Not given, `Palbase.billing` is refused by name: `Palbase.billing was read, but this test did not provide Billing`.
 
 `withServices` also carries a string table for `t()` ([Translations](https://palbase.studio/docs/backend/translations)): `withServices(given, fn, { strings, acceptLanguage: "en" })`, with `loadStringsTable(root)` reading the project's `palbase/strings`.
 

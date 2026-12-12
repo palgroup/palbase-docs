@@ -64,6 +64,7 @@ From the moment `pb.analytics` is first touched, it records these by itself, eac
 | `$session_start` | Each time a session begins, after 30 minutes without an event. |
 | `$app_updated` | When the app's version is not the one it last ran as: `$previous_version`, `$version`. |
 | `$timezone` | The person's time zone, a property, set when it is not the one last set. |
+| `$crash`, `$hang` | A crash or a hang the system reported of an earlier run ([Crashes and hangs](#crashes-and-hangs)). |
 
 Each one can be turned off in the configuration: `PalbaseConfiguration.environment.with(analytics: AnalyticsOptions(appBackground: false))` ([Overview](https://palbase.studio/docs/ios/overview#what-the-app-adds-to-the-configuration)). An app extension (a widget, a notification service) makes none of them.
 
@@ -103,6 +104,15 @@ They are collected while `performance` is granted. While `analytics` is not, a t
 ## Diagnostics
 
 `log(_:level:)` keeps a line of the app's log in memory (the last 200, levels `.debug`, `.info`, `.warning`, `.error`), and `report(_:)` sends what it kept as what led to an error: `.error` (the default), `.crash` or `.userReport`. Both work while `diagnostics` is granted, and nothing of it is written to disk.
+
+### Crashes and hangs
+
+The system tells an app of its crashes and hangs on the launch after them (MetricKit, on iOS and on macOS). From the moment `pb.analytics` is first touched, the SDK sends each one:
+
+- while `analytics` is granted, a `$crash` or `$hang` event: `$exception_type` and `$signal` by name (`EXC_BAD_ACCESS`, `SIGSEGV`), `$exception_name` for an Objective-C exception, `$version` and `$build` of the build it happened in, `$frame`, the top frame of the crashing thread as `binary+0xoffset`, and a hang's `$seconds`;
+- while `diagnostics` is granted, a console history of the kind `crash` (a hang's `error`), which **Analytics › Debug history** shows: the exception and signal, the build, and the crashing thread's frames from the top, each its binary, its offset and its UUID.
+
+The frames are offsets into each binary's text: keep each release's dSYM and read a frame back against the dSYM whose UUID it names, the binary loaded at its `__TEXT` address — `0x100000000` for an app's executable, `0` for a framework — and the frame at that address plus its offset: `atos -o <App>.app.dSYM/Contents/Resources/DWARF/<App> -l 0x100000000 0x1000a3f2c` for a frame at offset `0xa3f2c`. None of the app's words are sent: no exception's message, no argument, no path in the person's home folder. Turn it off with `AnalyticsOptions(crashes: false)`. The SDK's privacy manifest declares Crash Data, linked to the user, for analytics.
 
 ## When consent changes
 

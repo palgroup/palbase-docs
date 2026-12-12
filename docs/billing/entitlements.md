@@ -240,7 +240,7 @@ export class PurchaseEvents {
 | `billing.offer.redeemed` | A customer took an offer. | `{ customer_id, offer, kind, store, product, plan, chain_id, coupon, entitlement }` |
 | `billing.coupon.redeemed` | A customer redeemed a coupon. | `{ customer_id, coupon, offer, store, one_time }` |
 | `billing.customer.merged` | A guest's purchases went to the account it signed in to. | `{ from, into }` |
-| `billing.customer.erased` | A deleted user's purchases record was erased. | `{ customer_id }` |
+| `billing.customer.erased` | A customer's purchases record was erased: a deleted user's, or a customer linked to them (`by: "user_deleted"`), or one your server deleted (`by: "project"`). | `{ customer_id, by }` |
 | `billing.catalog.changed` | A revision of the catalog was saved. | `{ revision }` |
 | `billing.catalog.applied` | A store's part of a plan was written, or failed. | `{ plan_id, revision, store, status }` |
 | `billing.paywall.published` | A paywall's draft was published. | `{ paywall_id, name, version, schema }` |

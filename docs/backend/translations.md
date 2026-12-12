@@ -29,6 +29,21 @@ The answer says which: `Content-Language: en` (a list when one answer mixes lang
 
 `t()` outside a request — a scheduled job, an event hook, a gateway, the app's start — has no caller to ask, and says the sentence as it is written.
 
+**A sentence for many readers** — a push's title and body, an inbox message — is said in every language at once with `t.each`, and each reader gets theirs: `{ tr: "…", en: "…" }`, as a send's text takes it. It answers in a request and out of one alike, from the table the app started with. Where a value is written per language (an amount, a date), give `vars` as a function of the language:
+
+```ts
+import { Palbase, t } from "palbase/backend";
+
+export async function rentDue(userIds: string[], amount: string): Promise<void> {
+  const written = (language: string) => new Intl.NumberFormat(language, { style: "currency", currency: "TRY" }).format(Number(amount));
+  await Palbase.notify.sendPush({
+    body: { to: { user_ids: userIds }, title: t.each("Kira bugün"), body: t.each("{{amount}} ödendi mi?", (language) => ({ amount: written(language) })) },
+  });
+}
+```
+
+`palbase strings` reads `t.each("…")` as it reads `t("…")`.
+
 ## palbase/strings/
 
 The translations live in your repository, next to the code, one file per language:

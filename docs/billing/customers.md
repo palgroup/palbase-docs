@@ -171,9 +171,57 @@ One purchase moves at most 3 times in 30 days, the two counted together. Each mo
 
 ## When a user is deleted
 
-The user's purchases record is erased — and the guests merged into them — and their id is never a customer again (`billing.customer.erased`). Their renewing web subscriptions stop renewing, keeping the period they paid, unless the settings say otherwise. A subscription bought in the App Store or on Google Play is the customer's to cancel there: no one else can.
+The user's purchases record is erased — with the guests merged into them and the customers linked to them — and their ids are never customers again (`billing.customer.erased`, `by: "user_deleted"`). Their renewing web subscriptions stop renewing, keeping the period they paid, unless the settings say otherwise. A subscription bought in the App Store or Google Play is the store's: it goes on until the person cancels it there.
 
 A guest merged into a user (it signed in) is that user. Deleted on its own, nothing of it is erased and no `billing.customer.erased` is sent for it: what it bought is the user's, and its id still names them. It goes when the user is deleted.
+
+## A customer that belongs to a user
+
+A customer your server names — `customer_id` on a checkout — is nobody's user: a team, a company. When a person buys for a team as their own customer (`<team>.<person>`, by the seat), name the user it belongs to, and it is erased with them as their own customer is: what the payment provider keeps of it as the settings say, every record of it, its id never a customer again.
+
+```ts
+// server/team-seat.ts
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+export async function linkSeat(team: string, userId: string) {
+  // At checkout: the customer named, and the user it belongs to.
+  const { data } = await palbase.billing.createCheckout({
+    body: { product: "pro", plan: "monthly", customer_id: `${team}.${userId}`, user_id: userId, quantity: 3,
+      success_url: "https://app.example.com/thanks", cancel_url: "https://app.example.com/pricing" },
+  });
+  // Or later, for a customer that exists (null unlinks it).
+  await palbase.billing.setCustomerUser({ path: { customer_id: `${team}.${userId}` }, body: { user_id: userId } });
+  return data;
+}
+```
+
+`GET /billing/customers/{customer_id}` says whose it is (`user_id`). A checkout does not move a customer another user's (`409 customer_linked_elsewhere`): `PUT /billing/customers/{customer_id}/user` does. A deleted user is refused (`410 user_deleted`).
+
+## Deleting a customer
+
+`DELETE /billing/customers/{customer_id}` (secret key) deletes a customer and the payer behind it — one your server named, or a user's own record:
+
+```ts
+// server/delete-team.ts
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+export async function deleteTeam(team: string) {
+  // 409 while the team owes or holds money: settle it first, nothing is deleted meanwhile.
+  return palbase.billing.deleteCustomer({ path: { customer_id: team } });
+}
+```
+
+| What it has | What happens |
+| --- | --- |
+| A subscription not ended | Its renewal stops at the provider as the settings say (at the period's end); its access ends now. |
+| Saved cards, a profile at the provider | They go as a deleted user's do. |
+| An open invoice, money in a wallet (held or owed) | Refused: `409 customer_has_open_invoices`, `409 customer_has_wallet_balance`. Nothing is deleted. |
+
+Every record of it goes, the guests merged into it with it, and `billing.customer.erased` is sent (`by: "project"`). The id is not barred: named again, it is a new customer. Deleted again, it is `404 customer_not_found`.
 
 ## Settings
 

@@ -125,7 +125,7 @@ Every change emits a `stores.*` event to the environment's [webhooks](https://pa
 
 | Event | When |
 |---|---|
-| `stores.apple.changed` | The Apple account was connected, checked (and Apple's answer changed) or disconnected. Never the key. |
+| `stores.apple.changed` | The Apple account was connected, checked (and Apple's answer changed), refused (Apple refused a call for the team's agreements, or refused the key) or disconnected. Never the key. |
 | `stores.google.changed` | The Play connection was made, checked (and Play's answer changed) or disconnected |
 | `stores.app.changed` | An app was linked to its store, or its App Store Connect record made or removed with the [Apple ID](https://palbase.studio/docs/distribution/app-store#an-apple-id) |
 | `stores.package.changed` | A package was made, or its build arrived |

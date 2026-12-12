@@ -14,7 +14,7 @@ palbase auth:users:list --banned
 palbase auth:users:get usr_01J…
 ```
 
-`auth:users:get` adds how they sign in and the roles they hold. From a server, `GET /admin/users` pages through them (`limit`, `cursor`, `banned`) and `GET /admin/users/{uid}` reads one, with the email and phone in clear.
+`auth:users:get` adds how they sign in and the roles they hold. From a server, `GET /admin/users` pages through them (`limit`, `cursor`, `banned`) and `GET /admin/users/{uid}` reads one, with the email and phone in clear. `GET /admin/users?email=ada@example.com` is the account whose address that is, or an empty list: a whole address, in any case — part of one finds no one, and a value that is no address is refused with `400 invalid_request`. `GET /admin/users?ids=usr_1,usr_2` gives those accounts alone, each once, newest first — up to 100 user ids, separated by commas; an id with no account, or one that is no user's id (every user's is `usr_` and a UUID), is not in it, and `limit` and `cursor` mean nothing beside it (a list of people reads their accounts so, in one request).
 
 ## Making one
 

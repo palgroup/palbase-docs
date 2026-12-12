@@ -126,7 +126,9 @@ What a copy keeps in its own memory or on its own disk, the others do not see �
 
 ## The health check
 
-A machine says it is well at a **health path**: a path on its port that answers 2xx while it serves. While it starts it has 90 seconds to answer there; once it serves, one that stops answering for about 6 seconds is started again.
+A machine says it is well at a **health path**: a path on its port that answers 2xx while it serves. While it starts it has its **start window** to answer there — 90 seconds unless you give it another, 10 to 300 (`start_seconds` on the machine) — and once it serves, one that stops answering for about 6 seconds is started again. A program that does real work before it can serve — downloads, a data migration — is given the time it takes; a version's rollout has as much longer than its 300 seconds as its window is above 90, and a new window rolls out as a new version.
+
+A copy started again — past its start window, after it stopped answering, or out of its memory — is said: the project gets `machine.restarted` (why, when, and the version and build it runs; [webhooks](https://palbase.studio/docs/server/webhooks)), and the build it runs says it beside its state in `palbase machines:builds` ("version 36 was started again at 2026-11-10T19:34:00Z: it did not answer 2xx at /health within 90 s of starting (its start window) and was started again").
 
 Leave the path empty and the build says it: a directory whose `package.json` depends on `palbase/backend` is asked at `/_palbase/health`, which the framework answers `200` while it serves and `503` while it stops. A machine that says nowhere is asked only whether it listens on its port.
 

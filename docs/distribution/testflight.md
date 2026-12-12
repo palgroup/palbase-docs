@@ -22,6 +22,9 @@ The environment checks the key with Apple and keeps it sealed with its own data 
 |---|---|
 | Status | `active`; `agreement` — Apple refuses every call until the Account Holder accepts the account's agreements in **App Store Connect › Business**; `refused` — Apple does not accept the key |
 | Reaches | What the key's role reached when it was last checked: `apps`, `certificates`, `testflight`, `users`. Apple refuses whatever needs a missing one. |
+| Signing | Whether builds can be signed for TestFlight: `ready`; `certificate_limit` — the team holds as many distribution certificates as Apple allows, made elsewhere; or `role_insufficient` — the key does not reach the team's certificates, so it cannot make the one the first build needs ([The certificate](#the-certificate)) |
+
+The status turns `agreement` as soon as Apple refuses any call for the agreements — a delivery, a link, a read — and `refused` as soon as Apple refuses the key, with no check needed. A key Apple refused stays `refused`, whatever Apple says of the agreements after it, until the account is checked again or a new key is connected. One refusal of a token alone is not the key's: the call is asked once more with a new token, and only a second refusal turns the account `refused`.
 
 After the agreements are accepted, or the key's role changed, `palbase stores:apple:check` asks Apple again. `palbase stores:apple:disconnect` forgets the key for good; Apple keeps the apps and builds.
 
@@ -33,7 +36,9 @@ The key is the environment's, connected once per environment. The same key puts 
 palbase stores:apps:link 4f6c2d10-… --name "Shop" -E main
 ```
 
-The app is one of the project's [registered apps](https://palbase.studio/docs/apps/overview), by its id, set in this environment with its bundle. Linking registers the bundle id on the Apple account when it is not, under `--name` (folded to letters, digits and spaces; the bundle id when absent), and looks up the app's App Store Connect record.
+The app is one of the project's [registered apps](https://palbase.studio/docs/apps/overview), by its id, set in this environment with its bundle. Linking registers the bundle id on the Apple account when it is not, under `--name` (folded to letters, digits and spaces; the bundle id when absent), and looks up the app's App Store Connect record. Its answer's `bundle_registered` says whether the bundle id was registered just now. With the bundle id on the team, linking creates no bundle id, app record or certificate at Apple; it subscribes Palbase's webhook to the app's App Store Connect events. A bundle id is the team's in whatever case it was registered: Apple holds `com.acme.Shop` and `com.acme.shop` as one.
+
+To see what the Apple team already has before anything is written there, the API reads it with the connected key: `GET /stores/apple/apps` lists the team's App Store Connect apps (each with its bundle id, SKU, newest version on each platform and the environment's app linked with it), and `GET /stores/apple/bundle-ids?identifier=com.acme.shop` says whether the team holds a bundle id — no app needs to be registered for either. `POST /stores/apple/bundle-ids` registers one alone. Apple keeps a bundle id for one team: when another team holds it, registering or linking answers `409 bundle_unavailable` with Apple's own code and sentence, and the app needs a bundle id of its own. Apple answers a bundle id the team itself holds in the same words — one another environment or delivery registered a moment before —, so Palbase reads the team's own before it says another team holds one. An identifier Apple refuses for another reason is `apple_refused`, in Apple's words.
 
 Apple's API cannot make that record. Make it once at **App Store Connect › Apps › +** with the same bundle id, then link the app again: `palbase stores:apps` shows `no record yet` until then, and a package cannot be made for the app (`409 app_record_missing`). Linking again also refreshes the bundle id.
 
@@ -91,7 +96,7 @@ The bundle is signed with what it asks for, bounded by what its profile grants:
 
 The first delivery makes an Apple Distribution certificate on the account, with a private key Palbase keeps sealed. It is the account's: every environment connected to the same account uses that one certificate, each after reading it from Apple with its own key. When Apple revokes it, or it is about to expire, a new one is made.
 
-Apple lets an account hold only a few distribution certificates. When it holds as many as Apple allows, made elsewhere, the delivery fails with `certificate_limit`: revoke one you no longer use at **developer.apple.com › Certificates**, and send the package again.
+Apple lets an account hold only a few distribution certificates. Connecting the key, or checking the account again, reads the ones the team holds (it makes none: a certificate made to find out would take a place): when the team holds as many Apple Distribution certificates as Apple allows — three, the limit teams meet; Apple documents no number —, none of them one Palbase goes on signing with, the account's signing says `certificate_limit` and names them. Palbase's own, within a day of expiring, is made anew by the next build, which needs a place too. A certificate request still pending at Apple is in no list, and is not counted. Revoke one you no longer use at **developer.apple.com › Certificates**, then `palbase stores:apple:check`. A delivery sent meanwhile fails with `certificate_limit`. Apple lets only an Admin key make the certificate: a key that does not reach the team's certificates says `role_insufficient` on connecting — give it the Admin role, or connect an Admin key.
 
 ## Send it to TestFlight
 
@@ -171,6 +176,8 @@ A plan is refused, with what is missing, while the test information is incomplet
 |---|---|
 | `apple_agreement` | The Account Holder accepts the account's agreements in **App Store Connect › Business**; then `palbase stores:apple:check` and send again. |
 | `apple_key_refused` | Apple no longer accepts the connected key: connect a new one. |
+| `apple_role_insufficient` | The key's role does not allow a step: connect a key with the **App Manager** role or above. `error` has Apple's code and words. |
+| `bundle_unavailable` | Another Apple team holds one of the build's bundle ids: the app needs a bundle id of its own. `error` has Apple's code and words. |
 | `certificate_limit` | The account holds as many distribution certificates as Apple allows, made elsewhere: revoke one at developer.apple.com and send again. |
 | `app_record_missing` | Make the app's record in App Store Connect with its bundle id, link the app again and send again. |
 | `manual_step` | Assign the App Group, iCloud container, merchant id or pass type id it names to the bundle id at developer.apple.com, then send again. |
@@ -178,7 +185,8 @@ A plan is refused, with what is missing, while the test information is incomplet
 | `not_an_ipa` | The file is not one app in `Payload/`: build it again and upload it as a new package. |
 | `build_number_taken` | App Store Connect has a build of this version and number that this delivery did not upload, from Xcode or another environment on the account: make a new package, which takes the next number. |
 | `upload_failed`, `processing_failed` | App Store Connect did not take the build; `error` has Apple's words, and Apple's email to the account says why. |
-| `apple_refused` | Apple refused a step; `error` has its words. |
+| `apple_refused` | Apple refused a step; `error` has its code and words. |
+| `apple_list_too_long` | A list of the team's at Apple has more pages than Palbase reads: it is not read as if it ended there. |
 
 The general ones (`build_changed`, `build_gone`, `step_timed_out`, `gave_up`) are on the [overview](https://palbase.studio/docs/distribution/overview#deliveries).
 

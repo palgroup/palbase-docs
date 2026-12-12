@@ -44,6 +44,18 @@ The answer is the subscription as it stands after the change, with `charged_now`
 
 Asked twice, the call sets the quantity it names and charges nothing a second time — a call that failed is asked again the same way, with the same `Idempotency-Key` or another: it reads how the subscription stands and does what is still to do. One change is made at a time (`409 subscription_busy`: ask again), and only of a subscription that is paid for and running (`409 subscription_not_active`).
 
+#### Two changes from one reading
+
+An admin gives someone a seat (5 → 6) while the payer lowers the seats to 4: made one after the other, the last one stands and the other is lost. Send the seats your server read, and a change made from a reading the subscription has moved on from is refused — nothing is changed, the provider is not asked:
+
+```http
+POST /billing/customers/team_42/subscriptions/5f0c…/quantity
+
+{ "quantity": 6, "expected_quantity": 5 }
+```
+
+`expected_quantity` is the `quantity` read; `expected_renewal_quantity`, the seats the next renewal bills (`renewal_quantity`, or `quantity` where it names none). Either one that is not the subscription's any more is `409 quantity_changed`: read it again, and ask from what it is. A change already made — the same call asked again after its answer was lost — is answered as done, not refused. Without them, the call is as it was.
+
 Seats are changed through this call alone. Leave quantity changes off in the payment provider's own customer portal (Stripe's is off unless you turn it on): a quantity changed on the provider's pages is followed here — more seats at once, fewer from the next renewal — but what it charged or credited is the provider's doing, by its portal's settings, not this API's rules.
 
 A subscription you [extend](#operator--support-actions) keeps its seats through the days given: fewer seats asked for the next renewal are billed when those days end.

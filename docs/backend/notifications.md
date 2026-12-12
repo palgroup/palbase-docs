@@ -168,13 +168,39 @@ export class ChatPush {
 }
 ```
 
-A push is one message per user, delivered to **every device of theirs** — an Expo token through Expo, a VoIP token through APNs, an iOS token through APNs if the project has it (else FCM), Android through FCM, a browser through its own push service (Web Push, below). `to: { topic }` sends one message to a topic's followers instead. Fields beyond the title and body: `data` (4 KiB for the app), `deep_link`, `image` (https), `badge`, `sound`, `silent`, `content_available`, `mutable_content`, `collapse_key`, `ttl`, `priority`, and `push_type: "voip"` for a call ring to `ios_voip` devices.
+A push is one message per user, delivered to **every device of theirs** — an Expo token through Expo, a VoIP token through APNs, an iOS token through APNs if the project has it (else FCM), Android through FCM, a browser through its own push service (Web Push, below). `to: { topic }` sends one message to a topic's followers instead. Fields beyond the title and body: `data` (4 KiB for the app), `deep_link`, `image` (https), `badge`, `sound`, `silent`, `content_available`, `mutable_content`, `collapse_key`, `ttl`, `priority`, `push_type: "voip"` for a call ring to `ios_voip` devices, and `button_set` for the buttons it shows ([below](#buttons-on-a-push)).
 
 **Devices are the app's to register**, and the iOS and Android SDKs do it for you: `POST /notify/devices` with the token its push SDK gave it (`device_id`, `platform` — `android`, `ios`, `ios_voip` or `web` — `token`, the install's `installation_id`, and an iOS token's `apns_environment`: `sandbox` or `production`). With no one signed in, the publishable key alone registers it as the install's, proven with the install's secret (`X-Palbase-Installation-Secret`): a push that names the install — `to: { installation_ids }` — reaches it, so an app reaches people who never signed up. When someone signs in, their registration takes the device and it is theirs; signed out, the app registers it as the install's again. A user's device is the session's it was registered in: when the session ends — the user signed out or ended it from another device, its refresh token was revoked, an admin revoked it — the device is forgotten, and no push of theirs reaches it. A token another device held moves to this one. Your backend reads a user's devices (never their tokens) with `listUserDevices({ path: { user_id } })`. It forgets one with `deleteMyDevice({ path: { device_id } })` and the secret key — every registration of that device in the environment, whoever is signed in on it, no one included: a test device, a lost phone, an install no session will forget; from a terminal, `palbase notify:devices:list` finds it and `palbase notify:devices:delete <device_id>` forgets it.
 
 **An app taken off a phone** shows when its next push goes: APNs answers `410`, FCM `UNREGISTERED`. The device is forgotten, and `notification.uninstalled` (`{ platform, provider, device_id, installation_id, user_id }`) goes into the person's timeline and to your webhook — the uninstall you can count and reach back for by other means.
 
 **How a push went on each device** is the app's to say, and the SDKs say it: every push carries a sealed receipt (`pb_receipt` in its data), and the app reports with it, no sign-in needed (`POST /notify/receipts`): it reached the phone (`delivered` — on iOS from the app's Notification Service Extension, even with the app closed; on Android as the app draws the notification), it could not be shown (`not_shown`: the app's notifications or its channel are off), it was `opened`, `dismissed`, or a button tapped (`action`). A push no device reported on by the time it expired (its `ttl`, or the providers' four weeks) is `unconfirmed`: the phone may have been off, or its report lost — not "not delivered". Each stage reached for the first time is an event (`notification.delivered`, `notification.opened` …) in the person's timeline. On Android a push goes to FCM as data only (`pb_title`, `pb_body`, `pb_receipt` and your own keys), and the app's own messaging service draws it ([Android notifications](https://palbase.studio/docs/android/notifications)): a system-drawn notification runs no app code, and nothing of it could be told.
+
+### Buttons on a push
+
+A push shows buttons when it names a set the app registered (`button_set`): on iOS the set is a notification category the app registers under that key ([iOS notifications](https://palbase.studio/docs/ios/notifications#buttons-on-a-push)). A tap is `notification.action`, with the button's id (`action_id`), the person (`user_id`) and the push's own `metadata` — what it was about — so your backend acts on a tap without keeping which push was which. A set's key is 1 to 64 of letters, digits and `_ . -`; a silent or VoIP push shows none.
+
+```ts
+// src/modules/bills/bill-due.ts
+import { Injectable, On, Palbase, type PlatformEvents } from "palbase/backend";
+
+@Injectable()
+export class BillDue {
+  async remind(userId: string, billId: string): Promise<void> {
+    await Palbase.notify.sendPush({
+      body: { to: { user_ids: [userId] }, title: { en: "Rent is due today", tr: "Kira bugün" }, button_set: "bill_due",
+        metadata: { bill_id: billId } },
+    });
+  }
+
+  @On("notification.action")
+  async tapped(event: { data: PlatformEvents["notification.action"] }): Promise<void> {
+    if (event.data.action_id === "paid") console.log(`bill ${String(event.data.metadata?.bill_id)} paid by ${event.data.user_id}`);
+  }
+}
+```
+
+A delivery of the event can come twice: key what it does on the push's `message_id`.
 
 ### Push templates
 
