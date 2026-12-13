@@ -50,11 +50,19 @@ Apple is asked now. Each line is one check — ✓ holds, ✗ does not, `i` only
 |---|---|
 | The In-App Purchase key | Apple takes it for the app. |
 | Where the App Store reports | App Store Connect sends the app's notifications to this environment. |
-| The TEST notification | Apple's TEST notification arrived: the address works. |
+| The TEST notification | Apple's TEST notification arrived: the address works. When it did not, it says what Apple says of its send — each attempt, and why it failed. |
 | The catalog confirmed | The newest revision of the catalog was confirmed for the stores. |
 | The catalog in App Store Connect | App Store Connect holds that revision's products, each step's error said when it does not. |
 | Test purchases | Informs: what test purchases open here ([settings](https://palbase.studio/docs/billing/customers#settings)). |
 | Xcode's purchases | Informs: whether Xcode's StoreKit Testing purchases are taken ([Test Apple Purchases](https://palbase.studio/docs/billing/testing-apple)). |
+
+A TEST notification is asked for when the stores module binds the address. One that did not arrive is asked for again, with the key connected — no `.p8` is needed:
+
+```sh
+palbase billing:apple:test -E staging
+```
+
+It waits up to a minute for Apple to try, and says whether it arrived or what Apple says of its send: each attempt and what came of it (`TLS_ISSUE`, `TIMED_OUT`, `UNSUCCESSFUL_HTTP_RESPONSE_CODE` — the address refused it…). It exits 1 while the TEST has not arrived. `POST /billing/apple/notifications/test` asks for one, and `GET` there answers the newest.
 
 When the app's notifications already go to another server, the environment does not take them over: the check says so. Clear both addresses in App Store Connect (**Apps › the app › App Information › App Store Server Notifications**), then run `palbase billing:apple:connect` again.
 

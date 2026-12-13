@@ -248,6 +248,7 @@ A turn that did not complete and was not stopped says why in one code, the same 
 | `machine_not_reserved`, `machine_not_enrolled`, `machine_out_of_service` | A machine of the project's own: not reserved for the turn, not enrolled, or out of service. |
 | `machine_removed` | The machine under the turn was deleted with `now` while it worked. |
 | `machine_unconfined` | The coding CLI on the machine could not hold the turn's commands to its workspace. |
+| `machine_overloaded` | The machine was too busy to check its workspace before the turn, and started nothing of it: `retryable`, ask again. |
 | `model_output_invalid` | The model's output did not fit what the agent asked for. |
 | `tool_failed` | A tool failed, or the machine under the turn went while it worked: billed. |
 | `timed_out`, `budget_exceeded` | A background response that ran out of time, or of budget. |

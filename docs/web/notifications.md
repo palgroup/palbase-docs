@@ -123,52 +123,52 @@ Triggers are matched **in the page**: no event leaves it for them, and a message
 
 ## Preferences and topics
 
-The signed-in person chooses which kinds of message they take on which channel, and follows the topics the project opened to them. The client has no method for these four calls: make them through the client's own transport, which sends the user's access token and refreshes it as the client's own calls do (see [Overview](https://palbase.studio/docs/web/overview#calls-the-client-has-no-method-for)).
-
-```ts
-// src/lib/as-user.ts
-import { pb } from "./palbase";
-
-/** A notify call as the signed-in user; a refusal is thrown as a PalbaseError. */
-export async function asUser<T>(method: "GET" | "PUT" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
-  const reply = await pb.transport.send({
-    op: `${method} ${path}`,
-    method,
-    path,
-    auth: [["ApiKeyAuth", "userJWT"]],
-    answers: { 200: "json", 204: "empty" },
-    body: body === undefined ? undefined : { kind: "json", contentType: "application/json", value: body },
-  });
-  return reply.data as T;
-}
-```
+The signed-in person chooses which kinds of message they take on which channel — the same choice on each of their devices — and follows the topics the project opened to them.
 
 ```ts
 // src/settings.ts
-import { asUser } from "./lib/as-user";
+import { pb } from "./lib/palbase";
 
-/** channel (email, sms, whatsapp, push) → category → whether they take it. */
-type Preferences = Record<string, Record<string, boolean>>;
+// channel (email, sms, whatsapp, push) → category → whether they take it.
+const prefs = await pb.notify.preferences();
+console.log(prefs.push?.weekly_summary);
 
-const prefs = await asUser<Preferences>("GET", "/notify/preferences");
-console.log(prefs.email?.marketing);
-
-// Stop marketing email. The answer is all of their preferences.
-await asUser<Preferences>("PUT", "/notify/preferences", { email: { marketing: false } });
-
-// Follow a topic, and stop following it.
-await asUser<void>("POST", "/notify/topics/product-updates/subscription");
-await asUser<void>("DELETE", "/notify/topics/product-updates/subscription");
+// Stop the weekly summary on push. The answer is all of their preferences.
+const after = await pb.notify.setPreferences({ push: { weekly_summary: false } });
+console.log(after.email?.marketing);
 ```
 
 | Call | What it does |
 |---|---|
-| `GET /notify/preferences` | `{ channel: { category: on } }` for each channel (`email`, `sms`, `whatsapp`, `push`): `transactional` (always on), `marketing`, and every other category set for them. A category the user never set is on. |
-| `PUT /notify/preferences` | Sets the ones it names, 100 at most in a write, and answers all of them. `transactional` is not theirs to turn off and is left as it is. A user keeps 50 categories. |
+| `pb.notify.preferences()` | `{ channel: { category: on } }` for each channel (`email`, `sms`, `whatsapp`, `push`): `transactional` (always on), `marketing`, and every other category set for them. A category the person never set is on. |
+| `pb.notify.setPreferences(changes)` | Sets the ones it names, 100 at most in a write, and answers all of them: what it does not name stays as it is. `transactional` is not theirs to turn off and is left as it is. A person keeps 50 categories. |
+
+The type is `NotifyPreferences`, from `palbase/web`. Both are the signed-in person's: with no one signed in, the call is thrown before anything is sent (`missing_credential`). What the person allowed in the app ([Consent](https://palbase.studio/docs/web/consent)) holds as well: a send that is not transactional is skipped for someone who refused that channel's marketing key (`marketing_push`, `marketing_email`, `marketing_sms`, `marketing_whatsapp`).
+
+Following a topic has no method of the client's: make it through the client's own transport, which sends the person's access token and refreshes it as the client's own calls do (see [Overview](https://palbase.studio/docs/web/overview#calls-the-client-has-no-method-for)).
+
+```ts
+// src/topics.ts
+import { pb } from "./lib/palbase";
+
+/** Follows a topic the project opened to its users, or stops following it; a refusal is thrown as a PalbaseError. */
+export async function follow(topic: string, on: boolean): Promise<void> {
+  await pb.transport.send({
+    op: on ? "FollowTopic" : "UnfollowTopic",
+    method: on ? "POST" : "DELETE",
+    path: `/notify/topics/${encodeURIComponent(topic)}/subscription`,
+    auth: [["ApiKeyAuth", "userJWT"]],
+    answers: { 204: "empty" },
+  });
+}
+
+await follow("product-updates", true);
+```
+
+| Call | What it does |
+|---|---|
 | `POST /notify/topics/{name}/subscription` | Follows a topic the project opened to its users (`self_subscribe`). `403` for any other. |
 | `DELETE /notify/topics/{name}/subscription` | Stops following it. |
-
-They are the signed-in user's: with no one signed in, the transport throws before anything is sent (`missing_credential`). What the person allowed in the app ([Consent](https://palbase.studio/docs/web/consent)) holds as well: a send that is not transactional is skipped for someone who refused that channel's marketing key (`marketing_push`, `marketing_email`, `marketing_sms`, `marketing_whatsapp`).
 
 ## Related
 

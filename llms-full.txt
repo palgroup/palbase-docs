@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.110.1",
+    "palbase": "^0.112.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.110.1"
+    "palbase": "^0.112.0"
   }
 }
 ```
@@ -1078,7 +1078,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.110.1"
+    "palbase": "^0.112.0"
   }
 }
 ```
@@ -1823,9 +1823,9 @@ The answer comes from these docs and from what the environment shows you: its ma
 
 # CLI reference
 
-Every command of `palbase` 0.110.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.112.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-598 commands in 42 groups.
+599 commands in 42 groups.
 
 ## Global flags
 
@@ -6036,17 +6036,19 @@ While the App is in Stripe's review a live link is refused: connect the live acc
 
 ### `palbase payments:stripe:grant`
 
-Mint a one-time browser URL to connect a Stripe restricted key directly to the environment
+Mint a one-time browser URL to connect a Stripe restricted key directly to the environment, with the permissions the key is made with
 
 ```sh
 palbase payments:stripe:grant [--channel <key>]
 ```
 
 The restricted key goes straight from your browser to the environment, never through this computer or an AI agent.
+Without --channel, the link connects the environment's Stripe channel — over its key, as a channel going live connects its live key — or, with none, a channel named stripe; with several, name one.
+It prints the permissions the key is made with in the Stripe Dashboard, read or write, and what each is for; the page shows them too.
 Works once, for 30 minutes.
 
 ```text
-      --channel <key>  target channel key (default: stripe)
+      --channel <key>  the channel it connects (default: the environment's Stripe channel, or stripe)
 ```
 
 ### `palbase payments:iyzico:connect`
@@ -6061,7 +6063,7 @@ Without --stdin, mints a one-time browser URL where a human pastes iyzico creden
 With --stdin, reads JSON { "api_key", "secret_key", "masterpass"? } from stdin so secrets never appear in command-line arguments.
 
 ```text
-      --channel <key>  channel key (default: iyzico_tr)
+      --channel <key>  the channel it connects (default: with --stdin iyzico_tr; a link connects the environment's iyzico channel, or iyzico_tr)
       --stdin          read { api_key, secret_key, masterpass? } JSON from stdin instead of minting a browser link
       --live           with --stdin: mark credentials as live production mode (sandbox otherwise)
       --default        with --stdin: set this channel as the project default
@@ -7060,6 +7062,18 @@ The environment's App Store connection: the In-App Purchase key, where the App S
 ```sh
 palbase billing:apple
 ```
+
+### `palbase billing:apple:test`
+
+Ask Apple for a TEST notification to the environment's address again, and say what came of it
+
+```sh
+palbase billing:apple:test
+```
+
+The App Store is asked to send its TEST notification (sandbox) to the address the stores module bound — the In-App Purchase key connected is used, no .p8 is needed. One asked for when the address was bound that never arrived is asked for again.
+It waits up to a minute for Apple to try, then says whether it arrived or, when it did not, what Apple says of its send: each attempt and why it failed (TLS, a timeout, an error status…). palbase billing:doctor says the same later.
+It exits 1 while the TEST has not arrived.
 
 ### `palbase billing:apple:connect`
 
@@ -13929,6 +13943,14 @@ A **workspace** is a synchronized network disk for your project: a versioned fil
 
 Use **Storage** ([Storage](/docs/backend/storage)) for user uploads, public media buckets, and image renditions. Use **Workspaces** when Linux cloud agents, macOS build VMs, CI runners, or S3 clients share a live working directory and need changes on one machine to reach every other attached machine immediately.
 
+## A chat's first move to the cloud
+
+With `palbase-agent` `0.0.0-dev.3f3af98` or later, moving a chat with files to the cloud creates a workspace for that chat. The workspace holds the files that the sync rules include. Both `serverless` and `cloud` requests then run on a cloud machine. Storage and cloud machine time apply. If the chat's local folder is empty, it runs serverless without creating a workspace.
+
+If the machine is offline, the handoff still succeeds. The response names the actual target and reports `files_pending: true`. The files stay on the machine and Palbase tries again before the next cloud turn. A forced handoff can also leave files on the machine. Palbase does not collect a departing owner's files. [Moving back to the Mac](/docs/backend/ai-machines#a-chat-with-no-workspace-works-in-a-folder-of-its-own) brings cloud edits into the same folder.
+
+Retrying a partial upload reuses the same workspace. Deleting the chat removes the workspace Palbase opened for it, even after an interrupted move. A workspace you supplied or one still in use by another attachment stays in the project.
+
 ## Quick example
 
 Create a workspace from a `palbase/backend` controller, give one of its folders sync rules of its own (a `.palbasesync` in that folder), mint a scoped sync token for a machine, and coordinate exclusive steps with an advisory lock:
@@ -14850,7 +14872,18 @@ A topic is **closed** unless `self_subscribe`: only your backend adds its follow
 
 ## Preferences
 
-A user's preferences are channel → category → whether they take it. `transactional` is always on and not theirs to turn off; a category they never set is on. Palbase's messaging sends its pushes as `messaging`, a category the person may switch off like any other ([Messaging](/docs/messaging/overview#pushes-and-the-app-in-front)); a call rings as transactional. The app reads and sets its own user's (`GET` and `PUT /notify/preferences`); your backend reads and sets anyone's with `getUserPreferences` and `setUserPreferences({ path: { user_id }, body: { email: { marketing: false } } })`. Every send with a `user_id` and a `category` honours them.
+A user's preferences are channel → category → whether they take it. `transactional` is always on and not theirs to turn off; a category they never set is on. Palbase's messaging sends its pushes as `messaging`, a category the person may switch off like any other ([Messaging](/docs/messaging/overview#pushes-and-the-app-in-front)); a call rings as transactional. The app reads and sets its own user's (`pb.notify.preferences()` and `setPreferences()` on the web, the same on iOS and Android); your backend reads and sets anyone's for them — what a support desk or your own settings page does:
+
+```ts
+// src/support.ts
+import { Notifications } from "palbase/backend";
+
+const { data: prefs } = await Notifications.preferences.get("usr_01a1…");
+// Sets the ones it names and answers all of them; transactional stays on.
+await Notifications.preferences.set("usr_01a1…", { email: { marketing: false } });
+```
+
+Every send with a `user_id` and a `category` honours them.
 
 ## When a message goes
 
@@ -15090,7 +15123,7 @@ Each run tells the project's backend as it goes — a [webhook](/docs/server/web
 
 | Call | What it does |
 |---|---|
-| `GET /journeys` | The project's journeys, newest first: `status`, `limit`, `cursor`. |
+| `GET /journeys` | The project's journeys, newest first: `status`, `limit`, `cursor`. Each says its way in (`entry`) and the event its goal counts (`goal`, absent when it has none). |
 | `POST /journeys` | A new draft: `{ key, definition }`. |
 | `GET /journeys/{key}` | A journey whole, with its definition. |
 | `PUT /journeys/{key}` | A draft's definition, written whole: `{ definition }`. |
@@ -16507,7 +16540,9 @@ What was said either way is the chat's: a `transcript` part of its stream for ea
 
 A chat attaches to an encrypted standalone workspace ([Workspaces](/docs/backend/workspaces)) via `workspace_id`. Workspace files are encrypted at rest in managed storage or BYOS under per-workspace keys, and isolated per session while mounted.
 
-A chat with no workspace still has files where its turn runs on a machine: a folder of its own there, where its agent's file, search and command tools and a CLI work, the same at every turn of the chat on that machine and taken off it when the chat is deleted ([A chat with no workspace works in a folder of its own](/docs/backend/ai-machines#a-chat-with-no-workspace-works-in-a-folder-of-its-own)). No store keeps a copy of it: what a chat's files must be wherever its turns run, a workspace holds.
+A chat without a workspace uses [its own folder on the machine](/docs/backend/ai-machines#a-chat-with-no-workspace-works-in-a-folder-of-its-own). With `palbase-agent` `0.0.0-dev.3f3af98` or later, moving a chat with files to the cloud creates a workspace for that chat. You can request either `serverless` or `cloud` in `POST /ai/chats/{chat_id}/handoff`. Read `target.compute.kind` in the response to see where the turn will run. A chat with a workspace runs on a cloud machine (`cloud`). An empty folder keeps the chat `serverless` and creates no workspace.
+
+If the machine is offline, the handoff still succeeds. With `files_pending: true`, the files are still on the machine. Palbase retries before the next cloud turn. A forced move can also leave files behind, and a departing owner's files stay on their machine. Moving the chat back to the original Mac syncs changes into the same folder. Deleting the chat removes its own workspace unless another attachment uses it.
 
 ```bash
 # Configure a strict always-on runtime environment with Palbase DB egress
@@ -16629,7 +16664,7 @@ async function asMember<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-@Gateway("support:{chatId}", { chat: true })
+@Gateway("helpchat:{chatId}", { chat: true })
 export class SupportGateway {
   // The chat's members, and no one else. A chat that is not there lets no one in.
   @Authorize()
@@ -16808,7 +16843,7 @@ A session's files are kept on the machine under the agent's own state directory 
 
 **A chat works in the agent's own copy, never in a folder of yours.** On a [person's own machine](#a-persons-own-machine) too, a chat's workspace is a folder the agent makes in that workspace root, and the agent refuses a workspace anywhere else: no chat is opened in a checkout you name and works on it in place. What a chat has of your work reaches it as a copy — the repositories its workspace names, or a [workspace](/docs/backend/workspaces) a folder of yours syncs to with `palbase-agent workspace sync`, which carries what the workspace's `.palbasesync` lets through — and what the chat changes, it changes in its copy. A session reads a folder of yours in place only where the machine's `session-policy.json` names it in `read_folders` ([below](#a-harness-is-confined-to-its-workspace)), and then reads it and never writes it. A policy that names the home folder or the agent's own state directory there, or a folder that holds either, does not read: no turn starts under it.
 
-On a Mac, every command of a session runs in a sandbox of the session's workspace, whatever runs the agent: Palbase's own executor and a coding CLI alike. It reads the workspace, the session's own folders, the system and the build's toolchains, and nothing of the account's home, `/Users`, `/Volumes` or another session's workspace; it writes the workspace and the session's own folders alone ([what it reads and writes](#a-harness-is-confined-to-its-workspace)). A Mac that cannot make that sandbox for a turn (its session policy does not read, its session folder cannot be kept) does not start the turn: it ends `failed` with Palbase's sentence for it — `machine_unconfined` for a turn of Palbase's own executor, `harness_unavailable` for a coding CLI's — and the machine's owner reads why in its `last_error`. A Mac whose `palbase-agent` is older than this release would run Palbase's own executor's commands as the machine's account, with the home open, so it is given no turn of Palbase's own executor: the turn ends `failed` with `machine_unconfined`, and its owner reads in the machine's `last_error` to update `palbase-agent` (run its install command again). A coding CLI's turn on such a Mac is not affected by this. A background task a turn of Palbase's own executor starts runs on in the sandbox after the turn, as on Linux, so the session's next turn still reaches the server it started; it is ended before a coding CLI's turn starts on that workspace, and before a turn of another session given the same folder, and a turn whose workspace still has one that cannot be ended ends `machine_unconfined`. Before a coding CLI's turn, every process of the machine's account whose working folder is in the session's workspace is ended too, a terminal opened there included: asked to end first, and made to a second later. On Linux each session runs in a sandbox of its own. What a sandbox does not stop is below: put a machine into a pool only for work that may share it.
+On a Mac, every command of a session runs in a sandbox of the session's workspace, whatever runs the agent: Palbase's own executor and a coding CLI alike. It reads the workspace, the session's own folders, the system and the build's toolchains, and nothing of the account's home, `/Users`, `/Volumes` or another session's workspace; it writes the workspace and the session's own folders alone ([what it reads and writes](#a-harness-is-confined-to-its-workspace)). A Mac that cannot make that sandbox for a turn (its session policy does not read, its session folder cannot be kept) does not start the turn: it ends `failed` with Palbase's sentence for it — `machine_unconfined` for a turn of Palbase's own executor, `harness_unavailable` for a coding CLI's — and the machine's owner reads why in its `last_error`. A Mac whose `palbase-agent` is older than this release would run Palbase's own executor's commands as the machine's account, with the home open, so it is given no turn of Palbase's own executor: the turn ends `failed` with `machine_unconfined`, and its owner reads in the machine's `last_error` to update `palbase-agent` (run its install command again). A coding CLI's turn on such a Mac is not affected by this. A background task a turn of Palbase's own executor starts runs on in the sandbox after the turn, as on Linux, so the session's next turn still reaches the server it started; it is ended before a coding CLI's turn starts on that workspace, and before a turn of another session given the same folder, and a turn whose workspace still has one that cannot be ended ends `machine_unconfined`. Before a coding CLI's turn, every process of the machine's account whose working folder is in the session's workspace is ended too, a terminal opened there included: asked to end first, and made to a second later. A Mac that cannot list its processes in time for that (no CPU to spare, or a working folder on a mount that does not answer) starts nothing of the turn and ends it `machine_overloaded`, which asked again may start; one that is only slow to list them is waited for. On Linux each session runs in a sandbox of its own. What a sandbox does not stop is below: put a machine into a pool only for work that may share it.
 
 On a Mac, what a repository runs (a session's command, or a filter in the commit tool's sandbox below) can also read the environment of every process of the machine's account: macOS lets a process of an account read another's, and no sandbox profile refuses it. A session's open secrets are in its commands' environment for its turn, so a session on a shared Mac reads another session's open secrets while that one's turn runs. A sealed secret never enters an environment, and a Mac is given none. The agent itself keeps no secret in its environment or on its command line. The token of a turn's own tool server is in the environment of Codex alone, which takes it from nowhere else, and the agent tells Codex to leave it out of the commands it runs (Codex otherwise hands them every variable it has); Claude Code and Antigravity CLI read it from a file of the turn's own, and Gemini CLI from its session's start.
 
@@ -17021,15 +17056,21 @@ The chat's channel tells its members when the machine changes, as it does for an
 
 ### A chat with no workspace works in a folder of its own
 
-A chat with no workspace whose turn runs on a machine works in a folder the agent makes for that chat in its workspace root: the same folder at every turn of the chat on that machine, whichever CLI or model runs it, so a file one turn writes there the next turn reads, on Claude Code, Codex, Antigravity CLI or the machine's Palbase engine alike. The CLI starts in it, and the Palbase engine's file, search and command tools work in it (a chat with no workspace is given them; a turn on Palbase's servers has no folder and is not offered them). It is held as a workspace is: every command runs in the sandbox of that folder, which reads nothing of the account's home and no other chat's folder. It is not a workspace: no store keeps a copy of it, nothing is synced, the agent's setup script does not run in it, nothing is committed, and a subagent gets no tree of its own in it. Its files are on that machine alone: a turn of the chat on Palbase's servers, or on another machine, does not see them. It stays as long as the chat does, however long nothing runs in it, and goes when the chat is deleted ([below](#a-deleted-chat-takes-its-cli-record-off-the-machine)).
+On a machine that keeps files between turns, `palbase-agent` gives each chat without a workspace a folder of its own. Claude Code, Codex, Antigravity CLI and the Palbase engine use the same folder for that chat on that machine. Each command runs in a sandbox that keeps other chats and the rest of the home directory out of reach. While the folder is local, the agent skips workspace setup and sync. A machine with no workspace root or one that seals every tree at the end of a turn cannot keep this folder.
 
-A machine whose `palbase-agent` is older than this release, or that keeps no folder from one turn to the next (an agent that seals every workspace away as its turn ends, or one with no workspace root), is given no such folder: its CLI starts in an empty folder of the turn's own, which goes with the turn, and its Palbase engine has no file or command tool. Update `palbase-agent` (run its install command again) to have the chat's folder.
+#### Moving to the cloud
+
+With `palbase-agent` `0.0.0-dev.3f3af98` or later, moving a chat with files to the cloud creates a workspace for that chat. The agent uploads the files and the next turn runs on a cloud machine, even if you requested `serverless`. When you move the chat back to the Mac, the agent syncs cloud edits into the original folder. An empty folder needs no workspace and the chat runs serverless.
+
+If the Mac is offline, the handoff still succeeds. The response says `files_pending: true` and names the actual target in `target.compute.kind`. The files stay on the Mac until it can send them. Palbase tries again before the next cloud turn. Automatic failover can also leave files pending. When the machine owner leaves the chat, Palbase moves the chat without fetching files from that person's machine.
+
+[Deleting the chat](#a-deleted-chat-takes-its-cli-record-off-the-machine) removes its folder and the workspace created by the move. A workspace you supplied or shared with another chat stays in the project.
 
 ### A deleted chat takes its CLI record off the machine
 
 When a chat whose turns ran through Claude Code, Codex, Gemini CLI or Antigravity CLI on a machine is deleted, the delete also removes that CLI's own record of the chat's session from the machine: Claude Code's transcript and its folder, Codex's rollout files and its entries in Codex's thread list (in Palbase's Codex home, `~/.palbase/codex`, and in `~/.codex` for a chat whose turns ran before the agent kept them there), Gemini CLI's session file, and Antigravity CLI's folder of the chat (`~/.palbase/antigravity/<session>`, where it keeps that chat alone: its conversation, its transcript and what it made), whole. Only the record of that chat's session goes; the CLI's other sessions, its settings and its prompt history are not touched, and the machine's agent decides where each CLI keeps its records: the request names only the CLI and the session.
 
-A chat with no workspace takes [its folder](#a-chat-with-no-workspace-works-in-a-folder-of-its-own) off each machine its turns ran on the same way, with everything in it; a folder a turn still works in when the chat is deleted is taken once that turn ends.
+The agent removes [the original folder](#a-chat-with-no-workspace-works-in-a-folder-of-its-own) on each machine, including a folder that has since synced with the cloud. If a turn is still using the folder, the agent removes it when that turn ends.
 
 A conversation a chat leaves behind on a CLI goes the same way without waiting for the delete: when the chat moves away and back, the CLI begins a conversation of its own, and the one the chat had there before is taken off the machine once the new one replaces it.
 
@@ -17274,6 +17315,7 @@ A CLI on the machine can end a turn on its own side: its account is signed out, 
 | `harness_unavailable` | The CLI cannot be started: not installed, too old, not confined where the machine starts only what it confines, or `palbase-agent` on the machine older than this release | Once the owner fixes it (updates `palbase-agent` by running its install command again) |
 | `harness_read_only_unheld` | A read-only chat on a CLI or an agent that cannot be held to reading: Gemini CLI, Antigravity CLI on an agent older than this release, or an agent that predates read-only chats | With Claude Code, Codex or Antigravity CLI, on an updated agent |
 | `machine_unconfined` | The machine cannot hold the turn's commands to its workspace, so it starts no part of the turn. For a turn of Palbase's own executor: its session policy does not read, its session folder cannot be kept, the sandbox cannot be made, or the Mac's `palbase-agent` is older than this release. For any turn, a coding CLI's too: a background task another session left running in the workspace cannot be ended (a coding CLI's turn whose own sandbox cannot be made ends `harness_unavailable`) | Once the owner fixes what `last_error` names |
+| `machine_overloaded` | Before a coding CLI's turn, the machine could not tell in time whether anything an earlier turn left is still working in the workspace, so it starts no part of the turn: its processes could not be listed, on a Mac with no CPU to spare or with a working folder on a mount that does not answer. A Mac that is only slow is waited for | Yes (`retryable`); if it keeps ending so, the owner reads why in `last_error` |
 
 A failure that may pass on its own (the CLI's model service erring or overloaded, a connection that broke) is a failed attempt, tried again as any is. So is a failure Palbase does not recognise as one of the above: it is tried again, and its words are the machine's `last_error`, with the code `harness_refused`.
 
@@ -19549,7 +19591,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.110.1"
+    "palbase": "^0.112.0"
   }
 }
 ```
@@ -19634,29 +19676,25 @@ Your own backend is different. A machine answers at its own address (`https://<n
 
 ## Calls the client has no method for
 
-The client has a method for what an app does most. A few calls a browser may make have none: the signed-in user's notification preferences (`GET`/`PUT /notify/preferences`) and the topics they follow (`POST`/`DELETE /notify/topics/{name}/subscription`). Make them through `pb.transport`, the client's own transport: it sends the publishable key and the user's current access token, refreshes a token refused before its time and sends the call again, waits out a "not now" on a read, and throws a `PalbaseError` for a refusal, as the client's own calls do.
+The client has a method for what an app does most. A few calls a browser may make have none: the topics the signed-in user follows (`POST`/`DELETE /notify/topics/{name}/subscription`). Make them through `pb.transport`, the client's own transport: it sends the publishable key and the user's current access token, refreshes a token refused before its time and sends the call again, waits out a "not now" on a read, and throws a `PalbaseError` for a refusal, as the client's own calls do.
 
 ```ts
 // src/settings.ts
 import { pb } from "./lib/palbase";
 
-type Preferences = Record<string, Record<string, boolean>>;
-
-// Which categories the signed-in user takes on which channel.
-const reply = await pb.transport.send({
-  op: "notify.getMyPreferences",
-  method: "GET",
-  path: "/notify/preferences",
+// Follow a topic the project opened to its users.
+await pb.transport.send({
+  op: "FollowTopic",
+  method: "POST",
+  path: "/notify/topics/product-updates/subscription",
   // The publishable key with the user's access token.
   auth: [["ApiKeyAuth", "userJWT"]],
   // The answers the call has; any other is thrown as a PalbaseError.
-  answers: { 200: "json" },
+  answers: { 204: "empty" },
 });
-const prefs = reply.data as Preferences;
-console.log(prefs.email);
 ```
 
-[Notifications](/docs/web/notifications#preferences-and-topics) shows both calls in full. Storage has no other client door: listing, writing and deleting objects is the secret key's, and so is everything that changes a module's settings. Those calls are made from a server, with [`palbase/server`](/docs/server/overview) or from your machine as `Palbase.<module>`. A browser uploads through your backend: to its upload route, or to a URL it signed. See [Uploads](/docs/web/uploads).
+[Notifications](/docs/web/notifications#preferences-and-topics) shows them in full, beside the person's preferences (`pb.notify.preferences()`). Storage has no other client door: listing, writing and deleting objects is the secret key's, and so is everything that changes a module's settings. Those calls are made from a server, with [`palbase/server`](/docs/server/overview) or from your machine as `Palbase.<module>`. A browser uploads through your backend: to its upload route, or to a URL it signed. See [Uploads](/docs/web/uploads).
 
 ## Sessions and storage
 
@@ -21813,7 +21851,7 @@ export type SupportGatewayEvent =
 export interface SupportGatewayParams { chatId: string }
 export const SupportGateway = {
   name: "SupportGateway",
-  pattern: "support:{chatId}",
+  pattern: "helpchat:{chatId}",
   params: ["chatId"] as const,
   durable: true,
   chat: true,
@@ -22829,52 +22867,52 @@ Triggers are matched **in the page**: no event leaves it for them, and a message
 
 ## Preferences and topics
 
-The signed-in person chooses which kinds of message they take on which channel, and follows the topics the project opened to them. The client has no method for these four calls: make them through the client's own transport, which sends the user's access token and refreshes it as the client's own calls do (see [Overview](/docs/web/overview#calls-the-client-has-no-method-for)).
-
-```ts
-// src/lib/as-user.ts
-import { pb } from "./palbase";
-
-/** A notify call as the signed-in user; a refusal is thrown as a PalbaseError. */
-export async function asUser<T>(method: "GET" | "PUT" | "POST" | "DELETE", path: string, body?: unknown): Promise<T> {
-  const reply = await pb.transport.send({
-    op: `${method} ${path}`,
-    method,
-    path,
-    auth: [["ApiKeyAuth", "userJWT"]],
-    answers: { 200: "json", 204: "empty" },
-    body: body === undefined ? undefined : { kind: "json", contentType: "application/json", value: body },
-  });
-  return reply.data as T;
-}
-```
+The signed-in person chooses which kinds of message they take on which channel — the same choice on each of their devices — and follows the topics the project opened to them.
 
 ```ts
 // src/settings.ts
-import { asUser } from "./lib/as-user";
+import { pb } from "./lib/palbase";
 
-/** channel (email, sms, whatsapp, push) → category → whether they take it. */
-type Preferences = Record<string, Record<string, boolean>>;
+// channel (email, sms, whatsapp, push) → category → whether they take it.
+const prefs = await pb.notify.preferences();
+console.log(prefs.push?.weekly_summary);
 
-const prefs = await asUser<Preferences>("GET", "/notify/preferences");
-console.log(prefs.email?.marketing);
-
-// Stop marketing email. The answer is all of their preferences.
-await asUser<Preferences>("PUT", "/notify/preferences", { email: { marketing: false } });
-
-// Follow a topic, and stop following it.
-await asUser<void>("POST", "/notify/topics/product-updates/subscription");
-await asUser<void>("DELETE", "/notify/topics/product-updates/subscription");
+// Stop the weekly summary on push. The answer is all of their preferences.
+const after = await pb.notify.setPreferences({ push: { weekly_summary: false } });
+console.log(after.email?.marketing);
 ```
 
 | Call | What it does |
 |---|---|
-| `GET /notify/preferences` | `{ channel: { category: on } }` for each channel (`email`, `sms`, `whatsapp`, `push`): `transactional` (always on), `marketing`, and every other category set for them. A category the user never set is on. |
-| `PUT /notify/preferences` | Sets the ones it names, 100 at most in a write, and answers all of them. `transactional` is not theirs to turn off and is left as it is. A user keeps 50 categories. |
+| `pb.notify.preferences()` | `{ channel: { category: on } }` for each channel (`email`, `sms`, `whatsapp`, `push`): `transactional` (always on), `marketing`, and every other category set for them. A category the person never set is on. |
+| `pb.notify.setPreferences(changes)` | Sets the ones it names, 100 at most in a write, and answers all of them: what it does not name stays as it is. `transactional` is not theirs to turn off and is left as it is. A person keeps 50 categories. |
+
+The type is `NotifyPreferences`, from `palbase/web`. Both are the signed-in person's: with no one signed in, the call is thrown before anything is sent (`missing_credential`). What the person allowed in the app ([Consent](/docs/web/consent)) holds as well: a send that is not transactional is skipped for someone who refused that channel's marketing key (`marketing_push`, `marketing_email`, `marketing_sms`, `marketing_whatsapp`).
+
+Following a topic has no method of the client's: make it through the client's own transport, which sends the person's access token and refreshes it as the client's own calls do (see [Overview](/docs/web/overview#calls-the-client-has-no-method-for)).
+
+```ts
+// src/topics.ts
+import { pb } from "./lib/palbase";
+
+/** Follows a topic the project opened to its users, or stops following it; a refusal is thrown as a PalbaseError. */
+export async function follow(topic: string, on: boolean): Promise<void> {
+  await pb.transport.send({
+    op: on ? "FollowTopic" : "UnfollowTopic",
+    method: on ? "POST" : "DELETE",
+    path: `/notify/topics/${encodeURIComponent(topic)}/subscription`,
+    auth: [["ApiKeyAuth", "userJWT"]],
+    answers: { 204: "empty" },
+  });
+}
+
+await follow("product-updates", true);
+```
+
+| Call | What it does |
+|---|---|
 | `POST /notify/topics/{name}/subscription` | Follows a topic the project opened to its users (`self_subscribe`). `403` for any other. |
 | `DELETE /notify/topics/{name}/subscription` | Stops following it. |
-
-They are the signed-in user's: with no one signed in, the transport throws before anything is sent (`missing_credential`). What the person allowed in the app ([Consent](/docs/web/consent)) holds as well: a send that is not transactional is skipped for someone who refused that channel's marketing key (`marketing_push`, `marketing_email`, `marketing_sms`, `marketing_whatsapp`).
 
 ## Related
 
@@ -24279,6 +24317,7 @@ A turn that did not complete and was not stopped says why in one code, the same 
 | `machine_not_reserved`, `machine_not_enrolled`, `machine_out_of_service` | A machine of the project's own: not reserved for the turn, not enrolled, or out of service. |
 | `machine_removed` | The machine under the turn was deleted with `now` while it worked. |
 | `machine_unconfined` | The coding CLI on the machine could not hold the turn's commands to its workspace. |
+| `machine_overloaded` | The machine was too busy to check its workspace before the turn, and started nothing of it: `retryable`, ask again. |
 | `model_output_invalid` | The model's output did not fit what the agent asked for. |
 | `tool_failed` | A tool failed, or the machine under the turn went while it worked: billed. |
 | `timed_out`, `budget_exceeded` | A background response that ran out of time, or of budget. |
@@ -29088,7 +29127,7 @@ Any `2xx` is delivery. Anything else — another status, a timeout, a refused co
 
 ## Endpoints
 
-An endpoint is an `https` URL on the public internet and the event types it takes — up to 50 of them, each dotted lowercase words such as `user.deleted`; an endpoint that names none takes every type, but `messaging.message.created` and `messaging.conversation.read` — one a message, one a read — which go only to an endpoint that names them. A project has **5 endpoints at most**, besides the ones the platform keeps for its machines. When an endpoint is made, its secret (`whsec_` and 64 hex characters) is answered **once**; keep it in the receiving server's secrets.
+An endpoint is an `https` URL on the public internet and the event types it takes — up to 50 of them, each dotted lowercase words such as `user.deleted`. An endpoint that names none takes every type except `messaging.message.created`, `messaging.conversation.read`, `support.message.created` and `support.ticket.read`. Select those events explicitly to receive messages or read receipts. A project has **5 endpoints at most**, besides the ones the platform keeps for its machines. When an endpoint is made, its secret (`whsec_` and 64 hex characters) is answered **once**; keep it in the receiving server's secrets.
 
 Manage a project's endpoints in Studio, under an environment's **Settings › Webhooks**: add an endpoint (its secret is shown once, with a copy button), change its address or events, or delete it. Reading the list is open to the organization's members; adding, changing and deleting are an admin's — a person, or an admin [access token](/docs/getting-started/access-tokens). Each endpoint shows who made it: a person, an access token or an environment token, by the name it had then. An endpoint stays when the token that made it is deleted. Palbase's own environment is shown read-only. A `palbase/backend` app on a machine needs none of this: the platform gives the machine its `PALBASE_WEBHOOK_SECRET` and keeps an endpoint for exactly the events its app takes, listed as the machine's — not changed or deleted from here, and gone with the machine ([Event Hooks](/docs/backend/hooks)).
 
@@ -29150,6 +29189,18 @@ The platform waits **10 seconds** for an answer, follows no redirect, and tries 
 | `journey.step` | A person's run took a step. | `{ journey, journey_id, run_id, user_id, step, kind, outcome, test }` |
 | `journey.event` | A journey's `event` step told the project's backend. | `{ journey, journey_id, run_id, user_id, step, name, data, test }` |
 | `journey.ended` | A person's run ended: `completed`, `converted`, `exited`, `stopped`. | `{ journey, journey_id, run_id, user_id, reason, test }` |
+| `support.membership.changed` | A member joined or left a team. | `{ operation, team }` |
+| `support.message.created` | A message reached a ticket, including its opening message. Order messages by seq. Only endpoints that select this event receive it. | `{ number, seq, ticket_id, version }` |
+| `support.note.created` | The desk added an internal note, including a handoff note. The note itself stays private. | `{ note_id, number, ticket_id, version }` |
+| `support.reply.changed` | A saved reply changed. Its title and text stay private. | `{ operation, reply_id, shared }` |
+| `support.settings.changed` | The project's support settings changed. | `{ operation }` |
+| `support.staff.changed` | A staff profile, role, permission or availability changed. | `{ alias, operation }` |
+| `support.team.changed` | A support team was created, changed or removed. | `{ operation, team }` |
+| `support.ticket.changed` | A claim, assignment, transfer, change of team, state, priority, tags or rating was recorded. | `{ kind, number, ticket_id, version }` |
+| `support.ticket.deleted` | An opened ticket was erased after expiry or account deletion. Remove local copies. | `{ number, ticket_id, version }` |
+| `support.ticket.opened` | The first message reached the ticket. A failed reservation sends no event. | `{ number, state, ticket_id, version }` |
+| `support.ticket.read` | The customer or the desk advanced its read position. Only endpoints that select this event receive it. | `{ number, seq, side, ticket_id, version }` |
+| `support.watch.changed` | A staff member started or stopped following a ticket. | `{ number, ticket_id, version, watching }` |
 | `messaging.report.created` | A person reported a conversation, someone in it or messages of it. Read what it carries with the secret key (`GET /messaging/admin/reports/{report_id}`); an organization that runs its customers' apps passes it on to them from here ([Messaging](/docs/messaging/overview#moderation)). | `{ report_id, conversation_id, reporter_id, reported_user_id, reason, message_count }` |
 | `messaging.conversation.created` / `messaging.conversation.deleted` | A conversation was made — by a person, or the project's server — or deleted for everyone. | `{ conversation_id, kind, created_by, member_ids, space }` / `{ conversation_id, deleted_by }` |
 | `messaging.message.created` | A message reached a conversation — a person's, or the project's server's (`via`) — with whom it is for and whom it names; its text only with the setting `event_text`. Sent only to an endpoint that names it, never to one of every event ([Messaging](/docs/messaging/overview#your-server)). | `{ conversation_id, conversation_kind, space, message_id, seq, kind, sender_id, via, thread_id, mention_ids, recipient_ids, has_attachments, text?, created_at }` |
@@ -29186,6 +29237,8 @@ The platform waits **10 seconds** for an answer, follows no redirect, and tries 
 | `workspace.published` / `workspace.conflict` / `workspace.deleted` | A standalone workspace committed a new sequence number, recorded a concurrent-write conflict, or was deleted ([Workspaces](/docs/backend/workspaces#webhook-events)). | `{ workspace_id, seq, manifest_id, writer, changed_count }` / `{ workspace_id, conflict_id, path, seq, writer }` / `{ workspace_id }` |
 
 The modules' contracts say which of their operations emit which event; each is noted on the operation (for example, `PUT /storage/buckets/{bucket}/objects/{path}` "Emits file.uploaded").
+
+Support sends an opening event only after the first message is saved. The opening message also has its own `support.message.created` event. Deduplicate deliveries by event ID. For each ticket, use `seq` to order messages and `version` to ignore stale views. A late message can fill a sequence gap without changing the ticket's current state. Read the ticket with your backend's authorized session for details. Events omit message bodies, file keys, note text, contact details, rating comments and saved reply text.
 
 ## Checking a delivery
 
@@ -32573,13 +32626,32 @@ The App calls Stripe through Stripe Connect, which [Managed Payments](https://do
 
 ### Option 2: Restricted API key
 
-If you prefer a restricted key (`rk_test_...` or `rk_live_...`), grant it access to Customers, Checkout Sessions, PaymentIntents, Charges, Subscriptions, Invoices, SetupIntents, and Webhook Endpoints (write access to Invoices for a channel that makes [invoices](/docs/payments/invoices): with read access alone an invoice answers `409 invoice_permission_required`; write access to PaymentIntents for a [manual capture](/docs/payments/checkout) and its cancellation: with read access alone a capture answers `409 capture_permission_required` and a cancellation waits as `cancel_pending`), then hand it directly to the Payments module:
+Ask the environment for a single-use link, and make the key in Stripe as it says:
 
 ```sh
-palbase payments:stripe:grant --channel stripe_global
+palbase payments:stripe:grant
 ```
 
-`POST /payments/channels/grants` returns a single-use browser form (`GET /payments/connect`) hosted directly by your environment's Payments module so your key never passes through Studio. The page asks for its provider's fields alone — a Stripe link for the restricted key (test or live is read from the key), an iyzico link (`kind: iyzico_key`) for its API and secret keys and the mode — and answers with a page naming the channel it connected and its mode, or why nothing was, with its code and a way back while the link lasts; a program that posts the form with `Accept: application/json` is answered the channel as JSON. The link names its channel. One made with an [environment token](/docs/getting-started/access-tokens) sets up a project's first channel only: where a channel was connected before — still connected or not — it answers `409 channel_exists`, and a person signed in to Studio adds the next one or changes a channel's keys.
+Without `--channel`, the link connects the environment's Stripe channel — a live key connects over the test key of a channel going live — or, with none, a channel named `stripe`; with several, name one (`--channel stripe_global`, else `409 channel_key_required`). It prints the channel, and the permissions the key is made with. In the Stripe Dashboard: **Developers › API keys › Create secret key** (in live mode for a live key), then **Sharing with a third-party service › Custom permissions**. Give the key each permission below — search its code in the key's list — and leave every other at None, but what your project's own calls through the channel need (`/payments/channels/{key}/calls`), if it makes any:
+
+| Permission | Access | What the module does with it |
+|---|---|---|
+| `checkout_session_write` | write | opens Stripe Checkout for a payment, a subscription or a card to save, reads what was paid, and expires one left open |
+| `customer_write` | write | makes the Stripe customer of each buyer, keeps their details and tax IDs, and deletes them when their account is |
+| `payment_intent_write` | write | charges a saved card, captures or cancels a held payment, and reads a payment |
+| `payment_method_write` | write | lists a buyer's saved cards and removes one |
+| `setup_intent_read` | read | reads the card a buyer saved |
+| `charge_write` | write | refunds a payment, and reads its charge and refunds |
+| `dispute_read` | read | reads a dispute, to hold back what a lost one took |
+| `subscription_write` | write | reads, changes (seats, a trial) and cancels subscriptions |
+| `invoice_write` | write | issues, sends, collects and voids [invoices](/docs/payments/invoices), and reads a subscription's |
+| `customer_portal_write` | write | opens the customer portal for a buyer |
+| `coupon_write` | write | makes the coupon an offer's discount is, and reads it back |
+| `webhook_write` | write | makes the endpoint the account's events are sent to, keeps its events, and removes it when the channel is disconnected |
+
+A project that pays sellers their share (a marketplace, with Stripe Connect) gives these too: `connected_account_write` (a seller's connected account), `account_link_write` (a seller's onboarding) and `transfer_write` (a seller's share, and taking it back on a refund). The list is the module's own: every call it makes with the key needs one of them, and `--json` has it (`permissions`, `marketplace_permissions`). A key with read access alone where write is listed still connects; what needs write answers `409 invoice_permission_required` (an invoice) or `409 capture_permission_required` (a [manual capture](/docs/payments/checkout); its cancellation waits as `cancel_pending`). A key with full access (`sk_...`) is refused.
+
+`POST /payments/channels/grants` returns a single-use browser form (`GET /payments/connect`) hosted directly by your environment's Payments module so your key never passes through Studio. The page asks for its provider's fields alone — a Stripe link for the restricted key (test or live is read from the key), with the Dashboard's path and the permission table; an iyzico link (`kind: iyzico_key`) for its API and secret keys and the mode — never a channel's name, which is the link's. It answers with a page naming the channel it connected and its mode, or why nothing was, with its code and a way back while the link lasts; a program that posts the form with `Accept: application/json` is answered the channel as JSON. One made with an [environment token](/docs/getting-started/access-tokens) sets up a project's first channel only: where a channel was connected before — still connected or not — it answers `409 channel_exists`, and a person signed in to Studio adds the next one or changes a channel's keys.
 
 ## Webhooks & authoritative verification
 
@@ -32763,6 +32835,10 @@ export async function createOrderIntent(customerId: string, orderId: string) {
 }
 ```
 
+Once the payment ends, the buyer is sent back to `return_url` — to `cancel_url` when the payment failed or was canceled and you gave one — with how it ended in the address's query: `payment_intent` and `intent_id` (the payment's id, under both names), `status`, and `decline_code` when it was declined. A parameter of your own by one of these names is replaced; your other parameters are kept. Read the payment from your server before you fulfil the order: the query is the buyer's to write.
+
+An address is taken only when it belongs to one of the project's registered apps (a web app's origin, a native app's scheme) and carries no `<`, `>`, `"`, `\`, space or control character as it stands (`400 return_url_not_allowed`); percent-encode them.
+
 ### Split card + wallet checkout
 
 To let a customer pay part of an order from their closed-loop wallet and the remainder by card in one atomic checkout, pass `wallet_key` and `wallet_amount` in `POST /payments/intents`. Palbase places a two-phase wallet hold on `wallet_amount`, charges `amount - wallet_amount` on the routed card channel, and commits the wallet hold only when the card settles. A declined card does not end the payment — the buyer may pay again with another card — so its wallet share stays held; it is let go of when the payment is canceled or its time is up. The buyer can give up their own unpaid payment (`POST /payments/intents/{intent_id}/cancel` with their session, or the payment's `client_secret` for a guest): its wallet share is the buyer's again at once. The wallet's share is the buyer's again only once the payment ends, so a payment a wallet and a card pay together stays open an hour at most, whatever `expires_in_seconds` asks: a buyer who walks away has the balance back within the hour and a quarter. A card's payment, or a wallet's alone, keeps the time it was given.
@@ -32942,7 +33018,7 @@ Its events are `payments.invoice.finalized`, `.paid`, `.payment_failed`, `.voide
 
 Invoices are made on Stripe channels alone; `listChannels` says whose provider makes them (`capabilities.invoices`). A Stripe channel without the permission below still answers `409 invoice_permission_required`. An iyzico channel answers `422 invoices_not_supported`: iyzico has no invoices of its own.
 
-- A Stripe channel connected with a restricted key needs **Invoices: Write** on the key.
+- A Stripe channel connected with a restricted key needs `invoice_write` on the key ([the key's permissions](/docs/payments/stripe#option-2-restricted-api-key)).
 - A channel connected through Palbase's [Stripe App](/docs/payments/stripe) needs the app's invoice permission: an account that installed the app before it asked for it accepts the new permission in its Stripe dashboard. Until then the channel answers `409 invoice_permission_required`.
 - With `automatic_tax`, Stripe Tax must be set up on the account, with a registration where the payer is taxed; an address Stripe cannot place answers `billing_address_invalid`.
 
@@ -33808,6 +33884,7 @@ Subscribe to any of the 23 `payments.*` webhook events — and the wallet's thre
 | `payments.payment.succeeded` | A PaymentIntent verified and settled (card, wallet, or split). |
 | `payments.payment.failed` | A payment attempt failed with a canonical `decline_code`. |
 | `payments.payment.canceled` | A PaymentIntent was canceled and any split wallet hold released. |
+| `payments.payment.expired` | An unpaid PaymentIntent expired and any wallet hold was released. A declined attempt alone can still be retried. |
 | `payments.payment.requires_capture` | A manual-capture PaymentIntent was authorized and awaits capture or cancel. |
 | `payments.payment.charge_returned` | Money a provider took on a payment that was closed by then — canceled, expired, or paid by another of its attempts — or that did not match its payment, was given back (a hold voided or the charge refunded in full, `status: succeeded`), waits on you to mend the channel's keys (`status: pending`, told once), or could not be and is yours to give back (`status: failed`). The payment is not made paid by it, and none of its refunds counts it. |
 | `payments.refund.succeeded` | A refund settled to the original card or instantly to a closed-loop wallet — once, at its writing or when the provider made it. |
@@ -34202,9 +34279,68 @@ if (cart.id) {
 
 Signed-in sellers open a session-pinned portal handle with `pb.commerce.seller(storeId)`. If the user signs out or switches accounts mid-flight, requests fail fast with `SessionChangedError`.
 
+## Import a physical catalog and scan a barcode
+
+Keep the spreadsheet layout in the application. For a new workbook, start with this header and example row. Format `gtin` and `seller_sku` as **text** before entering codes. Spreadsheet prices are in major units.
+
+```csv
+gtin,seller_sku,title,price,currency,stock,inventory_policy,image_url,category,unit,branch,tax_category
+0012345678905,F-001,Apples,42.50,TRY,8,track_deny,https://example.org/fruit.jpg,Fruit,each,Central,food
+```
+
+Map any incoming column names to these fields. Check the branch with the operator, choose the authorized store, and group by store and currency. Convert prices once using the currency's minor unit. For example, TRY 42.50 becomes `4250`. Send normalized JSON to `POST /commerce/stores/{store_id}/products/import` as a signed-in manager or owner. A server using a project secret can instead send the same body with a top-level `store_id` to `POST /commerce/products/import`. Keep the secret on the server.
+
+```json
+{
+  "currency": "TRY",
+  "items": [
+    {
+      "gtin": "0012345678905",
+      "seller_sku": "F-001",
+      "title": "Apples",
+      "price": 4250,
+      "stock": 8,
+      "inventory_policy": "track_deny",
+      "image_url": "https://example.org/fruit.jpg",
+      "category": "Fruit",
+      "tax_category": "food",
+      "unit": "each"
+    }
+  ]
+}
+```
+
+- Send 1–1,000 items per request, up to 1 MiB. Use `gtin`, `title` and `price` on every row. GTINs have 8, 12, 13 or 14 digits including the check digit. Keep source row numbers in the application. Omit missing optional fields. Malformed bodies, unknown fields, duplicate JSON keys and incorrect types fail the request.
+- Each `results[].row` is a one-based index in `items`. Check every outcome even on HTTP 200. Rows can be `created`, `updated`, `unchanged`, `duplicate` (see `duplicate_of`), or `error` (see `error`). A conflicting GTIN or SKU rejects the conflicting rows. Other valid rows are applied together. Re-importing an unchanged row preserves its listing ID, price history and stock movements.
+- The key is the store and GTIN. This operation handles single-variant physical products owned by that store with one new-condition listing. Manage shared, archived, multi-variant and multi-offer products separately. A store's approval settings still apply. Category and unit are labels in product attributes.
+- Stock is the absolute on-hand count at the default location. A missing count preserves existing inventory. A new item without stock defaults to `none`, with counted stock to `track_deny`. Explicit `track_continue` allows selling beyond the count and initializes a missing level at zero. Only supply this policy when the store agrees to overselling. Use durable public HTTPS URLs for images.
+- A seller can read `GET /commerce/stores/{store_id}/listings?currency=TRY&limit=200`. A server can use `GET /commerce/listings?store_id={store_id}&currency=TRY&limit=200`. Pages contain the listing `id`, `barcode`, `seller_sku`, `title`, `unit_amount`, `stock`, `available_stock` and `image_url` when present. Pass `next_cursor` as `cursor` for subsequent pages. Counts on the listing cover all locations.
+
+For a scan, send `GET /commerce/catalog/products?store_id={store_id}&barcode=0012345678905`. SDKs can pass the same GTIN as `q`. A numeric `q` of GTIN length uses exact matching even if its check digit is wrong. There is no approximate fallback. Require one unambiguous match with a `buybox`. Show `title`, `primary_media.url` when available and `buybox.unit_amount` in the returned currency. Add `buybox.listing_id` to the cart. A sold-out item may have a price and no Buy Box. Do not substitute a different variant or use the product handle as the scan key.
+
+To correct a barcode, a project server sends `PATCH /commerce/variants/{variant_id}` with `{"gtin":"96385074"}`. Send an empty string to clear it. Archiving a variant releases its barcode, and archiving a listing releases its seller SKU. Archiving a product releases both. A later reactivation can return 409 if another active record claims the identifiers. Import creates a distinct product with its own URL when an older product has been archived.
+
+## A store counter
+
+Use the project's server to configure `PUT /commerce/settings` with `{"in_store_pickup":true,"store_tax_country":"TR","tax_included_default":true}` for a project selling in Turkey at tax-inclusive prices. This is a project-wide setting. It removes shipping charges from new counter sales. Existing orders keep the handoff rules in force at checkout. A project that only pins `store_tax_country` keeps shipping.
+
+Use `PUT /commerce/tax-rates` for each country and class with `country`, `tax_category`, `name` and `rate_bps`. Choose the rates for the shop, including an explicit zero where applicable. A product's default class is `standard`. Set `tax_category` during quick creation, import or `PATCH /commerce/products/{product_id}`. Omit it on subsequent imports to preserve the current class. When `tax_rate_missing` is true, supply the missing configuration or let a trusted tax hook price those lines. The counter cannot charge the buyer while a rate is unresolved.
+
+Subscribe to `commerce_catalog:<project-ref>:<store-id>` in Palbase Realtime. Read the cart when the subscription joins, when it rejoins and on `changed`. This read-only channel carries an empty notification. It includes no amounts or order details. Use the new `current_unit_amount` (also `unit_amount`), `total_amount` and `quote_hash` from Commerce. Show a new total before accepting it and send the accepted hash as `expected_quote_hash` at checkout. On `409 cart_changed`, reload and ask the buyer to confirm the revised cart.
+
+After payment, read the buyer's order. For each store order with `pickup_required`, request `POST /commerce/pickup-codes/{store_order_id}` using the buyer session or the guest **order** token in `X-Commerce-Guest-Token`. Display `pickup_code` as a QR. Keep it out of logs and analytics. The code expires in five minutes and a fresh request invalidates the previous one.
+
+A staff member with fulfillment rights in that store sends `POST /commerce/stores/{store_id}/orders/{store_order_id}/fulfillments` with `{"kind":"pickup","status":"delivered","pickup_code":"<scanned value>"}`. Omit `items` and `packages`. Only hand over the remaining units when the server confirms delivery. If the request times out, read the store order's `picked_up_at` and status before retrying. A partial cancellation invalidates the old code. A settled cancellation allows a new one for the remaining units. An order confirmation alone is insufficient proof of pickup.
+
 ## How an order is paid
 
 A checkout's `payment_method` is `card` (the default) or `wallet`, paid through one of the project's payment channels, or one of the ways an order is made with nothing paid yet: `cod` (on delivery) and `bank_transfer`. A buyer picks one of those two only where the project sells that way — name them in the commerce settings' `offline_payment_methods` (`PUT /commerce/settings`); until then a buyer's checkout with one is refused (`403 payment_method_not_allowed`). `net_terms` is credit, and your server's to give: a checkout with the secret key takes it, and any of the others.
+
+To pay fully from a wallet, send `payment_method: "wallet"` and `wallet_key` on the signed-in customer's cart. An omitted `wallet_amount` selects the full total. A short wallet fails the purchase. To split the payment, send `payment_method: "card"`, the wallet key, and a positive `wallet_amount` in minor units. A card payment with `wallet_amount: 0` clears a previous selection for this checkout.
+
+For physical goods provide `shipping_address` with `line1`, `city` and a two-letter `country` matching `shipping_country`. For in-store pickup, configure the store's address, city and country as the project's default buyer address in Payments. A live iyzico physical order without an address fails with `shipping_address_required`. The sample pickup address is for sandbox orders only.
+
+If the buyer abandons the payment page, request cancellation with `POST /payments/intents/{intent_id}/cancel` and the buyer's session or payment client secret. Wait for the server outcome. A declined attempt can still be retried on that payment. Once Payments confirms cancellation or expiry, Commerce cancels the unpaid order, releases the reservations and reopens the cart. Read the cart again, show any changes and use the fresh `expected_quote_hash` and a new idempotency key. If the payment succeeded, show the paid order.
 
 An order sent before it is paid — on delivery — is marked paid when the money is in (`POST /commerce/orders/{order_id}/mark-paid`): it is paid as any order is — its stock taken, its promotions used, its sellers' shares held, `commerce.order.paid` emitted — and stays where its shipping brought it. An order whose card payment is still open is paid by hand only once that payment is closed — Palbase closes it first, so the buyer cannot pay twice: one the buyer paid already answers `409 order_paid_by_payment` (the payment marks the order paid), and one that cannot be closed right now `409 order_payment_open` (ask again). A line your server prices (`custom_unit_amount`, with the secret key) keeps the quantity your server gave it.
 
@@ -34918,11 +35054,19 @@ Apple is asked now. Each line is one check — ✓ holds, ✗ does not, `i` only
 |---|---|
 | The In-App Purchase key | Apple takes it for the app. |
 | Where the App Store reports | App Store Connect sends the app's notifications to this environment. |
-| The TEST notification | Apple's TEST notification arrived: the address works. |
+| The TEST notification | Apple's TEST notification arrived: the address works. When it did not, it says what Apple says of its send — each attempt, and why it failed. |
 | The catalog confirmed | The newest revision of the catalog was confirmed for the stores. |
 | The catalog in App Store Connect | App Store Connect holds that revision's products, each step's error said when it does not. |
 | Test purchases | Informs: what test purchases open here ([settings](/docs/billing/customers#settings)). |
 | Xcode's purchases | Informs: whether Xcode's StoreKit Testing purchases are taken ([Test Apple Purchases](/docs/billing/testing-apple)). |
+
+A TEST notification is asked for when the stores module binds the address. One that did not arrive is asked for again, with the key connected — no `.p8` is needed:
+
+```sh
+palbase billing:apple:test -E staging
+```
+
+It waits up to a minute for Apple to try, and says whether it arrived or what Apple says of its send: each attempt and what came of it (`TLS_ISSUE`, `TIMED_OUT`, `UNSUCCESSFUL_HTTP_RESPONSE_CODE` — the address refused it…). It exits 1 while the TEST has not arrived. `POST /billing/apple/notifications/test` asks for one, and `GET` there answers the newest.
 
 When the app's notifications already go to another server, the environment does not take them over: the check says so. Clear both addresses in App Store Connect (**Apps › the app › App Information › App Store Server Notifications**), then run `palbase billing:apple:connect` again.
 
@@ -36337,6 +36481,10 @@ palbase billing:customers buyer@example.com -E production
 
 From your server, `GET /billing/customers?q=…` answers the same list (`customer_id`, `matched_by`, the store and product of the purchase found).
 
+## Where customers stand
+
+A list of people reads where each of them stands in one call: `GET /billing/customers/standing?ids=usr_1,usr_2` (up to 100 customer ids; a user's id is their customer id) answers each customer asked, in the order asked, with the `subscription` that gives them access now — a store's real one before a test one — or, with none, the one that ended last (`null`: never one), and what they `paid` for what is theirs: by currency, the one they paid in most often first, in millionths of the unit (`amount_micros`), net of what a refund took back. It is counted as the revenue charts count it: a store's test purchase, a free trial's order and what Family Sharing gave pay nothing, and a test subscription gives access only to whom the project lets it. Studio's **People** shows each person's plan and what they paid from it.
+
 ## Looking a customer up
 
 Their record shows their entitlements and where each is managed, their subscriptions, one-time purchases, credits and quota, test purchases marked. From a terminal:
@@ -36949,7 +37097,7 @@ A browser does not say when someone takes a screenshot, and a phone cannot alway
 
 ## Pushes and the app in front
 
-A message to someone who is not in the app reaches them as a push, through the project's notifications ([Notifications](/docs/backend/notifications)): set up an APNs key and Firebase for the apps first. The push says who wrote and what (`push_preview: false` for "a new message" alone), the app's badge is the person's unread count, and a conversation's messages group together.
+A message to someone who is not in the app reaches them as a push, through the project's notifications ([Notifications](/docs/backend/notifications)): set up an APNs key and Firebase for the apps first. The push says who wrote and what (`push_preview: false` for "a new message" alone), the app's badge is the person's unread count, and a conversation's messages group together. Support replies always use a generic alert. When the app opens, resolve the push's `conversation_id` through the signed-in customer's Support SDK before showing the reply.
 
 A message's push is of the notify category `messaging`: a person may switch it off in their preferences (`push` › `messaging` — [Web](/docs/web/notifications), [iOS](/docs/ios/notifications), [Android](/docs/android/notifications)) and keep their account's pushes and their calls' ringing, which are transactional. The project's quiet hours and its marketing cap never hold it — a message waiting until morning is a conversation broken — and the person's consent to marketing is not asked for it. One the person switched off is in the project's message log as `skipped` (`preferences`).
 
@@ -37015,7 +37163,7 @@ In Studio (**Messaging**), with the CLI (`palbase messaging:settings:set`, `palb
 | Setting | What it does |
 |---|---|
 | `retention_days` | Messages older are removed; none (the default): kept for good |
-| `push_preview` | Pushes say what a message says (the default), or only that one came |
+| `push_preview` | Preview ordinary messages by default, or announce only that one arrived. Support replies always hide the content. |
 | `deleted_user_messages` | A deleted user's messages: `keep` (the default), their writer shown as a deleted user with nothing personal kept, or `delete` — save what went from screens before, kept its 14 days for a report |
 | `hook` | Who may write to whom (above); none: anyone to anyone |
 | `search_by_meaning` | Messages are found by what they mean too ([Search](#by-meaning)); off (the default): by their words alone, and no message goes to a model |
@@ -37760,6 +37908,8 @@ In a `palbase/backend` app the same calls are `Palbase.analytics`. A publishable
 
 Every read takes `window_seconds`, how far back to look: an hour unless said, 400 days at most, and never past the project's retention. The answers that page say `next_cursor`, which the next call passes as `cursor`; the last page has none.
 
+The summary, the event timeline and breakdown, the samples and their timeline, funnels and retention also take `until`, where the window ends (RFC 3339, now unless said; the window is `window_seconds` before it), and `platform`, what one platform sent: `ios`, `android`, `web`, `macos`, or `server` for what the platform's own modules sent (a delivery, a purchase); your own server's events carry the `X-Platform` it sends. An `until` after now is now. To compare with the period before, ask again with `until` at the window's start: a count of people or a percentile cannot be taken from two windows' difference.
+
 ### Summary
 
 `GET /analytics/summary` (`getSummary`): the window's events — `total`, by how many people (`unique_users`: the ids a person went by are one of them), in how many sessions (`unique_sessions`: the distinct `session_id`s of the events that named one; an event sent with none, as a server's or an identify, is no session) — and its 50 most frequent names with their `count`. `window_seconds` in the answer is the window read, after the retention bounded it.
@@ -37791,12 +37941,19 @@ An absent or empty value is `""`; a property that is not a string is its JSON (a
 
 | Field | What it says | Default |
 |---|---|---|
-| `steps` | 2 to 10 event names, in order | — |
+| `steps` | 2 to 10 steps, in order: an event's name, or a step (below) | — |
 | `window_seconds` | How far back the first step may be | an hour |
+| `until`, `platform` | Where the window ends, and one platform's events | now, every platform |
 | `conversion_window_seconds` | How long after the first step the last may be | an hour |
-| `strict_order` | Any other of the funnel's events between two steps breaks the chain | `false` |
+| `strict_order` | Any other of the funnel's events between two steps ends the way | `false` |
+| `breakdown_by` | `platform`, `country`, `app_version` or `os_version`: the people counted by it too | — |
+| `previous` | The funnel over the period before as well | `false` |
 
-Each step answers its place (`step`, from 1), its `name`, the `users` who reached it and its `conversion_rate`: its share of the first step's. A person's anonymous events count with their signed-in ones once an identify joined them.
+A step is `{ "event": "paywall_viewed", "label": "Saw the paywall", "first_time": true, "property": "paywall", "values": ["onboarding"] }`: its event; what a screen calls it; `first_time` counts only the first of that event a person ever sent (of what the project keeps), so a "first open" step is new people's; `property` with 1 to 20 `values` counts the event only when that property is one of them (a text as its words, a number or yes/no as JSON writes it: `"3"`, `"true"`). Each step is an event after the one before it (a later millisecond): a funnel of `purchase` twice counts the people who bought twice. A blank step is none. Events no one's — an install's, before anyone signed in on it — are no one's funnel.
+
+Each step answers its place (`step`, from 1), its `name` and `label`, the `users` who reached it, its `conversion_rate` (its share of the first step's), its `step_conversion` (of the step before's) and `median_seconds`, how long its people took from the step before. `median_seconds_total` is how long the people who took every step took from the first to the last; `since` and `until` say the window read. With `breakdown_by`, `breakdown.groups` are the 20 values most people entered under, each person counted under the first value their funnel's events said (a person who began on the web and went on on their phone is the web's), and `more` says there were others. A person with more than 1,000 of the funnel's events in the window is counted, not timed. With `previous`, `previous` is the period as long as the window that ends where it begins, within what the project keeps (none when the window began where the retention does): its `users` at each step and its `conversion_rate`. A person's anonymous events count with their signed-in ones once an identify joined them. A funnel that cannot be worked out in 20 seconds is `422 funnel_too_slow`: a shorter window works it out. A project has at most two funnels and retention tables worked out at once; one more is `429 too_many_reads`, and `Retry-After` says when to ask again.
+
+A project keeps up to 100 funnels by name: `POST /analytics/funnels` (`createFunnel`) saves `name`, `steps`, `conversion_window_seconds` (seven days unless said) and `strict_order`; `GET /analytics/funnels` lists them by name; `GET`, `PATCH` (each field named; the steps replaced whole) and `DELETE /analytics/funnels/{id}` read, change and delete one; `POST /analytics/funnels/{id}/run` (`runSavedFunnel`) works it out over the window its body names — `window_seconds`, `until`, `platform`, `breakdown_by`, `previous` — and answers as `runFunnel` does. Studio's **Funnels** screen keeps the same ones.
 
 ### Retention
 
@@ -37809,12 +37966,14 @@ Each step answers its place (`step`, from 1), its `name`, the `users` who reache
 | `period` | `day`, `week` or `month` | `week` |
 | `periods` | Periods followed after the cohort, 1 to 31 | 8 |
 | `window_seconds` | How far back the cohorts start | 30 days |
+| `until`, `platform` | Where the window ends, and one platform's events | now, every platform |
+| `first_time` | Each cohort is the people new in its period: whose first `first_event` ever, of what the project keeps, was in it. Without it, a cohort is the people whose first `first_event` in the window was, so someone back after a month starts a cohort too | `false` |
 
 The answer's `rows` are the cohorts, newest first: `cohort_start`, `cohort_size`, and `returns`, where `returns[0]` is the cohort's size and `returns[k]` the people back `k` periods later. `observable` says how many of the periods after have fully passed: a period still under way is not counted, so a young cohort's later columns are not zeros but not yet.
 
 ### People, the catalog and audiences
 
-`GET /analytics/people` with no `query` lists the window's people (`window_seconds`, seven days unless said), most recently seen first, each once whatever ids they went by, with their `last_seen` and the `events` they sent in the window; `limit` is 50 unless said, 100 at most, `next_cursor` asks for the next page, and the first page's `total` is how many people the window saw. The list is who an app or your server sent an event for: someone known only by a property set of them, or by what the platform did for them, is found by a search and has a profile, but is not listed. A window too large to list in 20 seconds is `422 list_too_slow`: a shorter one lists. With a `query`, it, `GET /analytics/people/{person_id}` and `GET /analytics/people/{person_id}/events` find a person — by any id they went by, or by the email that stands of them (an address changed or taken back finds no one) — read what is known of them and their timeline; a person's id goes in the path escaped whole, as `encodeURIComponent` writes it. A person's `email` there is what was set of them, unchecked; their account's own address is auth's (`GET /admin/users/{person_id}`, `GET /admin/users?email=…`, and a page of people's accounts at once with `GET /admin/users?ids=…`); `GET /analytics/catalog` lists the events a timeline can hold; the audience calls make and read audiences. See [Web Analytics](/docs/web/analytics#people).
+`GET /analytics/people` with no `query` lists the window's people (`window_seconds`, seven days unless said), most recently seen first, each once whatever ids they went by, with their `last_seen`, the `events` they sent in the window, what the app said of itself in their newest event that said it (`platform`, `app_version`) and their `first_seen` (their first event the project still keeps); `limit` is 50 unless said, 100 at most, `next_cursor` asks for the next page, and the first page's `total` is how many people the window saw. The list is who an app or your server sent an event for: someone known only by a property set of them, or by what the platform did for them, is found by a search and has a profile, but is not listed. A window too large to list in 20 seconds is `422 list_too_slow`: a shorter one lists. With a `query`, it, `GET /analytics/people/{person_id}` and `GET /analytics/people/{person_id}/events` find a person — by any id they went by, or by the email that stands of them (an address changed or taken back finds no one) — read what is known of them and their timeline; a person's id goes in the path escaped whole, as `encodeURIComponent` writes it. A person's `email` there is what was set of them, unchecked; their account's own address is auth's (`GET /admin/users/{person_id}`, `GET /admin/users?email=…`, and a page of people's accounts at once with `GET /admin/users?ids=…`); what they have bought and paid is billing's (`GET /billing/customers/standing?ids=…`, [Customers](/docs/billing/customers#where-customers-stand)); `GET /analytics/catalog` lists the events a timeline can hold — with who sent most of each in the window (`sent_by`: app, server or platform) and, of each property, a value it had and the share of the newest events of its name that carried it (`example`, `filled`); the audience calls make and read audiences. See [Web Analytics](/docs/web/analytics#people).
 
 ## From the CLI
 
@@ -37830,9 +37989,13 @@ palbase analytics:events --user 3f2c9a1e-…    # one person's, newest first
 
 | Status | When |
 |---|---|
-| `400` | A field breaks its rule: a funnel of one step, a `by` that is not one of the dimensions, a `periods` past 31 |
+| `400` | A field breaks its rule: a funnel of one step, a step's event that is no event's name, a label past 100 characters, a `by` that is not one of the dimensions, a `platform` not one of the five, an `until` past the retention, a `periods` past 31 |
+| `404` | No saved funnel of that id (`funnel_not_found`) |
+| `409` | A saved funnel of that name already (`funnel_exists`), or the project's 100 (`too_many_funnels`) |
+| `422` | A funnel that cannot be worked out in 20 seconds (`funnel_too_slow`) |
 | `403` | Not the project's secret key |
-| `429` | Over the project's requests per second; `Retry-After` says when |
+| `413` | A funnel's request past 256 KiB |
+| `429` | Over the project's requests per second, or two funnels and retention tables of the project already being worked out (`too_many_reads`); `Retry-After` says when |
 | `503` | The read could not be answered now; asking again is safe |
 
 ## Related
@@ -39818,7 +39981,7 @@ A machine read with tokens is deployed by its platform: no push GitHub delivers 
 
 ### Pull request previews, for platforms
 
-No pull request of a machine read with tokens is heard by Palbase, so its platform previews them itself — and a platform can preview a machine read with Palbase's GitHub App the same way, without a token: its branch is read with the project's installation, and the numbers it puts are its own (a pull request GitHub told of keeps its number: `preview_taken`). As your app hears a pull request opened or pushed to (its `pull_request` webhook), it puts the preview at the head of the pull request's branch, with a new token; as the pull request closes, it closes it. The preview is any machine's preview ([Pull request previews](/docs/machines/hosting#pull-request-previews)): a machine of its own, `<name>-pr<number>`, a database of its own when the machine runs its database's migrations, the environment's settings and secrets, 3 days without a put before it is taken down — a put opens it again. Any environment previews, production's too — the preview runs with that environment's settings, secrets and users:
+No pull request of a machine read with tokens is heard by Palbase, so its platform previews them itself — and a platform can preview a machine read with Palbase's GitHub App the same way, without a token: its branch is read with the project's installation, and the numbers it puts are its own (a pull request GitHub told of keeps its number: `preview_taken`). As your app hears a pull request opened or pushed to (its `pull_request` webhook), it puts the preview at the head of the pull request's branch, with a new token; as the pull request closes, it closes it. The preview is any machine's preview ([Pull request previews](/docs/machines/hosting#pull-request-previews)): a machine of its own, `<name>-pr<number>`, a database of its own when the machine runs its database's migrations, the environment's settings and secrets, 3 days without a put before it is taken down — a put opens it again. A pull request whose code brings the app a database schema of its own — the branch that gives the app its database, while the machine still runs no migrations — is put with `migrations: true`: its preview is given a database of its own all the same, migrated by its releases, never the environment's (`409 preview_refused` where the machine is given no database for it to be named by). Any environment previews, production's too — the preview runs with that environment's settings, secrets and users:
 
 ```ts
 // platform-server.ts — the pull request webhook your app hears

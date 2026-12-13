@@ -48,7 +48,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.110.1"
+    "palbase": "^0.112.0"
   }
 }
 ```
@@ -133,29 +133,25 @@ Your own backend is different. A machine answers at its own address (`https://<n
 
 ## Calls the client has no method for
 
-The client has a method for what an app does most. A few calls a browser may make have none: the signed-in user's notification preferences (`GET`/`PUT /notify/preferences`) and the topics they follow (`POST`/`DELETE /notify/topics/{name}/subscription`). Make them through `pb.transport`, the client's own transport: it sends the publishable key and the user's current access token, refreshes a token refused before its time and sends the call again, waits out a "not now" on a read, and throws a `PalbaseError` for a refusal, as the client's own calls do.
+The client has a method for what an app does most. A few calls a browser may make have none: the topics the signed-in user follows (`POST`/`DELETE /notify/topics/{name}/subscription`). Make them through `pb.transport`, the client's own transport: it sends the publishable key and the user's current access token, refreshes a token refused before its time and sends the call again, waits out a "not now" on a read, and throws a `PalbaseError` for a refusal, as the client's own calls do.
 
 ```ts
 // src/settings.ts
 import { pb } from "./lib/palbase";
 
-type Preferences = Record<string, Record<string, boolean>>;
-
-// Which categories the signed-in user takes on which channel.
-const reply = await pb.transport.send({
-  op: "notify.getMyPreferences",
-  method: "GET",
-  path: "/notify/preferences",
+// Follow a topic the project opened to its users.
+await pb.transport.send({
+  op: "FollowTopic",
+  method: "POST",
+  path: "/notify/topics/product-updates/subscription",
   // The publishable key with the user's access token.
   auth: [["ApiKeyAuth", "userJWT"]],
   // The answers the call has; any other is thrown as a PalbaseError.
-  answers: { 200: "json" },
+  answers: { 204: "empty" },
 });
-const prefs = reply.data as Preferences;
-console.log(prefs.email);
 ```
 
-[Notifications](https://palbase.studio/docs/web/notifications#preferences-and-topics) shows both calls in full. Storage has no other client door: listing, writing and deleting objects is the secret key's, and so is everything that changes a module's settings. Those calls are made from a server, with [`palbase/server`](https://palbase.studio/docs/server/overview) or from your machine as `Palbase.<module>`. A browser uploads through your backend: to its upload route, or to a URL it signed. See [Uploads](https://palbase.studio/docs/web/uploads).
+[Notifications](https://palbase.studio/docs/web/notifications#preferences-and-topics) shows them in full, beside the person's preferences (`pb.notify.preferences()`). Storage has no other client door: listing, writing and deleting objects is the secret key's, and so is everything that changes a module's settings. Those calls are made from a server, with [`palbase/server`](https://palbase.studio/docs/server/overview) or from your machine as `Palbase.<module>`. A browser uploads through your backend: to its upload route, or to a URL it signed. See [Uploads](https://palbase.studio/docs/web/uploads).
 
 ## Sessions and storage
 

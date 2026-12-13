@@ -21,6 +21,10 @@ palbase billing:customers buyer@example.com -E production
 
 From your server, `GET /billing/customers?q=…` answers the same list (`customer_id`, `matched_by`, the store and product of the purchase found).
 
+## Where customers stand
+
+A list of people reads where each of them stands in one call: `GET /billing/customers/standing?ids=usr_1,usr_2` (up to 100 customer ids; a user's id is their customer id) answers each customer asked, in the order asked, with the `subscription` that gives them access now — a store's real one before a test one — or, with none, the one that ended last (`null`: never one), and what they `paid` for what is theirs: by currency, the one they paid in most often first, in millionths of the unit (`amount_micros`), net of what a refund took back. It is counted as the revenue charts count it: a store's test purchase, a free trial's order and what Family Sharing gave pay nothing, and a test subscription gives access only to whom the project lets it. Studio's **People** shows each person's plan and what they paid from it.
+
 ## Looking a customer up
 
 Their record shows their entitlements and where each is managed, their subscriptions, one-time purchases, credits and quota, test purchases marked. From a terminal:

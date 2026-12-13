@@ -126,7 +126,7 @@ Each run tells the project's backend as it goes — a [webhook](https://palbase.
 
 | Call | What it does |
 |---|---|
-| `GET /journeys` | The project's journeys, newest first: `status`, `limit`, `cursor`. |
+| `GET /journeys` | The project's journeys, newest first: `status`, `limit`, `cursor`. Each says its way in (`entry`) and the event its goal counts (`goal`, absent when it has none). |
 | `POST /journeys` | A new draft: `{ key, definition }`. |
 | `GET /journeys/{key}` | A journey whole, with its definition. |
 | `PUT /journeys/{key}` | A draft's definition, written whole: `{ definition }`. |

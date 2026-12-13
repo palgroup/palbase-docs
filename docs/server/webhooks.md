@@ -35,7 +35,7 @@ Any `2xx` is delivery. Anything else — another status, a timeout, a refused co
 
 ## Endpoints
 
-An endpoint is an `https` URL on the public internet and the event types it takes — up to 50 of them, each dotted lowercase words such as `user.deleted`; an endpoint that names none takes every type, but `messaging.message.created` and `messaging.conversation.read` — one a message, one a read — which go only to an endpoint that names them. A project has **5 endpoints at most**, besides the ones the platform keeps for its machines. When an endpoint is made, its secret (`whsec_` and 64 hex characters) is answered **once**; keep it in the receiving server's secrets.
+An endpoint is an `https` URL on the public internet and the event types it takes — up to 50 of them, each dotted lowercase words such as `user.deleted`. An endpoint that names none takes every type except `messaging.message.created`, `messaging.conversation.read`, `support.message.created` and `support.ticket.read`. Select those events explicitly to receive messages or read receipts. A project has **5 endpoints at most**, besides the ones the platform keeps for its machines. When an endpoint is made, its secret (`whsec_` and 64 hex characters) is answered **once**; keep it in the receiving server's secrets.
 
 Manage a project's endpoints in Studio, under an environment's **Settings › Webhooks**: add an endpoint (its secret is shown once, with a copy button), change its address or events, or delete it. Reading the list is open to the organization's members; adding, changing and deleting are an admin's — a person, or an admin [access token](https://palbase.studio/docs/getting-started/access-tokens). Each endpoint shows who made it: a person, an access token or an environment token, by the name it had then. An endpoint stays when the token that made it is deleted. Palbase's own environment is shown read-only. A `palbase/backend` app on a machine needs none of this: the platform gives the machine its `PALBASE_WEBHOOK_SECRET` and keeps an endpoint for exactly the events its app takes, listed as the machine's — not changed or deleted from here, and gone with the machine ([Event Hooks](https://palbase.studio/docs/backend/hooks)).
 
@@ -97,6 +97,18 @@ The platform waits **10 seconds** for an answer, follows no redirect, and tries 
 | `journey.step` | A person's run took a step. | `{ journey, journey_id, run_id, user_id, step, kind, outcome, test }` |
 | `journey.event` | A journey's `event` step told the project's backend. | `{ journey, journey_id, run_id, user_id, step, name, data, test }` |
 | `journey.ended` | A person's run ended: `completed`, `converted`, `exited`, `stopped`. | `{ journey, journey_id, run_id, user_id, reason, test }` |
+| `support.membership.changed` | A member joined or left a team. | `{ operation, team }` |
+| `support.message.created` | A message reached a ticket, including its opening message. Order messages by seq. Only endpoints that select this event receive it. | `{ number, seq, ticket_id, version }` |
+| `support.note.created` | The desk added an internal note, including a handoff note. The note itself stays private. | `{ note_id, number, ticket_id, version }` |
+| `support.reply.changed` | A saved reply changed. Its title and text stay private. | `{ operation, reply_id, shared }` |
+| `support.settings.changed` | The project's support settings changed. | `{ operation }` |
+| `support.staff.changed` | A staff profile, role, permission or availability changed. | `{ alias, operation }` |
+| `support.team.changed` | A support team was created, changed or removed. | `{ operation, team }` |
+| `support.ticket.changed` | A claim, assignment, transfer, change of team, state, priority, tags or rating was recorded. | `{ kind, number, ticket_id, version }` |
+| `support.ticket.deleted` | An opened ticket was erased after expiry or account deletion. Remove local copies. | `{ number, ticket_id, version }` |
+| `support.ticket.opened` | The first message reached the ticket. A failed reservation sends no event. | `{ number, state, ticket_id, version }` |
+| `support.ticket.read` | The customer or the desk advanced its read position. Only endpoints that select this event receive it. | `{ number, seq, side, ticket_id, version }` |
+| `support.watch.changed` | A staff member started or stopped following a ticket. | `{ number, ticket_id, version, watching }` |
 | `messaging.report.created` | A person reported a conversation, someone in it or messages of it. Read what it carries with the secret key (`GET /messaging/admin/reports/{report_id}`); an organization that runs its customers' apps passes it on to them from here ([Messaging](https://palbase.studio/docs/messaging/overview#moderation)). | `{ report_id, conversation_id, reporter_id, reported_user_id, reason, message_count }` |
 | `messaging.conversation.created` / `messaging.conversation.deleted` | A conversation was made — by a person, or the project's server — or deleted for everyone. | `{ conversation_id, kind, created_by, member_ids, space }` / `{ conversation_id, deleted_by }` |
 | `messaging.message.created` | A message reached a conversation — a person's, or the project's server's (`via`) — with whom it is for and whom it names; its text only with the setting `event_text`. Sent only to an endpoint that names it, never to one of every event ([Messaging](https://palbase.studio/docs/messaging/overview#your-server)). | `{ conversation_id, conversation_kind, space, message_id, seq, kind, sender_id, via, thread_id, mention_ids, recipient_ids, has_attachments, text?, created_at }` |
@@ -133,6 +145,8 @@ The platform waits **10 seconds** for an answer, follows no redirect, and tries 
 | `workspace.published` / `workspace.conflict` / `workspace.deleted` | A standalone workspace committed a new sequence number, recorded a concurrent-write conflict, or was deleted ([Workspaces](https://palbase.studio/docs/backend/workspaces#webhook-events)). | `{ workspace_id, seq, manifest_id, writer, changed_count }` / `{ workspace_id, conflict_id, path, seq, writer }` / `{ workspace_id }` |
 
 The modules' contracts say which of their operations emit which event; each is noted on the operation (for example, `PUT /storage/buckets/{bucket}/objects/{path}` "Emits file.uploaded").
+
+Support sends an opening event only after the first message is saved. The opening message also has its own `support.message.created` event. Deduplicate deliveries by event ID. For each ticket, use `seq` to order messages and `version` to ignore stale views. A late message can fill a sequence gap without changing the ticket's current state. Read the ticket with your backend's authorized session for details. Events omit message bodies, file keys, note text, contact details, rating comments and saved reply text.
 
 ## Checking a delivery
 

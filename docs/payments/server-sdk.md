@@ -116,6 +116,7 @@ Subscribe to any of the 23 `payments.*` webhook events — and the wallet's thre
 | `payments.payment.succeeded` | A PaymentIntent verified and settled (card, wallet, or split). |
 | `payments.payment.failed` | A payment attempt failed with a canonical `decline_code`. |
 | `payments.payment.canceled` | A PaymentIntent was canceled and any split wallet hold released. |
+| `payments.payment.expired` | An unpaid PaymentIntent expired and any wallet hold was released. A declined attempt alone can still be retried. |
 | `payments.payment.requires_capture` | A manual-capture PaymentIntent was authorized and awaits capture or cancel. |
 | `payments.payment.charge_returned` | Money a provider took on a payment that was closed by then — canceled, expired, or paid by another of its attempts — or that did not match its payment, was given back (a hold voided or the charge refunded in full, `status: succeeded`), waits on you to mend the channel's keys (`status: pending`, told once), or could not be and is yours to give back (`status: failed`). The payment is not made paid by it, and none of its refunds counts it. |
 | `payments.refund.succeeded` | A refund settled to the original card or instantly to a closed-loop wallet — once, at its writing or when the provider made it. |

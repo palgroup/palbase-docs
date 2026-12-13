@@ -36,13 +36,32 @@ The App calls Stripe through Stripe Connect, which [Managed Payments](https://do
 
 ### Option 2: Restricted API key
 
-If you prefer a restricted key (`rk_test_...` or `rk_live_...`), grant it access to Customers, Checkout Sessions, PaymentIntents, Charges, Subscriptions, Invoices, SetupIntents, and Webhook Endpoints (write access to Invoices for a channel that makes [invoices](https://palbase.studio/docs/payments/invoices): with read access alone an invoice answers `409 invoice_permission_required`; write access to PaymentIntents for a [manual capture](https://palbase.studio/docs/payments/checkout) and its cancellation: with read access alone a capture answers `409 capture_permission_required` and a cancellation waits as `cancel_pending`), then hand it directly to the Payments module:
+Ask the environment for a single-use link, and make the key in Stripe as it says:
 
 ```sh
-palbase payments:stripe:grant --channel stripe_global
+palbase payments:stripe:grant
 ```
 
-`POST /payments/channels/grants` returns a single-use browser form (`GET /payments/connect`) hosted directly by your environment's Payments module so your key never passes through Studio. The page asks for its provider's fields alone — a Stripe link for the restricted key (test or live is read from the key), an iyzico link (`kind: iyzico_key`) for its API and secret keys and the mode — and answers with a page naming the channel it connected and its mode, or why nothing was, with its code and a way back while the link lasts; a program that posts the form with `Accept: application/json` is answered the channel as JSON. The link names its channel. One made with an [environment token](https://palbase.studio/docs/getting-started/access-tokens) sets up a project's first channel only: where a channel was connected before — still connected or not — it answers `409 channel_exists`, and a person signed in to Studio adds the next one or changes a channel's keys.
+Without `--channel`, the link connects the environment's Stripe channel — a live key connects over the test key of a channel going live — or, with none, a channel named `stripe`; with several, name one (`--channel stripe_global`, else `409 channel_key_required`). It prints the channel, and the permissions the key is made with. In the Stripe Dashboard: **Developers › API keys › Create secret key** (in live mode for a live key), then **Sharing with a third-party service › Custom permissions**. Give the key each permission below — search its code in the key's list — and leave every other at None, but what your project's own calls through the channel need (`/payments/channels/{key}/calls`), if it makes any:
+
+| Permission | Access | What the module does with it |
+|---|---|---|
+| `checkout_session_write` | write | opens Stripe Checkout for a payment, a subscription or a card to save, reads what was paid, and expires one left open |
+| `customer_write` | write | makes the Stripe customer of each buyer, keeps their details and tax IDs, and deletes them when their account is |
+| `payment_intent_write` | write | charges a saved card, captures or cancels a held payment, and reads a payment |
+| `payment_method_write` | write | lists a buyer's saved cards and removes one |
+| `setup_intent_read` | read | reads the card a buyer saved |
+| `charge_write` | write | refunds a payment, and reads its charge and refunds |
+| `dispute_read` | read | reads a dispute, to hold back what a lost one took |
+| `subscription_write` | write | reads, changes (seats, a trial) and cancels subscriptions |
+| `invoice_write` | write | issues, sends, collects and voids [invoices](https://palbase.studio/docs/payments/invoices), and reads a subscription's |
+| `customer_portal_write` | write | opens the customer portal for a buyer |
+| `coupon_write` | write | makes the coupon an offer's discount is, and reads it back |
+| `webhook_write` | write | makes the endpoint the account's events are sent to, keeps its events, and removes it when the channel is disconnected |
+
+A project that pays sellers their share (a marketplace, with Stripe Connect) gives these too: `connected_account_write` (a seller's connected account), `account_link_write` (a seller's onboarding) and `transfer_write` (a seller's share, and taking it back on a refund). The list is the module's own: every call it makes with the key needs one of them, and `--json` has it (`permissions`, `marketplace_permissions`). A key with read access alone where write is listed still connects; what needs write answers `409 invoice_permission_required` (an invoice) or `409 capture_permission_required` (a [manual capture](https://palbase.studio/docs/payments/checkout); its cancellation waits as `cancel_pending`). A key with full access (`sk_...`) is refused.
+
+`POST /payments/channels/grants` returns a single-use browser form (`GET /payments/connect`) hosted directly by your environment's Payments module so your key never passes through Studio. The page asks for its provider's fields alone — a Stripe link for the restricted key (test or live is read from the key), with the Dashboard's path and the permission table; an iyzico link (`kind: iyzico_key`) for its API and secret keys and the mode — never a channel's name, which is the link's. It answers with a page naming the channel it connected and its mode, or why nothing was, with its code and a way back while the link lasts; a program that posts the form with `Accept: application/json` is answered the channel as JSON. One made with an [environment token](https://palbase.studio/docs/getting-started/access-tokens) sets up a project's first channel only: where a channel was connected before — still connected or not — it answers `409 channel_exists`, and a person signed in to Studio adds the next one or changes a channel's keys.
 
 ## Webhooks & authoritative verification
 

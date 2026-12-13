@@ -6,6 +6,14 @@ A **workspace** is a synchronized network disk for your project: a versioned fil
 
 Use **Storage** ([Storage](https://palbase.studio/docs/backend/storage)) for user uploads, public media buckets, and image renditions. Use **Workspaces** when Linux cloud agents, macOS build VMs, CI runners, or S3 clients share a live working directory and need changes on one machine to reach every other attached machine immediately.
 
+## A chat's first move to the cloud
+
+With `palbase-agent` `0.0.0-dev.3f3af98` or later, moving a chat with files to the cloud creates a workspace for that chat. The workspace holds the files that the sync rules include. Both `serverless` and `cloud` requests then run on a cloud machine. Storage and cloud machine time apply. If the chat's local folder is empty, it runs serverless without creating a workspace.
+
+If the machine is offline, the handoff still succeeds. The response names the actual target and reports `files_pending: true`. The files stay on the machine and Palbase tries again before the next cloud turn. A forced handoff can also leave files on the machine. Palbase does not collect a departing owner's files. [Moving back to the Mac](https://palbase.studio/docs/backend/ai-machines#a-chat-with-no-workspace-works-in-a-folder-of-its-own) brings cloud edits into the same folder.
+
+Retrying a partial upload reuses the same workspace. Deleting the chat removes the workspace Palbase opened for it, even after an interrupted move. A workspace you supplied or one still in use by another attachment stays in the project.
+
 ## Quick example
 
 Create a workspace from a `palbase/backend` controller, give one of its folders sync rules of its own (a `.palbasesync` in that folder), mint a scoped sync token for a machine, and coordinate exclusive steps with an advisory lock:

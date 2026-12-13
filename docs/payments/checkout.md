@@ -34,6 +34,10 @@ export async function createOrderIntent(customerId: string, orderId: string) {
 }
 ```
 
+Once the payment ends, the buyer is sent back to `return_url` — to `cancel_url` when the payment failed or was canceled and you gave one — with how it ended in the address's query: `payment_intent` and `intent_id` (the payment's id, under both names), `status`, and `decline_code` when it was declined. A parameter of your own by one of these names is replaced; your other parameters are kept. Read the payment from your server before you fulfil the order: the query is the buyer's to write.
+
+An address is taken only when it belongs to one of the project's registered apps (a web app's origin, a native app's scheme) and carries no `<`, `>`, `"`, `\`, space or control character as it stands (`400 return_url_not_allowed`); percent-encode them.
+
 ### Split card + wallet checkout
 
 To let a customer pay part of an order from their closed-loop wallet and the remainder by card in one atomic checkout, pass `wallet_key` and `wallet_amount` in `POST /payments/intents`. Palbase places a two-phase wallet hold on `wallet_amount`, charges `amount - wallet_amount` on the routed card channel, and commits the wallet hold only when the card settles. A declined card does not end the payment — the buyer may pay again with another card — so its wallet share stays held; it is let go of when the payment is canceled or its time is up. The buyer can give up their own unpaid payment (`POST /payments/intents/{intent_id}/cancel` with their session, or the payment's `client_secret` for a guest): its wallet share is the buyer's again at once. The wallet's share is the buyer's again only once the payment ends, so a payment a wallet and a card pay together stays open an hour at most, whatever `expires_in_seconds` asks: a buyer who walks away has the balance back within the hour and a quarter. A card's payment, or a wallet's alone, keeps the time it was given.

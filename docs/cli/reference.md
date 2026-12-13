@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.110.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.112.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-598 commands in 42 groups.
+599 commands in 42 groups.
 
 ## Global flags
 
@@ -4215,17 +4215,19 @@ While the App is in Stripe's review a live link is refused: connect the live acc
 
 ### `palbase payments:stripe:grant`
 
-Mint a one-time browser URL to connect a Stripe restricted key directly to the environment
+Mint a one-time browser URL to connect a Stripe restricted key directly to the environment, with the permissions the key is made with
 
 ```sh
 palbase payments:stripe:grant [--channel <key>]
 ```
 
 The restricted key goes straight from your browser to the environment, never through this computer or an AI agent.
+Without --channel, the link connects the environment's Stripe channel — over its key, as a channel going live connects its live key — or, with none, a channel named stripe; with several, name one.
+It prints the permissions the key is made with in the Stripe Dashboard, read or write, and what each is for; the page shows them too.
 Works once, for 30 minutes.
 
 ```text
-      --channel <key>  target channel key (default: stripe)
+      --channel <key>  the channel it connects (default: the environment's Stripe channel, or stripe)
 ```
 
 ### `palbase payments:iyzico:connect`
@@ -4240,7 +4242,7 @@ Without --stdin, mints a one-time browser URL where a human pastes iyzico creden
 With --stdin, reads JSON { "api_key", "secret_key", "masterpass"? } from stdin so secrets never appear in command-line arguments.
 
 ```text
-      --channel <key>  channel key (default: iyzico_tr)
+      --channel <key>  the channel it connects (default: with --stdin iyzico_tr; a link connects the environment's iyzico channel, or iyzico_tr)
       --stdin          read { api_key, secret_key, masterpass? } JSON from stdin instead of minting a browser link
       --live           with --stdin: mark credentials as live production mode (sandbox otherwise)
       --default        with --stdin: set this channel as the project default
@@ -5239,6 +5241,18 @@ The environment's App Store connection: the In-App Purchase key, where the App S
 ```sh
 palbase billing:apple
 ```
+
+### `palbase billing:apple:test`
+
+Ask Apple for a TEST notification to the environment's address again, and say what came of it
+
+```sh
+palbase billing:apple:test
+```
+
+The App Store is asked to send its TEST notification (sandbox) to the address the stores module bound — the In-App Purchase key connected is used, no .p8 is needed. One asked for when the address was bound that never arrived is asked for again.
+It waits up to a minute for Apple to try, then says whether it arrived or, when it did not, what Apple says of its send: each attempt and why it failed (TLS, a timeout, an error status…). palbase billing:doctor says the same later.
+It exits 1 while the TEST has not arrived.
 
 ### `palbase billing:apple:connect`
 

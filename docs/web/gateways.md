@@ -141,7 +141,7 @@ export type SupportGatewayEvent =
 export interface SupportGatewayParams { chatId: string }
 export const SupportGateway = {
   name: "SupportGateway",
-  pattern: "support:{chatId}",
+  pattern: "helpchat:{chatId}",
   params: ["chatId"] as const,
   durable: true,
   chat: true,

@@ -53,6 +53,8 @@ In a `palbase/backend` app the same calls are `Palbase.analytics`. A publishable
 
 Every read takes `window_seconds`, how far back to look: an hour unless said, 400 days at most, and never past the project's retention. The answers that page say `next_cursor`, which the next call passes as `cursor`; the last page has none.
 
+The summary, the event timeline and breakdown, the samples and their timeline, funnels and retention also take `until`, where the window ends (RFC 3339, now unless said; the window is `window_seconds` before it), and `platform`, what one platform sent: `ios`, `android`, `web`, `macos`, or `server` for what the platform's own modules sent (a delivery, a purchase); your own server's events carry the `X-Platform` it sends. An `until` after now is now. To compare with the period before, ask again with `until` at the window's start: a count of people or a percentile cannot be taken from two windows' difference.
+
 ### Summary
 
 `GET /analytics/summary` (`getSummary`): the window's events — `total`, by how many people (`unique_users`: the ids a person went by are one of them), in how many sessions (`unique_sessions`: the distinct `session_id`s of the events that named one; an event sent with none, as a server's or an identify, is no session) — and its 50 most frequent names with their `count`. `window_seconds` in the answer is the window read, after the retention bounded it.
@@ -84,12 +86,19 @@ An absent or empty value is `""`; a property that is not a string is its JSON (a
 
 | Field | What it says | Default |
 |---|---|---|
-| `steps` | 2 to 10 event names, in order | — |
+| `steps` | 2 to 10 steps, in order: an event's name, or a step (below) | — |
 | `window_seconds` | How far back the first step may be | an hour |
+| `until`, `platform` | Where the window ends, and one platform's events | now, every platform |
 | `conversion_window_seconds` | How long after the first step the last may be | an hour |
-| `strict_order` | Any other of the funnel's events between two steps breaks the chain | `false` |
+| `strict_order` | Any other of the funnel's events between two steps ends the way | `false` |
+| `breakdown_by` | `platform`, `country`, `app_version` or `os_version`: the people counted by it too | — |
+| `previous` | The funnel over the period before as well | `false` |
 
-Each step answers its place (`step`, from 1), its `name`, the `users` who reached it and its `conversion_rate`: its share of the first step's. A person's anonymous events count with their signed-in ones once an identify joined them.
+A step is `{ "event": "paywall_viewed", "label": "Saw the paywall", "first_time": true, "property": "paywall", "values": ["onboarding"] }`: its event; what a screen calls it; `first_time` counts only the first of that event a person ever sent (of what the project keeps), so a "first open" step is new people's; `property` with 1 to 20 `values` counts the event only when that property is one of them (a text as its words, a number or yes/no as JSON writes it: `"3"`, `"true"`). Each step is an event after the one before it (a later millisecond): a funnel of `purchase` twice counts the people who bought twice. A blank step is none. Events no one's — an install's, before anyone signed in on it — are no one's funnel.
+
+Each step answers its place (`step`, from 1), its `name` and `label`, the `users` who reached it, its `conversion_rate` (its share of the first step's), its `step_conversion` (of the step before's) and `median_seconds`, how long its people took from the step before. `median_seconds_total` is how long the people who took every step took from the first to the last; `since` and `until` say the window read. With `breakdown_by`, `breakdown.groups` are the 20 values most people entered under, each person counted under the first value their funnel's events said (a person who began on the web and went on on their phone is the web's), and `more` says there were others. A person with more than 1,000 of the funnel's events in the window is counted, not timed. With `previous`, `previous` is the period as long as the window that ends where it begins, within what the project keeps (none when the window began where the retention does): its `users` at each step and its `conversion_rate`. A person's anonymous events count with their signed-in ones once an identify joined them. A funnel that cannot be worked out in 20 seconds is `422 funnel_too_slow`: a shorter window works it out. A project has at most two funnels and retention tables worked out at once; one more is `429 too_many_reads`, and `Retry-After` says when to ask again.
+
+A project keeps up to 100 funnels by name: `POST /analytics/funnels` (`createFunnel`) saves `name`, `steps`, `conversion_window_seconds` (seven days unless said) and `strict_order`; `GET /analytics/funnels` lists them by name; `GET`, `PATCH` (each field named; the steps replaced whole) and `DELETE /analytics/funnels/{id}` read, change and delete one; `POST /analytics/funnels/{id}/run` (`runSavedFunnel`) works it out over the window its body names — `window_seconds`, `until`, `platform`, `breakdown_by`, `previous` — and answers as `runFunnel` does. Studio's **Funnels** screen keeps the same ones.
 
 ### Retention
 
@@ -102,12 +111,14 @@ Each step answers its place (`step`, from 1), its `name`, the `users` who reache
 | `period` | `day`, `week` or `month` | `week` |
 | `periods` | Periods followed after the cohort, 1 to 31 | 8 |
 | `window_seconds` | How far back the cohorts start | 30 days |
+| `until`, `platform` | Where the window ends, and one platform's events | now, every platform |
+| `first_time` | Each cohort is the people new in its period: whose first `first_event` ever, of what the project keeps, was in it. Without it, a cohort is the people whose first `first_event` in the window was, so someone back after a month starts a cohort too | `false` |
 
 The answer's `rows` are the cohorts, newest first: `cohort_start`, `cohort_size`, and `returns`, where `returns[0]` is the cohort's size and `returns[k]` the people back `k` periods later. `observable` says how many of the periods after have fully passed: a period still under way is not counted, so a young cohort's later columns are not zeros but not yet.
 
 ### People, the catalog and audiences
 
-`GET /analytics/people` with no `query` lists the window's people (`window_seconds`, seven days unless said), most recently seen first, each once whatever ids they went by, with their `last_seen` and the `events` they sent in the window; `limit` is 50 unless said, 100 at most, `next_cursor` asks for the next page, and the first page's `total` is how many people the window saw. The list is who an app or your server sent an event for: someone known only by a property set of them, or by what the platform did for them, is found by a search and has a profile, but is not listed. A window too large to list in 20 seconds is `422 list_too_slow`: a shorter one lists. With a `query`, it, `GET /analytics/people/{person_id}` and `GET /analytics/people/{person_id}/events` find a person — by any id they went by, or by the email that stands of them (an address changed or taken back finds no one) — read what is known of them and their timeline; a person's id goes in the path escaped whole, as `encodeURIComponent` writes it. A person's `email` there is what was set of them, unchecked; their account's own address is auth's (`GET /admin/users/{person_id}`, `GET /admin/users?email=…`, and a page of people's accounts at once with `GET /admin/users?ids=…`); `GET /analytics/catalog` lists the events a timeline can hold; the audience calls make and read audiences. See [Web Analytics](https://palbase.studio/docs/web/analytics#people).
+`GET /analytics/people` with no `query` lists the window's people (`window_seconds`, seven days unless said), most recently seen first, each once whatever ids they went by, with their `last_seen`, the `events` they sent in the window, what the app said of itself in their newest event that said it (`platform`, `app_version`) and their `first_seen` (their first event the project still keeps); `limit` is 50 unless said, 100 at most, `next_cursor` asks for the next page, and the first page's `total` is how many people the window saw. The list is who an app or your server sent an event for: someone known only by a property set of them, or by what the platform did for them, is found by a search and has a profile, but is not listed. A window too large to list in 20 seconds is `422 list_too_slow`: a shorter one lists. With a `query`, it, `GET /analytics/people/{person_id}` and `GET /analytics/people/{person_id}/events` find a person — by any id they went by, or by the email that stands of them (an address changed or taken back finds no one) — read what is known of them and their timeline; a person's id goes in the path escaped whole, as `encodeURIComponent` writes it. A person's `email` there is what was set of them, unchecked; their account's own address is auth's (`GET /admin/users/{person_id}`, `GET /admin/users?email=…`, and a page of people's accounts at once with `GET /admin/users?ids=…`); what they have bought and paid is billing's (`GET /billing/customers/standing?ids=…`, [Customers](https://palbase.studio/docs/billing/customers#where-customers-stand)); `GET /analytics/catalog` lists the events a timeline can hold — with who sent most of each in the window (`sent_by`: app, server or platform) and, of each property, a value it had and the share of the newest events of its name that carried it (`example`, `filled`); the audience calls make and read audiences. See [Web Analytics](https://palbase.studio/docs/web/analytics#people).
 
 ## From the CLI
 
@@ -123,9 +134,13 @@ palbase analytics:events --user 3f2c9a1e-…    # one person's, newest first
 
 | Status | When |
 |---|---|
-| `400` | A field breaks its rule: a funnel of one step, a `by` that is not one of the dimensions, a `periods` past 31 |
+| `400` | A field breaks its rule: a funnel of one step, a step's event that is no event's name, a label past 100 characters, a `by` that is not one of the dimensions, a `platform` not one of the five, an `until` past the retention, a `periods` past 31 |
+| `404` | No saved funnel of that id (`funnel_not_found`) |
+| `409` | A saved funnel of that name already (`funnel_exists`), or the project's 100 (`too_many_funnels`) |
+| `422` | A funnel that cannot be worked out in 20 seconds (`funnel_too_slow`) |
 | `403` | Not the project's secret key |
-| `429` | Over the project's requests per second; `Retry-After` says when |
+| `413` | A funnel's request past 256 KiB |
+| `429` | Over the project's requests per second, or two funnels and retention tables of the project already being worked out (`too_many_reads`); `Retry-After` says when |
 | `503` | The read could not be answered now; asking again is safe |
 
 ## Related

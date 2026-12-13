@@ -37,9 +37,68 @@ if (cart.id) {
 
 Signed-in sellers open a session-pinned portal handle with `pb.commerce.seller(storeId)`. If the user signs out or switches accounts mid-flight, requests fail fast with `SessionChangedError`.
 
+## Import a physical catalog and scan a barcode
+
+Keep the spreadsheet layout in the application. For a new workbook, start with this header and example row. Format `gtin` and `seller_sku` as **text** before entering codes. Spreadsheet prices are in major units.
+
+```csv
+gtin,seller_sku,title,price,currency,stock,inventory_policy,image_url,category,unit,branch,tax_category
+0012345678905,F-001,Apples,42.50,TRY,8,track_deny,https://example.org/fruit.jpg,Fruit,each,Central,food
+```
+
+Map any incoming column names to these fields. Check the branch with the operator, choose the authorized store, and group by store and currency. Convert prices once using the currency's minor unit. For example, TRY 42.50 becomes `4250`. Send normalized JSON to `POST /commerce/stores/{store_id}/products/import` as a signed-in manager or owner. A server using a project secret can instead send the same body with a top-level `store_id` to `POST /commerce/products/import`. Keep the secret on the server.
+
+```json
+{
+  "currency": "TRY",
+  "items": [
+    {
+      "gtin": "0012345678905",
+      "seller_sku": "F-001",
+      "title": "Apples",
+      "price": 4250,
+      "stock": 8,
+      "inventory_policy": "track_deny",
+      "image_url": "https://example.org/fruit.jpg",
+      "category": "Fruit",
+      "tax_category": "food",
+      "unit": "each"
+    }
+  ]
+}
+```
+
+- Send 1–1,000 items per request, up to 1 MiB. Use `gtin`, `title` and `price` on every row. GTINs have 8, 12, 13 or 14 digits including the check digit. Keep source row numbers in the application. Omit missing optional fields. Malformed bodies, unknown fields, duplicate JSON keys and incorrect types fail the request.
+- Each `results[].row` is a one-based index in `items`. Check every outcome even on HTTP 200. Rows can be `created`, `updated`, `unchanged`, `duplicate` (see `duplicate_of`), or `error` (see `error`). A conflicting GTIN or SKU rejects the conflicting rows. Other valid rows are applied together. Re-importing an unchanged row preserves its listing ID, price history and stock movements.
+- The key is the store and GTIN. This operation handles single-variant physical products owned by that store with one new-condition listing. Manage shared, archived, multi-variant and multi-offer products separately. A store's approval settings still apply. Category and unit are labels in product attributes.
+- Stock is the absolute on-hand count at the default location. A missing count preserves existing inventory. A new item without stock defaults to `none`, with counted stock to `track_deny`. Explicit `track_continue` allows selling beyond the count and initializes a missing level at zero. Only supply this policy when the store agrees to overselling. Use durable public HTTPS URLs for images.
+- A seller can read `GET /commerce/stores/{store_id}/listings?currency=TRY&limit=200`. A server can use `GET /commerce/listings?store_id={store_id}&currency=TRY&limit=200`. Pages contain the listing `id`, `barcode`, `seller_sku`, `title`, `unit_amount`, `stock`, `available_stock` and `image_url` when present. Pass `next_cursor` as `cursor` for subsequent pages. Counts on the listing cover all locations.
+
+For a scan, send `GET /commerce/catalog/products?store_id={store_id}&barcode=0012345678905`. SDKs can pass the same GTIN as `q`. A numeric `q` of GTIN length uses exact matching even if its check digit is wrong. There is no approximate fallback. Require one unambiguous match with a `buybox`. Show `title`, `primary_media.url` when available and `buybox.unit_amount` in the returned currency. Add `buybox.listing_id` to the cart. A sold-out item may have a price and no Buy Box. Do not substitute a different variant or use the product handle as the scan key.
+
+To correct a barcode, a project server sends `PATCH /commerce/variants/{variant_id}` with `{"gtin":"96385074"}`. Send an empty string to clear it. Archiving a variant releases its barcode, and archiving a listing releases its seller SKU. Archiving a product releases both. A later reactivation can return 409 if another active record claims the identifiers. Import creates a distinct product with its own URL when an older product has been archived.
+
+## A store counter
+
+Use the project's server to configure `PUT /commerce/settings` with `{"in_store_pickup":true,"store_tax_country":"TR","tax_included_default":true}` for a project selling in Turkey at tax-inclusive prices. This is a project-wide setting. It removes shipping charges from new counter sales. Existing orders keep the handoff rules in force at checkout. A project that only pins `store_tax_country` keeps shipping.
+
+Use `PUT /commerce/tax-rates` for each country and class with `country`, `tax_category`, `name` and `rate_bps`. Choose the rates for the shop, including an explicit zero where applicable. A product's default class is `standard`. Set `tax_category` during quick creation, import or `PATCH /commerce/products/{product_id}`. Omit it on subsequent imports to preserve the current class. When `tax_rate_missing` is true, supply the missing configuration or let a trusted tax hook price those lines. The counter cannot charge the buyer while a rate is unresolved.
+
+Subscribe to `commerce_catalog:<project-ref>:<store-id>` in Palbase Realtime. Read the cart when the subscription joins, when it rejoins and on `changed`. This read-only channel carries an empty notification. It includes no amounts or order details. Use the new `current_unit_amount` (also `unit_amount`), `total_amount` and `quote_hash` from Commerce. Show a new total before accepting it and send the accepted hash as `expected_quote_hash` at checkout. On `409 cart_changed`, reload and ask the buyer to confirm the revised cart.
+
+After payment, read the buyer's order. For each store order with `pickup_required`, request `POST /commerce/pickup-codes/{store_order_id}` using the buyer session or the guest **order** token in `X-Commerce-Guest-Token`. Display `pickup_code` as a QR. Keep it out of logs and analytics. The code expires in five minutes and a fresh request invalidates the previous one.
+
+A staff member with fulfillment rights in that store sends `POST /commerce/stores/{store_id}/orders/{store_order_id}/fulfillments` with `{"kind":"pickup","status":"delivered","pickup_code":"<scanned value>"}`. Omit `items` and `packages`. Only hand over the remaining units when the server confirms delivery. If the request times out, read the store order's `picked_up_at` and status before retrying. A partial cancellation invalidates the old code. A settled cancellation allows a new one for the remaining units. An order confirmation alone is insufficient proof of pickup.
+
 ## How an order is paid
 
 A checkout's `payment_method` is `card` (the default) or `wallet`, paid through one of the project's payment channels, or one of the ways an order is made with nothing paid yet: `cod` (on delivery) and `bank_transfer`. A buyer picks one of those two only where the project sells that way — name them in the commerce settings' `offline_payment_methods` (`PUT /commerce/settings`); until then a buyer's checkout with one is refused (`403 payment_method_not_allowed`). `net_terms` is credit, and your server's to give: a checkout with the secret key takes it, and any of the others.
+
+To pay fully from a wallet, send `payment_method: "wallet"` and `wallet_key` on the signed-in customer's cart. An omitted `wallet_amount` selects the full total. A short wallet fails the purchase. To split the payment, send `payment_method: "card"`, the wallet key, and a positive `wallet_amount` in minor units. A card payment with `wallet_amount: 0` clears a previous selection for this checkout.
+
+For physical goods provide `shipping_address` with `line1`, `city` and a two-letter `country` matching `shipping_country`. For in-store pickup, configure the store's address, city and country as the project's default buyer address in Payments. A live iyzico physical order without an address fails with `shipping_address_required`. The sample pickup address is for sandbox orders only.
+
+If the buyer abandons the payment page, request cancellation with `POST /payments/intents/{intent_id}/cancel` and the buyer's session or payment client secret. Wait for the server outcome. A declined attempt can still be retried on that payment. Once Payments confirms cancellation or expiry, Commerce cancels the unpaid order, releases the reservations and reopens the cart. Read the cart again, show any changes and use the fresh `expected_quote_hash` and a new idempotency key. If the payment succeeded, show the paid order.
 
 An order sent before it is paid — on delivery — is marked paid when the money is in (`POST /commerce/orders/{order_id}/mark-paid`): it is paid as any order is — its stock taken, its promotions used, its sellers' shares held, `commerce.order.paid` emitted — and stays where its shipping brought it. An order whose card payment is still open is paid by hand only once that payment is closed — Palbase closes it first, so the buyer cannot pay twice: one the buyer paid already answers `409 order_paid_by_payment` (the payment marks the order paid), and one that cannot be closed right now `409 order_payment_open` (ask again). A line your server prices (`custom_unit_amount`, with the secret key) keeps the quantity your server gave it.
 

@@ -318,7 +318,18 @@ A topic is **closed** unless `self_subscribe`: only your backend adds its follow
 
 ## Preferences
 
-A user's preferences are channel → category → whether they take it. `transactional` is always on and not theirs to turn off; a category they never set is on. Palbase's messaging sends its pushes as `messaging`, a category the person may switch off like any other ([Messaging](https://palbase.studio/docs/messaging/overview#pushes-and-the-app-in-front)); a call rings as transactional. The app reads and sets its own user's (`GET` and `PUT /notify/preferences`); your backend reads and sets anyone's with `getUserPreferences` and `setUserPreferences({ path: { user_id }, body: { email: { marketing: false } } })`. Every send with a `user_id` and a `category` honours them.
+A user's preferences are channel → category → whether they take it. `transactional` is always on and not theirs to turn off; a category they never set is on. Palbase's messaging sends its pushes as `messaging`, a category the person may switch off like any other ([Messaging](https://palbase.studio/docs/messaging/overview#pushes-and-the-app-in-front)); a call rings as transactional. The app reads and sets its own user's (`pb.notify.preferences()` and `setPreferences()` on the web, the same on iOS and Android); your backend reads and sets anyone's for them — what a support desk or your own settings page does:
+
+```ts
+// src/support.ts
+import { Notifications } from "palbase/backend";
+
+const { data: prefs } = await Notifications.preferences.get("usr_01a1…");
+// Sets the ones it names and answers all of them; transactional stays on.
+await Notifications.preferences.set("usr_01a1…", { email: { marketing: false } });
+```
+
+Every send with a `user_id` and a `category` honours them.
 
 ## When a message goes
 

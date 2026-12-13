@@ -739,7 +739,9 @@ What was said either way is the chat's: a `transcript` part of its stream for ea
 
 A chat attaches to an encrypted standalone workspace ([Workspaces](https://palbase.studio/docs/backend/workspaces)) via `workspace_id`. Workspace files are encrypted at rest in managed storage or BYOS under per-workspace keys, and isolated per session while mounted.
 
-A chat with no workspace still has files where its turn runs on a machine: a folder of its own there, where its agent's file, search and command tools and a CLI work, the same at every turn of the chat on that machine and taken off it when the chat is deleted ([A chat with no workspace works in a folder of its own](https://palbase.studio/docs/backend/ai-machines#a-chat-with-no-workspace-works-in-a-folder-of-its-own)). No store keeps a copy of it: what a chat's files must be wherever its turns run, a workspace holds.
+A chat without a workspace uses [its own folder on the machine](https://palbase.studio/docs/backend/ai-machines#a-chat-with-no-workspace-works-in-a-folder-of-its-own). With `palbase-agent` `0.0.0-dev.3f3af98` or later, moving a chat with files to the cloud creates a workspace for that chat. You can request either `serverless` or `cloud` in `POST /ai/chats/{chat_id}/handoff`. Read `target.compute.kind` in the response to see where the turn will run. A chat with a workspace runs on a cloud machine (`cloud`). An empty folder keeps the chat `serverless` and creates no workspace.
+
+If the machine is offline, the handoff still succeeds. With `files_pending: true`, the files are still on the machine. Palbase retries before the next cloud turn. A forced move can also leave files behind, and a departing owner's files stay on their machine. Moving the chat back to the original Mac syncs changes into the same folder. Deleting the chat removes its own workspace unless another attachment uses it.
 
 ```bash
 # Configure a strict always-on runtime environment with Palbase DB egress
@@ -861,7 +863,7 @@ async function asMember<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-@Gateway("support:{chatId}", { chat: true })
+@Gateway("helpchat:{chatId}", { chat: true })
 export class SupportGateway {
   // The chat's members, and no one else. A chat that is not there lets no one in.
   @Authorize()

@@ -79,7 +79,7 @@ A browser does not say when someone takes a screenshot, and a phone cannot alway
 
 ## Pushes and the app in front
 
-A message to someone who is not in the app reaches them as a push, through the project's notifications ([Notifications](https://palbase.studio/docs/backend/notifications)): set up an APNs key and Firebase for the apps first. The push says who wrote and what (`push_preview: false` for "a new message" alone), the app's badge is the person's unread count, and a conversation's messages group together.
+A message to someone who is not in the app reaches them as a push, through the project's notifications ([Notifications](https://palbase.studio/docs/backend/notifications)): set up an APNs key and Firebase for the apps first. The push says who wrote and what (`push_preview: false` for "a new message" alone), the app's badge is the person's unread count, and a conversation's messages group together. Support replies always use a generic alert. When the app opens, resolve the push's `conversation_id` through the signed-in customer's Support SDK before showing the reply.
 
 A message's push is of the notify category `messaging`: a person may switch it off in their preferences (`push` › `messaging` — [Web](https://palbase.studio/docs/web/notifications), [iOS](https://palbase.studio/docs/ios/notifications), [Android](https://palbase.studio/docs/android/notifications)) and keep their account's pushes and their calls' ringing, which are transactional. The project's quiet hours and its marketing cap never hold it — a message waiting until morning is a conversation broken — and the person's consent to marketing is not asked for it. One the person switched off is in the project's message log as `skipped` (`preferences`).
 
@@ -145,7 +145,7 @@ In Studio (**Messaging**), with the CLI (`palbase messaging:settings:set`, `palb
 | Setting | What it does |
 |---|---|
 | `retention_days` | Messages older are removed; none (the default): kept for good |
-| `push_preview` | Pushes say what a message says (the default), or only that one came |
+| `push_preview` | Preview ordinary messages by default, or announce only that one arrived. Support replies always hide the content. |
 | `deleted_user_messages` | A deleted user's messages: `keep` (the default), their writer shown as a deleted user with nothing personal kept, or `delete` — save what went from screens before, kept its 14 days for a report |
 | `hook` | Who may write to whom (above); none: anyone to anyone |
 | `search_by_meaning` | Messages are found by what they mean too ([Search](#by-meaning)); off (the default): by their words alone, and no message goes to a model |

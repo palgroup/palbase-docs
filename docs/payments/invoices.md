@@ -103,7 +103,7 @@ Its events are `payments.invoice.finalized`, `.paid`, `.payment_failed`, `.voide
 
 Invoices are made on Stripe channels alone; `listChannels` says whose provider makes them (`capabilities.invoices`). A Stripe channel without the permission below still answers `409 invoice_permission_required`. An iyzico channel answers `422 invoices_not_supported`: iyzico has no invoices of its own.
 
-- A Stripe channel connected with a restricted key needs **Invoices: Write** on the key.
+- A Stripe channel connected with a restricted key needs `invoice_write` on the key ([the key's permissions](https://palbase.studio/docs/payments/stripe#option-2-restricted-api-key)).
 - A channel connected through Palbase's [Stripe App](https://palbase.studio/docs/payments/stripe) needs the app's invoice permission: an account that installed the app before it asked for it accepts the new permission in its Stripe dashboard. Until then the channel answers `409 invoice_permission_required`.
 - With `automatic_tax`, Stripe Tax must be set up on the account, with a registration where the payer is taxed; an address Stripe cannot place answers `billing_address_invalid`.
 
