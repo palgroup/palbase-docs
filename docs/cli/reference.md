@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.112.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.123.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-599 commands in 42 groups.
+642 commands in 42 groups.
 
 ## Global flags
 
@@ -1378,18 +1378,26 @@ palbase notify:providers:list
 Bring a provider for a channel: its credentials are piped in as JSON, checked as the sender will use them, never shown
 
 ```sh
-palbase notify:providers:set <channel> <provider> [--priority <n>] [--enable|--disable] < credentials.json
+palbase notify:providers:set <channel> <provider> [--priority <n>] [--enable|--disable] [--test-to <address>] < credentials.json
 ```
 
-email: acs {connection_string, from_email}, ses {region, access_key_id, secret_access_key, from_domain}, sendgrid {api_key, from_domain}, smtp {host, port, username, password, from_email, use_starttls}.
-sms: twilio {account_sid, auth_token, from_number}, vonage {api_key, api_secret, from}, acs {connection_string, from_number}. verify: twilio_verify {account_sid, auth_token, service_sid}.
+email cloudflare --test-to `<address>` reads {account_id, api_token, from_email}. Scope the token to Email Sending Write on the account with the verified sending domain. A subdomain needs its own setup.
+The test sends one fixed email before activation. A queued result confirms acceptance only. A failed test leaves the current provider unchanged. Use --disable without stdin to pause this sender.
+Use --check-only with --test-to to wait for inbox confirmation. Activate with --check-id and the same input within 15 minutes.
+Workers Free can send only to verified recipients. For general recipients use Workers Paid. Optional delivery reports require a Worker relay, subscription_id and a separate webhook_secret.
+For other email providers use ses {region, access_key_id, secret_access_key, from_domain}, sendgrid {api_key, from_domain}, smtp {host, port, username, password, from_email, use_starttls}.
+For SMS use twilio {account_sid, auth_token, from_number} or vonage {api_key, api_secret, from}. For verification use twilio_verify {account_sid, auth_token, service_sid}.
 whatsapp: meta {phone_number_id, access_token, api_version, app_secret, verify_token}. push: fcm (the service account JSON), apns {private_key, team_id, key_id, bundle_id, is_production}, expo {access_token}.
 The credentials are read from stdin only: never from the command line, where the shell would keep them.
 
 ```text
-      --priority <n>  lower is tried first
-      --enable        turn it on
-      --disable       turn it off
+      --priority <n>         lower is tried first (0 to 100)
+      --test-to <address>    send a real Cloudflare test email to one inbox you control before enabling
+      --allow-verified-only  accept a Cloudflare account restricted to verified recipients
+      --check-only           test Cloudflare and return a 15-minute check ID without saving
+      --check-id <id>        save the same credentials using a successful check instead of sending another test
+      --enable               turn it on
+      --disable              turn it off
 ```
 
 ### `palbase notify:providers:remove`
@@ -3329,6 +3337,623 @@ A person asks 30 questions an hour, a project's people 60. An environment token 
       --no-context  send the question alone, nothing of this environment's machines
 ```
 
+### `palbase support:reports`
+
+Measure ticket volume, response time, ratings and goals
+
+```sh
+palbase support:reports
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --from <from>          filter or order by from
+      --until <until>        filter or order by until
+      --team <team>          filter or order by team
+      --assignee <assignee>  filter or order by assignee
+      --group-by <group_by>  filter or order by group_by
+      --limit <limit>        page size from 1 to 200
+      --cursor <cursor>      the next_cursor from the last page
+```
+
+### `palbase support:settings:get`
+
+Show how this help desk is configured
+
+```sh
+palbase support:settings:get
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:settings:set`
+
+Change routing, retention, staff roles or desk settings
+
+```sh
+palbase support:settings:set --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/settings. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read SupportSettingsRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:hooks:get`
+
+Read a support hook configuration without the signing secret
+
+```sh
+palbase support:hooks:get <hook>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:hooks:set`
+
+Set a signed support hook (--json required, save the new secret securely)
+
+```sh
+palbase support:hooks:set <hook> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/hooks/{hook}. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read SupportHookWrite as JSON from a file or from stdin (-)
+```
+
+### `palbase support:teams:list`
+
+Show teams and how they distribute work
+
+```sh
+palbase support:teams:list
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --limit <limit>    page size from 1 to 200
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:teams:set`
+
+Create or update a team
+
+```sh
+palbase support:teams:set <team key> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/desk/teams/{team_key}. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TeamRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:teams:remove`
+
+Remove a team and transfer its work to --move-to or the default team
+
+```sh
+palbase support:teams:remove <team key>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --move-to <move_to>  team to receive this team’s work
+```
+
+### `palbase support:staff:list`
+
+List members of the help desk
+
+```sh
+palbase support:staff:list
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --state <state>    filter or order by state
+      --team <team>      filter or order by team
+      --limit <limit>    page size from 1 to 200
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:staff:get`
+
+Show a staff member and their capacity
+
+```sh
+palbase support:staff:get <user id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:staff:add`
+
+Add an existing user or invite a member to the desk
+
+```sh
+palbase support:staff:add --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/staff. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read AddStaffRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:staff:update`
+
+Change a member’s role, teams or capacity
+
+```sh
+palbase support:staff:update <user id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PATCH /support/desk/staff/{user_id}. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read UpdateStaffRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:staff:availability`
+
+Set a member’s availability
+
+```sh
+palbase support:staff:availability <user id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/desk/staff/{user_id}/availability. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read AvailabilityRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:staff:remove`
+
+Remove a member from the desk and release their work
+
+```sh
+palbase support:staff:remove <user id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:list`
+
+List tickets in the queue or search the desk
+
+```sh
+palbase support:tickets:list
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --view <view>                  filter or order by view
+      --state <state>                filter or order by state
+      --team <team>                  filter or order by team
+      --assignee <assignee>          filter or order by assignee
+      --priority <priority>          filter or order by priority
+      --topic <topic>                filter or order by topic
+      --tag <tag>                    filter or order by tag
+      --requester-id <requester_id>  filter or order by requester_id
+      --number <number>              filter or order by number
+      --email <email>                filter or order by email
+      --target <target>              filter or order by target
+      --sort <sort>                  filter or order by sort
+      --limit <limit>                page size from 1 to 100
+      --cursor <cursor>              the next_cursor from the last page
+```
+
+### `palbase support:tickets:counts`
+
+Count tickets by queue and filter
+
+```sh
+palbase support:tickets:counts
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --view <view>                  filter or order by view
+      --state <state>                filter or order by state
+      --team <team>                  filter or order by team
+      --assignee <assignee>          filter or order by assignee
+      --priority <priority>          filter or order by priority
+      --topic <topic>                filter or order by topic
+      --tag <tag>                    filter or order by tag
+      --requester-id <requester_id>  filter or order by requester_id
+      --number <number>              filter or order by number
+      --email <email>                filter or order by email
+      --target <target>              filter or order by target
+```
+
+### `palbase support:tickets:get`
+
+Show a ticket and who holds it
+
+```sh
+palbase support:tickets:get <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:open`
+
+Open a ticket for a user and send the first message
+
+```sh
+palbase support:tickets:open --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read DeskTicketOpenRequest as JSON from a file or from stdin (-)
+      --key <id>     reuse this idempotency key when retrying the same opening
+```
+
+### `palbase support:tickets:messages`
+
+Read the conversation (recorded in the access log)
+
+```sh
+palbase support:tickets:messages <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --limit <limit>    page size from 1 to 100
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:tickets:reply`
+
+Send a reply with a stable client_message_id
+
+```sh
+palbase support:tickets:reply <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/messages. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketMessageRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:notes`
+
+Read the team’s private notes
+
+```sh
+palbase support:tickets:notes <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --limit <limit>    page size from 1 to 500
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:tickets:note`
+
+Leave a private note for the team
+
+```sh
+palbase support:tickets:note <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/notes. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read NoteRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:priority`
+
+Change the priority of a ticket
+
+```sh
+palbase support:tickets:priority <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PATCH /support/desk/tickets/{ticket_id}. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketPatchRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:assign`
+
+Assign a ticket to a team or staff member
+
+```sh
+palbase support:tickets:assign <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/assign. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketAssignRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:assign-many`
+
+Assign a batch of tickets
+
+```sh
+palbase support:tickets:assign-many --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/assign. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read BulkAssignRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:handoff`
+
+Hand a ticket over with a private note
+
+```sh
+palbase support:tickets:handoff <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/handoff. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketHandoffRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:release`
+
+Return a ticket to its queue
+
+```sh
+palbase support:tickets:release <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:snooze`
+
+Put a ticket aside until a given time
+
+```sh
+palbase support:tickets:snooze <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/snooze. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketSnoozeRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:tags`
+
+Replace the tags of a ticket
+
+```sh
+palbase support:tickets:tags <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/desk/tickets/{ticket_id}/tags. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketTagsRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:close`
+
+Close a ticket for the team
+
+```sh
+palbase support:tickets:close <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:reopen`
+
+Reopen a closed ticket at the version you read
+
+```sh
+palbase support:tickets:reopen <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/reopen. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketReopenRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:customer`
+
+Read authorized customer records on this ticket (audited)
+
+```sh
+palbase support:tickets:customer <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --sections <sections>  filter or order by sections
+```
+
+### `palbase support:tickets:actions`
+
+List operations and their receipts on a ticket
+
+```sh
+palbase support:tickets:actions <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --limit <limit>    page size from 1 to 30
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:tickets:perform`
+
+Perform one reviewed action (--json, keep the same body and id when retrying)
+
+```sh
+palbase support:tickets:perform <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/actions. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketActionInput as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:diagnostics`
+
+Read reviewed reports on one ticket (recorded in the access log)
+
+```sh
+palbase support:tickets:diagnostics <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --limit <limit>    page size from 1 to 10
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:tickets:request-diagnostics`
+
+Ask a customer to review and share recent logs
+
+```sh
+palbase support:tickets:request-diagnostics <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/diagnostic-requests. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read DiagnosticRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:history`
+
+See how the ticket changed over time
+
+```sh
+palbase support:tickets:history <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --limit <limit>    page size from 1 to 500
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:tickets:access-log`
+
+See who read or exported the conversation
+
+```sh
+palbase support:tickets:access-log <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:export`
+
+Export the ticket and conversation (recorded in the access log)
+
+```sh
+palbase support:tickets:export <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:replies:list`
+
+List shared saved replies
+
+```sh
+palbase support:replies:list
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:replies:create`
+
+Save a shared reply
+
+```sh
+palbase support:replies:create --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/replies. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read ReplyRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:replies:update`
+
+Edit a shared reply
+
+```sh
+palbase support:replies:update <reply id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PATCH /support/desk/replies/{reply_id}. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read ReplyPatchRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:replies:remove`
+
+Delete a shared reply
+
+```sh
+palbase support:replies:remove <reply id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
 ## `docs`
 
 ### `palbase docs:search`
@@ -4176,7 +4801,11 @@ palbase payments:channels
 Probe a connected payment channel against its provider API to verify credentials and permissions
 
 ```sh
-palbase payments:channels:check <channel key>
+palbase payments:channels:check <channel key> [--iyzico-pwi-sandbox]
+```
+
+```text
+      --iyzico-pwi-sandbox  only ask for a synthetic TRY 1.00 Pay with iyzico sandbox page, discard it and report the outcome. No charge or channel change
 ```
 
 ### `palbase payments:channels:default`

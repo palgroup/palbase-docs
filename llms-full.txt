@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.112.0",
+    "palbase": "^0.123.1",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.112.0"
+    "palbase": "^0.123.1"
   }
 }
 ```
@@ -1078,7 +1078,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.112.0"
+    "palbase": "^0.123.1"
   }
 }
 ```
@@ -1823,9 +1823,9 @@ The answer comes from these docs and from what the environment shows you: its ma
 
 # CLI reference
 
-Every command of `palbase` 0.112.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.123.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-599 commands in 42 groups.
+642 commands in 42 groups.
 
 ## Global flags
 
@@ -3199,18 +3199,26 @@ palbase notify:providers:list
 Bring a provider for a channel: its credentials are piped in as JSON, checked as the sender will use them, never shown
 
 ```sh
-palbase notify:providers:set <channel> <provider> [--priority <n>] [--enable|--disable] < credentials.json
+palbase notify:providers:set <channel> <provider> [--priority <n>] [--enable|--disable] [--test-to <address>] < credentials.json
 ```
 
-email: acs {connection_string, from_email}, ses {region, access_key_id, secret_access_key, from_domain}, sendgrid {api_key, from_domain}, smtp {host, port, username, password, from_email, use_starttls}.
-sms: twilio {account_sid, auth_token, from_number}, vonage {api_key, api_secret, from}, acs {connection_string, from_number}. verify: twilio_verify {account_sid, auth_token, service_sid}.
+email cloudflare --test-to `<address>` reads {account_id, api_token, from_email}. Scope the token to Email Sending Write on the account with the verified sending domain. A subdomain needs its own setup.
+The test sends one fixed email before activation. A queued result confirms acceptance only. A failed test leaves the current provider unchanged. Use --disable without stdin to pause this sender.
+Use --check-only with --test-to to wait for inbox confirmation. Activate with --check-id and the same input within 15 minutes.
+Workers Free can send only to verified recipients. For general recipients use Workers Paid. Optional delivery reports require a Worker relay, subscription_id and a separate webhook_secret.
+For other email providers use ses {region, access_key_id, secret_access_key, from_domain}, sendgrid {api_key, from_domain}, smtp {host, port, username, password, from_email, use_starttls}.
+For SMS use twilio {account_sid, auth_token, from_number} or vonage {api_key, api_secret, from}. For verification use twilio_verify {account_sid, auth_token, service_sid}.
 whatsapp: meta {phone_number_id, access_token, api_version, app_secret, verify_token}. push: fcm (the service account JSON), apns {private_key, team_id, key_id, bundle_id, is_production}, expo {access_token}.
 The credentials are read from stdin only: never from the command line, where the shell would keep them.
 
 ```text
-      --priority <n>  lower is tried first
-      --enable        turn it on
-      --disable       turn it off
+      --priority <n>         lower is tried first (0 to 100)
+      --test-to <address>    send a real Cloudflare test email to one inbox you control before enabling
+      --allow-verified-only  accept a Cloudflare account restricted to verified recipients
+      --check-only           test Cloudflare and return a 15-minute check ID without saving
+      --check-id <id>        save the same credentials using a successful check instead of sending another test
+      --enable               turn it on
+      --disable              turn it off
 ```
 
 ### `palbase notify:providers:remove`
@@ -5150,6 +5158,623 @@ A person asks 30 questions an hour, a project's people 60. An environment token 
       --no-context  send the question alone, nothing of this environment's machines
 ```
 
+### `palbase support:reports`
+
+Measure ticket volume, response time, ratings and goals
+
+```sh
+palbase support:reports
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --from <from>          filter or order by from
+      --until <until>        filter or order by until
+      --team <team>          filter or order by team
+      --assignee <assignee>  filter or order by assignee
+      --group-by <group_by>  filter or order by group_by
+      --limit <limit>        page size from 1 to 200
+      --cursor <cursor>      the next_cursor from the last page
+```
+
+### `palbase support:settings:get`
+
+Show how this help desk is configured
+
+```sh
+palbase support:settings:get
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:settings:set`
+
+Change routing, retention, staff roles or desk settings
+
+```sh
+palbase support:settings:set --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/settings. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read SupportSettingsRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:hooks:get`
+
+Read a support hook configuration without the signing secret
+
+```sh
+palbase support:hooks:get <hook>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:hooks:set`
+
+Set a signed support hook (--json required, save the new secret securely)
+
+```sh
+palbase support:hooks:set <hook> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/hooks/{hook}. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read SupportHookWrite as JSON from a file or from stdin (-)
+```
+
+### `palbase support:teams:list`
+
+Show teams and how they distribute work
+
+```sh
+palbase support:teams:list
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --limit <limit>    page size from 1 to 200
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:teams:set`
+
+Create or update a team
+
+```sh
+palbase support:teams:set <team key> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/desk/teams/{team_key}. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TeamRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:teams:remove`
+
+Remove a team and transfer its work to --move-to or the default team
+
+```sh
+palbase support:teams:remove <team key>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --move-to <move_to>  team to receive this team’s work
+```
+
+### `palbase support:staff:list`
+
+List members of the help desk
+
+```sh
+palbase support:staff:list
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --state <state>    filter or order by state
+      --team <team>      filter or order by team
+      --limit <limit>    page size from 1 to 200
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:staff:get`
+
+Show a staff member and their capacity
+
+```sh
+palbase support:staff:get <user id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:staff:add`
+
+Add an existing user or invite a member to the desk
+
+```sh
+palbase support:staff:add --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/staff. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read AddStaffRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:staff:update`
+
+Change a member’s role, teams or capacity
+
+```sh
+palbase support:staff:update <user id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PATCH /support/desk/staff/{user_id}. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read UpdateStaffRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:staff:availability`
+
+Set a member’s availability
+
+```sh
+palbase support:staff:availability <user id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/desk/staff/{user_id}/availability. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read AvailabilityRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:staff:remove`
+
+Remove a member from the desk and release their work
+
+```sh
+palbase support:staff:remove <user id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:list`
+
+List tickets in the queue or search the desk
+
+```sh
+palbase support:tickets:list
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --view <view>                  filter or order by view
+      --state <state>                filter or order by state
+      --team <team>                  filter or order by team
+      --assignee <assignee>          filter or order by assignee
+      --priority <priority>          filter or order by priority
+      --topic <topic>                filter or order by topic
+      --tag <tag>                    filter or order by tag
+      --requester-id <requester_id>  filter or order by requester_id
+      --number <number>              filter or order by number
+      --email <email>                filter or order by email
+      --target <target>              filter or order by target
+      --sort <sort>                  filter or order by sort
+      --limit <limit>                page size from 1 to 100
+      --cursor <cursor>              the next_cursor from the last page
+```
+
+### `palbase support:tickets:counts`
+
+Count tickets by queue and filter
+
+```sh
+palbase support:tickets:counts
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --view <view>                  filter or order by view
+      --state <state>                filter or order by state
+      --team <team>                  filter or order by team
+      --assignee <assignee>          filter or order by assignee
+      --priority <priority>          filter or order by priority
+      --topic <topic>                filter or order by topic
+      --tag <tag>                    filter or order by tag
+      --requester-id <requester_id>  filter or order by requester_id
+      --number <number>              filter or order by number
+      --email <email>                filter or order by email
+      --target <target>              filter or order by target
+```
+
+### `palbase support:tickets:get`
+
+Show a ticket and who holds it
+
+```sh
+palbase support:tickets:get <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:open`
+
+Open a ticket for a user and send the first message
+
+```sh
+palbase support:tickets:open --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read DeskTicketOpenRequest as JSON from a file or from stdin (-)
+      --key <id>     reuse this idempotency key when retrying the same opening
+```
+
+### `palbase support:tickets:messages`
+
+Read the conversation (recorded in the access log)
+
+```sh
+palbase support:tickets:messages <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --limit <limit>    page size from 1 to 100
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:tickets:reply`
+
+Send a reply with a stable client_message_id
+
+```sh
+palbase support:tickets:reply <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/messages. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketMessageRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:notes`
+
+Read the team’s private notes
+
+```sh
+palbase support:tickets:notes <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --limit <limit>    page size from 1 to 500
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:tickets:note`
+
+Leave a private note for the team
+
+```sh
+palbase support:tickets:note <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/notes. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read NoteRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:priority`
+
+Change the priority of a ticket
+
+```sh
+palbase support:tickets:priority <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PATCH /support/desk/tickets/{ticket_id}. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketPatchRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:assign`
+
+Assign a ticket to a team or staff member
+
+```sh
+palbase support:tickets:assign <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/assign. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketAssignRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:assign-many`
+
+Assign a batch of tickets
+
+```sh
+palbase support:tickets:assign-many --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/assign. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read BulkAssignRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:handoff`
+
+Hand a ticket over with a private note
+
+```sh
+palbase support:tickets:handoff <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/handoff. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketHandoffRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:release`
+
+Return a ticket to its queue
+
+```sh
+palbase support:tickets:release <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:snooze`
+
+Put a ticket aside until a given time
+
+```sh
+palbase support:tickets:snooze <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/snooze. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketSnoozeRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:tags`
+
+Replace the tags of a ticket
+
+```sh
+palbase support:tickets:tags <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/desk/tickets/{ticket_id}/tags. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketTagsRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:close`
+
+Close a ticket for the team
+
+```sh
+palbase support:tickets:close <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:reopen`
+
+Reopen a closed ticket at the version you read
+
+```sh
+palbase support:tickets:reopen <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/reopen. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketReopenRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:customer`
+
+Read authorized customer records on this ticket (audited)
+
+```sh
+palbase support:tickets:customer <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --sections <sections>  filter or order by sections
+```
+
+### `palbase support:tickets:actions`
+
+List operations and their receipts on a ticket
+
+```sh
+palbase support:tickets:actions <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --limit <limit>    page size from 1 to 30
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:tickets:perform`
+
+Perform one reviewed action (--json, keep the same body and id when retrying)
+
+```sh
+palbase support:tickets:perform <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/actions. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read TicketActionInput as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:diagnostics`
+
+Read reviewed reports on one ticket (recorded in the access log)
+
+```sh
+palbase support:tickets:diagnostics <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --limit <limit>    page size from 1 to 10
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:tickets:request-diagnostics`
+
+Ask a customer to review and share recent logs
+
+```sh
+palbase support:tickets:request-diagnostics <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/diagnostic-requests. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read DiagnosticRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:history`
+
+See how the ticket changed over time
+
+```sh
+palbase support:tickets:history <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --limit <limit>    page size from 1 to 500
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:tickets:access-log`
+
+See who read or exported the conversation
+
+```sh
+palbase support:tickets:access-log <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:export`
+
+Export the ticket and conversation (recorded in the access log)
+
+```sh
+palbase support:tickets:export <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:replies:list`
+
+List shared saved replies
+
+```sh
+palbase support:replies:list
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:replies:create`
+
+Save a shared reply
+
+```sh
+palbase support:replies:create --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/replies. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read ReplyRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:replies:update`
+
+Edit a shared reply
+
+```sh
+palbase support:replies:update <reply id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PATCH /support/desk/replies/{reply_id}. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read ReplyPatchRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:replies:remove`
+
+Delete a shared reply
+
+```sh
+palbase support:replies:remove <reply id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
 ## `docs`
 
 ### `palbase docs:search`
@@ -5997,7 +6622,11 @@ palbase payments:channels
 Probe a connected payment channel against its provider API to verify credentials and permissions
 
 ```sh
-palbase payments:channels:check <channel key>
+palbase payments:channels:check <channel key> [--iyzico-pwi-sandbox]
+```
+
+```text
+      --iyzico-pwi-sandbox  only ask for a synthetic TRY 1.00 Pay with iyzico sandbox page, discard it and report the outcome. No charge or channel change
 ```
 
 ### `palbase payments:channels:default`
@@ -14587,14 +15216,14 @@ A send is **queued**, not delivered: it answers `202` with the message's id, and
 
 | Channel | Goes through |
 |---|---|
-| Email | The platform's **shared sender**, within the project's limits — for the platform's templates only (the auth emails: verify, reset, magic link, codes …, as the project overrode them), the invitations your backend sends to your organizations ([below](#invitations-with-no-provider-of-your-own)), and App Distribution's [install invitations](/docs/distribution/direct-install#the-invitation-mail). Anything else — a message composed whole, a template of your own — goes through **your own email provider**: Azure Communication Services, Amazon SES, SendGrid or SMTP. |
+| Email | Palbase sends authentication emails, [organization invitations](#invitations-with-no-provider-of-your-own) and [install invitations](/docs/distribution/direct-install#the-invitation-mail) with its default sender and templates. Connect **your own provider** to use your domain, localized templates and custom messages. |
 | Push | Your own FCM, APNs or Expo account — a browser's through its own push service, with the project's Web Push key (nothing to set up). |
 | Inbox, in-app messages | Palbase itself: nothing to set up. |
-| SMS | Your own SMS providers — Twilio, Vonage or Azure Communication Services — in failover order. |
+| SMS | Connect Twilio or Vonage. If you use both, set their priority. |
 | One-time codes | Your own verification service (Twilio Verify), or your SMS providers — and with neither, **Palbase's shared verification channel**: nothing to set up, billed at carrier cost plus 10% past $4 a month (`notify.sms.shared`, [Usage & Limits](/docs/getting-started/usage-and-limits)). |
 | WhatsApp | Your own WhatsApp Business account (Meta). |
 
-An email the shared sender may not send is refused with `403 own_provider_required` — one of auth's templates your key sends, with `403 auth_template_reserved`: auth's own flows send them —; past the shared sender's limits a send is `429 send_limit_reached` ([below](#the-shared-senders-limits)). A project with an active email provider sends all its email through it.
+Custom messages require your own email provider (`403 own_provider_required`). Only Auth can trigger reserved templates such as sign-in codes and password resets (`403 auth_template_reserved`). Your server can send `auth.org_invitation`. The shared sender enforces [limits](#the-shared-senders-limits) and returns `429 send_limit_reached` when you reach one.
 
 ### The shared sender's limits
 
@@ -14614,7 +15243,7 @@ The shared sender uses Palbase-managed email delivery for project auth emails an
 
 Auth's routes that send an email to whoever they name ask a [proof of work](/docs/web/auth#proof-of-work) first, priced by how fast your project is being asked: a bot that posts them in a loop pays for each email, a person's device does not notice.
 
-Providers are set in Studio (**Notifications › Providers**) or with `putNotifyProvider({ path: { channel, provider }, body: { credentials, priority, active } })`: the credentials are sealed with the project's own key, checked as the sender will use them, and never answered back. `getDeliverability()` says, per channel, whether it can send now, through what, why not and what to do.
+Set providers in **Notifications → Providers** or with `putNotifyProvider`. Palbase encrypts credentials with the project's own key and never returns them. `getDeliverability()` reports the channel, active provider order, template source, delivery reports and any problem you need to resolve.
 
 From the CLI, the credentials are piped in as JSON — never written on the command line, where the shell would keep them:
 
@@ -14641,6 +15270,38 @@ A push to an iOS device goes **to the bundle of the app it was registered from**
 Templates (`notify:templates:*`), topics (`notify:topics:*`) and the message settings (`notify:settings:*`) have their commands too; every one is in the [CLI reference](/docs/cli/reference#notify).
 
 ## Email
+
+### Send from your domain with Cloudflare Email Sending
+
+1. In the account that owns your DNS zone, [enable Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/). Verify the exact domain in your From address, including the subdomain if you use one. Check the SPF, DKIM, MX and DMARC records in the setup screen. Email Routing alone handles incoming mail. Review email preview settings before sending sign-in codes.
+2. Create a token limited to **Email Sending Write** for that account. In **Notifications → Providers → Add provider**, select **Email** and **Cloudflare Email Sending**. Enter the account ID, token and a verified sender such as `hello@mail.example.com`. Amazon SES, SendGrid and SMTP are also available.
+3. Enter a test inbox you control and choose **Send test email**. This sends a fixed message without a sign-in code. Check the address and display name in the inbox, then choose **Activate Cloudflare** within 15 minutes. If the test fails, your current provider keeps working.
+4. In **Notifications → Settings**, set the sender name. An address override must use the same sending domain. If an old override blocks setup, clear it or change it to match the new domain. Under **Authentication → Templates**, choose a locale and edit the subject, HTML and plain text of `auth.email_verify_code`, `auth.password_reset` and `auth.org_invitation`. Keep the code or link variables the template requires.
+
+**Recipient limits.** [Workers Free](https://developers.cloudflare.com/email-service/platform/limits/) can only send to recipients verified on the account. Permit a restricted account explicitly for testing. Use Workers Paid with an active sending domain to reach general recipients. Check `recipient_mode` for `verified_only` or `arbitrary`.
+
+**Using the CLI.** Select the project and environment first. Keep `account_id`, `api_token` and `from_email` in one JSON object in your secret manager or in a private `sender.json` file outside the repository. The CLI reads it from standard input. Replace `you@example.com` with an inbox you control. For production, check the target with `-P` and `-E` before adding `-y` to each command that sends or changes settings.
+
+```sh
+palbase notify:providers:set email cloudflare --test-to you@example.com --check-only --json < sender.json
+```
+
+Open **Palbase email setup check** in the inbox and verify the sender. Set `CHECK_ID` to the `check_id` in the response. The test leaves your current provider in place. Activate within 15 minutes using the same credentials.
+
+```sh
+palbase notify:providers:set email cloudflare --priority 0 --check-id "$CHECK_ID" < sender.json
+palbase notify:deliverability
+```
+
+For a restricted test account, add `--allow-verified-only` to the test command. To pause the sender, run `palbase notify:providers:set email cloudflare --disable`.
+
+**Using the API.** The JavaScript SDK exposes `checkCloudflareEmail` for the test and `putNotifyProvider` for activation. For direct HTTP calls, send `credentials` with `account_id`, `api_token` and `from_email`, plus a separate `to` field, to `POST /notify/providers/email/cloudflare/check`. Set a unique `Idempotency-Key` and reuse it for retries of that same test. Add `allow_verified_only: true` only for restricted use. A successful response includes the status, expiry and a single-use `check_id`. Supply it with the same credentials, `active: true` and your preferred priority to `PUT /notify/providers/email/cloudflare`. Lower numbers go first. Changing credentials or sender settings requires another test.
+
+**Delivery status.** `sent` means the provider accepted the message. Only `delivered` confirms that the recipient's mail server accepted it. For `unconfirmed`, check the provider logs before sending again. Palbase never retries an ambiguous acceptance or sends that content through the shared sender.
+
+**Optional delivery reports.** Connect [Email Sending events](https://developers.cloudflare.com/email-service/reference/event-subscriptions/) for the exact domain to a dedicated queue. Add `subscription_id` and a separate random `webhook_secret` of at least 32 characters to your credentials. A queue consumer can relay each event to `https://<ref>.palbase.studio/notify/webhooks/email/cloudflare`. Send `Palbase-Email-Timestamp` as Unix seconds and `Palbase-Email-Signature` as lowercase hex HMAC-SHA256 using that secret over `<timestamp>.<ref>.<raw JSON body>`. Sign the exact bytes you send, with a fresh timestamp within five minutes. Retry a 503 with a delay. A 204 acknowledges the event. Reports show as verified once an event matches a real project send. The setup message does not count. [Copy the Worker and queue configuration](#relay-email-delivery-reports).
+
+**Return to the shared sender.** Pause or delete the last active email provider. To pause via the API, send `{"active":false}` to the provider URL without credentials. New supported authentication emails and invitations use Palbase defaults. Queued custom content stays bound to its original sender. An outage on an active provider never switches custom mail to the shared account.
 
 ```ts
 // src/modules/accounts/welcome.service.ts
@@ -14954,6 +15615,121 @@ The project's message settings say where texts may go: `putNotifySettings` sets 
 ## Reports
 
 `listNotifyMessages({ query })` answers the project's messages, newest first — their delivery reports, never what they said — filtered by channel, status, user, category or a window. `getNotifyMessage({ path: { id } })` reads one: its status, attempts, provider, and what the provider reported after it left (delivered, bounced, opened …) when its credential lets it report — and, a push, how it went on each device and when it got to each stage. `getMetricsSummary()` counts them per channel, status and day. Studio's **Notifications** screens show the same reports, devices and metrics.
+
+### Relay email delivery reports
+
+You can run this Worker in your own account to update delivery status in Palbase. It forwards the sender, recipient and event identifiers and leaves out the subject and SMTP response. It needs a signing secret. Keep your Email Sending token in Palbase.
+
+1. Create two private queues named `palbase-email-reports` and `palbase-email-reports-errors`. The second holds reports after their retries run out. These include email addresses, so limit access and set a retention period.
+2. Create an [Email Sending subscription](https://developers.cloudflare.com/email-service/reference/event-subscriptions/) for your exact sending domain. Select delivered, bounced, failed, rejected and complained events. Send them to the first queue. Use a separate subscription, queue and signing secret for each environment.
+3. Save the following files in an empty folder. Replace `yourref` with the environment ref in Studio, `mail.example.com` with your sending domain, and the subscription ID with the one you just created.
+
+**`wrangler.jsonc`**
+
+```json
+{
+  "name": "palbase-email-reports",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-07-15",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "PALBASE_REF": "yourref",
+    "SENDING_DOMAIN": "mail.example.com",
+    "EVENT_SUBSCRIPTION_ID": "replace-with-your-subscription-id"
+  },
+  "queues": {
+    "consumers": [{
+      "queue": "palbase-email-reports",
+      "max_batch_size": 5,
+      "max_batch_timeout": 5,
+      "max_retries": 24,
+      "dead_letter_queue": "palbase-email-reports-errors"
+    }]
+  }
+}
+```
+
+**`worker.mjs`**
+
+```js
+// One dedicated Email Sending event queue per subscription. No fetch
+// handler, account API token or Palbase service key is needed here.
+const encoder = new TextEncoder();
+
+function report(event) {
+  const { type, source, metadata, payload } = event;
+  // Keep the subject, response from the remote mail server and any other
+  // fields the provider may add out of the request to Palbase.
+  return JSON.stringify({
+    type,
+    source: { type: source.type, domain: source.domain, zoneId: source.zoneId },
+    metadata: {
+      accountId: metadata.accountId, eventTimestamp: metadata.eventTimestamp,
+      eventSubscriptionId: metadata.eventSubscriptionId,
+    },
+    payload: {
+      eventId: payload.eventId, messageId: payload.messageId, sender: payload.sender,
+      recipient: payload.recipient, ...(payload.bounce && { bounce: { type: payload.bounce.type } }),
+    },
+  });
+}
+
+async function forward(message, env, key) {
+  try {
+    const event = typeof message.body === "string" ? JSON.parse(message.body) : message.body;
+    if (event?.source?.type !== "email.sending" ||
+        event.source.domain !== env.SENDING_DOMAIN ||
+        event.metadata?.eventSubscriptionId !== env.EVENT_SUBSCRIPTION_ID) {
+      // A wrong subscription may be a setup error. Preserve it for review.
+      message.retry({ delaySeconds: 120 });
+      return;
+    }
+    const body = report(event);
+    const stamp = String(Math.floor(Date.now() / 1000));
+    const signed = encoder.encode(`${stamp}.${env.PALBASE_REF}.${body}`);
+    const digest = await crypto.subtle.sign("HMAC", key, signed);
+    const signature = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    const response = await fetch(`https://${env.PALBASE_REF}.palbase.studio/notify/webhooks/email/cloudflare`, {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000),
+      headers: {
+        "Content-Type": "application/json",
+        "Palbase-Email-Timestamp": stamp,
+        "Palbase-Email-Signature": signature,
+      },
+      body,
+    });
+    if (response.status === 204) message.ack();
+    else message.retry({ delaySeconds: response.status === 503 ? 15 : 120 });
+  } catch {
+    // Do not log message bodies, destinations, signatures or error bodies.
+    message.retry({ delaySeconds: 30 });
+  }
+}
+
+export default {
+  async queue(batch, env) {
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(env.PALBASE_REF ?? "") ||
+        !env.SENDING_DOMAIN || !env.EVENT_SUBSCRIPTION_ID ||
+        !/^[!-~]{32,4096}$/.test(env.PALBASE_REPORT_SECRET ?? "")) {
+      throw new Error("Configure the environment, subscription, domain and reporting secret.");
+    }
+    const key = await crypto.subtle.importKey("raw", encoder.encode(env.PALBASE_REPORT_SECRET),
+      { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    await Promise.all(batch.messages.map((message) => forward(message, env, key)));
+  },
+};
+```
+
+Generate a random 32-byte value and encode it as hex. Save it as the **Webhook secret** in **Notifications → Providers** along with the **Event subscription ID**. Enter the same secret at the Wrangler prompt. Keep it out of your files and shell history.
+
+```sh
+npx wrangler deploy --dry-run
+npx wrangler secret put PALBASE_REPORT_SECRET
+npx wrangler deploy
+```
+
+If Wrangler asks to create the Worker, use the name from `wrangler.jsonc`. After activating the provider, send a normal project message to your test inbox. When a matching report arrives, Studio shows verified reports. If a message reaches the inbox while its status stays at `sent`, check the subscription domain, environment ref, secret and error queue. After confirming that the subscription is active, use a new test message with a distinct subject. Never resend the original to obtain a report. Replaying a report cannot send a second email.
 
 ## The `Notifications` service
 
@@ -19591,7 +20367,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.112.0"
+    "palbase": "^0.123.1"
   }
 }
 ```
@@ -19646,7 +20422,9 @@ What comes back:
 | `pb.campaigns` | On-site / in-app campaign messages (`listOnSiteMessages`, `recordImpression`, `recordEvent`) and tracking-link attribution (`captureAttribution`, `getAttribution`, `applyAttributedPromo`). See [Campaigns](/docs/campaigns/overview). |
 | `pb.calls` | The signed-in person's voice and video calls: made, rung, answered — one to one or in a group. See [Calls](/docs/web/calls). |
 | `pb.ai` | Guardrailed client AI (`pb.ai.templates`): run, stream, speech, and live voice against server-locked templates, decision templates among them. Where the project lets its apps, a signed-in person asks a model or a decision model directly too: `POST /ai/client/ask` and `POST /ai/client/decide`, with the publishable key and their session ([An app's direct calls](/docs/backend/ai#an-apps-direct-calls)). The person's own machines (`pb.ai.machines`): a key that enrols one, their list, and the list live ([Gateways](/docs/web/gateways#a-persons-own-machines)). |
-| `pb.payments` | Direct card checkout (`confirm`, `present`, `submitOtp`, `waitForIntent`), capabilities, Turkish BIN installments, saved cards, billing profile and portal. See [Payments Web SDK](/docs/payments/web-sdk). |
+| `pb.support` | Open a support ticket (`open`), list the signed-in customer’s tickets (`tickets`), follow a thread (`ticket`) or check a notification against the current account (`fromNotification`). |
+| `pb.palpay` | Use `payments` to follow an order, `monetization` to buy a plan and `state` to observe access and credits. Build your own screens with [PalPay](/docs/palpay/overview). |
+| `pb.payments` | Direct card checkout (`confirm`, `present`, `submitOtp`, `waitForIntent`), capabilities, Turkish BIN installments, saved cards, buyer-approved Pay with iyzico (`iyzicoSession`), billing profile and portal. See [Payments Web SDK](/docs/payments/web-sdk). |
 | `pb.wallet` | The customer's closed-loop wallets: `balances()`, `topUp()` (its payment presented with `pb.payments`), single-use QR spend tokens (`createSpendToken()`), and live balances (`onChange`) and events (`onEvent`) on their own channel. See [Wallets & QR](/docs/wallet/overview). |
 | `pb.commerce` | Storefront product discovery (`listProducts`, `getProduct`), guest & customer carts (`createCart`, `addItem`, `applyPromoCode`, `checkout`), customer orders & returns, and user-pinned Seller Portal (`pb.commerce.seller(storeId)`). See [Commerce](/docs/commerce/overview). |
 | `pb.billing` | What the signed-in customer has, kept current; the catalog's offerings and paywalls; buying catalog products on the web through Payments, and turning a web subscription's renewal off (`cancelSubscription`). See [Billing on the web](/docs/billing/web). |
@@ -19897,6 +20675,12 @@ const user = await pb.auth.passkey.signUp("ada@example.com", "Ada");
 
 // Add another passkey to the signed-in user.
 await pb.auth.passkey.register("Work laptop");
+
+// From a guest session, supply a name for the new account on the authenticator.
+// The guest keeps the same user ID and any support tickets.
+export async function keepGuestAccount(accountName: string) {
+  return pb.auth.passkey.register("Personal device", accountName);
+}
 
 // Sign in: any passkey of the site (discoverable), or one user's.
 await pb.auth.signOut();
@@ -21435,6 +22219,255 @@ A direct conversation in vanish mode (`update(id, { settings: { vanish: true } }
 ## Signing out
 
 When the person signs out, what the browser kept of their conversations is dropped and nothing of theirs is followed — unless `keepOnSignOut` is true, when it is theirs again the next time they sign in here, and no one else who signs in reads it. `storage` replaces where it is kept (IndexedDB, unless given).
+
+
+
+<!-- ===== web/support ===== -->
+
+# Support
+
+Use `pb.support` for the customer and `pb.support.desk` for staff. Both use [the signed-in account](/docs/web/auth). Staff sign in with their own accounts on your [project's desk](/docs/support/overview). Keep secrets out of both screens.
+
+## Open once
+
+Create one operation key per submission. Reuse it when retrying the same submission after a lost response. Make a new one when the user changes what they want to send.
+
+```ts
+// src/lib/palbase.ts
+import { createClient } from "palbase/web";
+
+export const pb = createClient({
+  url: "https://k3xq81w4m.palbase.studio",
+  publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5",
+  appVersion: "1.0.0",
+});
+```
+
+```ts
+// src/question.ts
+import { SupportUploadError } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+export async function ask(orderId: string, image: File, key: string) {
+  const files = [{ data: image, name: image.name, contentType: image.type }];
+  try {
+    const ticket = await pb.support.open({
+      text: "Where is my order?",
+      topic: "order",
+      about: { kind: "order", id: orderId },
+      idempotencyKey: key,
+      files,
+    });
+    return { id: ticket.id };
+  } catch (error) {
+    if (!(error instanceof SupportUploadError)) throw error;
+    // Show the open ticket now and offer this action on the same account.
+    const { ticket, clientMessageId } = error;
+    const thread = pb.support.ticket(ticket.id);
+    return { id: ticket.id, retry: () => thread.send({ files, clientMessageId }) };
+  }
+}
+```
+
+Let a guest sign in anonymously first. Only guests can give `contactEmail`. Add a sign-in method to that same account before the guest loses the session. Omit the optional order reference when the question has no record. Set `client: false` to omit the app, version, language and device details. Ask the customer to review screenshots for sensitive information before attaching them.
+
+## Keep the screen current
+
+Subscribe for the lifetime of the screen. Read `state` again on each update. The lists and threads share the connection. The SDK reloads after reconnecting. Show errors, expose `refresh()` and unsubscribe when the user leaves. Clear the selected ticket, previews and drafts on account change.
+
+On sign-out, remove the inbox and any open dialogs immediately, before you wait for `pb.auth.signOut()`. Stop subscriptions and ignore late responses from the previous session. If your app provides its own storage, clear that copy immediately and prevent a pending refresh from saving it again. A lost connection can leave the server session active. Tell the user when you cannot confirm revocation.
+
+```ts
+// src/tickets.ts
+import { pb } from "./lib/palbase";
+
+export function watch(id: string, draw: (messages: number, tickets: number) => void) {
+  const tickets = pb.support.tickets();
+  const thread = pb.support.ticket(id);
+  const paint = () => draw(thread.state.entries.length, tickets.state.items.length);
+  const stopList = tickets.subscribe(paint);
+  const stopThread = thread.subscribe(paint);
+  return {
+    more: () => tickets.loadMore(),
+    earlier: () => thread.loadEarlier(),
+    visible: () => thread.markRead(),
+    send: (text: string, clientMessageId: string) => thread.send({ text, clientMessageId }),
+    stop() { stopThread(); stopList(); },
+  };
+}
+```
+
+Mark messages read when visible. Hold receipts while a dialog covers the conversation or the tab is hidden. When the customer returns, verify the selected ticket and call `markRead(seq)` for the last message they can see. Send typing hints with `typing()`. Retrieve an attachment with `file(messageId, attachmentId)` on that ticket. Reuse the same client message ID on retry. Call `close()` and let the customer choose a score with `rate(score, comment)`.
+
+## Open a reply from a push
+
+Serve the [push worker](/docs/web/notifications) at `/palbase-sw.js`. Ask from a click. Set `supportPath` to a route on your own origin. On a tap the worker puts the conversation ID in the URL fragment. Clear it from history, wait for sign-in and resolve it with that session. A missing or inaccessible conversation gets no preview.
+
+Call `openReply()` on startup and on `hashchange` while signed in. A tap can reuse the active tab. If sign-in is pending, keep the ID in memory only. Discard it on sign-out. Before opening the result, check that the session and the most recent selection are still the same. Ignore a slow response after a second tap, a manual choice or an account switch.
+
+```ts
+// src/push.ts
+import { pb } from "./lib/palbase";
+
+export function enable() {
+  return pb.notify.push.subscribe({ supportPath: "/help" });
+}
+
+export async function openReply() {
+  const conversation_id = new URLSearchParams(location.hash.slice(1)).get("palbase-support");
+  if (!conversation_id) return null;
+  history.replaceState(null, "", location.pathname + location.search);
+  return pb.support.fromNotification({ managed_by: "support", conversation_id });
+}
+```
+
+## The staff desk
+
+A ticket can leave a queue while the panel misses a live event. When your desk sends its regular heartbeat, call `pb.support.desk.me(ticketId)` with the open ticket ID. This checks access without reading the conversation or the customer card. If `ticket_visible` is `false`, the SDK clears the ticket from subscribed desk lists and conversation views. Close any separate preview for that ticket and discard cached data. A delayed answer for a previous ticket should leave the new draft intact. Calling `me()` without an ID omits the field.
+
+If `me()` or `heartbeat()` returns 401 or 403, close the staff panel and discard any private data your application copied. The SDK clears previous desk views and cancels pending reads, including file downloads. The user's own customer session stays active. Create new desk views when the user regains access. A refusal for just one customer section does not end the staff session.
+
+When a staff member downloads an attachment with `thread.file(messageId, attachmentId)`, the SDK rechecks ticket visibility after the encrypted bytes arrive. It decrypts the file only if the server confirms access. Keep the download tied to the active ticket and release object URLs when the view closes.
+
+If the desk requires a second factor while a staff member is working, the next heartbeat can return 401 with `insufficient_user_authentication`. Let the staff member verify their identity or sign out. After verification, read membership again before reopening the inbox. If only one action asks for fresh verification, keep its confirmation and operation ID. Never submit it automatically after verification.
+
+Only offer actions that the current staff member may take. Keep the desk's availability up to date with `setAvailability` and `heartbeat`. Load `desk.directory()` and `desk.teams()` to choose a destination. Use `desk.openFor` to help an existing customer over another channel.
+
+```ts
+// src/desk.ts
+import { pb } from "./lib/palbase";
+
+export function queue(draw: (count: number) => void) {
+  const list = pb.support.desk.tickets({ view: "all", state: "open" });
+  return list.subscribe(() => draw(list.state.items.length));
+}
+
+export function actions(id: string) {
+  const thread = pb.support.desk.ticket(id);
+  return {
+    claim: () => thread.claim(),
+    reply: (text: string, key: string) => thread.reply({ text, clientMessageId: key }),
+    privateNote: (text: string) => thread.note(text),
+    transfer: (team: string, note: string) => thread.handoff({ team, note }),
+    reopen: (reviewedVersion: number) => thread.reopen(reviewedVersion),
+  };
+}
+```
+
+If a claim loses to another worker, refresh the queue. On a version conflict, let the worker review the current ticket before reopening it. Keep notes visually distinct from customer replies.
+
+## Let a customer review diagnostics
+
+Call `start` after the user opts in. Keep collecting only while the help screen is open. Pass the same preview object to the share button, including on retry. Leave the request ID out for a voluntary report.
+
+```ts
+// src/diagnostics.ts
+import type { SupportReview } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+const recorder = pb.support.diagnostics;
+
+export function startReview() {
+  recorder.start();
+  recorder.log("Help opened");
+  return () => recorder.stop();
+}
+
+export function preview(includeClient: boolean) {
+  return recorder.review(includeClient);
+}
+
+export async function share(id: string, viewed: SupportReview, requestId?: string) {
+  if (!viewed.entries.length) return;
+  await pb.support.ticket(id).shareDiagnostics(viewed, requestId);
+  recorder.clear();
+}
+
+export async function decline(id: string, requestId: string) {
+  await pb.support.ticket(id).declineDiagnostics(requestId);
+  recorder.clear();
+}
+```
+
+Show `entries` and the optional `client` as text. Use the current ticket's `diagnostic_request_id` when responding. On the desk, call `thread.requestDiagnostics(requestId)` once per request and `thread.diagnostics(cursor)` to read the next page. Follow the [report access rules](/docs/support/overview#ask-for-a-diagnostic-report).
+
+## Read the customer card
+
+Load only the sections visible in this view. Asking for a section the staff member cannot read fails the request. Omitting the list asks for all sections that person may read. An empty list is invalid.
+
+```ts
+// src/customer-card.ts
+import { pb } from "./lib/palbase";
+
+export async function ordersFor(id: string, signal: AbortSignal) {
+  const ticket = pb.support.desk.ticket(id);
+  const card = await ticket.customer(["orders", "returns"], signal);
+  return { sections: card.sections, timeline: card.timeline };
+}
+```
+
+Give the reader `support.card_orders` and `support.card_returns` as well as access to the ticket. Treat `unavailable` as a failed lookup and `consent_required` as missing permission from the customer. A ready section can be empty. Use only the timeline entries backed by the returned sections. Abort pending reads and discard the old result when the selected ticket, role or signed-in account changes. See [the customer card](/docs/support/overview#customer-card).
+
+### Select a store order or a return line
+
+Ask for the `order_lines` section only when the operator wants to choose an item.
+This read requires `support.card_order_lines` and adds an entry to the access log.
+Use `thread.customer(["order_lines"], signal)` and check the section state before presenting the results.
+A buyer's order can span several stores. Show the order number and store order number together.
+For `cancel_order`, use the selected row's `fields.store_order_id`. For `return_order`,
+also use that same row's `id` as `order_line_id` and ask the operator for the quantity.
+Clear a previous line and quantity when switching stores. If `more` is true, the preview covers only the most recent lines.
+Dismiss the list on a transfer or a change of operator.
+
+## Confirm a desk action
+
+Only offer actions the current worker may take. Show the exact target, effect and reason before submission. Generate a UUID when preparing the confirmation. Preserve the input, including that UUID, for recovery.
+
+Wait for any outstanding read receipt and refresh the ticket before showing a new confirmation. Marking a message as read and recording an operation can both advance the version. Keep the reviewed version fixed until the worker cancels or receives a result.
+
+Validate the details before the worker confirms. A subscription extension takes 1–90 days. A return takes 1–1,000,000 units on one order line. The store still checks how many units are eligible.
+
+Keep the reason on one line. The limit is 512 UTF-8 bytes, reduced to 500 bytes for grants and subscription changes. Payment and wallet refunds also have a 500-character limit. Use `new TextEncoder().encode(reason).length` to count bytes and `Array.from(reason).length` to count Unicode code points.
+
+```ts
+// src/desk-actions.ts
+import type { SupportActionInput } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+export function prepareNotice(version: number, reason: string): SupportActionInput {
+  return {
+    version, id: crypto.randomUUID(), kind: "notify", reason,
+    parameters: { body: "There is an update on your support ticket." },
+  };
+}
+
+export function sendApproved(ticketId: string, input: SupportActionInput) {
+  return pb.support.desk.ticket(ticketId).perform(input);
+}
+```
+
+If the connection breaks, look up that ID with `thread.actions(cursor)` before retrying. Keep the same input. When the state is `running` or `review`, show the unresolved receipt to the worker and investigate before performing any other operation with the same effect. If the version is stale, refresh the ticket and seek confirmation again. See [action permissions](/docs/support/overview#desk-actions).
+
+## Hours and team notifications
+
+Read `await pb.support.hours()` when opening the help screen. Show `opens_at` in the viewer's time zone when the office is closed. Refresh when the page becomes visible. Keep the form available if the hours lookup fails.
+
+```ts
+// src/desk-hours.ts
+import { pb } from "./lib/palbase";
+
+export async function useInboxForMentions() {
+  const desk = pb.support.desk;
+  const current = await desk.notifications();
+  return desk.setNotifications({ ...current, mention: "inbox" });
+}
+
+export async function volumeByTeam(from: string, until: string) {
+  return pb.support.desk.report({ from, until, group_by: "team" });
+}
+```
+
+Saving replaces all four notification choices. Always offer a channel for target warnings. Restrict the report view to people with `support.reports` and use the next cursor to get more groups. See [how time is counted](/docs/support/overview#hours-and-targets).
 
 
 
@@ -23218,7 +24251,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.37.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.43.1")
 ```
 
 | Product | What it is |
@@ -23230,6 +24263,7 @@ In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/pa
 | `PalbaseNotify` | [Push](/docs/ios/notifications): this install's token, preferences, topics, the inbox, in-app messages. |
 | `PalbaseNotificationService` | The app's notification service extension: each push reported delivered, its picture shown. |
 | `PalbaseStorage` | [Files](/docs/ios/storage): uploads and downloads at URLs your backend signs. |
+| `PalbasePalPay` | [Sandbox orders and store purchases](/docs/ios/palpay), customer access, credits and quotas. |
 | `PalbaseBilling` | [Buying in the App Store](/docs/ios/billing), and what the signed-in customer has bought in any store. |
 | `PalbasePayments` | [Direct payments](/docs/payments/ios-sdk) (Stripe, iyzico, saved cards). |
 | `PalbasePaymentsUI` | Optional drop-in PCI-DSS SAQ-A SwiftUI checkout (`PaymentSheet`, `SavedCardsView`). |
@@ -24510,6 +25544,26 @@ A channel name is a string the app chooses, so being signed in says nothing abou
 
 A refused join throws the server's reason: `unauthorized`, `forbidden`, `invalid_topic`, `rate_limited`, `too_many_channels`, `state_budget` or `unavailable`. Only `unavailable` is worth trying again. Some namespaces are the platform's, and no declaration can claim them: `flags:<ref>` and `flags:<ref>:<user>` carry [flag](/docs/ios/flags) changes, and the SDK joins them itself.
 
+## Observe a store cart
+
+Add the `PalbaseCommerce` product. Keep one `CartState` per cart in SwiftUI state. The state reads the authorized cart on startup, on a store catalog change and when the channel rejoins. A notification contains no prices. Read `state.cart` for the total, `state.error` for a failed refresh and `state.connectionError` for a socket issue. Call `state.stop()` when leaving the cart.
+
+```swift
+import PalbaseCommerce
+
+@MainActor
+func followCart(cartId: String, storeId: String) -> CartState {
+    pb.commerce.watchCart(cartId: cartId, storeId: storeId)
+}
+
+@MainActor
+func payForCart(accepted: Commerce.Cart, key: String) async throws -> Commerce.CheckoutResponse {
+    try await pb.commerce.checkoutApproved(accepted, idempotencyKey: key)
+}
+```
+
+Only pass the snapshot the buyer confirmed. Create a UUID for that confirmation. Keep it and the snapshot for a retry if the response is lost. On `409 cart_changed`, show the new total and ask again before using a new key. See [store pickup and split payments](/docs/commerce/overview).
+
 ## The socket
 
 `pb.socket.status` is an `@Observable` on the main actor. A view that reads `state` is drawn again when it changes:
@@ -24561,7 +25615,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.37.0 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.43.1 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -24782,6 +25836,89 @@ When the person signs out, what the phone kept of their conversations is dropped
 
 
 
+<!-- ===== ios/support ===== -->
+
+# Support
+
+Add `Palbase` and `PalbaseSupport` from [the Swift package](/docs/ios/overview). This API is for customers. Your staff use a [web desk](/docs/web/support). Use a regular or guest session and obtain a new customer handle after each sign-in.
+
+## Open and follow a ticket
+
+```swift
+import Palbase
+import PalbaseSupport
+
+@MainActor
+func askAboutOrder(_ customer: SupportCustomer, orderId: String, requestId: String) async throws -> SupportInbox {
+    let ticket = try await customer.open(
+        text: "Where is my order?", topic: "order",
+        idempotencyKey: requestId, about: .init(id: orderId, kind: .order)
+    )
+    let inbox = customer.inbox()
+    await inbox.start()
+    await inbox.select(ticketId: ticket.id)
+    return inbox
+}
+```
+
+Obtain `customer` with `try await pb.support.customer()`. Generate one request ID when the person submits the question and retain it for retries. An order reference is optional. A guest can give a `contactEmail`. To skip sending app, language, OS and device details, pass `includeClient: false`.
+
+Hold the observable inbox in SwiftUI state for this screen. Draw `tickets` and the selected ticket's `messages`. Use `earlier()` for older messages. Show `error` beside a retry that calls `refresh()` and indicate a break in live updates with `liveError`. Enable `markRead` only while the latest message is visible. An open preview can hide a live reply even in the foreground. For screens with overlays or scrollable history, leave automatic receipts off. Call `customer.api.readMyTicket` with the ticket ID and the last visible sequence when the reply comes into view. Call `close()` on the inbox when done. This stops the view without closing the customer's ticket.
+
+## Retry only the file
+
+Add `PalbaseMessaging` to use `OutgoingFile`. Ask the customer to review the image first. Pass `files` when opening. On `SupportUploadError`, show the already open ticket and offer a retry with the exact same files and customer.
+
+```swift
+import PalbaseSupport
+import PalbaseMessaging
+
+func retryScreenshot(_ error: SupportUploadError, image: OutgoingFile, customer: SupportCustomer) async throws {
+    _ = try await customer.send(
+        ticketId: error.ticket.id, clientMessageId: error.clientMessageId, files: [image]
+    )
+}
+```
+
+## A reply when the app was closed
+
+Set up [notifications](/docs/ios/notifications). Handle the notification response on cold launch too. When `managed_by` is `support`, pass its `conversation_id` after restoring the signed-in account. The lookup checks ownership on the server, including for closed tickets. Keep only a pending identifier while signing in and discard it on sign-out.
+
+```swift
+import PalbaseSupport
+
+@MainActor
+func showReply(inbox: SupportInbox, managedBy: String, conversationId: String) async {
+    guard managedBy == "support" else { return }
+    await inbox.openNotification(managedBy: managedBy, conversationId: conversationId)
+}
+```
+
+If no ticket is selected, show the list. Never fall back to a cached conversation from a previous account.
+
+## Review diagnostics
+
+After the user opts in, call `customer.diagnostics.start()`. Record fixed labels such as `customer.diagnostics.log("Help opened")`. Let the customer inspect the entries and optional device details from `customer.diagnostics.review(includeClient: false)`. Show each new preview before allowing a submission.
+
+```swift
+import PalbaseSupport
+
+func shareReviewedReport(_ review: SupportReview, customer: SupportCustomer,
+                         ticketId: String, requestId: String?) async throws {
+    guard !review.entries.isEmpty else { return }
+    _ = try await customer.shareDiagnostics(review, ticketId: ticketId, requestId: requestId)
+    customer.diagnostics.clear()
+}
+```
+
+Use the current `diagnosticRequestId` for a request or `nil` for a voluntary submission. Reuse the same preview for a retry. To decline a request, call `try await customer.declineDiagnostics(ticketId: ticketId, requestId: requestId)`. Call `customer.diagnostics.stop()` when leaving the screen. See [what staff can read](/docs/support/overview#ask-for-a-diagnostic-report).
+
+## Show the next opening
+
+Call `try await customer.hours()` when the screen appears. If `open` is false, display `opensAt` in the customer's local time when available. Refresh after that opening and when the app returns to the foreground. A customer can still open a ticket outside [office hours](/docs/support/overview#hours-and-targets).
+
+
+
 <!-- ===== ios/calls ===== -->
 
 # Calls
@@ -24793,10 +25930,10 @@ When the person signs out, what the phone kept of their conversations is dropped
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.37.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.43.1")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.37.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.43.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -25691,6 +26828,103 @@ A route your backend declares as an upload takes the file in one generated call,
 
 
 
+<!-- ===== ios/palpay ===== -->
+
+# PalPay on iOS
+
+Add `PalbasePalPay` to the app target from the same [Palbase package](/docs/ios/overview). During the pilot, the [PalPay sandbox](/docs/palpay/overview) runs in the designated test environment. Use the app's existing `PalbaseClient`. Keep your views and your own navigation.
+
+## Show the signed-in customer's access
+
+Read `state` inside the SwiftUI view. Observation tracks the values the view uses. A purchase on another device, a renewal or a refund changes them after the server confirms it. The example catalog uses `pro` for access and `tokens` for usage credits.
+
+```swift
+import Palbase
+import PalbasePalPay
+import SwiftUI
+
+@MainActor
+struct Membership: View {
+    let client: PalbaseClient
+
+    var body: some View {
+        let state = client.palpay.state
+        switch state.access("pro") {
+        case .loading:
+            ProgressView()
+        case .signedOut:
+            Text("Sign in to see your plan")
+        case .unavailable:
+            Text("We couldn't check your membership")
+        case .inactive:
+            Text("See available plans")
+        case .active:
+            Text("Pro is active")
+            if let credits = state.credits("tokens") {
+                Text("Credits remaining  \(credits.balance)")
+            }
+        @unknown default:
+            Text("Check your membership status")
+        }
+    }
+}
+```
+
+Only show an upgrade when access is inactive and the customer has no pending purchase. Check the entitlement again on the server for protected operations. When the customer signs out, the same model clears their data.
+
+## Let the buyer choose a StoreKit offer
+
+Call `pb.palpay.monetization.resumePurchases()` once when your app starts if it sells through PalPay. It listens for unfinished purchases, family approval, refunds and changes to auto-renewal. It never presents a sheet on its own.
+
+```swift
+import Palbase
+import PalbasePalPay
+
+@MainActor
+func plans(_ client: PalbaseClient) async throws -> [PalPayStorePlan] {
+    let sales = client.palpay.monetization
+    let menu = try await sales.offerings("upgrade", currency: "EUR", locale: "en").refresh()
+    return try await sales.products(menu)
+}
+
+@MainActor
+func buy(_ choice: PalPayStorePlan, reference: String, client: PalbaseClient) async throws -> String {
+    let sales = client.palpay.monetization
+    switch try await sales.purchase(choice, reference: reference) {
+    case .cancelled:
+        return "No purchase made"
+    case .pending:
+        return "Waiting for approval"
+    case .purchased:
+        return "Purchase verified"
+    @unknown default:
+        return "Check your purchases"
+    }
+}
+```
+
+Use `name` and `displayPrice` from the store. When `offer` is present, show its price, period, count and payment mode alongside the recurring terms. Hide unavailable products. If a promised offer is missing, stop and let the buyer review the options again.
+
+Start `buy` from the purchase button. Persist one reference for that attempt, including retries. While `sales.store.isPresenting` is true, disable the action. If `sales.store.deliveryError` is present, let the buyer check the previous attempt. The SDK finishes a transaction after server verification. A pending transaction grants no access on its own. Offer `try await sales.restore()` on a Restore Purchases action. It may require App Store authentication.
+
+## Track a shop order
+
+For an order using a server checkout, decode the checkout as `PalPayCheckout`. The model is observable. Keep it for the life of the screen.
+
+```swift
+import Palbase
+import PalbasePalPay
+
+@MainActor
+func order(_ checkout: PalPayCheckout, client: PalbaseClient) throws -> PalPayPayments.Model {
+    try client.palpay.payments.observe(checkout)
+}
+```
+
+Read `model.value`, `model.error` and `model.isLoading`. Only the buyer's confirmation calls `try await client.palpay.payments.start(checkout)`. Returning to the app resumes the same order. Follow the [order flow](/docs/palpay/overview) to confirm the final outcome. Never put a checkout token or a signed App Store transaction in a return URL or in analytics.
+
+
+
 <!-- ===== ios/billing ===== -->
 
 # Billing
@@ -25873,7 +27107,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.37.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.43.1")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -26099,7 +27333,7 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, billing, payments, wallet) is an artifact of its own that hangs off the same client, as `pb.flags`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.30.0**.
+The version on this page is **0.36.0**.
 
 ## Requirements
 
@@ -26144,7 +27378,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.30.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.36.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -26161,6 +27395,7 @@ dependencies {
 | `palbase-ui` | Shared Compose renderer for designed screens (paywalls, in-app messages, inbox cards) | Brought by `palbase-notify-ui` |
 | `palbase-notify-ui` | The inbox and in-app messages, drawn in Compose | `InboxView`, `PalbaseInAppMessages` ([Notifications](/docs/android/notifications#the-inbox)) |
 | `palbase-storage` | Files through URLs your backend signed, and public buckets | `pb.storage` ([Storage](/docs/android/storage)) |
+| `palbase-palpay` | Sandbox orders, Google Play purchases and shared customer access | `pb.palpay` ([PalPay](/docs/android/palpay)) |
 | `palbase-billing` | What the customer has, in any store, and buying on Google Play (Play Billing 9) | `pb.billing` ([Billing](/docs/android/billing)) |
 | `palbase-payments` | Direct payments (Stripe, iyzico, saved cards) | `pb.payments` ([Payments](/docs/payments/android-sdk)) |
 | `palbase-payments-ui` | Optional drop-in PCI-DSS SAQ-A Compose checkout (`PaymentSheet`, `SavedCardsView`) | `rememberPaymentSheet`, `PaymentSheet` ([Payments](/docs/payments/android-sdk)) |
@@ -26177,7 +27412,7 @@ dependencies {
 | `palbase-gradle-plugin` | Optional Gradle plugin (`id("studio.palbase")`) for automatic network request timing in `palbase-analytics` | [Analytics](/docs/android/analytics) |
 | `palbase-bom` | One version for all of them | `platform(…)` |
 
-WebRTC comes only with `palbase-voice` and `palbase-calls`, Play Billing only with `palbase-billing` and Compose only with `palbase-debug` and the `-ui` modules, so an app that takes none of them carries none of them.
+WebRTC comes only with `palbase-voice` and `palbase-calls`, Play Billing only with `palbase-billing` or `palbase-palpay` and Compose only with `palbase-debug` and the `-ui` modules, so an app that takes none of them carries none of them.
 
 Each module is an extension property on the client, imported from the module's package: `import studio.palbase.flags.flags`, `import studio.palbase.notify.notify`, `import studio.palbase.storage.storage`, `import studio.palbase.realtime.realtime`, `import studio.palbase.billing.billing`, `import studio.palbase.payments.payments`, `import studio.palbase.messaging.messaging`, `import studio.palbase.calls.calls`, `import studio.palbase.analytics.analytics`.
 
@@ -26333,7 +27568,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.30.0` (`PalbaseClient.VERSION`).
+Requests also carry `X-Palbase-SDK: android/0.36.0` (`PalbaseClient.VERSION`).
 
 ### Observable state
 
@@ -26696,7 +27931,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.30.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.36.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -27201,6 +28436,23 @@ Patterns match in their order, and the first one decides. A declared channel is 
 
 A refused join throws `PalbaseError` with the code `join_refused` and the server's reply in its `body`: `unauthorized`, `forbidden`, `invalid_topic`, `rate_limited`, `too_many_channels`, `state_budget` or `unavailable`. Only `unavailable` is worth trying again. A join that got no answer at all is `join_failed`.
 
+## Observe a store cart
+
+Add `studio.palbase:palbase-commerce`. Collect the cart Flow while the screen is visible. The SDK reads the authorized cart on startup, on a store catalog change and when the channel rejoins. The event carries no prices. Cancelling the collection releases the subscription.
+
+```kotlin
+import studio.palbase.commerce.CommerceAPI
+import studio.palbase.commerce.commerce
+
+fun followCart(cartId: String, storeId: String) =
+    pb.commerce.watchCart(cartId, storeId)
+
+suspend fun payForCart(accepted: CommerceAPI.Cart, key: String) =
+    pb.commerce.checkoutApproved(accepted, idempotencyKey = key)
+```
+
+Only pass the snapshot the buyer confirmed. Create a UUID for that confirmation. Keep it and the snapshot for a retry if the response is lost. On `409 cart_changed`, show the new total and ask again before using a new key. See [store pickup and split payments](/docs/commerce/overview).
+
 ## The socket
 
 `pb.socket.status` is the socket's connection as a `StateFlow`, and `pb.socket.statusChanges` every change in order:
@@ -27293,7 +28545,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.30.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.36.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // pushes: the FCM token, and the service that draws them
     implementation("studio.palbase:palbase-messaging")  // pb.messaging
@@ -27495,6 +28747,107 @@ The phone's copy is kept in the app's own SQLite, in files not backed up. When t
 
 
 
+<!-- ===== android/support ===== -->
+
+# Support
+
+Add `palbase-support` to a [configured project](/docs/android/overview). Customers use a regular or guest session. Your staff use the [web desk](/docs/web/support).
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation(platform("studio.palbase:palbase-bom:0.36.0"))
+    implementation("studio.palbase:palbase")
+    implementation("studio.palbase:palbase-support")
+    implementation("studio.palbase:palbase-messaging")
+}
+```
+
+## Open and follow a ticket
+
+```kotlin
+import kotlinx.coroutines.CoroutineScope
+import studio.palbase.PalbaseClient
+import studio.palbase.support.SupportInbox
+import studio.palbase.support.SupportReference
+import studio.palbase.support.support
+
+suspend fun askAboutOrder(
+    client: PalbaseClient, scope: CoroutineScope, orderId: String, requestId: String
+): SupportInbox {
+    val customer = client.support.customer()
+    val ticket = customer.open(
+        text = "Where is my order?", topic = "order",
+        idempotencyKey = requestId, about = SupportReference.order(orderId)
+    )
+    return customer.inbox(scope).apply {
+        start()
+        select(ticket.id)
+    }
+}
+```
+
+Keep the customer handle for one login. Generate one request ID per submission and reuse it after an interruption. A reference is optional. Guests may include `contactEmail`. Pass `includeClient = false` to omit app, language, OS and device information.
+
+Use a scope owned by the screen or its view model. Collect `inbox.state` to draw the tickets, selection, messages, typing and errors. Use `earlier()` to page back and `refresh()` on retry. Enable `markRead` only while the latest message is visible. An open preview can hide a live reply even in the foreground. For screens with overlays or scrollable history, leave automatic receipts off. Call `customer.api.readMyTicket` with the ticket ID and the last visible sequence when the reply comes into view. Close the inbox when leaving. This releases its resources and leaves the ticket open.
+
+## Retry only the file
+
+Let the customer review an image before attaching it. If `open` with `files` throws `SupportUploadException`, show the ticket and let the customer send those same files again on that login. Keep cancellation separate from upload errors.
+
+```kotlin
+import studio.palbase.messaging.OutgoingFile
+import studio.palbase.support.SupportCustomer
+import studio.palbase.support.SupportUploadException
+
+suspend fun retryScreenshot(error: SupportUploadException, image: OutgoingFile, customer: SupportCustomer) {
+    customer.send(error.ticket.id, clientMessageId = error.clientMessageId, files = listOf(image))
+}
+```
+
+## A reply when the app was closed
+
+Configure [notifications](/docs/android/notifications). Process taps from both the launch intent and `onNewIntent` after restoring the session. Consume the intent once. Clear pending links and any local previews on sign-out.
+
+```kotlin
+import android.content.Intent
+import studio.palbase.support.SupportInbox
+
+fun showReply(intent: Intent, inbox: SupportInbox) {
+    if (intent.getStringExtra("managed_by") != "support") return
+    val id = intent.getStringExtra("conversation_id") ?: return
+    inbox.openNotification("support", id)
+}
+```
+
+The SDK verifies ownership with the server, including for a closed ticket. When the ticket is gone or belongs to another account, show the list without displaying an old conversation.
+
+## Review diagnostics
+
+After the user opts in, call `customer.diagnostics.start()`. Record fixed labels such as `customer.diagnostics.log("Help opened")`. Let the customer inspect the entries from `customer.diagnostics.review(includeClient = false)`. When they choose to include device details, generate another preview and show those details too.
+
+```kotlin
+import studio.palbase.support.SupportCustomer
+import studio.palbase.support.SupportReview
+import studio.palbase.support.shareDiagnostics
+
+suspend fun shareReviewedReport(
+    customer: SupportCustomer, review: SupportReview, ticketId: String, requestId: String?
+) {
+    if (review.entries.isEmpty()) return
+    customer.shareDiagnostics(review, ticketId, requestId)
+    customer.diagnostics.clear()
+}
+```
+
+Pass the ticket's current `diagnosticRequestId` for a request or `null` for a voluntary report. Reuse the preview for a retry. To decline, import `studio.palbase.support.declineDiagnostics` and call `customer.declineDiagnostics(ticketId, requestId)`. Call `customer.diagnostics.stop()` when leaving the screen. See [what staff can read](/docs/support/overview#ask-for-a-diagnostic-report).
+
+## Show the next opening
+
+Call `customer.hours()` from a coroutine when the screen becomes visible. If `open` is false, convert `opensAt` to the device time zone when available. Refresh at that opening and on resume. A failed lookup should leave the form usable. Customers can still open tickets outside [office hours](/docs/support/overview#hours-and-targets).
+
+
+
 <!-- ===== android/calls ===== -->
 
 # Calls
@@ -27506,7 +28859,7 @@ The phone's copy is kept in the app's own SQLite, in files not backed up. When t
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.30.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.36.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // the FCM token, and the service a ring arrives through
     implementation("studio.palbase:palbase-calls")      // pb.calls
@@ -27934,7 +29287,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.30.0"
+    id("studio.palbase") version "0.36.0"
 }
 ```
 
@@ -28221,6 +29574,70 @@ A backend route declared with `@Upload` takes the file in the same call as its b
 - [Direct Uploads](/docs/backend/direct-uploads): signing an upload URL
 - [Storage in your backend](/docs/backend/storage): buckets, objects, public reads and signed URLs
 - [Calling Your Backend](/docs/android/backend-calls): the route that answers the URL
+
+
+
+<!-- ===== android/palpay ===== -->
+
+# PalPay on Android
+
+Add `studio.palbase:palbase-palpay` under the [Palbase BOM](/docs/android/overview). The artifact includes Google Play Billing. During the pilot, the [PalPay sandbox](/docs/palpay/overview) runs in the designated test environment. Reuse the signed-in `PalbaseClient` and collect the data on your own screens.
+
+## Observe access, credits and orders
+
+```kotlin
+import studio.palbase.PalbaseClient
+import studio.palbase.palpay.PalPayCheckout
+import studio.palbase.palpay.palpay
+
+class Membership(private val client: PalbaseClient) {
+    private val pay = client.palpay
+    val customer = pay.state.snapshot
+    val access = pay.state.access("pro")
+    val tokens = pay.state.credits("tokens")
+    val menu = pay.monetization.offerings("upgrade", currency = "EUR", locale = "en")
+
+    fun order(checkout: PalPayCheckout) = pay.payments.observe(checkout)
+    suspend fun confirm(checkout: PalPayCheckout) = pay.payments.start(checkout)
+}
+```
+
+`customer`, `menu` and the result of `order` are `StateFlow` instances. Collect them while the screen is visible. In Compose, use `collectAsStateWithLifecycle` from the lifecycle Compose library. `access` and `tokens` are derived flows. Use `PalPayAccess.LOADING` and `null` as their initial values. Observe a checkout when the order opens. Call `confirm` on an explicit tap and resume the same order after a return from the bank.
+
+Show a sales prompt only for `INACTIVE` and no pending purchase. `LOADING`, `SIGNED_OUT` and `UNAVAILABLE` each need a separate screen state. The customer feed reflects purchases on other devices and clears previous data on sign-out. Recheck access on the server before fulfilling a protected request.
+
+## Present Google Play pricing
+
+In an app that sells through PalPay, call `pb.palpay.monetization.resumePurchases()` at startup. Pass the current menu's `data` to `products` when available. It matches the exact product, base plan and offer in Play. Display the localized price, billing period and cycle count for every phase in `plan.phases`. If the selected offer is unavailable, ask the buyer to review a new selection.
+
+```kotlin
+import android.app.Activity
+import studio.palbase.PalbaseClient
+import studio.palbase.palpay.PalPayAPI
+import studio.palbase.palpay.PalPayPurchaseResult
+import studio.palbase.palpay.PalPayStorePlan
+import studio.palbase.palpay.palpay
+
+class PlayOrders(client: PalbaseClient) {
+    private val sales = client.palpay.monetization
+    val activityState = sales.store
+
+    suspend fun products(menu: PalPayAPI.Offerings) = sales.products(menu)
+
+    suspend fun buy(plan: PalPayStorePlan, activity: Activity, reference: String): String =
+        when (sales.purchase(plan, activity, reference)) {
+            PalPayPurchaseResult.Cancelled -> "No purchase made"
+            PalPayPurchaseResult.Pending -> "Waiting for confirmation"
+            is PalPayPurchaseResult.Purchased -> "Purchase verified"
+        }
+
+    suspend fun restore() = sales.restore()
+}
+```
+
+Pass the current activity only on a buyer action. Keep one reference for the attempt across retries. Disable the button while `activityState.value.isPresenting` is true. Show a retry or restore action for a delivery error. A pending payment alone never grants access. The server verifies a completed purchase and records the grant before acknowledging or consuming it.
+
+The restore action checks owned purchases. Your server keeps the balance for consumable packs that Play has already consumed. A repeated report of the same purchase cannot issue a second credit.
 
 
 
@@ -29196,7 +30613,7 @@ The platform waits **10 seconds** for an answer, follows no redirect, and tries 
 | `support.settings.changed` | The project's support settings changed. | `{ operation }` |
 | `support.staff.changed` | A staff profile, role, permission or availability changed. | `{ alias, operation }` |
 | `support.team.changed` | A support team was created, changed or removed. | `{ operation, team }` |
-| `support.ticket.changed` | A claim, assignment, transfer, change of team, state, priority, tags or rating was recorded. | `{ kind, number, ticket_id, version }` |
+| `support.ticket.changed` | A claim, assignment, transfer, change of team, state, priority, tags, rating, diagnostic decision, target warning or breach, timeout or desk action was recorded. Diagnostic and operation events carry only their kind. | `{ kind, number, ticket_id, version }` |
 | `support.ticket.deleted` | An opened ticket was erased after expiry or account deletion. Remove local copies. | `{ number, ticket_id, version }` |
 | `support.ticket.opened` | The first message reached the ticket. A failed reservation sends no event. | `{ number, state, ticket_id, version }` |
 | `support.ticket.read` | The customer or the desk advanced its read position. Only endpoints that select this event receive it. | `{ number, seq, side, ticket_id, version }` |
@@ -30707,7 +32124,7 @@ export async function signInWith(customToken: string): Promise<string> {
 
 Access answers one question for your app — **may this user do this, on this object?** — and it answers it inside your project's own database, in the same transaction as the query the answer guards. You describe who can hold what in a small schema: the kinds of object your app has, the relationships a user can have to them, and the permissions those relationships add up to. Palbase compiles that schema into your Postgres, and from then on a check is a query, a list is filtered by the same rule that would refuse a single row, and taking a role away is in force for the very next statement.
 
-It is for the case a role on the user cannot express: one person who is a **designer in one product and a developer in the next**, an owner of one company and a guest in another, a member of this channel and not that one. A role in the access token says what somebody is everywhere; a relationship says what they are **here**.
+One person can be a **designer in one product and a developer in the next**, or own one company and visit another as a guest. [Auth roles](/docs/auth/users#roles) apply across your app. An Access relationship describes what someone can do on one object. Use the verified token to identify the person and check their current permissions when they act.
 
 ## A first schema
 
@@ -30771,7 +32188,7 @@ A schema is a rule about who sees what, and a rule that is widened by mistake is
 ## What it is not
 
 - **Not sign-in.** Who the user *is* comes from [Auth](/docs/auth/overview): the verified access token's `sub` is the subject every check is about.
-- **Not the roles in the token.** [Roles](/docs/auth/users#roles) say what a user is across the whole app (`admin`, `support`) and travel in the token. Use them for that. Use Access when the answer depends on *which* object.
+- **App-wide roles.** [Auth roles](/docs/auth/users#roles) apply across your app. The sign-in response lists them in `user.roles`. Check current permissions where you authorize an operation. Use Access when the answer depends on *which* object.
 - **Not a place for your data.** Relationships say who is what of which object. The objects themselves stay in your tables.
 
 ## The pages
@@ -31938,9 +33355,9 @@ export async function tidy(): Promise<number> {
 
 It is housekeeping. Run it from a job of your own — once a day is plenty — if you give many short relationships; every answer is the same before and after, and so is the history, which tells each ending at the moment it ended whether or not its row has gone. One that has ended is in no schema's way: a relation can be dropped from the schema while only ended relationships of it are left.
 
-## Roles in the token have no end
+## App-wide roles stay until revoked
 
-`until` is a relationship's. A [role](/docs/auth/users#roles) — what a user is across the whole app, carried in the token — is given until it is taken. For *support for an hour*, keep it as a relationship on a type of its own and ask access:
+Use `until` on a relationship. An [Auth role](/docs/auth/users#roles) applies to the whole app until you revoke it. To give someone an hour of access to a specific object, define a relationship and check it through Access.
 
 ```text
 type app
@@ -32245,7 +33662,7 @@ Read the checks, and write each as a line of the schema. What you find maps like
 | a flag that changes who sees a row (`private`, `archived`) | a `where` on the relation that depends on it |
 | "A, or B of the parent" in a handler | `permission code.write = developer + company->owner` |
 | "A, unless B" | `permission edit = editor - suspended` |
-| a role in the token that means the same everywhere (`admin`, `support`) | leave it where it is — it is not about an object |
+| a role that means the same everywhere (`admin`, `support`) | use an [Auth role](/docs/auth/users#roles) for app-wide permissions |
 
 ```text
 type company
@@ -32448,6 +33865,102 @@ A system that later brings its tables to a database of the project names them in
 
 
 
+<!-- ===== palpay/overview ===== -->
+
+# PalPay
+
+PalPay handles orders and subscriptions through your existing Palbase client. Build your own screens and use the project's Palbase credentials. During the pilot, sandbox access is limited to the designated test environment. The app uses the same calls for every supported payment provider. Existing [Payments](/docs/payments/overview), [Billing](/docs/billing/overview) and Wallet clients keep their current routes.
+
+| In the app | What to use it for |
+| --- | --- |
+| `pb.palpay.payments` | Follow an order, start checkout on a tap and show the server's payment result. |
+| `pb.palpay.monetization` | Fetch plans for a placement, redeem an offer, purchase a digital product or manage a subscription. |
+| `pb.palpay.state` | Read the signed-in customer's grants, invoices, credits, quotas, coupons and payment profile. |
+
+The examples use the `pro` entitlement, `tokens` credits and a placement called `upgrade`. Use the identifiers in your own catalog. See [iOS](/docs/ios/palpay) and [Android](/docs/android/palpay) for native store purchases.
+
+## Create one order on your server
+
+Use your own authenticated order endpoint to calculate the amount, currency and payer. The example takes a server-issued guest reference and a saved idempotency key. The amount is in minor units. In TRY, `100000` means ₺1,000.
+
+```ts
+import { createServer } from "palbase/server";
+
+export function shop(
+  url: string,
+  secretKey: string,
+  savePayment: (order: string, payment: string) => Promise<void>,
+) {
+  const merchant = createServer({ url, secretKey }).palpay;
+  return async (orderRef: string, guest: string, idempotencyKey: string) => {
+    const { payment, checkout } = await merchant.payments.create({
+      order_ref: orderRef,
+      currency: "TRY",
+      amount: 100000,
+      payer: { kind: "guest", reference: guest },
+    }, { idempotencyKey });
+    await savePayment(orderRef, payment.id);
+    return checkout;
+  };
+}
+```
+
+Keep the payment ID with your server's order and send only `checkout` to its buyer. Preserve the same reference and key if the request times out. A different amount needs a new decision by your server and buyer. Keep the checkout private, including in logs and analytics.
+
+## Observe before confirming
+
+The browser uses `palbase/web` with the project's publishable key. Call `watchOrder` once when the checkout loads. Connect `start` to the buyer's confirmation button and `close` to the screen's cleanup.
+
+```ts
+import { createClient, type PalPayCheckout, type PalPayPaymentState } from "palbase/web";
+
+export function watchOrder(
+  pb: ReturnType<typeof createClient>,
+  checkout: PalPayCheckout,
+  draw: (payment: PalPayPaymentState | undefined, error: unknown) => void,
+) {
+  const { payments } = pb.palpay;
+  const order = payments.observe(checkout);
+  const close = order.subscribe(({ data, error }) => draw(data, error));
+  return { close, start: () => payments.start(checkout) };
+}
+```
+
+- Show a loading state until the first result arrives. Treat a read error as an unknown result. Keep the order reference for recovery.
+- Show the buyer the next step from the verified `next_action`. For an HTTPS redirect, let the buyer continue to the hosted page. A return to the shop only resumes the order. Never accept a payment status from the return URL.
+- `authorized` reserves funds. `paid` confirms capture. Your backend can read the payment with `merchant.payments.get(id)`. Check the project, order reference, currency and amount before fulfilling once.
+- A refund has its own reference and idempotency key. Make it from the server with `merchant.payments.refund(id, { reference, amount }, { idempotencyKey })`. Follow the result to completion. The order's `refunded` field tracks principal. For installments, `installment_returned` tracks the financing charge returned separately.
+
+## Show membership on another device
+
+Use a signed-in client for the customer's shared state. Subscribe when the view opens and call the returned function when it closes.
+
+```ts
+import { createClient, type PalPayAccess } from "palbase/web";
+
+export function watchMember(
+  pb: ReturnType<typeof createClient>,
+  render: (access: PalPayAccess, tokens?: number) => void,
+) {
+  const { state } = pb.palpay;
+  return state.subscribe(() => {
+    render(state.access("pro"), state.credits("tokens")?.balance);
+  });
+}
+```
+
+The view can display a verified entitlement even when a different device bought it. A pending transaction, a signed-out session or a read error must never trigger a second purchase. Enforce the same entitlement on the server. A refund withdraws rights from its own purchase. Another valid grant can still keep access active.
+
+On the web, subscribe to `pb.palpay.monetization.offerings("upgrade")`. Present the returned plans with their current prices and terms. On confirmation, pass the selected plan to `pb.palpay.monetization.purchase(plan, { reference })`. Keep that reference for retries. If a coupon expires or the selected offer changes, stop and ask the buyer to review the new price. A mobile store purchase stays under its store's renewal and refund rules.
+
+## Check the result in Studio
+
+Use the PalPay area in the enabled project to look up the order and inspect its attempts and refunds. Compare commissions, provider costs, reversals and payouts in the same currency. A captured payment can still be awaiting settlement. Sandbox balances and test rates do not represent a bank payout or a commercial price.
+
+When a store operator needs to connect a test app, issue a private setup link for its identifier. The link is single-use and scoped to that app. Keep the credentials on the setup page. Use separate sandbox notification endpoints. A local StoreKit test signature works only on the isolated development server.
+
+
+
 <!-- ===== payments/overview ===== -->
 
 # Overview
@@ -32576,7 +34089,7 @@ Project-wide payment guardrails live at `GET /payments/settings` and `PUT /payme
 | `default_currency` | `USD` | Default ISO 4217 currency code. |
 | `topup_min` / `topup_max` | `1000` / `500000` | Allowed wallet top-up bounds in minor units. |
 | `max_payment_amount` | `1000000` | Ceiling on a single PaymentIntent in minor units. |
-| `three_ds_threshold` | `0` | Minor-unit threshold at or above which 3DS is enforced (`0` = always enforce 3DS). |
+| `three_ds_threshold` | `0` | Card amount in minor units at which Palbase starts requesting 3D Secure. Set `0` to request it for every supported card payment. [iyzico Checkout Form](/docs/payments/iyzico#3d-secure--authoritative-webhook-verification) controls its own challenge flow. |
 | `velocity_max_failures` / `velocity_window_seconds` | `5` / `300` | Sliding failure rate limit per IP/customer before card attempts are throttled. A confirmation your server makes with the secret key for a buyer there with it counts against the `buyer.ip` it names, not against your server's own address — an IPv6 address by its /64, as Palbase counts a buyer's own client; a `buyer.ip` the buyer's own client sends is not used. `buyer.ip` is one address, not a forwarded chain (`400 invalid_buyer_ip`). A Masterpass code your server sends counts against the `buyer.ip` it names in it, and a wallet top-up is limited and counted as a confirmation is. |
 | `allow_client_payments` | `false` | Opt-in switch. Keep `false` so only servers with the secret key can create PaymentIntents. |
 | `cancel_on_delete` | `true` | The one setting for what becomes of a deleted user at the providers. On: when a user is deleted in Auth, their subscriptions stop renewing at the provider (at the period's end) and their saved cards are taken off the provider's vault; subscriptions sold through [Billing](/docs/billing/customers) on the web are among them, and what was bought or saved under a guest's name later merged into the user. A guest Billing merged into a user, deleted on its own, is the user's: a web subscription Billing sold it stays, with the cards and provider record it renews on, until the user is deleted; the guest's own subscriptions go as any deleted user's do. Off: both stay at the provider, while the user's records here are erased all the same: what stayed is managed only from the provider's own dashboard, and the [`payments.customer.left_at_provider`](/docs/payments/server-sdk#webhook-events) event tells you what it is, channel by channel, with the provider's ids. Either way the profile written on the provider's customer record is taken off it. Where the provider refuses the channel's keys nothing can be taken off there: the user is erased all the same, and what stays is told the same way. |
@@ -32687,7 +34200,7 @@ palbase payments:sandbox:verify
 
 # iyzico
 
-Connect **iyzico** (Sandbox or Live) to accept Turkish cards with mandatory 3D Secure, BIN-based installment tables, recurring subscriptions, same-day cancellations, partial refunds, and signed webhook verification.
+Connect **iyzico** (Sandbox or Live) to accept Turkish cards with 3D Secure support, BIN-based installment tables, recurring subscriptions, same-day cancellations, partial refunds, and signed webhook verification.
 
 ## Connecting iyzico
 
@@ -32703,11 +34216,29 @@ printf '{"key":"iyzico_tr","api_key":"sandbox-...","secret_key":"sandbox-...","l
   | palbase payments:iyzico:connect --stdin
 ```
 
-Check credential health at any time with:
+Check the channel's credentials with a BIN lookup.
 
 ```sh
 palbase payments:channels:check iyzico_tr
 ```
+
+### Check Pay with iyzico in a sandbox
+
+To check the merchant's third-party application from the payment server, select an active iyzico **sandbox** channel and run the following command as a project administrator.
+
+```sh
+palbase payments:channels:check iyzico_tr --iyzico-pwi-sandbox
+```
+
+The server asks iyzico for a hosted page for a sample item worth TRY 1.00. It discards the URL and token. No buyer signs in, no money moves and the channel's health and permissions stay unchanged.
+
+| Result with `--json` | Next step |
+| --- | --- |
+| `page_created` | iyzico returned a valid page. Confirm the permitted uses with iyzico and complete the [buyer flow](#pay-with-iyzico-for-a-returning-buyer) in the sandbox. |
+| `third_party_not_found` | iyzico returned `133910`. Ask the account manager to verify the merchant's sandbox application and the server IP allowlist. |
+| `refused` | iyzico declined the request for another reason. Review the channel setup with iyzico. |
+
+An unreadable reply or timeout returns `502 iyzico_probe_inconclusive`. Check again later. A live channel cannot run this test.
 
 ## Turkish installments (BIN lookup)
 
@@ -32761,7 +34292,8 @@ iyzico risk rules require buyer contact and billing address metadata (`name`, `s
 
 ## 3D Secure & authoritative webhook verification
 
-- **Mandatory 3DS**: Set `three_ds_threshold: 0` in project settings to enforce 3D Secure on every Turkish card payment.
+- **Checkout Form.** iyzico controls the hosted page. A card payment can finish without a visible bank challenge, even when `three_ds_threshold` is zero. If your store requires 3D Secure for every payment, confirm the account configuration with iyzico and test it before launch.
+- **Pay with iyzico.** When a buyer reuses a card, Palbase compares the card portion of the payment with `three_ds_threshold` in minor units. It requests 3DS at or above that threshold and for every debit card. A value of zero requests it for every reused card. Always follow `next_action` because the bank may still require a challenge below the threshold.
 - **Callback & webhooks**: iyzico posts 3DS results to `POST /payments/callback/{provider}/{attempt_id}` and async lifecycle notifications to `POST /payments/webhooks/iyzico`.
 - **Signature & Retrieve**: Palbase verifies the webhook HMAC signature when present and always performs an authoritative Retrieve call against iyzico before marking any PaymentIntent or refund as succeeded.
 
@@ -32777,6 +34309,22 @@ An iyzico channel keeps no card for your project. A card a buyer saves on iyzico
 A buyer's Masterpass cards are the buyer's own wallet's, not the project's: on a channel with Masterpass connected they are linked and listed, and each payment with one takes the buyer's one-time code.
 
 To keep a customer's or a company's cards and charge them later, route those payments to a [Stripe](/docs/payments/stripe) channel.
+
+## Pay with iyzico for a returning buyer
+
+This option starts disabled. Before offering it, obtain [iyzico approval for tokenized wallet payments](https://docs.iyzico.com/odeme-metotlari/tokenize-cuzdan-odemesi/tokenization-entegrasyonu) for the merchant, environment, server addresses and intended use. Confirm Commerce and wallet funding separately. Check `iyzico_pwi_commerce` and `iyzico_pwi_top_up` on the channel's capabilities. Treat an absent flag as false. Reconnecting a channel requires a new approval. Keep ordinary Checkout Form available.
+
+1. Ask the signed-in buyer for a choice on every purchase. Use `GET /payments/me/iyzico-session` with `purpose=commerce` and the intent's `channel`. For a wallet top-up, use `purpose=top_up` and let the server route the payment. Offer Pay with iyzico only when `available` is true. Guests are ineligible. A link requires the buyer's verified email to match the iyzico member.
+2. Show the single `method` separately from saved cards. It may be the iyzico balance, a masked card or null. Keep the selection empty until the buyer chooses. The buyer can choose a different method on iyzico even when a link exists.
+3. Display the total, the store wallet contribution and the remainder, all in TRY. For a 25.01 TRY order using 15 TRY of store credit, send `amount: 2501`, `wallet_amount: 1500`, `card_amount: 1001` and `currency: "TRY"` in `iyzico_pwi`. Palbase compares all four values with the existing payment. Include a zero wallet share when appropriate. Use a positive remainder and a single installment.
+4. On explicit approval call `POST /payments/intents/{intent_id}/confirm` with a unique `Idempotency-Key`. For the first purchase or to change methods, use `action: "link"` without a session ID. This replaces the previous link and sends the buyer to iyzico. For a repeat purchase, use `action: "reuse"` with the displayed method's opaque `session_id`. Never collect card details or provider credentials in your app.
+5. Follow the intent's `next_action`. A bank can still require 3DS. Check the authoritative intent after a return or interrupted redirect. Palbase waits for the signed amount and [iyzico’s explicit risk approval](https://docs.iyzico.com/odeme-metotlari/tokenize-cuzdan-odemesi/tokenization-entegrasyonu/odeme-ve-session-sorgulama). Hand over the goods only when the payment is `succeeded` and the order is `paid`. If the answer is lost, repeat the same request with its original key. A pending result can still settle. Never start another collection while it is pending.
+
+On `iyzico_session_ended` clear the previous choice and offer a fresh hosted payment. On `iyzico_amount_changed` read the current totals and ask again.
+
+To unlink, call `DELETE /payments/me/iyzico-session` with `channel`. Clear the selected method immediately. Palbase discards pending links and [revokes active sessions at iyzico](https://docs.iyzico.com/odeme-metotlari/tokenize-cuzdan-odemesi/tokenization-entegrasyonu/session-sonlandirma). On `503 iyzico_unlink_pending`, retry unlinking the same channel. The method stays disabled while revocation is pending. Changing a linked method also waits for revocation. The buyer's cards and payments already submitted remain intact.
+
+See the [Web](/docs/payments/web-sdk), [iOS](/docs/payments/ios-sdk), [Android](/docs/payments/android-sdk) and [server](/docs/payments/server-sdk) SDKs and [wallet funding](/docs/wallet/overview).
 
 ## No invoices
 
@@ -33419,6 +34967,33 @@ See [Commerce Overview](/docs/commerce/overview) for how multi-seller carts and 
 | Subscriptions | `subscriptions.list()`, `subscriptions.cancel(id)`, `portal(returnUrl)` | Lists/cancels recurring subscriptions and opens Stripe Customer Portal. |
 | Live events | `onEvent(fn)` | Subscribes to `payments:<ref>:<uid>` broadcasts on the shared Realtime socket. |
 
+## Pay with iyzico
+
+Read [the requirements for this channel](/docs/payments/iyzico) before opting in. Set `allowPayWithIyzico: true` on a Commerce payment sheet to show Pay with iyzico when available. The buyer chooses a method and confirms the displayed amounts separately.
+
+For a custom screen call `pb.payments.iyzicoSession({ purpose: "commerce", channel: intent.channel_key })`. If available, offer `{ action: "link" }` to choose or change a method on iyzico. When the buyer chooses the single masked method, use `{ action: "reuse", sessionId: method.session_id }`. To disconnect it call `pb.payments.unlinkIyzicoSession(channel)`. Clear the screen on `pb.payments.onBuyerChange`.
+
+Call this function only after explicit confirmation. Use the exact snapshot shown to the buyer and retain its key for retries.
+
+```ts
+import type { IntentView, IyzicoChoice, PalbaseClient } from "palbase/web";
+
+async function payApproved(pb: PalbaseClient, reviewed: IntentView, choice: IyzicoChoice, key: string) {
+  if (reviewed.currency !== "TRY") throw new Error("Choose a TRY payment");
+  const intent = await pb.payments.confirm(reviewed.id, {
+    idempotencyKey: key,
+    iyzico: {
+      ...choice,
+      amount: reviewed.amount,
+      walletAmount: reviewed.wallet_amount,
+      cardAmount: reviewed.card_amount,
+      currency: reviewed.currency,
+    },
+  });
+  return pb.payments.present(intent);
+}
+```
+
 ## Drop-in UI components (`palbase/web/payments-ui`)
 
 All components use clean Shadow-safe / scoped styling with `PaymentsAppearance` (`theme: "light" | "dark" | "auto"`, `primaryColor`, `surfaceColor`, `textColor`, `borderRadius`, `fontFamily`, `locale`) and return a `PaymentViewHandle` (`destroy()`, `setAppearance()`):
@@ -33520,10 +35095,10 @@ export function formatFailure(code: string | undefined): string {
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.37.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
+Add `https://github.com/palgroup/palbase-swift` (0.43.1 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.37.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.43.1")
 ```
 
 Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
@@ -33601,6 +35176,24 @@ func confirmAndPresent(intentId: String, clientSecret: String?) async throws -> 
 }
 ```
 
+## Pay with iyzico
+
+Check [merchant eligibility](/docs/payments/iyzico) first. For an approved Commerce channel, set `allowPayWithIyzico: true` on `PaymentSheet` or read `try await pb.payments.iyzicoSession(purpose: .commerce, channel: intent.channelKey)`. Offer `.link` to choose or change a method and `.reuse(sessionId: method.sessionId)` only for the method the buyer selected. Use `try await pb.payments.unlinkIyzicoSession(channel: channel)` to disconnect it.
+
+Pass the reviewed snapshot and persist its approval key across retries. Call this function from the buyer's confirmation button after displaying the total, wallet share and remainder.
+
+```swift
+import Palbase
+import PalbasePayments
+
+func payApproved(_ reviewed: Payments.IntentView, choice: IyzicoChoice, key: String) async throws -> PaymentResult {
+    let intent = try await pb.payments.confirm(reviewed, iyzico: choice, idempotencyKey: key)
+    return try await pb.payments.present(intent)
+}
+```
+
+Wallet funding needs its own approval. Query `.topUp` separately and pass `iyzicoIdempotencyKey` to `WalletTopUpSheet` only for an eligible top-up.
+
 ## Drop-in SwiftUI components (`PalbasePaymentsUI`)
 
 Every component in `PalbasePaymentsUI` and `PalbaseWalletUI` is PCI-DSS SAQ-A compliant (raw PAN and CVV never enter your app) and styled with `PaymentAppearance` (`.paymentAppearance(...)`). The wallet's views — `SpendQRView`, `WalletTopUpSheet` — are `PalbaseWalletUI`'s, reading `pb.wallet` (PalbaseWallet):
@@ -33655,7 +35248,7 @@ Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optio
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.30.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.36.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-payments")
     implementation("studio.palbase:palbase-payments-ui")
@@ -33708,6 +35301,31 @@ suspend fun confirmAndPresent(activity: Activity, intentId: String, clientSecret
     return pb.payments.present(confirmed, activity = activity)
 }
 ```
+
+## Pay with iyzico
+
+Check [merchant eligibility](/docs/payments/iyzico) first. For an approved Commerce channel, pass `allowPayWithIyzico = true` to `rememberPaymentSheet` or read `pb.payments.iyzicoSession(IyzicoPurpose.COMMERCE, intent.channelKey)`. Offer `IyzicoChoice.Link` to choose or change a method. Use `IyzicoChoice.Reuse(method.sessionId)` only for the method the buyer selected. Use `pb.payments.unlinkIyzicoSession(channel)` to disconnect it.
+
+After the buyer approves the total, store wallet share and remainder, pass the reviewed snapshot to the confirmation call. Keep the same key across interruptions.
+
+```kotlin
+import studio.palbase.payments.IyzicoChoice
+import studio.palbase.payments.PaymentResult
+import studio.palbase.payments.PaymentsAPI
+import studio.palbase.payments.payments
+
+suspend fun payApproved(
+    activity: Activity,
+    reviewed: PaymentsAPI.IntentView,
+    choice: IyzicoChoice,
+    key: String,
+): PaymentResult {
+    val intent = pb.payments.confirm(reviewed, iyzico = choice, idempotencyKey = key)
+    return pb.payments.present(intent, activity = activity)
+}
+```
+
+Wallet funding needs its own approval. Query `IyzicoPurpose.TOP_UP` separately and pass `iyzicoIdempotencyKey` to `WalletTopUpSheet` only for an eligible top-up.
 
 ## Drop-in Compose components (`palbase-payments-ui`, `palbase-wallet-ui`)
 
@@ -33774,7 +35392,11 @@ Use `createServer().payments` in `palbase/server` (external Node/Bun/Edge server
 
 ## Using `Palbase.payments` in `palbase/backend`
 
-Inside a `palbase/backend` controller or service, `Palbase.payments` is pre-configured with your environment's secret key, and `@On("payments.*")` subscribes to verified platform events:
+For a [Commerce](/docs/commerce/overview) cart, use the payment intent returned by checkout. Creating another intent can charge the buyer twice.
+
+For your own order system, the client sends only an order ID. Load the signed-in buyer's payable order from your database. Use the approved price and currency stored there. If the quote has expired or changed, ask the buyer to review it again.
+
+The example assumes two functions from your app. `loadPayableOrder` checks ownership and returns a locked quote with a unique, stable ID. `reconcileOnce` matches the server's payment record to that quote and records fulfillment once, even if an event is delivered again.
 
 ```ts
 // src/modules/orders/orders.controller.ts
@@ -33782,30 +35404,35 @@ import { Body, Controller, On, Palbase, Post, User, z, type UserT } from "palbas
 
 const CheckoutBody = z.object({
   orderId: z.string().min(1),
-  amount: z.number().int().positive(),
-  currency: z.string().length(3).default("TRY"),
-});
+}).strict();
 
-@Controller("orders")
+declare function loadPayableOrder(userId: string, orderId: string): Promise<{
+  quoteId: string, orderId: string, amount: number, currency: string
+}>;
+declare function reconcileOnce(intentId: string): Promise<void>;
+
+@Controller("orders", { auth: true })
 export class OrdersController {
   @Post("checkout")
   async startCheckout(@User() user: UserT, @Body(CheckoutBody) body: z.infer<typeof CheckoutBody>) {
+    const order = await loadPayableOrder(user.id, body.orderId);
+    const key = `order:${order.quoteId}`;
     const { data: intent } = await Palbase.payments.createIntent({
-      headers: { "Idempotency-Key": `order:${body.orderId}` },
+      headers: { "Idempotency-Key": key },
       body: {
         customer_id: user.id,
-        amount: body.amount,
-        currency: body.currency,
-        reference: body.orderId,
-        description: `Order ${body.orderId}`,
+        amount: order.amount,
+        currency: order.currency,
+        reference: order.orderId,
+        unique_reference: key,
       },
     });
-    return { intentId: intent.id, clientSecret: intent.client_secret };
+    return { intentId: intent.id };
   }
 
   @On("payments.payment.succeeded")
   async onPaymentSucceeded(event: { data: Record<string, unknown> }) {
-    console.log("Fulfill order for payment:", event.data.intent_id);
+    if (typeof event.data.intent_id === "string") await reconcileOnce(event.data.intent_id);
   }
 }
 ```
@@ -33836,6 +35463,26 @@ export async function handlePaymentsWebhook(rawBody: string, signature: string |
   }
 }
 ```
+
+## Check a sandbox channel from your server
+
+Run `server.payments.checkIyzicoPwiSandbox({ path: { channel_key: "iyzico_tr" } })` from trusted administrative code with `createServer`. Read `data.result` as described in [the sandbox check](/docs/payments/iyzico#check-pay-with-iyzico-in-a-sandbox). This diagnostic never enables a purchase or a wallet top-up.
+
+## Pay with iyzico for a signed-in buyer
+
+Use `createBuyerPayments` from `palbase/server` in a request handler. Create one client for each request using your configured project URL, publishable key and the authenticated buyer's bearer token. Never pass a project secret or share the buyer client across requests. Check [channel eligibility](/docs/payments/iyzico) for each operation.
+
+```ts
+import { createBuyerPayments } from "palbase/server";
+
+async function checkoutOptions(url: string, publishableKey: string, accessToken: string, channel: string) {
+  const buyer = createBuyerPayments({ url, publishableKey, accessToken });
+  const { data } = await buyer.getMyIyzicoSession({ query: { purpose: "commerce", channel } });
+  return data;
+}
+```
+
+After explicit approval, call `buyer.confirmIntent` with the intent path, an `Idempotency-Key` header and `body.iyzico_pwi` carrying the choice, TRY total, wallet contribution and provider remainder. Return the next action only to this buyer. Check `buyer.getIntent` before treating the payment as settled. The same request-scoped client exposes `unlinkMyIyzicoSession` and `topUpMyWallet`. Connect wallet funding only after separate approval.
 
 ## The channel's own API
 
@@ -34125,6 +35772,23 @@ const stop = pb.wallet.onChange((balances) => {
 void stop;
 ```
 
+### Optional Pay with iyzico funding
+
+Check [iyzico approval](/docs/payments/iyzico) specifically for wallet top-ups. Commerce approval alone leaves this option disabled. In an eligible TRY wallet, provide `iyzicoIdempotencyKey` on the top-up sheet. Persist a unique key per top-up until its outcome is known.
+
+For a custom screen read `pb.payments.iyzicoSession({ purpose: "top_up" })` first. Only when `available` is true, let the buyer choose a new or last method. Display the full funding amount before confirmation. Reuse the same key and choice after an interruption. Show the credited balance after the server reports it.
+
+```ts
+import type { IyzicoChoice, PalbaseClient } from "palbase/web";
+
+async function fundApproved(pb: PalbaseClient, walletKey: string, amount: number, choice: IyzicoChoice, key: string) {
+  const intent = await pb.wallet.topUp({
+    walletKey, amount, currency: "TRY", iyzico: choice, idempotencyKey: key,
+  });
+  return pb.payments.present(intent);
+}
+```
+
 ## Two-phase holds (`withWalletHold`)
 
 For rides, food delivery, or metered AI/compute jobs where the final price is known only after work finishes, reserve funds up front with `withWalletHold` from `palbase/server`. If your callback throws, the hold is automatically released; if the final amount is less than reserved, return `settleWalletHold(actualAmount, result)` to commit only what was used and instantly unlock the remainder:
@@ -34266,14 +35930,14 @@ const pb = createClient({
   publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5",
 });
 
-// Browse products, create a cart, apply a promo code, and check out.
+// Display the server quote before the buyer agrees to pay.
 const catalog = await pb.commerce.listProducts({ q: "sneaker" });
 const cart = await pb.commerce.createCart({ currency: "TRY" });
 if (cart.id) {
   await pb.commerce.addItem(cart.id, { listing_id: "lst_123", quantity: 1 });
   await pb.commerce.applyPromoCode(cart.id, "WELCOME10");
-  const checkout = await pb.commerce.checkout(cart.id, {});
-  console.log(catalog.products.length, checkout.order_id, checkout.checkout?.id);
+  const quote = await pb.commerce.getCart(cart.id);
+  console.log(catalog.products.length, quote.total_amount, quote.currency);
 }
 ```
 
@@ -34316,7 +35980,7 @@ Map any incoming column names to these fields. Check the branch with the operato
 - Stock is the absolute on-hand count at the default location. A missing count preserves existing inventory. A new item without stock defaults to `none`, with counted stock to `track_deny`. Explicit `track_continue` allows selling beyond the count and initializes a missing level at zero. Only supply this policy when the store agrees to overselling. Use durable public HTTPS URLs for images.
 - A seller can read `GET /commerce/stores/{store_id}/listings?currency=TRY&limit=200`. A server can use `GET /commerce/listings?store_id={store_id}&currency=TRY&limit=200`. Pages contain the listing `id`, `barcode`, `seller_sku`, `title`, `unit_amount`, `stock`, `available_stock` and `image_url` when present. Pass `next_cursor` as `cursor` for subsequent pages. Counts on the listing cover all locations.
 
-For a scan, send `GET /commerce/catalog/products?store_id={store_id}&barcode=0012345678905`. SDKs can pass the same GTIN as `q`. A numeric `q` of GTIN length uses exact matching even if its check digit is wrong. There is no approximate fallback. Require one unambiguous match with a `buybox`. Show `title`, `primary_media.url` when available and `buybox.unit_amount` in the returned currency. Add `buybox.listing_id` to the cart. A sold-out item may have a price and no Buy Box. Do not substitute a different variant or use the product handle as the scan key.
+For a scan, send `GET /commerce/catalog/products?store_id={store_id}&barcode=0012345678905`. Pass the barcode as a string to `pb.commerce.listProducts({ store_id, barcode })` so leading zeros survive. SDKs can also pass the GTIN as `q`. A numeric `q` of GTIN length uses exact matching even if its check digit is wrong. There is no approximate fallback. Require one unambiguous match with a `buybox`. Show `title`, `primary_media.url` when available and `buybox.unit_amount` in the returned currency. Add `buybox.listing_id` to the cart. A sold-out item may have a price and no Buy Box. Do not substitute a different variant or use the product handle as the scan key.
 
 To correct a barcode, a project server sends `PATCH /commerce/variants/{variant_id}` with `{"gtin":"96385074"}`. Send an empty string to clear it. Archiving a variant releases its barcode, and archiving a listing releases its seller SKU. Archiving a product releases both. A later reactivation can return 409 if another active record claims the identifiers. Import creates a distinct product with its own URL when an older product has been archived.
 
@@ -34326,7 +35990,30 @@ Use the project's server to configure `PUT /commerce/settings` with `{"in_store_
 
 Use `PUT /commerce/tax-rates` for each country and class with `country`, `tax_category`, `name` and `rate_bps`. Choose the rates for the shop, including an explicit zero where applicable. A product's default class is `standard`. Set `tax_category` during quick creation, import or `PATCH /commerce/products/{product_id}`. Omit it on subsequent imports to preserve the current class. When `tax_rate_missing` is true, supply the missing configuration or let a trusted tax hook price those lines. The counter cannot charge the buyer while a rate is unresolved.
 
-Subscribe to `commerce_catalog:<project-ref>:<store-id>` in Palbase Realtime. Read the cart when the subscription joins, when it rejoins and on `changed`. This read-only channel carries an empty notification. It includes no amounts or order details. Use the new `current_unit_amount` (also `unit_amount`), `total_amount` and `quote_hash` from Commerce. Show a new total before accepting it and send the accepted hash as `expected_quote_hash` at checkout. On `409 cart_changed`, reload and ask the buyer to confirm the revised cart.
+For a custom client, subscribe to `commerce_catalog:<project-ref>:<store-id>` in Palbase Realtime. Read the cart when the subscription joins, when it rejoins and on `changed`. This read-only channel carries an empty notification. It includes no amounts or order details. Use the new `current_unit_amount` (also `unit_amount`), `total_amount` and `quote_hash` from Commerce. Show a new total before accepting it and send the accepted hash as `expected_quote_hash` at checkout. On `409 cart_changed`, reload and ask the buyer to confirm the revised cart.
+
+The SDKs do this read for you. See [Swift](/docs/ios/realtime) for observable state and [Kotlin](/docs/android/realtime) for a Flow. On the web, keep an immutable snapshot for each accepted purchase. Bind the button to the snapshot shown on screen. A later update should only change the offer on display.
+
+```ts
+import type { Cart, PalbaseClient } from "palbase/web";
+
+function followCart(pb: PalbaseClient, cartId: string, storeId: string, show: (cart: Cart) => void,
+                    onError: (error: unknown) => void) {
+  return pb.commerce.watchCart(cartId, storeId, show, { onError });
+}
+
+// Call once on explicit confirmation. Keep the returned function until the outcome is known.
+function preparePurchase(pb: PalbaseClient, accepted: Cart, channel: string, returnUrl: string) {
+  const { id, quote_hash } = accepted;
+  const idempotencyKey = crypto.randomUUID();
+  const body = { payment_method: "card", payment_channel: channel, wallet_amount: 0, return_url: returnUrl };
+  return () => pb.commerce.checkoutApproved({ id, quote_hash }, body, { idempotencyKey });
+}
+```
+
+Call the function returned by `followCart` when leaving the screen. Disable payment while a request is in flight. If its response is lost, retry the same prepared purchase with the same identity, body, key and accepted quote. A confirmed price or payment selection change requires a new approval and key. For REST, request `GET /commerce/carts/{cart_id}?preview_checkout=true` before displaying the total. Send `Idempotency-Key` and `expected_quote_hash` at checkout. The server verifies the quote after taxes, shipping and checkout hooks.
+
+An interrupted checkout can return `201` and `status: "creating"` on retry. The order now exists. Follow that order by ID, or use the order number and guest order token. Wait for the outcome before starting any other payment. If that order becomes `pending_payment`, repeat the original request with its original key to recover the payment details. When it becomes `canceled`, re-read the reopened cart and get a new approval.
 
 After payment, read the buyer's order. For each store order with `pickup_required`, request `POST /commerce/pickup-codes/{store_order_id}` using the buyer session or the guest **order** token in `X-Commerce-Guest-Token`. Display `pickup_code` as a QR. Keep it out of logs and analytics. The code expires in five minutes and a fresh request invalidates the previous one.
 
@@ -34340,7 +36027,7 @@ To pay fully from a wallet, send `payment_method: "wallet"` and `wallet_key` on 
 
 For physical goods provide `shipping_address` with `line1`, `city` and a two-letter `country` matching `shipping_country`. For in-store pickup, configure the store's address, city and country as the project's default buyer address in Payments. A live iyzico physical order without an address fails with `shipping_address_required`. The sample pickup address is for sandbox orders only.
 
-If the buyer abandons the payment page, request cancellation with `POST /payments/intents/{intent_id}/cancel` and the buyer's session or payment client secret. Wait for the server outcome. A declined attempt can still be retried on that payment. Once Payments confirms cancellation or expiry, Commerce cancels the unpaid order, releases the reservations and reopens the cart. Read the cart again, show any changes and use the fresh `expected_quote_hash` and a new idempotency key. If the payment succeeded, show the paid order.
+Closing the payment sheet leaves the result open. If the buyer explicitly cancels, use `pb.payments.cancelIfUnpaid(intentId, { clientSecret })` or request cancellation with `POST /payments/intents/{intent_id}/cancel` and the buyer's session or payment client secret. Wait for the server outcome. A declined attempt can still be retried on that payment. Once Payments confirms cancellation or expiry, Commerce cancels the unpaid order, releases the reservations and reopens the cart. Read the cart again, show any changes and use the fresh `expected_quote_hash` and a new idempotency key. If the payment succeeded, show the paid order.
 
 An order sent before it is paid — on delivery — is marked paid when the money is in (`POST /commerce/orders/{order_id}/mark-paid`): it is paid as any order is — its stock taken, its promotions used, its sellers' shares held, `commerce.order.paid` emitted — and stays where its shipping brought it. An order whose card payment is still open is paid by hand only once that payment is closed — Palbase closes it first, so the buyer cannot pay twice: one the buyer paid already answers `409 order_paid_by_payment` (the payment marks the order paid), and one that cannot be closed right now `409 order_payment_open` (ask again). A line your server prices (`custom_unit_amount`, with the secret key) keeps the quantity your server gave it.
 
@@ -37013,6 +38700,153 @@ Without flags, the command prints the settings. They are the purchases module's 
 - [Customers](/docs/billing/customers): one customer's purchases
 - [Paywalls](/docs/billing/paywalls): a placement's and an experiment's own results
 - CLI: [`billing:charts:get`](/docs/cli/reference#palbase-billingchartsget), [`billing:charts:settings`](/docs/cli/reference#palbase-billingchartssettings)
+
+
+
+<!-- ===== support/overview ===== -->
+
+# Support
+
+A customer opens a ticket from your app. Your team replies from a desk you build with the [web SDK](/docs/web/support). Both screens run with your project's publishable key and the person's own session. Customers can also use the [iOS](/docs/ios/support) or [Android](/docs/android/support) SDK. No application server is required for this path.
+
+## Set up the desk
+
+1. Decide which topic keys the app offers. Show a label such as “Where is my order?” and send `order`. Keep the list in the app or your own public configuration. Support settings require your server's key.
+2. Create dedicated [Auth roles](/docs/auth/users#roles) for the desk and list them in `staff_roles`. Add each person with a role and teams. Choose names and pictures that customers can see. Use separate accounts for staff and customers in your tests.
+3. Route topics to teams, with a default for everything else. Choose manual pickup, round robin or least loaded. A team member needs permission, capacity and availability to receive automatic work. Show the queue even when nobody can take it.
+4. Walk through one ticket as a guest and two staff members. Have both try to claim it. After one wins, leave a private note and hand it off. Verify that the second member has the history, the guest sees the answer and only staff see the note.
+
+Inspect an environment with the [CLI](/docs/cli/reference). Run the commands from a linked project or choose the project and environment explicitly.
+
+```sh
+palbase support:settings:get
+palbase support:teams:list
+palbase support:staff:list
+palbase support:tickets:counts
+```
+
+## Add a team member
+
+Create an Auth role named `support_agent` with `support.desk` and `support.reply`. Include it in your desk's `staff_roles` and create the `billing` team before running this example. In a linked development environment, replace the address with one you control.
+
+```sh
+palbase support:staff:add --file - <<'JSON'
+{"email":"agent@example.com","role":"support_agent","teams":["billing"],"display_name":"Ada"}
+JSON
+palbase support:staff:list --state pending
+```
+
+An existing account needs a verified address. You can also identify it by `user_id` instead of `email`. A new address receives an invitation. The profile stays pending until the person accepts and visits the desk. Check the active list before assigning work. Repeating an invitation can send another email.
+
+A desk manager needs `support.manage_staff` to manage profiles and can only grant permissions they hold. Keep the first manager's setup and project-wide settings with trusted administrators. Studio's project-wide Support requests require a project owner or administrator and are audited. Agents use their own sessions and the desk's permission checks.
+
+## Who sees what
+
+The customer reads their own tickets, including closed ones. Staff see the queue their permissions allow, and need permission to read messages, write replies and use other desk features. A staff member who also uses your app has separate customer and desk views. Check access on each action and discard the old screen on sign-out or access loss.
+
+Support manages the conversation and its encrypted attachments. Read them through Support. The staff profile's public identity appears on replies. Notes, mentions and assignment history stay on the desk. A guest who adds a sign-in method to the same account keeps their tickets. An optional guest email cannot be used as proof of identity.
+
+Use `about` to name an order, payment or another record. Treat its kind and ID as a hint. Verify the record and its owner independently before showing details or acting on it. The same applies to version, language and device information supplied by a client.
+
+## Open from a server
+
+A trusted fulfillment worker can start a conversation about a delay. Load the owner from the order in your database. Give each distinct delay a stable event ID and reuse that ID if the job retries. Keep the secret on the server. The desk is also available as `server.support` on a client from `palbase/server`.
+
+```ts
+import { Palbase } from "palbase/backend";
+
+export async function onDelay(order: { id: string; owner: string }, eventId: string) {
+  const { data } = await Palbase.support.openTicketFor({
+    body: {
+      user_id: order.owner,
+      topic: "order",
+      about: { kind: "order", id: order.id },
+      text: "Your order is delayed. Our delivery team will help you here.",
+    },
+    headers: { "Idempotency-Key": eventId },
+  });
+  return data.id;
+}
+```
+
+When a webhook arrives, verify its signature, deduplicate the event ID and fetch the current ticket if you need its state. A retry can arrive after a newer event. Keep internal notes and file keys out of webhook logs.
+
+## Ask for a diagnostic report
+
+The person handling an open ticket needs `support.reply` and `support.diagnostics` to ask for logs. Describe the problem you want the customer to reproduce before asking. They can decline, ignore the request or share a preview. Staff cannot turn on recording or read the local buffer. The customer can also offer a report without a request.
+
+On the [web](/docs/web/support), [iOS](/docs/ios/support) or [Android](/docs/android/support) screen, explain what the app collects before starting. Use short, fixed labels. Keep personal data, credentials, URLs and request bodies out of app messages. A report includes up to 64 entries and fits in 48 KiB. A network entry records the module, method, status and duration. Let the user remove client details and inspect the final preview. Attach a screenshot separately after review. Once the customer taps Share, keep that exact preview and device choice for retries. An interrupted response can mean the server already saved the report. Calling review again creates a new submission.
+
+Access to reports requires `support.diagnostics` and access to the ticket. Reads are audited. Reports are encrypted separately from the conversation. Clear every preview when the account changes. If a different device has already answered or the ticket has closed, refresh it and discard the old request.
+
+Use `palbase support:tickets:request-diagnostics` with the ticket ID and a JSON file containing a fresh UUID in `id`. Reuse the UUID when retrying. Read submitted reports with `palbase support:tickets:diagnostics` and the ticket ID. Keep the output out of shared logs.
+
+## Customer card
+
+The staff desk can read records belonging to the verified owner of a ticket. A customer-supplied order or payment reference never selects its owner. Grant only the needed sections, for example `support.card_account` for the account or `support.card_orders` for orders. Access to each section is recorded in the ticket's access log. Device requests and analytics need the customer's analytics permission. Device logs require their diagnostics permission too. Ticket-specific reports have a separate review flow.
+
+To provide an extra section, register an HTTPS endpoint with `palbase support:hooks:set customer --file hook.json --json`. Use a file containing `{"enabled":true,"url":"https://example.com/hooks/customer"}` with your own URL. Store the returned signing secret on the receiving server. When changing an existing hook, include the current `previous_id`. Grant `support.card_project` only to staff allowed to read every field the endpoint returns.
+
+```ts
+// src/customer-hook.ts
+import { createSupportHookHandler } from "palbase/server";
+
+export function customerHook(
+  projectRef: string, secret: string, tierFor: (userId: string) => Promise<string>
+) {
+  return createSupportHookHandler({
+    hook: "customer", projectRef, secret,
+    async handle({ user_id }) {
+      return { fields: { membership: await tierFor(user_id) } };
+    },
+  });
+}
+```
+
+Pass the original Fetch request to the handler. It checks the signature and project and signs the reply. Look up data in that project's own account store. Return at most 24 short text fields. Use plain text in the [web desk](/docs/web/support#read-the-customer-card). A slow or invalid response makes just this section unavailable.
+
+The `order_lines` preview has its own grant, `support.card_order_lines`. It includes the
+buyer and store order numbers, IDs, unit amount in minor units, currency and quantities.
+Use it to [select the store order for a cancellation or a return](/docs/web/support#select-a-store-order-or-a-return-line).
+The operator needs a separate action permission to change an order. A return request still goes through Commerce approval and refund processing.
+
+## Desk actions
+
+A worker needs the open ticket assigned to them, `support.reply` and a separate `support.action_<kind>` permission for each action. Use `staff_mfa` to require two-step sign-in at the desk. Sensitive actions also require verification within the last five minutes. Inbox notices (`notify`) and device notifications (`push`) are exempt from this freshness check. Avoid personal details in text that could appear on a lock screen.
+
+Use the [web desk](/docs/web/support#confirm-a-desk-action) for staff. Trusted server operations use the server identity. The server determines the customer from the ticket, checks ownership in the relevant module and keeps an action receipt. To review receipts from the CLI, run `palbase support:tickets:actions` with the ticket ID. Use `support:tickets:perform` only with a reviewed JSON file containing the same action ID on every retry.
+
+The internal desk audit identifies the worker by their staff account's user ID. The actor sent to project action hooks is their public staff alias. Match it to the assignee profile's `id` on the ticket. Keep customer data and internal staff identifiers out of any response you show to customers.
+
+A project can register separate [signed hooks](/docs/support/overview#customer-card) for three decisions.
+
+- `before_assignment` suggests a team, priority or eligible assignee. Support still checks who can take the ticket.
+- `before_action` returns `{"allow":true}` to approve the proposed action. Denial blocks it. An unreachable configured approval service stops the operation.
+- `project_action` handles a project-defined kind such as `project_delivery`. Grant `support.action_project_delivery` separately. Use a unique record for each project and action ID, validate parameters against the ticket owner and save the result with its effect. Return the original result on replay.
+
+```ts
+// src/desk-approval.ts
+import { createSupportHookHandler } from "palbase/server";
+
+export function approveNoticesOnly(projectRef: string, secret: string) {
+  return createSupportHookHandler({
+    hook: "before_action", projectRef, secret,
+    handle: ({ kind }) => ({ allow: kind === "notify" }),
+  });
+}
+```
+
+This example rejects all other kinds. Use separate signing secrets and keep reasons, request bodies and secrets out of endpoint logs.
+
+## Hours and targets
+
+Set `service_policy.office_hours` with an IANA time zone, weekly shifts and local holidays. Weekdays run from Monday (1) to Sunday (7). Split overnight shifts at midnight so a holiday can close just one side. Business hours determine what customers see and which minutes count toward a business target. Availability and capacity determine who receives work.
+
+Give each priority a target for first reply, resolution or both. Choose `business` for scheduled minutes or `elapsed` for continuous time. Set a warning before the deadline. Changing the schedule leaves previously calculated deadlines in place. Changing a ticket's priority recalculates its targets.
+
+`requeue_after_minutes` releases assigned work waiting on staff. A person who claims a ticket gets the full interval. `close_after_minutes` closes a ticket waiting on the customer after the last staff reply. Both intervals use elapsed time. Set either to zero to turn it off.
+
+Each worker chooses inbox, push or email for assignment, customer reply, mention and target notices. The first three also offer `off`. For reports use the [staff desk](/docs/web/support#hours-and-team-notifications) or `palbase support:reports --group-by team`. Filter opening dates with `from` inclusive and `until` exclusive in the desk's time zone. Use up to 366 dates per request. A ticket groups under its current team and assignee.
 
 
 

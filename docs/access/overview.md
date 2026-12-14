@@ -4,7 +4,7 @@
 
 Access answers one question for your app — **may this user do this, on this object?** — and it answers it inside your project's own database, in the same transaction as the query the answer guards. You describe who can hold what in a small schema: the kinds of object your app has, the relationships a user can have to them, and the permissions those relationships add up to. Palbase compiles that schema into your Postgres, and from then on a check is a query, a list is filtered by the same rule that would refuse a single row, and taking a role away is in force for the very next statement.
 
-It is for the case a role on the user cannot express: one person who is a **designer in one product and a developer in the next**, an owner of one company and a guest in another, a member of this channel and not that one. A role in the access token says what somebody is everywhere; a relationship says what they are **here**.
+One person can be a **designer in one product and a developer in the next**, or own one company and visit another as a guest. [Auth roles](https://palbase.studio/docs/auth/users#roles) apply across your app. An Access relationship describes what someone can do on one object. Use the verified token to identify the person and check their current permissions when they act.
 
 ## A first schema
 
@@ -68,7 +68,7 @@ A schema is a rule about who sees what, and a rule that is widened by mistake is
 ## What it is not
 
 - **Not sign-in.** Who the user *is* comes from [Auth](https://palbase.studio/docs/auth/overview): the verified access token's `sub` is the subject every check is about.
-- **Not the roles in the token.** [Roles](https://palbase.studio/docs/auth/users#roles) say what a user is across the whole app (`admin`, `support`) and travel in the token. Use them for that. Use Access when the answer depends on *which* object.
+- **App-wide roles.** [Auth roles](https://palbase.studio/docs/auth/users#roles) apply across your app. The sign-in response lists them in `user.roles`. Check current permissions where you authorize an operation. Use Access when the answer depends on *which* object.
 - **Not a place for your data.** Relationships say who is what of which object. The objects themselves stay in your tables.
 
 ## The pages

@@ -129,9 +129,9 @@ export async function tidy(): Promise<number> {
 
 It is housekeeping. Run it from a job of your own — once a day is plenty — if you give many short relationships; every answer is the same before and after, and so is the history, which tells each ending at the moment it ended whether or not its row has gone. One that has ended is in no schema's way: a relation can be dropped from the schema while only ended relationships of it are left.
 
-## Roles in the token have no end
+## App-wide roles stay until revoked
 
-`until` is a relationship's. A [role](https://palbase.studio/docs/auth/users#roles) — what a user is across the whole app, carried in the token — is given until it is taken. For *support for an hour*, keep it as a relationship on a type of its own and ask access:
+Use `until` on a relationship. An [Auth role](https://palbase.studio/docs/auth/users#roles) applies to the whole app until you revoke it. To give someone an hour of access to a specific object, define a relationship and check it through Access.
 
 ```text
 type app

@@ -16,6 +16,33 @@
 | Subscriptions | `subscriptions.list()`, `subscriptions.cancel(id)`, `portal(returnUrl)` | Lists/cancels recurring subscriptions and opens Stripe Customer Portal. |
 | Live events | `onEvent(fn)` | Subscribes to `payments:<ref>:<uid>` broadcasts on the shared Realtime socket. |
 
+## Pay with iyzico
+
+Read [the requirements for this channel](https://palbase.studio/docs/payments/iyzico) before opting in. Set `allowPayWithIyzico: true` on a Commerce payment sheet to show Pay with iyzico when available. The buyer chooses a method and confirms the displayed amounts separately.
+
+For a custom screen call `pb.payments.iyzicoSession({ purpose: "commerce", channel: intent.channel_key })`. If available, offer `{ action: "link" }` to choose or change a method on iyzico. When the buyer chooses the single masked method, use `{ action: "reuse", sessionId: method.session_id }`. To disconnect it call `pb.payments.unlinkIyzicoSession(channel)`. Clear the screen on `pb.payments.onBuyerChange`.
+
+Call this function only after explicit confirmation. Use the exact snapshot shown to the buyer and retain its key for retries.
+
+```ts
+import type { IntentView, IyzicoChoice, PalbaseClient } from "palbase/web";
+
+async function payApproved(pb: PalbaseClient, reviewed: IntentView, choice: IyzicoChoice, key: string) {
+  if (reviewed.currency !== "TRY") throw new Error("Choose a TRY payment");
+  const intent = await pb.payments.confirm(reviewed.id, {
+    idempotencyKey: key,
+    iyzico: {
+      ...choice,
+      amount: reviewed.amount,
+      walletAmount: reviewed.wallet_amount,
+      cardAmount: reviewed.card_amount,
+      currency: reviewed.currency,
+    },
+  });
+  return pb.payments.present(intent);
+}
+```
+
 ## Drop-in UI components (`palbase/web/payments-ui`)
 
 All components use clean Shadow-safe / scoped styling with `PaymentsAppearance` (`theme: "light" | "dark" | "auto"`, `primaryColor`, `surfaceColor`, `textColor`, `borderRadius`, `fontFamily`, `locale`) and return a `PaymentViewHandle` (`destroy()`, `setAppearance()`):

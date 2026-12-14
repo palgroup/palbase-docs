@@ -104,7 +104,7 @@ The platform waits **10 seconds** for an answer, follows no redirect, and tries 
 | `support.settings.changed` | The project's support settings changed. | `{ operation }` |
 | `support.staff.changed` | A staff profile, role, permission or availability changed. | `{ alias, operation }` |
 | `support.team.changed` | A support team was created, changed or removed. | `{ operation, team }` |
-| `support.ticket.changed` | A claim, assignment, transfer, change of team, state, priority, tags or rating was recorded. | `{ kind, number, ticket_id, version }` |
+| `support.ticket.changed` | A claim, assignment, transfer, change of team, state, priority, tags, rating, diagnostic decision, target warning or breach, timeout or desk action was recorded. Diagnostic and operation events carry only their kind. | `{ kind, number, ticket_id, version }` |
 | `support.ticket.deleted` | An opened ticket was erased after expiry or account deletion. Remove local copies. | `{ number, ticket_id, version }` |
 | `support.ticket.opened` | The first message reached the ticket. A failed reservation sends no event. | `{ number, state, ticket_id, version }` |
 | `support.ticket.read` | The customer or the desk advanced its read position. Only endpoints that select this event receive it. | `{ number, seq, side, ticket_id, version }` |

@@ -82,6 +82,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Flags](https://palbase.studio/docs/web/flags)
 - [Realtime](https://palbase.studio/docs/web/realtime)
 - [Messaging](https://palbase.studio/docs/web/messaging)
+- [Support](https://palbase.studio/docs/web/support)
 - [Calls](https://palbase.studio/docs/web/calls)
 - [Gateways](https://palbase.studio/docs/web/gateways)
 - [A person's chats](https://palbase.studio/docs/web/chats)
@@ -99,12 +100,14 @@ Every page is named below. What each one covers is in its section's index — th
 - [Gateways](https://palbase.studio/docs/ios/gateways)
 - [Realtime](https://palbase.studio/docs/ios/realtime)
 - [Messaging](https://palbase.studio/docs/ios/messaging)
+- [Support](https://palbase.studio/docs/ios/support)
 - [Calls](https://palbase.studio/docs/ios/calls)
 - [Flags](https://palbase.studio/docs/ios/flags)
 - [Analytics](https://palbase.studio/docs/ios/analytics)
 - [Consent](https://palbase.studio/docs/ios/consent)
 - [Notifications](https://palbase.studio/docs/ios/notifications)
 - [Storage](https://palbase.studio/docs/ios/storage)
+- [PalPay](https://palbase.studio/docs/ios/palpay)
 - [Billing](https://palbase.studio/docs/ios/billing)
 - [Voice](https://palbase.studio/docs/ios/voice)
 - [Debug Console](https://palbase.studio/docs/ios/debug-console)
@@ -118,11 +121,13 @@ Every page is named below. What each one covers is in its section's index — th
 - [Gateways](https://palbase.studio/docs/android/gateways)
 - [Realtime](https://palbase.studio/docs/android/realtime)
 - [Messaging](https://palbase.studio/docs/android/messaging)
+- [Support](https://palbase.studio/docs/android/support)
 - [Calls](https://palbase.studio/docs/android/calls)
 - [Flags](https://palbase.studio/docs/android/flags)
 - [Analytics](https://palbase.studio/docs/android/analytics)
 - [Notifications](https://palbase.studio/docs/android/notifications)
 - [Storage](https://palbase.studio/docs/android/storage)
+- [PalPay](https://palbase.studio/docs/android/palpay)
 - [Billing](https://palbase.studio/docs/android/billing)
 - [AI Chats](https://palbase.studio/docs/android/ai)
 - [Voice](https://palbase.studio/docs/android/voice)
@@ -162,6 +167,11 @@ Every page is named below. What each one covers is in its section's index — th
 - [Testing a Schema](https://palbase.studio/docs/access/testing)
 - [Moving an Existing System](https://palbase.studio/docs/access/moving-in)
 - [When Your Data Is Elsewhere](https://palbase.studio/docs/access/elsewhere)
+
+## PalPay
+
+- [PalPay: what each page covers](https://palbase.studio/llms/palpay.txt)
+- [Overview](https://palbase.studio/docs/palpay/overview)
 
 ## Payments
 
@@ -213,6 +223,11 @@ Every page is named below. What each one covers is in its section's index — th
 - [Customers](https://palbase.studio/docs/billing/customers)
 - [Subscriptions](https://palbase.studio/docs/billing/subscriptions)
 - [Charts](https://palbase.studio/docs/billing/charts)
+
+## Support
+
+- [Support: what each page covers](https://palbase.studio/llms/support.txt)
+- [Overview](https://palbase.studio/docs/support/overview)
 
 ## Messaging
 

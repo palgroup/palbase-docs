@@ -6,10 +6,10 @@
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.37.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
+Add `https://github.com/palgroup/palbase-swift` (0.43.1 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.37.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.43.1")
 ```
 
 Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
@@ -86,6 +86,24 @@ func confirmAndPresent(intentId: String, clientSecret: String?) async throws -> 
     return try await pb.payments.present(intent, options: PresentIntentOptions(clientSecret: clientSecret))
 }
 ```
+
+## Pay with iyzico
+
+Check [merchant eligibility](https://palbase.studio/docs/payments/iyzico) first. For an approved Commerce channel, set `allowPayWithIyzico: true` on `PaymentSheet` or read `try await pb.payments.iyzicoSession(purpose: .commerce, channel: intent.channelKey)`. Offer `.link` to choose or change a method and `.reuse(sessionId: method.sessionId)` only for the method the buyer selected. Use `try await pb.payments.unlinkIyzicoSession(channel: channel)` to disconnect it.
+
+Pass the reviewed snapshot and persist its approval key across retries. Call this function from the buyer's confirmation button after displaying the total, wallet share and remainder.
+
+```swift
+import Palbase
+import PalbasePayments
+
+func payApproved(_ reviewed: Payments.IntentView, choice: IyzicoChoice, key: String) async throws -> PaymentResult {
+    let intent = try await pb.payments.confirm(reviewed, iyzico: choice, idempotencyKey: key)
+    return try await pb.payments.present(intent)
+}
+```
+
+Wallet funding needs its own approval. Query `.topUp` separately and pass `iyzicoIdempotencyKey` to `WalletTopUpSheet` only for an eligible top-up.
 
 ## Drop-in SwiftUI components (`PalbasePaymentsUI`)
 

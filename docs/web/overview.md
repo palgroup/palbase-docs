@@ -48,7 +48,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.112.0"
+    "palbase": "^0.123.1"
   }
 }
 ```
@@ -103,7 +103,9 @@ What comes back:
 | `pb.campaigns` | On-site / in-app campaign messages (`listOnSiteMessages`, `recordImpression`, `recordEvent`) and tracking-link attribution (`captureAttribution`, `getAttribution`, `applyAttributedPromo`). See [Campaigns](https://palbase.studio/docs/campaigns/overview). |
 | `pb.calls` | The signed-in person's voice and video calls: made, rung, answered — one to one or in a group. See [Calls](https://palbase.studio/docs/web/calls). |
 | `pb.ai` | Guardrailed client AI (`pb.ai.templates`): run, stream, speech, and live voice against server-locked templates, decision templates among them. Where the project lets its apps, a signed-in person asks a model or a decision model directly too: `POST /ai/client/ask` and `POST /ai/client/decide`, with the publishable key and their session ([An app's direct calls](https://palbase.studio/docs/backend/ai#an-apps-direct-calls)). The person's own machines (`pb.ai.machines`): a key that enrols one, their list, and the list live ([Gateways](https://palbase.studio/docs/web/gateways#a-persons-own-machines)). |
-| `pb.payments` | Direct card checkout (`confirm`, `present`, `submitOtp`, `waitForIntent`), capabilities, Turkish BIN installments, saved cards, billing profile and portal. See [Payments Web SDK](https://palbase.studio/docs/payments/web-sdk). |
+| `pb.support` | Open a support ticket (`open`), list the signed-in customer’s tickets (`tickets`), follow a thread (`ticket`) or check a notification against the current account (`fromNotification`). |
+| `pb.palpay` | Use `payments` to follow an order, `monetization` to buy a plan and `state` to observe access and credits. Build your own screens with [PalPay](https://palbase.studio/docs/palpay/overview). |
+| `pb.payments` | Direct card checkout (`confirm`, `present`, `submitOtp`, `waitForIntent`), capabilities, Turkish BIN installments, saved cards, buyer-approved Pay with iyzico (`iyzicoSession`), billing profile and portal. See [Payments Web SDK](https://palbase.studio/docs/payments/web-sdk). |
 | `pb.wallet` | The customer's closed-loop wallets: `balances()`, `topUp()` (its payment presented with `pb.payments`), single-use QR spend tokens (`createSpendToken()`), and live balances (`onChange`) and events (`onEvent`) on their own channel. See [Wallets & QR](https://palbase.studio/docs/wallet/overview). |
 | `pb.commerce` | Storefront product discovery (`listProducts`, `getProduct`), guest & customer carts (`createCart`, `addItem`, `applyPromoCode`, `checkout`), customer orders & returns, and user-pinned Seller Portal (`pb.commerce.seller(storeId)`). See [Commerce](https://palbase.studio/docs/commerce/overview). |
 | `pb.billing` | What the signed-in customer has, kept current; the catalog's offerings and paywalls; buying catalog products on the web through Payments, and turning a web subscription's renewal off (`cancelSubscription`). See [Billing on the web](https://palbase.studio/docs/billing/web). |

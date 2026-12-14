@@ -28,7 +28,7 @@ Read the checks, and write each as a line of the schema. What you find maps like
 | a flag that changes who sees a row (`private`, `archived`) | a `where` on the relation that depends on it |
 | "A, or B of the parent" in a handler | `permission code.write = developer + company->owner` |
 | "A, unless B" | `permission edit = editor - suspended` |
-| a role in the token that means the same everywhere (`admin`, `support`) | leave it where it is — it is not about an object |
+| a role that means the same everywhere (`admin`, `support`) | use an [Auth role](https://palbase.studio/docs/auth/users#roles) for app-wide permissions |
 
 ```text
 type company

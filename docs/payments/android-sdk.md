@@ -11,7 +11,7 @@ Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optio
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.30.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.36.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-payments")
     implementation("studio.palbase:palbase-payments-ui")
@@ -64,6 +64,31 @@ suspend fun confirmAndPresent(activity: Activity, intentId: String, clientSecret
     return pb.payments.present(confirmed, activity = activity)
 }
 ```
+
+## Pay with iyzico
+
+Check [merchant eligibility](https://palbase.studio/docs/payments/iyzico) first. For an approved Commerce channel, pass `allowPayWithIyzico = true` to `rememberPaymentSheet` or read `pb.payments.iyzicoSession(IyzicoPurpose.COMMERCE, intent.channelKey)`. Offer `IyzicoChoice.Link` to choose or change a method. Use `IyzicoChoice.Reuse(method.sessionId)` only for the method the buyer selected. Use `pb.payments.unlinkIyzicoSession(channel)` to disconnect it.
+
+After the buyer approves the total, store wallet share and remainder, pass the reviewed snapshot to the confirmation call. Keep the same key across interruptions.
+
+```kotlin
+import studio.palbase.payments.IyzicoChoice
+import studio.palbase.payments.PaymentResult
+import studio.palbase.payments.PaymentsAPI
+import studio.palbase.payments.payments
+
+suspend fun payApproved(
+    activity: Activity,
+    reviewed: PaymentsAPI.IntentView,
+    choice: IyzicoChoice,
+    key: String,
+): PaymentResult {
+    val intent = pb.payments.confirm(reviewed, iyzico = choice, idempotencyKey = key)
+    return pb.payments.present(intent, activity = activity)
+}
+```
+
+Wallet funding needs its own approval. Query `IyzicoPurpose.TOP_UP` separately and pass `iyzicoIdempotencyKey` to `WalletTopUpSheet` only for an eligible top-up.
 
 ## Drop-in Compose components (`palbase-payments-ui`, `palbase-wallet-ui`)
 

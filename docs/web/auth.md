@@ -166,6 +166,12 @@ const user = await pb.auth.passkey.signUp("ada@example.com", "Ada");
 // Add another passkey to the signed-in user.
 await pb.auth.passkey.register("Work laptop");
 
+// From a guest session, supply a name for the new account on the authenticator.
+// The guest keeps the same user ID and any support tickets.
+export async function keepGuestAccount(accountName: string) {
+  return pb.auth.passkey.register("Personal device", accountName);
+}
+
 // Sign in: any passkey of the site (discoverable), or one user's.
 await pb.auth.signOut();
 const again = await pb.auth.passkey.signIn();

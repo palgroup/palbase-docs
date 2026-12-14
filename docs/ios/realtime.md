@@ -69,6 +69,26 @@ A channel name is a string the app chooses, so being signed in says nothing abou
 
 A refused join throws the server's reason: `unauthorized`, `forbidden`, `invalid_topic`, `rate_limited`, `too_many_channels`, `state_budget` or `unavailable`. Only `unavailable` is worth trying again. Some namespaces are the platform's, and no declaration can claim them: `flags:<ref>` and `flags:<ref>:<user>` carry [flag](https://palbase.studio/docs/ios/flags) changes, and the SDK joins them itself.
 
+## Observe a store cart
+
+Add the `PalbaseCommerce` product. Keep one `CartState` per cart in SwiftUI state. The state reads the authorized cart on startup, on a store catalog change and when the channel rejoins. A notification contains no prices. Read `state.cart` for the total, `state.error` for a failed refresh and `state.connectionError` for a socket issue. Call `state.stop()` when leaving the cart.
+
+```swift
+import PalbaseCommerce
+
+@MainActor
+func followCart(cartId: String, storeId: String) -> CartState {
+    pb.commerce.watchCart(cartId: cartId, storeId: storeId)
+}
+
+@MainActor
+func payForCart(accepted: Commerce.Cart, key: String) async throws -> Commerce.CheckoutResponse {
+    try await pb.commerce.checkoutApproved(accepted, idempotencyKey: key)
+}
+```
+
+Only pass the snapshot the buyer confirmed. Create a UUID for that confirmation. Keep it and the snapshot for a retry if the response is lost. On `409 cart_changed`, show the new total and ask again before using a new key. See [store pickup and split payments](https://palbase.studio/docs/commerce/overview).
+
 ## The socket
 
 `pb.socket.status` is an `@Observable` on the main actor. A view that reads `state` is drawn again when it changes:

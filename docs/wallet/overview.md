@@ -54,6 +54,23 @@ const stop = pb.wallet.onChange((balances) => {
 void stop;
 ```
 
+### Optional Pay with iyzico funding
+
+Check [iyzico approval](https://palbase.studio/docs/payments/iyzico) specifically for wallet top-ups. Commerce approval alone leaves this option disabled. In an eligible TRY wallet, provide `iyzicoIdempotencyKey` on the top-up sheet. Persist a unique key per top-up until its outcome is known.
+
+For a custom screen read `pb.payments.iyzicoSession({ purpose: "top_up" })` first. Only when `available` is true, let the buyer choose a new or last method. Display the full funding amount before confirmation. Reuse the same key and choice after an interruption. Show the credited balance after the server reports it.
+
+```ts
+import type { IyzicoChoice, PalbaseClient } from "palbase/web";
+
+async function fundApproved(pb: PalbaseClient, walletKey: string, amount: number, choice: IyzicoChoice, key: string) {
+  const intent = await pb.wallet.topUp({
+    walletKey, amount, currency: "TRY", iyzico: choice, idempotencyKey: key,
+  });
+  return pb.payments.present(intent);
+}
+```
+
 ## Two-phase holds (`withWalletHold`)
 
 For rides, food delivery, or metered AI/compute jobs where the final price is known only after work finishes, reserve funds up front with `withWalletHold` from `palbase/server`. If your callback throws, the hold is automatically released; if the final amount is less than reserved, return `settleWalletHold(actualAmount, result)` to commit only what was used and instantly unlock the remainder:

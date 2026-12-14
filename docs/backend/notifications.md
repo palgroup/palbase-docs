@@ -33,14 +33,14 @@ A send is **queued**, not delivered: it answers `202` with the message's id, and
 
 | Channel | Goes through |
 |---|---|
-| Email | The platform's **shared sender**, within the project's limits — for the platform's templates only (the auth emails: verify, reset, magic link, codes …, as the project overrode them), the invitations your backend sends to your organizations ([below](#invitations-with-no-provider-of-your-own)), and App Distribution's [install invitations](https://palbase.studio/docs/distribution/direct-install#the-invitation-mail). Anything else — a message composed whole, a template of your own — goes through **your own email provider**: Azure Communication Services, Amazon SES, SendGrid or SMTP. |
+| Email | Palbase sends authentication emails, [organization invitations](#invitations-with-no-provider-of-your-own) and [install invitations](https://palbase.studio/docs/distribution/direct-install#the-invitation-mail) with its default sender and templates. Connect **your own provider** to use your domain, localized templates and custom messages. |
 | Push | Your own FCM, APNs or Expo account — a browser's through its own push service, with the project's Web Push key (nothing to set up). |
 | Inbox, in-app messages | Palbase itself: nothing to set up. |
-| SMS | Your own SMS providers — Twilio, Vonage or Azure Communication Services — in failover order. |
+| SMS | Connect Twilio or Vonage. If you use both, set their priority. |
 | One-time codes | Your own verification service (Twilio Verify), or your SMS providers — and with neither, **Palbase's shared verification channel**: nothing to set up, billed at carrier cost plus 10% past $4 a month (`notify.sms.shared`, [Usage & Limits](https://palbase.studio/docs/getting-started/usage-and-limits)). |
 | WhatsApp | Your own WhatsApp Business account (Meta). |
 
-An email the shared sender may not send is refused with `403 own_provider_required` — one of auth's templates your key sends, with `403 auth_template_reserved`: auth's own flows send them —; past the shared sender's limits a send is `429 send_limit_reached` ([below](#the-shared-senders-limits)). A project with an active email provider sends all its email through it.
+Custom messages require your own email provider (`403 own_provider_required`). Only Auth can trigger reserved templates such as sign-in codes and password resets (`403 auth_template_reserved`). Your server can send `auth.org_invitation`. The shared sender enforces [limits](#the-shared-senders-limits) and returns `429 send_limit_reached` when you reach one.
 
 ### The shared sender's limits
 
@@ -60,7 +60,7 @@ The shared sender uses Palbase-managed email delivery for project auth emails an
 
 Auth's routes that send an email to whoever they name ask a [proof of work](https://palbase.studio/docs/web/auth#proof-of-work) first, priced by how fast your project is being asked: a bot that posts them in a loop pays for each email, a person's device does not notice.
 
-Providers are set in Studio (**Notifications › Providers**) or with `putNotifyProvider({ path: { channel, provider }, body: { credentials, priority, active } })`: the credentials are sealed with the project's own key, checked as the sender will use them, and never answered back. `getDeliverability()` says, per channel, whether it can send now, through what, why not and what to do.
+Set providers in **Notifications → Providers** or with `putNotifyProvider`. Palbase encrypts credentials with the project's own key and never returns them. `getDeliverability()` reports the channel, active provider order, template source, delivery reports and any problem you need to resolve.
 
 From the CLI, the credentials are piped in as JSON — never written on the command line, where the shell would keep them:
 
@@ -87,6 +87,38 @@ A push to an iOS device goes **to the bundle of the app it was registered from**
 Templates (`notify:templates:*`), topics (`notify:topics:*`) and the message settings (`notify:settings:*`) have their commands too; every one is in the [CLI reference](https://palbase.studio/docs/cli/reference#notify).
 
 ## Email
+
+### Send from your domain with Cloudflare Email Sending
+
+1. In the account that owns your DNS zone, [enable Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/). Verify the exact domain in your From address, including the subdomain if you use one. Check the SPF, DKIM, MX and DMARC records in the setup screen. Email Routing alone handles incoming mail. Review email preview settings before sending sign-in codes.
+2. Create a token limited to **Email Sending Write** for that account. In **Notifications → Providers → Add provider**, select **Email** and **Cloudflare Email Sending**. Enter the account ID, token and a verified sender such as `hello@mail.example.com`. Amazon SES, SendGrid and SMTP are also available.
+3. Enter a test inbox you control and choose **Send test email**. This sends a fixed message without a sign-in code. Check the address and display name in the inbox, then choose **Activate Cloudflare** within 15 minutes. If the test fails, your current provider keeps working.
+4. In **Notifications → Settings**, set the sender name. An address override must use the same sending domain. If an old override blocks setup, clear it or change it to match the new domain. Under **Authentication → Templates**, choose a locale and edit the subject, HTML and plain text of `auth.email_verify_code`, `auth.password_reset` and `auth.org_invitation`. Keep the code or link variables the template requires.
+
+**Recipient limits.** [Workers Free](https://developers.cloudflare.com/email-service/platform/limits/) can only send to recipients verified on the account. Permit a restricted account explicitly for testing. Use Workers Paid with an active sending domain to reach general recipients. Check `recipient_mode` for `verified_only` or `arbitrary`.
+
+**Using the CLI.** Select the project and environment first. Keep `account_id`, `api_token` and `from_email` in one JSON object in your secret manager or in a private `sender.json` file outside the repository. The CLI reads it from standard input. Replace `you@example.com` with an inbox you control. For production, check the target with `-P` and `-E` before adding `-y` to each command that sends or changes settings.
+
+```sh
+palbase notify:providers:set email cloudflare --test-to you@example.com --check-only --json < sender.json
+```
+
+Open **Palbase email setup check** in the inbox and verify the sender. Set `CHECK_ID` to the `check_id` in the response. The test leaves your current provider in place. Activate within 15 minutes using the same credentials.
+
+```sh
+palbase notify:providers:set email cloudflare --priority 0 --check-id "$CHECK_ID" < sender.json
+palbase notify:deliverability
+```
+
+For a restricted test account, add `--allow-verified-only` to the test command. To pause the sender, run `palbase notify:providers:set email cloudflare --disable`.
+
+**Using the API.** The JavaScript SDK exposes `checkCloudflareEmail` for the test and `putNotifyProvider` for activation. For direct HTTP calls, send `credentials` with `account_id`, `api_token` and `from_email`, plus a separate `to` field, to `POST /notify/providers/email/cloudflare/check`. Set a unique `Idempotency-Key` and reuse it for retries of that same test. Add `allow_verified_only: true` only for restricted use. A successful response includes the status, expiry and a single-use `check_id`. Supply it with the same credentials, `active: true` and your preferred priority to `PUT /notify/providers/email/cloudflare`. Lower numbers go first. Changing credentials or sender settings requires another test.
+
+**Delivery status.** `sent` means the provider accepted the message. Only `delivered` confirms that the recipient's mail server accepted it. For `unconfirmed`, check the provider logs before sending again. Palbase never retries an ambiguous acceptance or sends that content through the shared sender.
+
+**Optional delivery reports.** Connect [Email Sending events](https://developers.cloudflare.com/email-service/reference/event-subscriptions/) for the exact domain to a dedicated queue. Add `subscription_id` and a separate random `webhook_secret` of at least 32 characters to your credentials. A queue consumer can relay each event to `https://<ref>.palbase.studio/notify/webhooks/email/cloudflare`. Send `Palbase-Email-Timestamp` as Unix seconds and `Palbase-Email-Signature` as lowercase hex HMAC-SHA256 using that secret over `<timestamp>.<ref>.<raw JSON body>`. Sign the exact bytes you send, with a fresh timestamp within five minutes. Retry a 503 with a delay. A 204 acknowledges the event. Reports show as verified once an event matches a real project send. The setup message does not count. [Copy the Worker and queue configuration](#relay-email-delivery-reports).
+
+**Return to the shared sender.** Pause or delete the last active email provider. To pause via the API, send `{"active":false}` to the provider URL without credentials. New supported authentication emails and invitations use Palbase defaults. Queued custom content stays bound to its original sender. An outage on an active provider never switches custom mail to the shared account.
 
 ```ts
 // src/modules/accounts/welcome.service.ts
@@ -400,6 +432,121 @@ The project's message settings say where texts may go: `putNotifySettings` sets 
 ## Reports
 
 `listNotifyMessages({ query })` answers the project's messages, newest first — their delivery reports, never what they said — filtered by channel, status, user, category or a window. `getNotifyMessage({ path: { id } })` reads one: its status, attempts, provider, and what the provider reported after it left (delivered, bounced, opened …) when its credential lets it report — and, a push, how it went on each device and when it got to each stage. `getMetricsSummary()` counts them per channel, status and day. Studio's **Notifications** screens show the same reports, devices and metrics.
+
+### Relay email delivery reports
+
+You can run this Worker in your own account to update delivery status in Palbase. It forwards the sender, recipient and event identifiers and leaves out the subject and SMTP response. It needs a signing secret. Keep your Email Sending token in Palbase.
+
+1. Create two private queues named `palbase-email-reports` and `palbase-email-reports-errors`. The second holds reports after their retries run out. These include email addresses, so limit access and set a retention period.
+2. Create an [Email Sending subscription](https://developers.cloudflare.com/email-service/reference/event-subscriptions/) for your exact sending domain. Select delivered, bounced, failed, rejected and complained events. Send them to the first queue. Use a separate subscription, queue and signing secret for each environment.
+3. Save the following files in an empty folder. Replace `yourref` with the environment ref in Studio, `mail.example.com` with your sending domain, and the subscription ID with the one you just created.
+
+**`wrangler.jsonc`**
+
+```json
+{
+  "name": "palbase-email-reports",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-07-15",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "PALBASE_REF": "yourref",
+    "SENDING_DOMAIN": "mail.example.com",
+    "EVENT_SUBSCRIPTION_ID": "replace-with-your-subscription-id"
+  },
+  "queues": {
+    "consumers": [{
+      "queue": "palbase-email-reports",
+      "max_batch_size": 5,
+      "max_batch_timeout": 5,
+      "max_retries": 24,
+      "dead_letter_queue": "palbase-email-reports-errors"
+    }]
+  }
+}
+```
+
+**`worker.mjs`**
+
+```js
+// One dedicated Email Sending event queue per subscription. No fetch
+// handler, account API token or Palbase service key is needed here.
+const encoder = new TextEncoder();
+
+function report(event) {
+  const { type, source, metadata, payload } = event;
+  // Keep the subject, response from the remote mail server and any other
+  // fields the provider may add out of the request to Palbase.
+  return JSON.stringify({
+    type,
+    source: { type: source.type, domain: source.domain, zoneId: source.zoneId },
+    metadata: {
+      accountId: metadata.accountId, eventTimestamp: metadata.eventTimestamp,
+      eventSubscriptionId: metadata.eventSubscriptionId,
+    },
+    payload: {
+      eventId: payload.eventId, messageId: payload.messageId, sender: payload.sender,
+      recipient: payload.recipient, ...(payload.bounce && { bounce: { type: payload.bounce.type } }),
+    },
+  });
+}
+
+async function forward(message, env, key) {
+  try {
+    const event = typeof message.body === "string" ? JSON.parse(message.body) : message.body;
+    if (event?.source?.type !== "email.sending" ||
+        event.source.domain !== env.SENDING_DOMAIN ||
+        event.metadata?.eventSubscriptionId !== env.EVENT_SUBSCRIPTION_ID) {
+      // A wrong subscription may be a setup error. Preserve it for review.
+      message.retry({ delaySeconds: 120 });
+      return;
+    }
+    const body = report(event);
+    const stamp = String(Math.floor(Date.now() / 1000));
+    const signed = encoder.encode(`${stamp}.${env.PALBASE_REF}.${body}`);
+    const digest = await crypto.subtle.sign("HMAC", key, signed);
+    const signature = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+    const response = await fetch(`https://${env.PALBASE_REF}.palbase.studio/notify/webhooks/email/cloudflare`, {
+      method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000),
+      headers: {
+        "Content-Type": "application/json",
+        "Palbase-Email-Timestamp": stamp,
+        "Palbase-Email-Signature": signature,
+      },
+      body,
+    });
+    if (response.status === 204) message.ack();
+    else message.retry({ delaySeconds: response.status === 503 ? 15 : 120 });
+  } catch {
+    // Do not log message bodies, destinations, signatures or error bodies.
+    message.retry({ delaySeconds: 30 });
+  }
+}
+
+export default {
+  async queue(batch, env) {
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(env.PALBASE_REF ?? "") ||
+        !env.SENDING_DOMAIN || !env.EVENT_SUBSCRIPTION_ID ||
+        !/^[!-~]{32,4096}$/.test(env.PALBASE_REPORT_SECRET ?? "")) {
+      throw new Error("Configure the environment, subscription, domain and reporting secret.");
+    }
+    const key = await crypto.subtle.importKey("raw", encoder.encode(env.PALBASE_REPORT_SECRET),
+      { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    await Promise.all(batch.messages.map((message) => forward(message, env, key)));
+  },
+};
+```
+
+Generate a random 32-byte value and encode it as hex. Save it as the **Webhook secret** in **Notifications → Providers** along with the **Event subscription ID**. Enter the same secret at the Wrangler prompt. Keep it out of your files and shell history.
+
+```sh
+npx wrangler deploy --dry-run
+npx wrangler secret put PALBASE_REPORT_SECRET
+npx wrangler deploy
+```
+
+If Wrangler asks to create the Worker, use the name from `wrangler.jsonc`. After activating the provider, send a normal project message to your test inbox. When a matching report arrives, Studio shows verified reports. If a message reaches the inbox while its status stays at `sent`, check the subscription domain, environment ref, secret and error queue. After confirming that the subscription is active, use a new test message with a distinct subject. Never resend the original to obtain a report. Replaying a report cannot send a second email.
 
 ## The `Notifications` service
 

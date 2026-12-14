@@ -6,7 +6,11 @@ Use `createServer().payments` in `palbase/server` (external Node/Bun/Edge server
 
 ## Using `Palbase.payments` in `palbase/backend`
 
-Inside a `palbase/backend` controller or service, `Palbase.payments` is pre-configured with your environment's secret key, and `@On("payments.*")` subscribes to verified platform events:
+For a [Commerce](https://palbase.studio/docs/commerce/overview) cart, use the payment intent returned by checkout. Creating another intent can charge the buyer twice.
+
+For your own order system, the client sends only an order ID. Load the signed-in buyer's payable order from your database. Use the approved price and currency stored there. If the quote has expired or changed, ask the buyer to review it again.
+
+The example assumes two functions from your app. `loadPayableOrder` checks ownership and returns a locked quote with a unique, stable ID. `reconcileOnce` matches the server's payment record to that quote and records fulfillment once, even if an event is delivered again.
 
 ```ts
 // src/modules/orders/orders.controller.ts
@@ -14,30 +18,35 @@ import { Body, Controller, On, Palbase, Post, User, z, type UserT } from "palbas
 
 const CheckoutBody = z.object({
   orderId: z.string().min(1),
-  amount: z.number().int().positive(),
-  currency: z.string().length(3).default("TRY"),
-});
+}).strict();
 
-@Controller("orders")
+declare function loadPayableOrder(userId: string, orderId: string): Promise<{
+  quoteId: string, orderId: string, amount: number, currency: string
+}>;
+declare function reconcileOnce(intentId: string): Promise<void>;
+
+@Controller("orders", { auth: true })
 export class OrdersController {
   @Post("checkout")
   async startCheckout(@User() user: UserT, @Body(CheckoutBody) body: z.infer<typeof CheckoutBody>) {
+    const order = await loadPayableOrder(user.id, body.orderId);
+    const key = `order:${order.quoteId}`;
     const { data: intent } = await Palbase.payments.createIntent({
-      headers: { "Idempotency-Key": `order:${body.orderId}` },
+      headers: { "Idempotency-Key": key },
       body: {
         customer_id: user.id,
-        amount: body.amount,
-        currency: body.currency,
-        reference: body.orderId,
-        description: `Order ${body.orderId}`,
+        amount: order.amount,
+        currency: order.currency,
+        reference: order.orderId,
+        unique_reference: key,
       },
     });
-    return { intentId: intent.id, clientSecret: intent.client_secret };
+    return { intentId: intent.id };
   }
 
   @On("payments.payment.succeeded")
   async onPaymentSucceeded(event: { data: Record<string, unknown> }) {
-    console.log("Fulfill order for payment:", event.data.intent_id);
+    if (typeof event.data.intent_id === "string") await reconcileOnce(event.data.intent_id);
   }
 }
 ```
@@ -68,6 +77,26 @@ export async function handlePaymentsWebhook(rawBody: string, signature: string |
   }
 }
 ```
+
+## Check a sandbox channel from your server
+
+Run `server.payments.checkIyzicoPwiSandbox({ path: { channel_key: "iyzico_tr" } })` from trusted administrative code with `createServer`. Read `data.result` as described in [the sandbox check](https://palbase.studio/docs/payments/iyzico#check-pay-with-iyzico-in-a-sandbox). This diagnostic never enables a purchase or a wallet top-up.
+
+## Pay with iyzico for a signed-in buyer
+
+Use `createBuyerPayments` from `palbase/server` in a request handler. Create one client for each request using your configured project URL, publishable key and the authenticated buyer's bearer token. Never pass a project secret or share the buyer client across requests. Check [channel eligibility](https://palbase.studio/docs/payments/iyzico) for each operation.
+
+```ts
+import { createBuyerPayments } from "palbase/server";
+
+async function checkoutOptions(url: string, publishableKey: string, accessToken: string, channel: string) {
+  const buyer = createBuyerPayments({ url, publishableKey, accessToken });
+  const { data } = await buyer.getMyIyzicoSession({ query: { purpose: "commerce", channel } });
+  return data;
+}
+```
+
+After explicit approval, call `buyer.confirmIntent` with the intent path, an `Idempotency-Key` header and `body.iyzico_pwi` carrying the choice, TRY total, wallet contribution and provider remainder. Return the next action only to this buyer. Check `buyer.getIntent` before treating the payment as settled. The same request-scoped client exposes `unlinkMyIyzicoSession` and `topUpMyWallet`. Connect wallet funding only after separate approval.
 
 ## The channel's own API
 

@@ -24,14 +24,14 @@ const pb = createClient({
   publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5",
 });
 
-// Browse products, create a cart, apply a promo code, and check out.
+// Display the server quote before the buyer agrees to pay.
 const catalog = await pb.commerce.listProducts({ q: "sneaker" });
 const cart = await pb.commerce.createCart({ currency: "TRY" });
 if (cart.id) {
   await pb.commerce.addItem(cart.id, { listing_id: "lst_123", quantity: 1 });
   await pb.commerce.applyPromoCode(cart.id, "WELCOME10");
-  const checkout = await pb.commerce.checkout(cart.id, {});
-  console.log(catalog.products.length, checkout.order_id, checkout.checkout?.id);
+  const quote = await pb.commerce.getCart(cart.id);
+  console.log(catalog.products.length, quote.total_amount, quote.currency);
 }
 ```
 
@@ -74,7 +74,7 @@ Map any incoming column names to these fields. Check the branch with the operato
 - Stock is the absolute on-hand count at the default location. A missing count preserves existing inventory. A new item without stock defaults to `none`, with counted stock to `track_deny`. Explicit `track_continue` allows selling beyond the count and initializes a missing level at zero. Only supply this policy when the store agrees to overselling. Use durable public HTTPS URLs for images.
 - A seller can read `GET /commerce/stores/{store_id}/listings?currency=TRY&limit=200`. A server can use `GET /commerce/listings?store_id={store_id}&currency=TRY&limit=200`. Pages contain the listing `id`, `barcode`, `seller_sku`, `title`, `unit_amount`, `stock`, `available_stock` and `image_url` when present. Pass `next_cursor` as `cursor` for subsequent pages. Counts on the listing cover all locations.
 
-For a scan, send `GET /commerce/catalog/products?store_id={store_id}&barcode=0012345678905`. SDKs can pass the same GTIN as `q`. A numeric `q` of GTIN length uses exact matching even if its check digit is wrong. There is no approximate fallback. Require one unambiguous match with a `buybox`. Show `title`, `primary_media.url` when available and `buybox.unit_amount` in the returned currency. Add `buybox.listing_id` to the cart. A sold-out item may have a price and no Buy Box. Do not substitute a different variant or use the product handle as the scan key.
+For a scan, send `GET /commerce/catalog/products?store_id={store_id}&barcode=0012345678905`. Pass the barcode as a string to `pb.commerce.listProducts({ store_id, barcode })` so leading zeros survive. SDKs can also pass the GTIN as `q`. A numeric `q` of GTIN length uses exact matching even if its check digit is wrong. There is no approximate fallback. Require one unambiguous match with a `buybox`. Show `title`, `primary_media.url` when available and `buybox.unit_amount` in the returned currency. Add `buybox.listing_id` to the cart. A sold-out item may have a price and no Buy Box. Do not substitute a different variant or use the product handle as the scan key.
 
 To correct a barcode, a project server sends `PATCH /commerce/variants/{variant_id}` with `{"gtin":"96385074"}`. Send an empty string to clear it. Archiving a variant releases its barcode, and archiving a listing releases its seller SKU. Archiving a product releases both. A later reactivation can return 409 if another active record claims the identifiers. Import creates a distinct product with its own URL when an older product has been archived.
 
@@ -84,7 +84,30 @@ Use the project's server to configure `PUT /commerce/settings` with `{"in_store_
 
 Use `PUT /commerce/tax-rates` for each country and class with `country`, `tax_category`, `name` and `rate_bps`. Choose the rates for the shop, including an explicit zero where applicable. A product's default class is `standard`. Set `tax_category` during quick creation, import or `PATCH /commerce/products/{product_id}`. Omit it on subsequent imports to preserve the current class. When `tax_rate_missing` is true, supply the missing configuration or let a trusted tax hook price those lines. The counter cannot charge the buyer while a rate is unresolved.
 
-Subscribe to `commerce_catalog:<project-ref>:<store-id>` in Palbase Realtime. Read the cart when the subscription joins, when it rejoins and on `changed`. This read-only channel carries an empty notification. It includes no amounts or order details. Use the new `current_unit_amount` (also `unit_amount`), `total_amount` and `quote_hash` from Commerce. Show a new total before accepting it and send the accepted hash as `expected_quote_hash` at checkout. On `409 cart_changed`, reload and ask the buyer to confirm the revised cart.
+For a custom client, subscribe to `commerce_catalog:<project-ref>:<store-id>` in Palbase Realtime. Read the cart when the subscription joins, when it rejoins and on `changed`. This read-only channel carries an empty notification. It includes no amounts or order details. Use the new `current_unit_amount` (also `unit_amount`), `total_amount` and `quote_hash` from Commerce. Show a new total before accepting it and send the accepted hash as `expected_quote_hash` at checkout. On `409 cart_changed`, reload and ask the buyer to confirm the revised cart.
+
+The SDKs do this read for you. See [Swift](https://palbase.studio/docs/ios/realtime) for observable state and [Kotlin](https://palbase.studio/docs/android/realtime) for a Flow. On the web, keep an immutable snapshot for each accepted purchase. Bind the button to the snapshot shown on screen. A later update should only change the offer on display.
+
+```ts
+import type { Cart, PalbaseClient } from "palbase/web";
+
+function followCart(pb: PalbaseClient, cartId: string, storeId: string, show: (cart: Cart) => void,
+                    onError: (error: unknown) => void) {
+  return pb.commerce.watchCart(cartId, storeId, show, { onError });
+}
+
+// Call once on explicit confirmation. Keep the returned function until the outcome is known.
+function preparePurchase(pb: PalbaseClient, accepted: Cart, channel: string, returnUrl: string) {
+  const { id, quote_hash } = accepted;
+  const idempotencyKey = crypto.randomUUID();
+  const body = { payment_method: "card", payment_channel: channel, wallet_amount: 0, return_url: returnUrl };
+  return () => pb.commerce.checkoutApproved({ id, quote_hash }, body, { idempotencyKey });
+}
+```
+
+Call the function returned by `followCart` when leaving the screen. Disable payment while a request is in flight. If its response is lost, retry the same prepared purchase with the same identity, body, key and accepted quote. A confirmed price or payment selection change requires a new approval and key. For REST, request `GET /commerce/carts/{cart_id}?preview_checkout=true` before displaying the total. Send `Idempotency-Key` and `expected_quote_hash` at checkout. The server verifies the quote after taxes, shipping and checkout hooks.
+
+An interrupted checkout can return `201` and `status: "creating"` on retry. The order now exists. Follow that order by ID, or use the order number and guest order token. Wait for the outcome before starting any other payment. If that order becomes `pending_payment`, repeat the original request with its original key to recover the payment details. When it becomes `canceled`, re-read the reopened cart and get a new approval.
 
 After payment, read the buyer's order. For each store order with `pickup_required`, request `POST /commerce/pickup-codes/{store_order_id}` using the buyer session or the guest **order** token in `X-Commerce-Guest-Token`. Display `pickup_code` as a QR. Keep it out of logs and analytics. The code expires in five minutes and a fresh request invalidates the previous one.
 
@@ -98,7 +121,7 @@ To pay fully from a wallet, send `payment_method: "wallet"` and `wallet_key` on 
 
 For physical goods provide `shipping_address` with `line1`, `city` and a two-letter `country` matching `shipping_country`. For in-store pickup, configure the store's address, city and country as the project's default buyer address in Payments. A live iyzico physical order without an address fails with `shipping_address_required`. The sample pickup address is for sandbox orders only.
 
-If the buyer abandons the payment page, request cancellation with `POST /payments/intents/{intent_id}/cancel` and the buyer's session or payment client secret. Wait for the server outcome. A declined attempt can still be retried on that payment. Once Payments confirms cancellation or expiry, Commerce cancels the unpaid order, releases the reservations and reopens the cart. Read the cart again, show any changes and use the fresh `expected_quote_hash` and a new idempotency key. If the payment succeeded, show the paid order.
+Closing the payment sheet leaves the result open. If the buyer explicitly cancels, use `pb.payments.cancelIfUnpaid(intentId, { clientSecret })` or request cancellation with `POST /payments/intents/{intent_id}/cancel` and the buyer's session or payment client secret. Wait for the server outcome. A declined attempt can still be retried on that payment. Once Payments confirms cancellation or expiry, Commerce cancels the unpaid order, releases the reservations and reopens the cart. Read the cart again, show any changes and use the fresh `expected_quote_hash` and a new idempotency key. If the payment succeeded, show the paid order.
 
 An order sent before it is paid — on delivery — is marked paid when the money is in (`POST /commerce/orders/{order_id}/mark-paid`): it is paid as any order is — its stock taken, its promotions used, its sellers' shares held, `commerce.order.paid` emitted — and stays where its shipping brought it. An order whose card payment is still open is paid by hand only once that payment is closed — Palbase closes it first, so the buyer cannot pay twice: one the buyer paid already answers `409 order_paid_by_payment` (the payment marks the order paid), and one that cannot be closed right now `409 order_payment_open` (ask again). A line your server prices (`custom_unit_amount`, with the secret key) keeps the quantity your server gave it.
 

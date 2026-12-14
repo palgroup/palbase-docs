@@ -2,7 +2,7 @@
 
 # iyzico
 
-Connect **iyzico** (Sandbox or Live) to accept Turkish cards with mandatory 3D Secure, BIN-based installment tables, recurring subscriptions, same-day cancellations, partial refunds, and signed webhook verification.
+Connect **iyzico** (Sandbox or Live) to accept Turkish cards with 3D Secure support, BIN-based installment tables, recurring subscriptions, same-day cancellations, partial refunds, and signed webhook verification.
 
 ## Connecting iyzico
 
@@ -18,11 +18,29 @@ printf '{"key":"iyzico_tr","api_key":"sandbox-...","secret_key":"sandbox-...","l
   | palbase payments:iyzico:connect --stdin
 ```
 
-Check credential health at any time with:
+Check the channel's credentials with a BIN lookup.
 
 ```sh
 palbase payments:channels:check iyzico_tr
 ```
+
+### Check Pay with iyzico in a sandbox
+
+To check the merchant's third-party application from the payment server, select an active iyzico **sandbox** channel and run the following command as a project administrator.
+
+```sh
+palbase payments:channels:check iyzico_tr --iyzico-pwi-sandbox
+```
+
+The server asks iyzico for a hosted page for a sample item worth TRY 1.00. It discards the URL and token. No buyer signs in, no money moves and the channel's health and permissions stay unchanged.
+
+| Result with `--json` | Next step |
+| --- | --- |
+| `page_created` | iyzico returned a valid page. Confirm the permitted uses with iyzico and complete the [buyer flow](#pay-with-iyzico-for-a-returning-buyer) in the sandbox. |
+| `third_party_not_found` | iyzico returned `133910`. Ask the account manager to verify the merchant's sandbox application and the server IP allowlist. |
+| `refused` | iyzico declined the request for another reason. Review the channel setup with iyzico. |
+
+An unreadable reply or timeout returns `502 iyzico_probe_inconclusive`. Check again later. A live channel cannot run this test.
 
 ## Turkish installments (BIN lookup)
 
@@ -76,7 +94,8 @@ iyzico risk rules require buyer contact and billing address metadata (`name`, `s
 
 ## 3D Secure & authoritative webhook verification
 
-- **Mandatory 3DS**: Set `three_ds_threshold: 0` in project settings to enforce 3D Secure on every Turkish card payment.
+- **Checkout Form.** iyzico controls the hosted page. A card payment can finish without a visible bank challenge, even when `three_ds_threshold` is zero. If your store requires 3D Secure for every payment, confirm the account configuration with iyzico and test it before launch.
+- **Pay with iyzico.** When a buyer reuses a card, Palbase compares the card portion of the payment with `three_ds_threshold` in minor units. It requests 3DS at or above that threshold and for every debit card. A value of zero requests it for every reused card. Always follow `next_action` because the bank may still require a challenge below the threshold.
 - **Callback & webhooks**: iyzico posts 3DS results to `POST /payments/callback/{provider}/{attempt_id}` and async lifecycle notifications to `POST /payments/webhooks/iyzico`.
 - **Signature & Retrieve**: Palbase verifies the webhook HMAC signature when present and always performs an authoritative Retrieve call against iyzico before marking any PaymentIntent or refund as succeeded.
 
@@ -92,6 +111,22 @@ An iyzico channel keeps no card for your project. A card a buyer saves on iyzico
 A buyer's Masterpass cards are the buyer's own wallet's, not the project's: on a channel with Masterpass connected they are linked and listed, and each payment with one takes the buyer's one-time code.
 
 To keep a customer's or a company's cards and charge them later, route those payments to a [Stripe](https://palbase.studio/docs/payments/stripe) channel.
+
+## Pay with iyzico for a returning buyer
+
+This option starts disabled. Before offering it, obtain [iyzico approval for tokenized wallet payments](https://docs.iyzico.com/odeme-metotlari/tokenize-cuzdan-odemesi/tokenization-entegrasyonu) for the merchant, environment, server addresses and intended use. Confirm Commerce and wallet funding separately. Check `iyzico_pwi_commerce` and `iyzico_pwi_top_up` on the channel's capabilities. Treat an absent flag as false. Reconnecting a channel requires a new approval. Keep ordinary Checkout Form available.
+
+1. Ask the signed-in buyer for a choice on every purchase. Use `GET /payments/me/iyzico-session` with `purpose=commerce` and the intent's `channel`. For a wallet top-up, use `purpose=top_up` and let the server route the payment. Offer Pay with iyzico only when `available` is true. Guests are ineligible. A link requires the buyer's verified email to match the iyzico member.
+2. Show the single `method` separately from saved cards. It may be the iyzico balance, a masked card or null. Keep the selection empty until the buyer chooses. The buyer can choose a different method on iyzico even when a link exists.
+3. Display the total, the store wallet contribution and the remainder, all in TRY. For a 25.01 TRY order using 15 TRY of store credit, send `amount: 2501`, `wallet_amount: 1500`, `card_amount: 1001` and `currency: "TRY"` in `iyzico_pwi`. Palbase compares all four values with the existing payment. Include a zero wallet share when appropriate. Use a positive remainder and a single installment.
+4. On explicit approval call `POST /payments/intents/{intent_id}/confirm` with a unique `Idempotency-Key`. For the first purchase or to change methods, use `action: "link"` without a session ID. This replaces the previous link and sends the buyer to iyzico. For a repeat purchase, use `action: "reuse"` with the displayed method's opaque `session_id`. Never collect card details or provider credentials in your app.
+5. Follow the intent's `next_action`. A bank can still require 3DS. Check the authoritative intent after a return or interrupted redirect. Palbase waits for the signed amount and [iyzico’s explicit risk approval](https://docs.iyzico.com/odeme-metotlari/tokenize-cuzdan-odemesi/tokenization-entegrasyonu/odeme-ve-session-sorgulama). Hand over the goods only when the payment is `succeeded` and the order is `paid`. If the answer is lost, repeat the same request with its original key. A pending result can still settle. Never start another collection while it is pending.
+
+On `iyzico_session_ended` clear the previous choice and offer a fresh hosted payment. On `iyzico_amount_changed` read the current totals and ask again.
+
+To unlink, call `DELETE /payments/me/iyzico-session` with `channel`. Clear the selected method immediately. Palbase discards pending links and [revokes active sessions at iyzico](https://docs.iyzico.com/odeme-metotlari/tokenize-cuzdan-odemesi/tokenization-entegrasyonu/session-sonlandirma). On `503 iyzico_unlink_pending`, retry unlinking the same channel. The method stays disabled while revocation is pending. Changing a linked method also waits for revocation. The buyer's cards and payments already submitted remain intact.
+
+See the [Web](https://palbase.studio/docs/payments/web-sdk), [iOS](https://palbase.studio/docs/payments/ios-sdk), [Android](https://palbase.studio/docs/payments/android-sdk) and [server](https://palbase.studio/docs/payments/server-sdk) SDKs and [wallet funding](https://palbase.studio/docs/wallet/overview).
 
 ## No invoices
 

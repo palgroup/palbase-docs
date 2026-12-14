@@ -88,6 +88,23 @@ Patterns match in their order, and the first one decides. A declared channel is 
 
 A refused join throws `PalbaseError` with the code `join_refused` and the server's reply in its `body`: `unauthorized`, `forbidden`, `invalid_topic`, `rate_limited`, `too_many_channels`, `state_budget` or `unavailable`. Only `unavailable` is worth trying again. A join that got no answer at all is `join_failed`.
 
+## Observe a store cart
+
+Add `studio.palbase:palbase-commerce`. Collect the cart Flow while the screen is visible. The SDK reads the authorized cart on startup, on a store catalog change and when the channel rejoins. The event carries no prices. Cancelling the collection releases the subscription.
+
+```kotlin
+import studio.palbase.commerce.CommerceAPI
+import studio.palbase.commerce.commerce
+
+fun followCart(cartId: String, storeId: String) =
+    pb.commerce.watchCart(cartId, storeId)
+
+suspend fun payForCart(accepted: CommerceAPI.Cart, key: String) =
+    pb.commerce.checkoutApproved(accepted, idempotencyKey = key)
+```
+
+Only pass the snapshot the buyer confirmed. Create a UUID for that confirmation. Keep it and the snapshot for a retry if the response is lost. On `409 cart_changed`, show the new total and ask again before using a new key. See [store pickup and split payments](https://palbase.studio/docs/commerce/overview).
+
 ## The socket
 
 `pb.socket.status` is the socket's connection as a `StateFlow`, and `pb.socket.statusChanges` every change in order:
