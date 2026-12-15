@@ -1,0 +1,258 @@
+> The full documentation index: https://palbase.studio/llms.txt
+
+# Operate PalPay from the terminal
+
+Use the [Palbase CLI](https://palbase.studio/docs/cli/overview) for project setup, payment operations, reporting and [purchase screens](https://palbase.studio/docs/palpay/purchase-screens). The CLI ships with the Palbase npm package. An agent can inspect commands and schemas offline. The following examples use a POSIX shell, `jq` and `uuidgen`.
+
+## Choose the project
+
+Sign in with the Palbase CLI. A CI job can receive a scoped `PALBASE_TOKEN` through its secret store. Use an existing organization or create one with `palbase orgs:create <name>`. To create a new project, set `ORG` to the organization ID and run the following once. For an existing project, skip creation and use its project ID and environment reference.
+
+```sh
+set -eu
+umask 077
+private=$(mktemp -d)
+palbase projects:create shop --org "$ORG" --non-interactive --json --yes > "$private/project.json"
+PROJECT_ID=$(jq -er '.project.id' "$private/project.json")
+ENV_REF=$(jq -er '.environment.ref' "$private/project.json")
+```
+
+Keep the project response private. It contains keys. Register an app with `palbase apps:create` and configure its origin or bundle identifier with `palbase apps:env:set` when your app needs it. A new project starts with its own environment. During the pilot, only the designated test environment has PalPay access. A `palpay_unavailable` error means you should check the selected project and access before proceeding.
+
+```sh
+set -eu
+umask 077
+work=$(mktemp -d)
+palpay_demo() {
+  palbase "$@" -P "$PROJECT_ID" -E "$ENV_REF" --non-interactive --json
+}
+palpay_demo palpay:settings:get > "$work/settings.json"
+jq -e '.sandbox == true' "$work/settings.json"
+palpay_demo palpay:routes > "$work/routes.json"
+jq -e '(.rules | length) == 0' "$work/routes.json"
+```
+
+The order example assumes the sandbox simulator. No payment provider account or provider key is needed for that path. Stop here if the selected project already has routes. Keep those routes intact. An approved live configuration uses the same [application calls](https://palbase.studio/docs/palpay/overview).
+
+## Connect a registered app
+
+Set `APP_SLUG` to your web app's slug. Run `palpay_demo apps:sdkconfig "$APP_SLUG" > "$work/app.json"` in the same shell. The build can read `.url` and `.publishable_key` and pass them as `url` and `publishableKey` to [createClient](https://palbase.studio/docs/web/overview). A build that uses the project manifest can use `palbase apps:sync` instead. Keep the operator login, project response and any provider credentials off the device.
+
+For a fresh buyer in an isolated test environment, run `palpay_demo auth:test-users:create --count 1 --yes > "$work/buyer.json"`. Use the generated credentials in `.users[0]` to sign in through the app's normal auth client. This creates a user. Keep the file out of logs and source control and remove it after your test.
+
+## Discover a command before executing it
+
+```sh
+palbase palpay:guide --json --non-interactive
+palbase palpay:commands --json --non-interactive > "$work/commands.json"
+jq '.commands[] | select(.command == "palpay:payments:create")' "$work/commands.json"
+palbase palpay:describe payments:create --non-interactive --json
+palbase palpay:schema payments:create --non-interactive --json > "$work/order.schema.json"
+palbase palpay:schema payments:create --response --non-interactive --json > "$work/result.schema.json"
+```
+
+Read `commands` for each API operation, its role, method, path, input and retry requirements. `tools` contains the local authoring and discovery commands. `external` names steps such as opening a browser checkout or receiving a store notification. Use their `start` and `observe` commands to prepare and follow the process. A terminal cannot approve a charge on the buyer's behalf or sign a store receipt.
+
+| Role | Identity |
+| --- | --- |
+| `project` | Authorized Palbase CLI session or access token. Check `environment_token` on the command before using an environment token. |
+| `app` | Set `PALBASE_PUBLISHABLE_KEY` for the selected project. |
+| `customer` | Also supply `PALBASE_USER_ACCESS_TOKEN` from the signed-in customer's app session. Use `palpay:me:state` to check the account. |
+| `public` | A public resource such as the shop logo. |
+
+Give the job only the credentials for the role it uses. Never paste a customer token, callback payload, private checkout URL or provider key into an agent prompt. For `input: stdin`, use `--file -` and pipe the body from a trusted process. When `--out` is supported, choose an unused path outside the repository. Sensitive responses go into a private file. Ordinary output omits private fields.
+
+## Create one sandbox order
+
+Use a unique reference for the order. The example charges TRY 100.00 in minor units. Validate the request locally before sending it. Only pass `--yes` for an intended change.
+
+```sh
+order="doku-$(uuidgen)"
+jq -n --arg id "$order" '{
+  order_ref: $id, amount: 10000, currency: "TRY",
+  payer: {kind: "guest", reference: $id}
+}' > "$work/order.json"
+palpay_demo palpay:payments:create --file "$work/order.json" --idempotency-key "$order" --dry-run
+palpay_demo palpay:payments:create --file "$work/order.json" --idempotency-key "$order" --yes \
+  --out "$work/created.json"
+payment=$(jq -er '.payment | select(.provider == "simulator") | .id' "$work/created.json")
+palpay_demo palpay:payments:get "$payment"
+```
+
+Send only `checkout` from the private result to the intended buyer over an authenticated connection. Use the app's `pb.palpay.payments` model. Start payment on a buyer action and keep observing. The example below assumes the simulator has reached `processing` on its first attempt. Check the state first.
+
+```sh
+palpay_demo palpay:payments:get "$payment" > "$work/before.json"
+jq -e '.payment.status == "processing" and .payment.attempt == 1' "$work/before.json"
+jq -n --arg ref "$order-paid" '{event_ref:$ref, attempt:1, outcome:"paid"}' |
+  palpay_demo palpay:sandbox:payment "$payment" --file - --idempotency-key "$order-paid" --yes
+palpay_demo palpay:payments:get "$payment" > "$work/paid.json"
+jq -e '.payment.status == "paid" and .refundable == 10000' "$work/paid.json"
+jq -n --arg ref "$order-return" '{reference:$ref, amount:10000}' |
+  palpay_demo palpay:payments:refund "$payment" --file - --idempotency-key "$order-return" --yes
+palpay_demo palpay:finance:ledger --payment-id "$payment"
+palpay_demo palpay:finance:ledger:export --payment-id "$payment" --out "$work/entries.csv"
+```
+
+Check the refunded state and the ledger. A closed browser window or a redirect alone cannot establish settlement. Delete temporary private files once you have finished processing the results.
+
+## Handle retries and errors
+
+Keep a write's key, target, caller and exact input file until its outcome is known. Reordering JSON fields can change the request fingerprint. After a lost response, repeat the same command with the original input and key. If the command uses `--out`, select a fresh path. For a different operation, use a new key.
+
+Check the exit code before using stdout. `--json` emits a single document. Keep stderr separate. Exit code 1 covers rejections and validation findings. Exit code 2 covers usage and input errors. Inspect `error`, `request_id` and any validation `problems`. A revision conflict means another writer changed the resource. Read the latest draft, merge the intended edits and validate the new request. Reusing a key with a changed request can return `idempotency_key_reused`.
+
+## Find the next operation
+
+Use `palbase palpay:describe` with any command below. The [CLI reference](https://palbase.studio/docs/cli/reference) lists the arguments and flags.
+
+| Task | Useful commands |
+| --- | --- |
+| Configure the shop and providers | `palpay:settings:set`, `palpay:connections:check`, `palpay:routes:set`, `palpay:web:readiness` |
+| Share a payment request | `palpay:links:policy:get`, `palpay:links:policy:set`, `palpay:links:issue`, `palpay:links:revoke` |
+| Check a buyer action | `palpay:checkout:read`, `palpay:checkout:installments`, `palpay:checkout:form` |
+| Capture, cancel, refund or reconcile | `palpay:payments:capture`, `palpay:payments:cancel`, `palpay:payments:refund`, `palpay:payments:recheck` |
+| Collect an invoice | `palpay:customers:invoices:issue`, `palpay:invoices:send`, `palpay:invoices:sync`, `palpay:invoices:void` |
+| Manage customers and companies | `palpay:customers:state`, `palpay:customers:profile:set`, `palpay:companies:invoices` |
+| Manage sellers, shares and cases | `palpay:sellers:enroll`, `palpay:sellers:onboard`, `palpay:splits:decide`, `palpay:disputes:sync`, `palpay:risk:decide` |
+| Review costs and balances | `palpay:finance:summary`, `palpay:finance:ledger:audit`, `palpay:finance:comparisons`, `palpay:finance:wallet:export` |
+| Publish products and terms | `palpay:catalog:validate`, `palpay:catalog:publish`, `palpay:monetization:settings:set` |
+| Offer memberships and discounts | `palpay:subscriptions:manage`, `palpay:offers:rules:set`, `palpay:coupons:create`, `palpay:customers:coupons:issue` |
+| Manage access and credits | `palpay:customers:access:grant`, `palpay:customers:credits:grant`, `palpay:customers:limits:set`, `palpay:customers:spend:hold`, `palpay:finance:usage:audit` |
+| Publish and compare screens | `palpay:paywalls:validate`, `palpay:paywalls:publish`, `palpay:placements:set`, `palpay:experiments:results`, `palpay:placements:results` |
+| Configure a store | `palpay:stores:grant`, `palpay:stores:connect`, `palpay:stores:check`, `palpay:stores:test-notification`, `palpay:stores:disconnect` |
+| Check store delivery | `palpay:me:stores:prepare`, `palpay:me:stores:report`, `palpay:purchases:get` |
+
+Use [the checkout appearance example](https://palbase.studio/docs/palpay/overview) for colors, the public logo and brand visibility. Use the [purchase screen workflow](https://palbase.studio/docs/palpay/purchase-screens) for a local file, previews, revisions and publication. Connecting a store requires its own app identity and credentials. Use the official store or payment provider flow for buyer verification, onboarding and signed events. Keep those steps separate from project configuration.
+
+A connected Wallet is required for Wallet reports. Merchant onboarding, identity verification, store product approval and signed notifications depend on the selected provider. Keep test notifications on the dedicated sandbox endpoints.
+
+## Check the same account on a second device
+
+Keep the signed-in app open and set `CUSTOMER_ID` to its PalPay customer ID. The customer and user IDs serve different purposes. For a signed-in buyer with a payment profile, set `USER_ID` to the buyer's Palbase user ID. Run `palpay_demo palpay:customers --q "$USER_ID"` and choose the entry whose `kind` is `user` and whose `reference` matches `USER_ID`. Keep the results private. This read-only example prints the account revision, the `pro` entitlement and the balance of `tokens`.
+
+```sh
+palpay_demo palpay:customers:state "$CUSTOMER_ID" > "$work/account.json"
+jq -e --arg right pro --arg unit tokens '{
+  revision,
+  active: any(.grants[]; .entitlement == $right and .active),
+  waiting: any(.purchases[];
+    (.state == "pending" or .state == "review") and
+    (.offer.entitlements | index($right) != null)),
+  balance: ([.credits[] | select(.currency == $unit) | .balance] | add // 0)
+}' "$work/account.json"
+```
+
+Compare `active` and `balance` with the [web](https://palbase.studio/docs/palpay/overview), [Swift](https://palbase.studio/docs/ios/palpay) or [Android](https://palbase.studio/docs/android/palpay) customer feed. A pending credit pack leaves `waiting` false. A pending plan that grants `pro` sets it to true. Only an active grant unlocks access. A second entitlement source can keep access active after one purchase is refunded.
+
+In the simulator, a web subscription can be pending before its first payment exists. Use `palpay:purchases:get` with the purchase ID. Check that `provider` is `simulator` and use the actions in `simulations` with `palpay:sandbox:subscription`. After confirmation, read `palpay:subscriptions:invoices --purchase-id "$PURCHASE_ID"` for the resulting payment. Use its ID for a payment refund. Check the same customer again and run `palpay:finance:usage:audit "$CUSTOMER_ID"`.
+
+## Check an in-app purchase integration
+
+The sandbox simulator works without a store account. For native purchases, use a dedicated test app. Follow [Apple's sandbox setup](https://developer.apple.com/help/app-store-connect/test-in-app-purchases/overview-of-testing-in-sandbox/) or [Google Play license testing](https://developer.android.com/google/play/billing/test/setup). Keep existing apps and notification destinations unchanged. Use a signed-in developer or an authorized organization token for these project operations.
+
+Use `palpay_demo` from the project setup above. Set `CHANNEL` to `ios` or `android` and `APP_ID` to the exact bundle ID or package name. Start by reading the project.
+
+```sh
+set -eu
+umask 077
+store_work=$(mktemp -d "$work/store.XXXXXXXX")
+palpay_demo palpay:stores > "$store_work/apps.json"
+jq -r '.data[] | [.channel, .source, .identifier, .connected, .revision] | @tsv' "$store_work/apps.json"
+```
+
+### Connect a new app
+
+If a store operator controls the credentials, issue a private, single-use setup link. This example stops if the channel already has a record. Keep `grant.json` private. Share the link only with the intended operator through an authenticated channel.
+
+```sh
+jq -e --arg c "$CHANNEL" '(.data | map(select(.channel == $c)) | length) == 0' "$store_work/apps.json"
+jq -n --arg c "$CHANNEL" --arg id "$APP_ID" '{channel:$c, identifier:$id, revision:0}' |
+  palpay_demo palpay:stores:grant --file - --yes --out "$store_work/grant.json"
+jq -er '.expires_at' "$store_work/grant.json"
+```
+
+For an entirely terminal-based connection, the authorized operator can pipe the complete `palpay:stores:connect` JSON request from a private credential source. Inspect `palbase palpay:schema stores:connect --json --non-interactive`. Use `source`, `identifier`, `revision` and `credentials`. Set revision to zero only for a new channel. On rotation, first verify the existing app and use its current revision.
+
+| Source | Identifier | Fields in `credentials` |
+| --- | --- | --- |
+| `apple` | Exact bundle ID | `issuer_id`, `key_id` and `private_key` |
+| `google` | Exact package name | `publisher`, `key_id`, `private_key` and `push_identity` |
+| `xcode` | Local example bundle ID | `certificate`, the base64-encoded public DER certificate from local StoreKit testing |
+
+The Xcode option works only on a local development host. A device test there cannot deliver an App Store server notification. Keep keys, tokens and transaction proofs out of arguments, source control and terminal logs.
+
+Supply a new `CONNECT_KEY` for this connection and set `PRIVATE_REQUEST` to a protected JSON file. This checks the input offline. After verifying the target and the app, replace `--dry-run` with `--yes --out "$store_work/connection.json"` to connect. For a retry, use the same request and key with a fresh output path.
+
+```sh
+palpay_demo palpay:stores:connect --file - --idempotency-key "$CONNECT_KEY" --dry-run < "$PRIVATE_REQUEST"
+```
+
+### Connect Google Play without a key
+
+Google Play needs no key from its publisher. Palbase makes an account for the environment, your Play Console invites it, and PalPay reads the app's purchases as that account. Register the Android app and its package first.
+
+```sh
+palbase stores:google:connect -P "$PROJECT_ID" -E "$ENV_REF" --non-interactive --json | jq -r '.service_account'
+```
+
+In Play Console, open **Users and permissions**, invite that address and give it access to the app and its financial data. Then connect the app. Keep one idempotency key for retries.
+
+```sh
+jq -n --arg id "$APP_ID" '{source:"google", identifier:$id, revision:0, credentials:{}}' |
+  palpay_demo palpay:stores:connect --file - --yes --idempotency-key "$CONNECT_KEY" --out "$store_work/play.json"
+jq '{identifier, connected, service_account, notification_topic, listening}' "$store_work/play.json"
+```
+
+`play_not_invited` means that Play does not let the account read the app yet. Google can take some time to apply an invitation. `app_not_registered` means that the environment has no Android app with this package.
+
+### Try native purchases on a simulator
+
+`palpay:stores:doctor` compares the registered app with the published catalog and reports the product and base plan IDs each store must hold. Add `--device` to inspect one running simulator or emulator. It never opens a purchase.
+
+```sh
+palpay_demo palpay:stores:doctor --app "$APP_SLUG" > "$work/store-check.json"
+jq '{app, revision, issues, catalog_problems}' "$work/store-check.json"
+```
+
+For iOS, write an Xcode StoreKit file from the published catalog. Choose a storefront with a price for every iOS plan, such as `DEU` for euros.
+
+```sh
+palpay_demo palpay:storekit --app "$APP_SLUG" --storefront DEU --out palbase/Shop.storekit
+palpay_demo palpay:storekit --app "$APP_SLUG" --out palbase/Shop.storekit --check | jq -e '.matches'
+```
+
+Select the file in Xcode under **Edit Scheme → Run → Options → StoreKit Configuration**. Regeneration keeps the test settings you changed in Xcode. Run `--check` after publishing a catalog to see whether the file is behind. A hosted project accepts only App Store sandbox transactions, so set the configuration to **None** for that run.
+
+For Android, use an emulator with the Google Play Store, install the build whose package is registered in Play Console and sign in as a license tester. Then pass the emulator's serial, for example `--device emulator-5554`.
+
+### Check delivery
+
+After setup, check access and the registered identifier. Keep any notification URL in the private result.
+
+```sh
+palpay_demo palpay:stores:check --channel "$CHANNEL" --out "$store_work/checked.json"
+jq -e --arg id "$APP_ID" --arg c "$CHANNEL" '.connected and .channel == $c and .identifier == $id' "$store_work/checked.json"
+```
+
+For an Apple sandbox app, configure the [sandbox notification URL](https://developer.apple.com/help/app-store-connect/configure-in-app-purchase-settings/enter-server-urls-for-app-store-server-notifications/) from `notification_url` first. Choose distinct idempotency keys for requesting a test and reading the result. Run the status step again with a fresh key and output path if Apple has yet to report a delivery attempt.
+
+```sh
+jq -e '.source == "apple" and .connected and (.notification_url | length > 0)' "$store_work/checked.json"
+printf '{}\n' | palpay_demo palpay:stores:test-notification --file - --yes \
+  --idempotency-key "$REQUEST_KEY" --out "$store_work/requested.json"
+jq -ec '{token: .token}' "$store_work/requested.json" |
+  palpay_demo palpay:stores:test-notification --file - --yes \
+    --idempotency-key "$STATUS_KEY" --out "$store_work/delivery.json"
+jq '.attempts' "$store_work/delivery.json"
+```
+
+For Google Play connected without a key, wait until `listening` is `true`, enter `notification_topic` in Play Console under **Monetize with Play → Monetization setup** and send a test notification there. For an app connected with its own service account, set up [real-time developer notifications](https://developer.android.com/google/play/billing/getting-ready) with its dedicated push subscription and the configured push identity. For either store, compare `notified_at` from `palpay:stores` before and after the test. A delivery check alone grants no access.
+
+### Verify a purchase and restore
+
+Publish the matching products and plans. Open the placement in the [Swift](https://palbase.studio/docs/ios/palpay) or [Android](https://palbase.studio/docs/android/palpay) app. The SDK gets the localized terms and eligible offers from the store. The buyer confirms the purchase on their device. The SDK delivers the proof and observes access.
+
+For diagnostics, inspect `palpay:me:stores:prepare` and `palpay:me:stores:report` with `palpay:describe`. They require the buyer's signed-in session. Pipe a genuine proof for that buyer via `--file -`. Treat `pending` as unresolved. Check `palpay:me:state` for access and `palpay:purchases` for the project record. Restore in the app, then verify that the same account still has a single purchase. A refund should update access without another purchase or a client-side grant.
+
+To retire a test connection, check the identifier again. Use `palpay:stores:disconnect` with the channel and latest revision. If the stored revision no longer matches, the disconnect can return `not_found`. Read `palpay:stores` again and verify the app identifier, connection status and revision before deciding whether to proceed. Do not automatically retry against a newer binding.

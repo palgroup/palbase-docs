@@ -80,9 +80,9 @@ Who the rule does not let in neither sees the place's call nor joins it (`403 no
 
 A person's calls are theirs to list, the newest first, each with how it went for them — `missed`, `declined`, `left` … (`GET /calls`; `missed=true` for the calls they missed). Studio lists the project's calls (**Calls › Calls**), any person's by their user id; your server reads them with the secret key (`GET /calls/admin/calls`).
 
-A call's record is who called whom, when, how long each was in it and how it ended. Its sound and picture never pass through the API and are never kept. Ended calls are kept 400 days.
+A call's record is who called whom, when, how long each was in it and how it ended. Its sound and picture never pass through the API and are never kept. Ended calls are kept 400 days. A call made from a support ticket is kept with its ticket instead, for as long as your support settings keep the ticket.
 
-When a person's account is deleted, the direct calls they were in go from the history, their place in a group's record goes, and a group they started names `deleted-user` as its caller. What the media server sent them stays counted, under `deleted-user`.
+When a person's account is deleted, the direct calls they were in go from the history, their place in a group's record goes, and a group they started names `deleted-user` as its caller. What the media server sent them stays counted, under `deleted-user`. A support call belongs to the customer's ticket: when a member of staff's account is deleted, the call and its transcript stay without their name or account, and the customer's own deletion removes both.
 
 ## The project's settings
 

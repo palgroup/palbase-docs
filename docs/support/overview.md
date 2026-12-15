@@ -142,3 +142,42 @@ Give each priority a target for first reply, resolution or both. Choose `busines
 `requeue_after_minutes` releases assigned work waiting on staff. A person who claims a ticket gets the full interval. `close_after_minutes` closes a ticket waiting on the customer after the last staff reply. Both intervals use elapsed time. Set either to zero to turn it off.
 
 Each worker chooses inbox, push or email for assignment, customer reply, mention and target notices. The first three also offer `off`. For reports use the [staff desk](https://palbase.studio/docs/web/support#hours-and-team-notifications) or `palbase support:reports --group-by team`. Filter opening dates with `from` inclusive and `until` exclusive in the desk's time zone. Use up to 366 dates per request. A ticket groups under its current team and assignee.
+
+## Forms and shared tickets
+
+Configure a form for a topic in `intake.forms`. Give each field a stable key, label, kind (`text`, `date`, `integer` or `choice`) and required flag. Send answers as strings. Include the `label` and `kind` displayed for each answer. If either changed, the server returns `invalid_answers`. Reload the form, keep the message and attachments, and ask the customer to review the updated questions. Retain a value only for the same question and a still valid choice. Deploy clients that can render the form before making fields required. For existing installations, start with optional fields. Set `intake.max_open` and `opens_per_hour` to cap demand. A positive `reopen_days` starts a linked ticket when a customer writes after that period. Follow the ticket ID in the response.
+
+Participants see the entire customer-visible conversation and its attachments. Share with up to 12 readers at a time. A ticket allows up to 20 additions per hour. Removing access does not consume an addition. If a reader leaves voluntarily, they cannot rejoin that ticket. Ask before inviting them. Each grant belongs to one ticket. A participant can leave and cannot reply or join a call. A worker editing participants needs `support.manage_participants` and fresh verification. Use `support.manage_contact` with fresh verification for communication restrictions. Staff with `support.manage_tickets` can mark one ticket as a duplicate of another ticket from the same person.
+
+## Common issues and the first reply
+
+Give `support.manage_issues` to editors who publish public titles for bugs or suggestions. Keep names and private messages out of those titles. A customer can vote on an open suggestion or withdraw a vote. Use the version displayed to the voter. When the title changes, the server rejects an outdated version with `issue_changed`. Show the latest title and ask again. Older clients that omit `version` can still vote.
+
+Customers can open a private ticket linked to either kind of issue. Closing the issue notifies each linked requester once, even if they have several tickets. The customer's private conversation stays on their own ticket.
+
+For an optional automated reply, configure a model and approved question and answer pairs in `assistant`. The customer who opened the ticket has five minutes to choose whether to share the first message for matching. A reader cannot opt in for them.
+
+Show the original text in full before sharing it. The model matches that text against approved questions. A file attached to the opening stays in the support conversation. The model receives no attachments, contact fields or form answers. Personal details typed into the message itself are part of the shared text.
+
+The ticket stays in the staff queue. The model selects a prepared answer. When the request expires, no answer matches or the customer asks for a person, continue in the original conversation. Staff see its full history.
+
+An interrupted request can still have reached the server. Read the same ticket to check `assistant_state` before offering another choice.
+
+| State | What the customer sees |
+| --- | --- |
+| No value | No confirmed choice yet. Keep the conversation and their unsent draft. |
+| `matching` | A reply is being selected. The customer can still ask for a person. |
+| `answered` | Show the approved answer from the conversation once. |
+| `human` | The same conversation continues with staff. |
+
+If the read fails, offer to refresh. Keep the customer's place in the queue. Never send the opening or submit the choice again automatically.
+
+## Ticket calls
+
+An assigned worker and the requesting customer can start an audio or video call on their open ticket. The assigned worker can invite one more worker from the queue. Check the live room again before answering. An invitation lets that worker see the current call and transcription status. Reading ticket history or transcript text still requires separate ticket access. Handle declined device permissions, a changed assignment and a closed ticket by returning to chat.
+
+Screen sharing requires a separate user action. Stop it when leaving the conversation. Transcription requires a worker's request and the customer's permission. Each speaker still chooses whether to submit their own short microphone clips. Stop capture immediately on mute, revocation, backgrounding or departure. If the status read fails or a delayed response has expired, stop local capture. Keep the option to withdraw available to the customer and the assigned worker.
+
+When someone withdraws permission, cancel local capture and pending uploads immediately. Keep them off for this call even if an earlier approval arrives late. Read the current call to verify the stop. Until it shows `completed`, tell the user that other speakers may still be submitting audio and offer to retry the stop. Discard incomplete clips if a microphone disconnects. Ask the speaker again after a change of microphone.
+
+Transcript reads are audited. See [web](https://palbase.studio/docs/web/support#ticket-calls), [iOS](https://palbase.studio/docs/ios/support#ticket-calls) and [Android](https://palbase.studio/docs/android/support#ticket-calls).

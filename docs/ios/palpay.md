@@ -27,7 +27,22 @@ struct Membership: View {
         case .unavailable:
             Text("We couldn't check your membership")
         case .inactive:
-            Text("See available plans")
+            if let customer = state.value {
+                let waiting = customer.subscriptions.contains { subscription in
+                    subscription.offer.product == "pro" &&
+                        (subscription.state == .pending || subscription.state == .review)
+                }
+                let needsPayment = customer.subscriptions.contains {
+                    $0.offer.product == "pro" && $0.state == .pastDue
+                }
+                if waiting {
+                    Text("Waiting for confirmation")
+                } else if needsPayment {
+                    Text("Check your renewal")
+                } else {
+                    Text("See available plans")
+                }
+            }
         case .active:
             Text("Pro is active")
             if let credits = state.credits("tokens") {
@@ -40,7 +55,7 @@ struct Membership: View {
 }
 ```
 
-Only show an upgrade when access is inactive and the customer has no pending purchase. Check the entitlement again on the server for protected operations. When the customer signs out, the same model clears their data.
+Only show an upgrade when access is inactive and there is no pending order for this membership. If several plans can unlock Pro, check whether `offer.entitlements` contains `"pro"`. A pending credit pack should leave the membership state unchanged. Check the entitlement again on the server for protected operations. When the customer signs out, the same model clears their data.
 
 ## Let the buyer choose a StoreKit offer
 
@@ -73,9 +88,50 @@ func buy(_ choice: PalPayStorePlan, reference: String, client: PalbaseClient) as
 }
 ```
 
+PalPay checks the product type and the regular subscription period against the catalog. For example, a yearly StoreKit product linked to a monthly plan stays hidden. Check the product ID and renewal period in both catalogs before offering that plan again.
+
 Use `name` and `displayPrice` from the store. When `offer` is present, show its price, period, count and payment mode alongside the recurring terms. Hide unavailable products. If a promised offer is missing, stop and let the buyer review the options again.
 
 Start `buy` from the purchase button. Persist one reference for that attempt, including retries. While `sales.store.isPresenting` is true, disable the action. If `sales.store.deliveryError` is present, let the buyer check the previous attempt. The SDK finishes a transaction after server verification. A pending transaction grants no access on its own. Offer `try await sales.restore()` on a Restore Purchases action. It may require App Store authentication.
+
+## Present a published purchase screen
+
+Add the optional `PalbaseUI` product from the same package. [Publish a paywall and attach it to a placement](https://palbase.studio/docs/palpay/purchase-screens) with the Palbase CLI. The example uses `workshop` and the same signed-in client as the rest of the app.
+
+```swift
+import Palbase
+import PalbasePalPay
+import PalbaseUI
+import SwiftUI
+
+struct Workshop: View {
+    let client: PalbaseClient
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        PurchaseScreenView(
+            client.palpay.monetization.purchaseScreen("workshop", currency: "EUR", locale: locale.identifier(.bcp47)),
+            onClose: { dismiss() },
+            onResult: { if $0 == .purchased { dismiss() } }
+        )
+    }
+}
+```
+
+The screen uses the SwiftUI locale to choose its language. Use the same language tag for placement targeting. StoreKit supplies the displayed price and currency.
+
+Start `resumePurchases()` at app launch as described above. A visible screen follows new publications, reads the matching products and introductory terms from StoreKit, and reports the displayed edition. Provide your terms and privacy URLs when the design includes those links. Handle `.pending` by waiting for a verified update. The restore action checks the buyer's purchases. Observe `client.palpay.state` for access after a purchase, a restoration or a refund. For a custom interface, read `client.palpay.monetization.placement` directly.
+
+## Check a sandbox build
+
+For an iOS app, [register the test bundle](https://palbase.studio/docs/ios/overview#connect-the-app-to-the-project) and run `palbase apps:sync` followed by `palbase apps:sync --check` for that app. Use the same environment and bundle when [connecting the store from the CLI](https://palbase.studio/docs/palpay/cli#connect-a-new-app). App registration gives the client its public configuration. The separate store connection lets PalPay check transactions on the server.
+
+First sign in to a Palbase test account. Observe the membership on two clients, grant a short test entitlement with `palpay:customers:access:grant` and revoke it with `palpay:customers:access:revoke`. This checks the signed-in account and SwiftUI updates independently of StoreKit.
+
+For [Apple sandbox testing](https://developer.apple.com/help/app-store-connect/test-in-app-purchases/overview-of-testing-in-sandbox/), use a development-signed build on a physical device. Choose a scheme without a local StoreKit configuration file. Sign in to the test store with the sandbox account and open the published placement. Compare the product, price and offer with the system purchase sheet. After purchase, check the same customer with `palpay:customers:state`. Restore on the same account and check that the entitlement was granted once. Check a refund or revocation on the other client too.
+
+Keep Xcode StoreKit testing in a separate local setup. Its local certificate cannot establish that Apple delivered a sandbox notification.
 
 ## Track a shop order
 

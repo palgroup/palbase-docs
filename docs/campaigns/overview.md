@@ -44,6 +44,10 @@ if (cart.id && attribution?.promoCode) {
 console.log(messages.length);
 ```
 
+List messages and call `pb.campaigns.recordImpression({ campaign_id })` on the same web client when the message becomes visible. Pass the impression ID to `recordEvent` for a click or dismissal. The client keeps one session until 30 minutes of inactivity and supplies the installation proof for anonymous visitors. If you manage sessions, supply the same `session_id` to both `listOnSiteMessages` and `recordImpression`.
+
+A campaign can suggest a [PalPay offer](https://palbase.studio/docs/palpay/overview). Ask the customer to confirm the code, check the updated price and show the next renewal price before purchase. A click alone grants no access.
+
 ## Server & Backend Usage (`palbase/server`)
 
 Use `createServer().campaigns` (or `Palbase.campaigns` inside `palbase/backend`) to manage broadcasts, on-site campaigns, tracking links, and server-side conversion attribution:

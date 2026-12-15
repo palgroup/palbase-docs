@@ -12,6 +12,8 @@ PalPay handles orders and subscriptions through your existing Palbase client. Bu
 
 The examples use the `pro` entitlement, `tokens` credits and a placement called `upgrade`. Use the identifiers in your own catalog. See [iOS](https://palbase.studio/docs/ios/palpay) and [Android](https://palbase.studio/docs/android/palpay) for native store purchases.
 
+Use the [Palbase CLI](https://palbase.studio/docs/palpay/cli) for setup, operations and reports. If you want to publish a paywall without releasing a new app, follow [Purchase screens](https://palbase.studio/docs/palpay/purchase-screens). Apps using custom UI can keep observing the same offer and customer state.
+
 ## Create one order on your server
 
 Use your own authenticated order endpoint to calculate the amount, currency and payer. The example takes a server-issued guest reference and a saved idempotency key. The amount is in minor units. In TRY, `100000` means ₺1,000.
@@ -42,7 +44,9 @@ Keep the payment ID with your server's order and send only `checkout` to its buy
 
 ## Observe before confirming
 
-The browser uses `palbase/web` with the project's publishable key. Call `watchOrder` once when the checkout loads. Connect `start` to the buyer's confirmation button and `close` to the screen's cleanup.
+Use `palbase apps:sdkconfig "$APP_SLUG" -P "$PROJECT_ID" -E "$ENV_REF" --non-interactive --json` to read your registered app's configuration at build time. Pass `url` and `publishable_key` to `createClient` as `url` and `publishableKey`. Keep the CLI session and all secret keys on the build host. See [terminal setup](https://palbase.studio/docs/palpay/cli) for the project and environment checks.
+
+Call `watchOrder` once when the checkout loads. Connect `start` to the buyer's confirmation button and `close` to the screen's cleanup.
 
 ```ts
 import { createClient, type PalPayCheckout, type PalPayPaymentState } from "palbase/web";
@@ -59,10 +63,82 @@ export function watchOrder(
 }
 ```
 
+When the app restarts, have the server return the existing checkout to the same buyer. Keep the order associated with that buyer on your server. Both `payments.start` and `payments.confirm` confirm the order. Choose one for each tap. A redirect is a separate action in your interface.
+
 - Show a loading state until the first result arrives. Treat a read error as an unknown result. Keep the order reference for recovery.
 - Show the buyer the next step from the verified `next_action`. For an HTTPS redirect, let the buyer continue to the hosted page. A return to the shop only resumes the order. Never accept a payment status from the return URL.
 - `authorized` reserves funds. `paid` confirms capture. Your backend can read the payment with `merchant.payments.get(id)`. Check the project, order reference, currency and amount before fulfilling once.
 - A refund has its own reference and idempotency key. Make it from the server with `merchant.payments.refund(id, { reference, amount }, { idempotencyKey })`. Follow the result to completion. The order's `refunded` field tracks principal. For installments, `installment_returned` tracks the financing charge returned separately.
+
+## Show card fields in the web shop
+
+For a card order, your server can set `preferences: { presentation: "embedded" }` when it calls `payments.create`. Use `"custom"` to place the contact field, payment field and a button separately when the payment method supports it. A channel that requires a complete form keeps its own controls. With no presentation preference, the browser link remains the default. A simulated order keeps its usual confirmation step.
+
+After the buyer starts checkout, watch for `requires_action` and `next_action.presentation`. Pass empty HTML elements for the provider's fields. Your app chooses the layout and never reads the card number or security code.
+
+```ts
+import { createClient, type PalPayCheckout, type PalPayPaymentState } from "palbase/web";
+
+export async function showFields(
+  pb: ReturnType<typeof createClient>,
+  checkout: PalPayCheckout,
+  state: PalPayPaymentState,
+  payment: HTMLElement,
+  contact: HTMLElement,
+  signal: AbortSignal,
+  enableButton: (enabled: boolean) => void,
+  showPending: () => void,
+) {
+  if (state.status !== "requires_action" || !state.next_action?.presentation) return;
+  return pb.palpay.payments.mount(checkout, state.revision, {
+    payment, contact, signal,
+    onChange: ({ canSubmit }) => enableButton(canSubmit),
+    onSubmitted: showPending,
+  });
+}
+```
+
+- Mount once per payment revision. Abort the signal when the screen closes. The SDK releases the fields on a new revision or account change.
+- Start with a disabled button. Show it only when the returned object has a `submit` method. Call that method on a tap. An embedded form already contains its own button.
+- Keep watching the same payment after submission. If the result is unclear, check its latest state before offering another action. Show success only after PalPay confirms it.
+- When the container is narrower than `minimumWidth` in CSS pixels or a form cannot load, offer the existing `next_action.url`. The buyer can continue the same attempt in the browser, including from a native app. Measure a container whose width stays the same when its contents are hidden. Check it again on rotation.
+- Your shop can display the configured logo around the form. Stripe accepts the logo on its hosted page and applies the colors to embedded Checkout. For custom fields, your app controls the surrounding layout and colors.
+
+Apps integrating provider controls directly can use `payments.form(checkout, state.revision)`. Keep this short-lived response in memory. Never send it to logs, analytics or storage.
+
+## Take real payments
+
+Whether money moves belongs to the environment. Your apps and server run the same code before and after, with no mode to pass and no second integration. Keep one environment for testing and open another to real payments, each with its own project keys.
+
+Read `sandbox` from `merchant.getSettings()`. Opening an environment is one way. Its catalog, purchase screens, offers, settings and store apps stay. Test sales, customers, credits, test connections and sellers are removed, and only once you confirm it. After opening:
+
+- A live environment accepts live keys alone, and a test environment test keys alone. The answer names the mismatch, `test_key_in_live` or `live_key_in_test`.
+- The simulator and the test endpoints are refused with `live_environment`. Until a live account is connected and chosen for a currency, a payment in it is refused with `payment_account_required`.
+- App Store and Google Play purchases are recorded as their store signed them. Purchases by your testers and by App Review carry `sandbox: true` and stay out of your reports. Choose who may make them under the purchase settings.
+
+Open it in Studio under **PalPay → Settings → Real payments**. `live_available` says whether the environment could be opened now. While it is `false`, real payments are not open on Palbase yet and testing works as described here.
+
+## Connect a Stripe key
+
+Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard open **Developers → API keys → Create secret key**, choose **Sharing with a third-party service** and then **Custom permissions**. Give the key each permission below and leave every other at None. A key without one of them still connects. Stripe then refuses the call that needs it when a buyer pays, a period renews or a dispute is answered. The purchase's history shows that work waiting with `reason: account_unavailable`.
+
+| Permission | Access | Stripe resource | What PalPay does with it |
+| --- | --- | --- | --- |
+| `checkout_session_write` | write | Checkout Sessions | Open Stripe Checkout for a payment, a subscription or a card to save, and read what was paid. |
+| `customer_write` | write | Customers | Make and keep a buyer's Stripe customer and tax IDs, and the one a sandbox test clock runs for. |
+| `setup_intent_read` | read | Setup Intents | Read the card a buyer saved. |
+| `customer_portal_write` | write | Customer portal | Open the customer portal for a buyer. |
+| `payment_intent_write` | write | PaymentIntents | Capture or cancel a held payment, and read a paid period's payment. |
+| `payment_method_write` | write | PaymentMethods | Remove a card a buyer saved. |
+| `charge_write` | write | Charges and Refunds | Refund a payment, and read its charge and refunds. |
+| `balance_read` | read | Balance | Read the fee and net of a payment. |
+| `dispute_write` | write | Payment Disputes | Read a payment's disputes and submit evidence. |
+| `subscription_write` | write | Subscriptions | Read, change and cancel a subscription. |
+| `invoice_write` | write | Invoices | Read a subscription's periods and issue, pay or void a company's invoice. |
+| `coupon_write` | write | Coupons | Make the coupon an offer's discount is. |
+| `billing_clock_write` | write | Test Clocks | Move a sandbox subscription through its periods (a test key alone). |
+
+A project that pays sellers their share also gives `connected_account_write`, `account_link_write`, `transfer_write`. `billing_clock_write` is used by a test key alone, to move a sandbox subscription through its periods.
 
 ## Show membership on another device
 
@@ -73,21 +149,59 @@ import { createClient, type PalPayAccess } from "palbase/web";
 
 export function watchMember(
   pb: ReturnType<typeof createClient>,
-  render: (access: PalPayAccess, tokens?: number) => void,
+  render: (access: PalPayAccess, waiting: boolean, tokens?: number) => void,
 ) {
   const { state } = pb.palpay;
-  return state.subscribe(() => {
-    render(state.access("pro"), state.credits("tokens")?.balance);
+  return state.subscribe((snapshot) => {
+    const waiting = snapshot.status === "ready" && snapshot.data.subscriptions.some(
+      ({ offer, state }) =>
+        offer.product === "pro" && (state === "pending" || state === "review" || state === "past_due"),
+    );
+    render(state.access("pro"), waiting, state.credits("tokens")?.balance);
   });
 }
 ```
+
+In this catalog the `pro` product grants the `pro` entitlement. Only offer a new plan when `access` is `inactive` and `waiting` is false. If a renewal needs attention, let the customer review that subscription.
 
 The view can display a verified entitlement even when a different device bought it. A pending transaction, a signed-out session or a read error must never trigger a second purchase. Enforce the same entitlement on the server. A refund withdraws rights from its own purchase. Another valid grant can still keep access active.
 
 On the web, subscribe to `pb.palpay.monetization.offerings("upgrade")`. Present the returned plans with their current prices and terms. On confirmation, pass the selected plan to `pb.palpay.monetization.purchase(plan, { reference })`. Keep that reference for retries. If a coupon expires or the selected offer changes, stop and ask the buyer to review the new price. A mobile store purchase stays under its store's renewal and refund rules.
 
-## Check the result in Studio
+## Apply a referral discount
 
-Use the PalPay area in the enabled project to look up the order and inspect its attempts and refunds. Compare commissions, provider costs, reversals and payouts in the same currency. A captured payment can still be awaiting settlement. Sandbox balances and test rates do not represent a bank payout or a commercial price.
+The inviter can read their own available discounts with `pb.commerce.myInvitationRewards()`. Apply a code to that customer's cart, then call `pb.commerce.getCart(id, { previewCheckout: true })`. Show the discount and total before asking the customer to approve.
+
+Pass that cart to `pb.commerce.checkoutApproved` and keep the same idempotency key for retries. If the order is still `creating`, keep the order reference and wait for confirmation. With `cart_changed`, show the updated quote and request approval again. Only open `checkout.palpay` for a confirmed match on amount and currency. Keep the friend's order, contact details and payment session private.
+
+A PalPay customer ID identifies a payment profile. Use the verified `user_id` on an event when you need an app member. It can be absent for guest or company transactions. Payment and access checks work independently of Analytics.
+
+## Preview your checkout
+
+Use the [terminal setup](https://palbase.studio/docs/palpay/cli) to select a sandbox and define `palpay_demo` and `work`. Read `palpay:settings:get` before writing. Supplying `appearance` replaces the whole design, including the logo. This example checks for a shop with the default design, sets two colors and verifies the saved values. Run it only when you intend to change the shop.
+
+```sh
+set -eu
+palpay_demo palpay:settings:get > "$work/before-style.json"
+jq -e '.sandbox and (.appearance == null)' "$work/before-style.json"
+printf '%s\n' '{"appearance":{"accent":"#803B19","background":"#F2DDC9"}}' > "$work/appearance.json"
+style_key=$(uuidgen)
+palpay_demo palpay:settings:set --file "$work/appearance.json" --idempotency-key "$style_key" --yes > "$work/saved-style.json"
+palpay_demo palpay:settings:get > "$work/current-style.json"
+jq -e --slurpfile before "$work/before-style.json" '
+  .show_brand == $before[0].show_brand and
+  .appearance == {"accent":"#803B19","background":"#F2DDC9"}
+' "$work/current-style.json"
+```
+
+Omit `appearance` to preserve the design when changing `show_brand`. Use `{"appearance":{}}` with a new key to return to the default design. For a public store logo, include a base64 PNG in `appearance.logo_png`. Keep it under 32 KiB with neither side over 512 pixels. Replacing or removing a logo closes its old address.
+
+For an optional visual preview, open **PalPay → Settings → Checkout appearance** in Studio. Review the sample order. Select **Save appearance** to apply your changes, or select **Use defaults** and save to clear the design.
+
+**Powered by PalPay** has a separate switch. Changing it keeps your colors and logo. The app controls its own layout. Stripe may adjust colors on its hosted checkout, and iyzico controls its card form. Required bank notices and verification remain visible.
+
+## Check the result
+
+Run `palpay:payments:get` to inspect attempts and refunds. Use `palpay:finance:summary` and `palpay:finance:ledger` to reconcile the result. You can also open the order in Studio. Compare commissions, provider costs, reversals and payouts in the same currency. A captured payment can still be awaiting settlement. Sandbox balances and test rates do not represent a bank payout or a commercial price.
 
 When a store operator needs to connect a test app, issue a private setup link for its identifier. The link is single-use and scoped to that app. Keep the credentials on the setup page. Use separate sandbox notification endpoints. A local StoreKit test signature works only on the isolated development server.

@@ -172,6 +172,8 @@ Every page is named below. What each one covers is in its section's index — th
 
 - [PalPay: what each page covers](https://palbase.studio/llms/palpay.txt)
 - [Overview](https://palbase.studio/docs/palpay/overview)
+- [Operate from the Terminal](https://palbase.studio/docs/palpay/cli)
+- [Purchase Screens](https://palbase.studio/docs/palpay/purchase-screens)
 
 ## Payments
 

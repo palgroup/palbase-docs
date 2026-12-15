@@ -244,3 +244,80 @@ export async function volumeByTeam(from: string, until: string) {
 ```
 
 Saving replaces all four notification choices. Always offer a channel for target warnings. Restrict the report view to people with `support.reports` and use the next cursor to get more groups. See [how time is counted](https://palbase.studio/docs/support/overview#hours-and-targets).
+
+## Forms, participants and issues
+
+Load `await pb.support.intake()` before building your form. Use the configured field keys and refresh the form after a validation error. A signed-in customer can browse public topics with `pb.support.issues()`. Offer a vote only on open suggestions. Pass the version shown to the customer for both voting and withdrawing a vote.
+
+```ts
+// src/suggestion.ts
+import type { SupportIssue } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+export function setSuggestionVote(shown: SupportIssue, voted: boolean) {
+  return pb.support.vote(shown.id, voted, shown.version);
+}
+```
+
+On `issue_changed`, refresh the title with `pb.support.issue(shown.id)`. Ask for a fresh choice if the suggestion is still open. If the response was lost, read back `voted` and `votes` before showing another action.
+
+```ts
+// src/ticket-intake.ts
+import { pb } from "./lib/palbase";
+
+export function askAboutDelivery(
+  field: { key: string, kind: "date", label: string },
+  date: string,
+  key: string,
+) {
+  return pb.support.open({
+    topic: "order", text: "My delivery has not arrived.",
+    answers: [{ key: field.key, kind: field.kind, label: field.label, value: date }],
+    idempotencyKey: key,
+  });
+}
+
+export async function reviewReaders(id: string) {
+  return pb.support.ticket(id).participants();
+}
+
+export async function shareWith(id: string, userId: string, reviewedVersion: number) {
+  return pb.support.ticket(id).setParticipant(userId, true, reviewedVersion);
+}
+```
+
+Pass the date field you rendered from the order form. On `invalid_answers`, fetch the form again. Keep the message and files. Discard answers to renamed or replaced questions and ask the customer to review the form before sending it again.
+
+Show the people returned by `reviewReaders` and the exact person the customer chose. Pass the reviewed list's `version` to `shareWith`. Reset the confirmation if either the identity or list changes. On `stale_ticket`, show a fresh list before asking again. If a response is lost, read the list to check current access. Do not repeat the change automatically.
+
+Use `pb.support.tickets({ includeShared: true })` for the combined inbox. Show tickets with `participant` set to true as read-only and use `thread.leave()` to leave. Discard copies of content and attachment links when access ends. A new message can create a successor ticket. Follow the ID the server returns.
+
+Staff can use `linkIssue`, `duplicateOf` and `setContactBlocked` on an authorized desk thread. See [permissions and privacy](https://palbase.studio/docs/support/overview#forms-and-shared-tickets).
+
+A reply to a closed ticket can start a separate conversation. Select the ticket returned by the send operation. If the response is lost, keep the same `clientMessageId` for the unchanged reply, including when the customer moves that draft to the continuation. Ask them to review the new conversation and its participants before they send. Give an edited reply a new ID.
+
+## First reply and handoff
+
+Show the [original message](https://palbase.studio/docs/support/overview#common-issues-and-the-first-reply) for review when the project offers automated replies. Only the person who opened the ticket can choose. Keep the opening attachment and any unsent draft out of the preview.
+
+Check `assistant_available` on `await pb.support.intake()`. Call `thread.requestFirstAnswer()` only after confirmation. When the customer asks for a person, call `thread.requestHuman()` on the same customer thread.
+
+```ts
+// src/first-reply.ts
+import type { CustomerThread } from "palbase/web";
+
+export async function readFirstReply(thread: CustomerThread) {
+  await thread.refresh();
+  return thread.state.ticket?.assistant_state;
+}
+```
+
+After an interrupted choice, call `readFirstReply` while the same customer and ticket are still selected. Show the [current state](https://palbase.studio/docs/support/overview#common-issues-and-the-first-reply). If that read also fails, leave the draft intact and let the customer refresh.
+
+## Ticket calls
+
+Start from `pb.support.ticket(id)` or `pb.support.desk.ticket(id)`. On a user gesture call `await thread.startCall({ requestId, video: false, signal })` with a new UUID. Abort a pending call when the view changes. For an incoming session from `pb.calls.onIncoming`, take the ticket ID from `session.state.call.metadata.palbase_support_ticket` and verify `await thread.call(session.id)` with the active account before offering `accept()` or `decline()`.
+
+A specialist invited to an active group call can verify that room on a desk thread without subscribing to the ticket. Check that the returned room and ticket IDs match the invitation and the call is still active. Keep checking the room for consent changes. The invitation grants no conversation, call history or transcript access.
+
+Use `await session.setScreenShare(true)` from a separate button. A worker can call `requestTranscription(callId)`. Only after the customer accepts with `allowTranscription(callId)` and the current call confirms active transcription may the speaker submit a clip using `session.submitSpeech(blob, signal)`. Stop sending on mute and cancel in-flight uploads on exit. Either side can call `stopTranscription(callId)`. Use `thread.calls()` and `thread.transcript(callId, after)` for history. On exit stop local tracks and call `await session.leave()`. Read the [call consent rules](https://palbase.studio/docs/support/overview#ticket-calls).

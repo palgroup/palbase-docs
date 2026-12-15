@@ -35,6 +35,7 @@ An app that draws calls itself reads them from the push's data:
 | `pb_call` | `incoming` (ring), `silence` (stop ringing: answered elsewhere, or over) or `missed` |
 | `call_id` | The call |
 | `caller_id`, `caller_name`, `caller_image_url` | Who is calling, as those rung see them |
+| `pb_support_for` | Only on support calls. The SDK checks the current account against the per-call recipient digests. A support push omits the ticket ID, display name and image. Read the call as the signed-in participant to get its details. |
 | `video` | `true` or `false` |
 | `kind` | `direct` or `group` |
 | `conversation_id` | The conversation it was made from, when it was |

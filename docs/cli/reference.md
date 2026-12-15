@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.123.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.128.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-642 commands in 42 groups.
+863 commands in 43 groups.
 
 ## Global flags
 
@@ -3533,6 +3533,133 @@ palbase support:staff:remove <user id>
 
 Runs as the project’s server. Use --json for the complete response, including file keys when present.
 
+### `palbase support:issues:list`
+
+Browse curated public issues
+
+```sh
+palbase support:issues:list
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --kind <kind>      filter or order by kind
+      --state <state>    filter or order by state
+      --limit <limit>    page size from 1 to 100
+      --cursor <cursor>  the next_cursor from the last page
+```
+
+### `palbase support:issues:publish`
+
+Publish a reviewed title for all customers or edit it at its current version
+
+```sh
+palbase support:issues:publish <issue id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/desk/issues/{issue_id}. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read PublishIssueRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:issues:close`
+
+Close an issue and notify affected customers
+
+```sh
+palbase support:issues:close <issue id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/issues/{issue_id}/close. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read CloseIssueRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:issue`
+
+Associate one ticket with an issue or unlink it
+
+```sh
+palbase support:tickets:issue <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/desk/tickets/{ticket_id}/issue. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read LinkIssueRequest as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:participants`
+
+List the read-only participants
+
+```sh
+palbase support:tickets:participants <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:participant`
+
+Give or remove access to the conversation and attachments
+
+```sh
+palbase support:tickets:participant <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/desk/tickets/{ticket_id}/participants. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read ParticipantChange as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:contact`
+
+Read the support contact policy of this customer
+
+```sh
+palbase support:tickets:contact <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:set-contact`
+
+Allow or pause support contact for this customer only
+
+```sh
+palbase support:tickets:set-contact <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for PUT /support/desk/tickets/{ticket_id}/contact-policy. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read ContactPolicy as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:duplicate`
+
+Close a duplicate of the same customer’s ticket
+
+```sh
+palbase support:tickets:duplicate <ticket id> --file <path|->
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+Send a JSON object for POST /support/desk/tickets/{ticket_id}/duplicate. Keep message and note text out of shell history.
+
+```text
+      --file <path>  read DuplicateTicketRequest as JSON from a file or from stdin (-)
+```
+
 ### `palbase support:tickets:list`
 
 List tickets in the queue or search the desk
@@ -3554,6 +3681,7 @@ Runs as the project’s server. Use --json for the complete response, including 
       --requester-id <requester_id>  filter or order by requester_id
       --number <number>              filter or order by number
       --email <email>                filter or order by email
+      --issue-id <issue_id>          filter or order by issue_id
       --target <target>              filter or order by target
       --sort <sort>                  filter or order by sort
       --limit <limit>                page size from 1 to 100
@@ -3581,6 +3709,7 @@ Runs as the project’s server. Use --json for the complete response, including 
       --requester-id <requester_id>  filter or order by requester_id
       --number <number>              filter or order by number
       --email <email>                filter or order by email
+      --issue-id <issue_id>          filter or order by issue_id
       --target <target>              filter or order by target
 ```
 
@@ -3837,6 +3966,44 @@ Send a JSON object for POST /support/desk/tickets/{ticket_id}/actions. Keep mess
 
 ```text
       --file <path>  read TicketActionInput as JSON from a file or from stdin (-)
+```
+
+### `palbase support:tickets:calls`
+
+List calls from the ticket, newest first
+
+```sh
+palbase support:tickets:calls <ticket id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --before <before>  filter or order by before
+```
+
+### `palbase support:tickets:call`
+
+Read the current state of a ticket call
+
+```sh
+palbase support:tickets:call <ticket id> <call id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+### `palbase support:tickets:transcript`
+
+Read a page of the transcript (recorded in the access log)
+
+```sh
+palbase support:tickets:transcript <ticket id> <call id>
+```
+
+Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --after <after>  filter or order by after
 ```
 
 ### `palbase support:tickets:diagnostics`
@@ -5229,6 +5396,3855 @@ Mark an open invoice uncollectible (it can still be paid)
 
 ```sh
 palbase payments:invoices:uncollectible <invoice-id>
+```
+
+## `palpay`
+
+### `palbase palpay:guide`
+
+Show how to operate PalPay from the terminal and from an AI agent
+
+```sh
+palbase palpay:guide
+```
+
+### `palbase palpay:commands`
+
+List PalPay commands, their roles, API operations and external handoffs
+
+```sh
+palbase palpay:commands
+```
+
+### `palbase palpay:describe`
+
+Describe one command, its API parameters, request schema and response schema offline
+
+```sh
+palbase palpay:describe <command or operation>
+```
+
+### `palbase palpay:schema`
+
+Print a standalone JSON Schema for a PalPay request or reply
+
+```sh
+palbase palpay:schema <command or operation> [--response]
+```
+
+```text
+      --response  Describe the response instead of the request body
+```
+
+### `palbase palpay:catalog:decide`
+
+Publish or decline a proposal
+
+```sh
+palbase palpay:catalog:decide <id> --idempotency-key <string> --file <path | ->
+```
+
+Confirm the original digest. If another version was published, review the changes again.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:catalog:decide --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:catalog:get`
+
+Read a catalog revision
+
+```sh
+palbase palpay:catalog:get
+```
+
+Omit the revision to read the current catalog. Revision zero represents an empty environment.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:catalog:get --json
+
+```text
+      --dry-run             Check the inputs offline without sending a request or writing an output file
+      --out <new file>      Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --revision <integer>  Published revision number.
+```
+
+### `palbase palpay:catalog:proposal`
+
+Read a proposal
+
+```sh
+palbase palpay:catalog:proposal <id>
+```
+
+Check the digest and the affected products.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:catalog:proposal --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:catalog:propose`
+
+Preview a catalog change
+
+```sh
+palbase palpay:catalog:propose --idempotency-key <string> --file <path | ->
+```
+
+Create a proposal bound to this exact document and base revision.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:catalog:propose --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:catalog:publish`
+
+Publish a catalog
+
+```sh
+palbase palpay:catalog:publish --idempotency-key <string> --file <path | ->
+```
+
+Supply an exact base revision and either a document or a prior revision to restore.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:catalog:publish --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:catalog:revisions`
+
+List catalog revisions
+
+```sh
+palbase palpay:catalog:revisions
+```
+
+Read up to 50 immutable publications, newest first.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:catalog:revisions --json
+
+```text
+      --dry-run           Check the inputs offline without sending a request or writing an output file
+      --out <new file>    Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --before <integer>  Return only older revisions.
+```
+
+### `palbase palpay:catalog:validate`
+
+Validate a catalog
+
+```sh
+palbase palpay:catalog:validate --file <path | ->
+```
+
+Validation never writes to a store.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:catalog:validate --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:checkout:form`
+
+Open a secure checkout form
+
+```sh
+palbase palpay:checkout:form <id> --file -
+```
+
+Buyer only. Request the current checkout form after a deliberate user action. Requires the session token, current revision and, for a signed-in order, the original member. This read never confirms a payment.
+Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACCESS_TOKEN.
+palbase palpay:describe palpay:checkout:form --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->        Read the private JSON request from standard input only
+```
+
+### `palbase palpay:checkout:installments`
+
+Read available installments
+
+```sh
+palbase palpay:checkout:installments <id> --file -
+```
+
+Read amounts allowed by this order and returned by the payment account. An optional issuer prefix narrows the results. Never send a full card number. Checkout confirms final eligibility.
+Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACCESS_TOKEN.
+palbase palpay:describe palpay:checkout:installments --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->        Read the private JSON request from standard input only
+```
+
+### `palbase palpay:checkout:read`
+
+Read a checkout
+
+```sh
+palbase palpay:checkout:read <id> --file -
+```
+
+Reads the buyer view without confirming a payment. Auth users must also supply their matching session.
+Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACCESS_TOKEN.
+palbase palpay:describe palpay:checkout:read --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->        Read the private JSON request from standard input only
+```
+
+### `palbase palpay:checkout:start`
+
+Start checkout
+
+```sh
+palbase palpay:checkout:start <id> --file -
+```
+
+Starts the displayed revision once. A delayed retry returns the current status. An explicit new confirmation is required following a definitive decline.
+Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACCESS_TOKEN.
+palbase palpay:describe palpay:checkout:start --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->        Read the private JSON request from standard input only
+```
+
+### `palbase palpay:companies:invoices`
+
+List standalone invoices
+
+```sh
+palbase palpay:companies:invoices <company>
+```
+
+Newest first, including refunds and unpaid amounts.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:companies:invoices --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>  Number of records to return.
+      --cursor <string>  Opaque next_cursor from the previous page.
+```
+
+### `palbase palpay:companies:invoices:issue`
+
+Finalize a standalone invoice
+
+```sh
+palbase palpay:companies:invoices:issue <company> --idempotency-key <string> --file <path | ->
+```
+
+Issue an itemized invoice through the selected connection. Reuse the same key and reference to resume after a network error.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:companies:invoices:issue --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:companies:methods`
+
+Read saved company cards
+
+```sh
+palbase palpay:companies:methods <company>
+```
+
+Includes a project scoped fingerprint for checking disputes.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:companies:methods --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:companies:methods:add`
+
+Start card setup
+
+```sh
+palbase palpay:companies:methods:add <company> --idempotency-key <string> --file <path | ->
+```
+
+Open the returned private secure page to save a card without a charge. Wait for a verified method before using it.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:companies:methods:add --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:companies:methods:default`
+
+Choose a default payment method
+
+```sh
+palbase palpay:companies:methods:default <company> <method_id>
+```
+
+Selects an existing method for the same customer and connection only.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:companies:methods:default --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:companies:methods:remove`
+
+Remove a saved company card
+
+```sh
+palbase palpay:companies:methods:remove <company> <method_id>
+```
+
+The original processor must confirm removal.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:companies:methods:remove --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:companies:portal`
+
+Open the customer portal
+
+```sh
+palbase palpay:companies:portal <company> --file <path | ->
+```
+
+The URL grants temporary access to a private page. Do not log or share it.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:companies:portal --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:companies:profile:clear`
+
+Clear receipt details
+
+```sh
+palbase palpay:companies:profile:clear <company> --revision <string>
+```
+
+Clears only the selected profile. Cards, purchases, invoices and access remain.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:companies:profile:clear --json
+
+```text
+      --dry-run            Check the inputs offline without sending a request or writing an output file
+      --out <new file>     Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --revision <string>  Required. Current profile revision.
+```
+
+### `palbase palpay:companies:profile:get`
+
+Read a payment profile
+
+```sh
+palbase palpay:companies:profile:get <company>
+```
+
+Personal billing details are kept separate from purchases and access.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:companies:profile:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:companies:profile:set`
+
+Replace a payment profile
+
+```sh
+palbase palpay:companies:profile:set <company> --file <path | ->
+```
+
+An edit must carry the last revision. A retry with the same values does not produce a second change.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:companies:profile:set --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:connections`
+
+List test accounts
+
+```sh
+palbase palpay:connections
+```
+
+Read the enabled currency routes. Account credentials are never returned.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:connections --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:connections:archive`
+
+Retire an unused payment route
+
+```sh
+palbase palpay:connections:archive <id> --idempotency-key <string>
+```
+
+Remove all routing rules first. Keep credentials available for existing payments, billing periods and refunds.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:connections:archive --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:connections:check`
+
+Verify current account access
+
+```sh
+palbase palpay:connections:check <id>
+```
+
+Probe the original test account. Returns a timestamp on success. This check cannot attest to every payment method or to webhook delivery.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:connections:check --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:connections:get`
+
+Inspect a masked account
+
+```sh
+palbase palpay:connections:get <id>
+```
+
+Review the sandbox connection, enabled routes and time of the last verified notification. Credentials and remote identifiers are excluded.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:connections:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:connections:grant`
+
+Delegate a sandbox connection
+
+```sh
+palbase palpay:connections:grant --file <path | ->
+```
+
+Create a new unrouted merchant connection or renew keys on the same account. A delegated page cannot change routing, create a managed account or disable signed notifications.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:connections:grant --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:connections:link`
+
+Link a test account
+
+```sh
+palbase palpay:connections:link <id> --idempotency-key <string> --file -
+```
+
+Choose a unique account UUID and verify a sandbox connection before routing any orders. Only credentials for that same account can replace them.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:connections:link --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                  Read the private JSON request from standard input only
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:connections:operations`
+
+Inspect payment processing history
+
+```sh
+palbase palpay:connections:operations <id>
+```
+
+Page through checkout, capture, cancellation and refund attempts by creation time. No credentials or raw requests are returned.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:connections:operations --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>  Number of records to return.
+      --cursor <string>  Opaque next_cursor from the previous page.
+```
+
+### `palbase palpay:coupons`
+
+Read coupons
+
+```sh
+palbase palpay:coupons
+```
+
+Read issued, activated and used counts separately.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:coupons --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>  Number of records to return.
+      --cursor <string>  Opaque next_cursor from the previous page.
+```
+
+### `palbase palpay:coupons:codes`
+
+List codes issued for a coupon
+
+```sh
+palbase palpay:coupons:codes <id>
+```
+
+Treat assigned codes as private information.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:coupons:codes --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>  Number of records to return.
+      --cursor <string>  Opaque next_cursor from the previous page.
+```
+
+### `palbase palpay:coupons:create`
+
+Create a coupon
+
+```sh
+palbase palpay:coupons:create --idempotency-key <string> --file <path | ->
+```
+
+Specify a shared code with max_redemptions or the size of a single-use series. Every coupon points to an existing offer.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:coupons:create --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:coupons:get`
+
+Read a coupon
+
+```sh
+palbase palpay:coupons:get <id>
+```
+
+Read the campaign totals and expiry.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:coupons:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:coupons:revoke`
+
+Stop a coupon
+
+```sh
+palbase palpay:coupons:revoke <id> --idempotency-key <string>
+```
+
+Existing paid periods remain in force.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:coupons:revoke --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers`
+
+Find customers
+
+```sh
+palbase palpay:customers
+```
+
+Search using an exact customer, order or payment identifier.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>  Number of records to return.
+      --cursor <string>  Opaque next_cursor from the previous page.
+      --q <string>       Exact reference or identifier.
+```
+
+### `palbase palpay:customers:access:grant`
+
+Grant an entitlement
+
+```sh
+palbase palpay:customers:access:grant <id> --idempotency-key <string> --file <path | ->
+```
+
+Record an independent support grant. Use one reference per decision.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:access:grant --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:access:revoke`
+
+Revoke a support grant
+
+```sh
+palbase palpay:customers:access:revoke <id> <grant_id> --idempotency-key <string>
+```
+
+This operation cannot revoke a purchased period.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:access:revoke --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:coupons:issue`
+
+Assign a code
+
+```sh
+palbase palpay:customers:coupons:issue <id> --idempotency-key <string> --file <path | ->
+```
+
+Assign a personal code from a series. Repeated issuance returns the same code.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:coupons:issue --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:credits`
+
+Read the credit ledger
+
+```sh
+palbase palpay:customers:credits <id>
+```
+
+Page through movements including refunds, reversals and debt in descending order.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:credits --json
+
+```text
+      --dry-run            Check the inputs offline without sending a request or writing an output file
+      --out <new file>     Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>    Number of records to return.
+      --cursor <string>    Opaque next_cursor from the previous page.
+      --currency <string>  Credit currency.
+```
+
+### `palbase palpay:customers:credits:forgive`
+
+Forgive a debt
+
+```sh
+palbase palpay:customers:credits:forgive <id> --idempotency-key <string> --file <path | ->
+```
+
+Write down debt without creating a balance.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:credits:forgive --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:credits:grant`
+
+Grant credits
+
+```sh
+palbase palpay:customers:credits:grant <id> --idempotency-key <string> --file <path | ->
+```
+
+A support or promotion reference identifies exactly one award.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:credits:grant --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:get`
+
+Inspect customer history
+
+```sh
+palbase palpay:customers:get <id>
+```
+
+Each page contains sales paid by this customer and refunds for those sales.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:get --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>  Number of records to return.
+      --cursor <string>  Opaque next_cursor from the previous page.
+```
+
+### `palbase palpay:customers:invoices`
+
+List standalone invoices
+
+```sh
+palbase palpay:customers:invoices <id>
+```
+
+Newest first, including refunds and unpaid amounts.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:customers:invoices --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>  Number of records to return.
+      --cursor <string>  Opaque next_cursor from the previous page.
+```
+
+### `palbase palpay:customers:invoices:issue`
+
+Finalize a standalone invoice
+
+```sh
+palbase palpay:customers:invoices:issue <id> --idempotency-key <string> --file <path | ->
+```
+
+Issue an itemized invoice through the selected connection. Reuse the same key and reference to resume after a network error.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:customers:invoices:issue --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:limits:clear`
+
+Clear a quota override
+
+```sh
+palbase palpay:customers:limits:clear <id> <limit_key> --idempotency-key <string>
+```
+
+Resumes the allowance from the catalog and active rights.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:limits:clear --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:limits:grant`
+
+Grant more quota
+
+```sh
+palbase palpay:customers:limits:grant <id> <limit_key> --idempotency-key <string> --file <path | ->
+```
+
+Adds units to this window once for each reference.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:limits:grant --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:limits:set`
+
+Override a quota
+
+```sh
+palbase palpay:customers:limits:set <id> <limit_key> --idempotency-key <string> --file <path | ->
+```
+
+The override can expire at a specified instant.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:limits:set --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:methods`
+
+List saved methods for a customer
+
+```sh
+palbase palpay:customers:methods <id>
+```
+
+Returns only masked methods stored with permission on the selected customer.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:methods --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:customers:methods:add`
+
+Start card setup
+
+```sh
+palbase palpay:customers:methods:add <id> --idempotency-key <string> --file <path | ->
+```
+
+Open the returned private secure page to save a card without a charge. Wait for a verified method before using it.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:customers:methods:add --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:methods:default`
+
+Choose a default payment method
+
+```sh
+palbase palpay:customers:methods:default <id> <method_id>
+```
+
+Selects an existing method for the same customer and connection only.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:customers:methods:default --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:customers:methods:remove`
+
+Remove a customer payment method
+
+```sh
+palbase palpay:customers:methods:remove <id> <method_id> --idempotency-key <string>
+```
+
+The original provider must confirm removal. This operation does not cancel a subscription or change historical payments.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:methods:remove --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:portal`
+
+Open the customer portal
+
+```sh
+palbase palpay:customers:portal <id> --file <path | ->
+```
+
+The URL grants temporary access to a private page. Do not log or share it.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:customers:portal --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:customers:profile:clear`
+
+Clear receipt details
+
+```sh
+palbase palpay:customers:profile:clear <id> --revision <string>
+```
+
+Clears only the selected profile. Cards, purchases, invoices and access remain.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:customers:profile:clear --json
+
+```text
+      --dry-run            Check the inputs offline without sending a request or writing an output file
+      --out <new file>     Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --revision <string>  Required. Current profile revision.
+```
+
+### `palbase palpay:customers:profile:get`
+
+Read a payment profile
+
+```sh
+palbase palpay:customers:profile:get <id>
+```
+
+Personal billing details are kept separate from purchases and access.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:customers:profile:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:customers:profile:set`
+
+Replace a payment profile
+
+```sh
+palbase palpay:customers:profile:set <id> --file <path | ->
+```
+
+An edit must carry the last revision. A retry with the same values does not produce a second change.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:customers:profile:set --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:customers:retire`
+
+Retire a settled customer
+
+```sh
+palbase palpay:customers:retire <id> --idempotency-key <string>
+```
+
+Remove the private profile, card references and customer binding. Resolve all outstanding orders, subscriptions, invoices, credit balances and holds first. Auth and Wallet remain independent. Original payment IDs remain available for refunds. An account with the same user reference starts fresh.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:customers:retire --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:spend`
+
+Spend credits or quota
+
+```sh
+palbase palpay:customers:spend <id> --idempotency-key <string> --file <path | ->
+```
+
+Select exactly one of currency or limit. A quota may price overflow in credits.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:spend --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:spend:commit`
+
+Commit a reservation
+
+```sh
+palbase palpay:customers:spend:commit <id> <spend_id> --idempotency-key <string> --file <path | ->
+```
+
+Commit up to the reserved units. Any remainder becomes available.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:spend:commit --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:spend:extend`
+
+Extend a reservation
+
+```sh
+palbase palpay:customers:spend:extend <id> <spend_id> --idempotency-key <string> --file <path | ->
+```
+
+Supply a new duration in seconds.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:spend:extend --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:spend:hold`
+
+Reserve credits or quota
+
+```sh
+palbase palpay:customers:spend:hold <id> --idempotency-key <string> --file <path | ->
+```
+
+Select exactly one of currency or limit. Reservations expire after 10 minutes by default.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:spend:hold --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:spend:release`
+
+Release a reservation
+
+```sh
+palbase palpay:customers:spend:release <id> <spend_id> --idempotency-key <string>
+```
+
+Release units reserved for a canceled job.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:spend:release --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:spend:reverse`
+
+Reverse a spend
+
+```sh
+palbase palpay:customers:spend:reverse <id> <spend_id> --idempotency-key <string> --file <path | ->
+```
+
+The amount is the cumulative reversal target. Omit it for a full reversal.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:spend:reverse --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:customers:state`
+
+Read customer access
+
+```sh
+palbase palpay:customers:state <id>
+```
+
+Includes all current grants and the most recent sales and invoices.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:state --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:disputes`
+
+List disputes
+
+```sh
+palbase palpay:disputes
+```
+
+Includes held funds, final chargebacks and response deadlines.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:disputes --json
+
+```text
+      --dry-run              Check the inputs offline without sending a request or writing an output file
+      --out <new file>       Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>      Number of records to return.
+      --cursor <string>      Opaque next_cursor from the previous page.
+      --payment-id <string>  Only this payment.
+```
+
+### `palbase palpay:disputes:get`
+
+Review a dispute
+
+```sh
+palbase palpay:disputes:get <id>
+```
+
+Records this access. Returns the latest hundred actions, newest first.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:disputes:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:disputes:record`
+
+Record a review action
+
+```sh
+palbase palpay:disputes:record <id> --idempotency-key <string> --file <path | ->
+```
+
+Use opaque evidence references. This does not transmit a file or change a processor decision.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:disputes:record --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:disputes:report-sale`
+
+Flag an order for review
+
+```sh
+palbase palpay:disputes:report-sale <id> --idempotency-key <string> --file <path | ->
+```
+
+Use a reason code and an opaque reference to supporting material. Never submit raw card or personal data.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:disputes:report-sale --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:disputes:respond`
+
+Submit evidence to the processor
+
+```sh
+palbase palpay:disputes:respond <id> --idempotency-key <string> --file <path | ->
+```
+
+Submit a Stripe test file ID or documented sandbox evidence fixture once. The case stays open pending a decision.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:disputes:respond --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:disputes:sync`
+
+Check for processor disputes
+
+```sh
+palbase palpay:disputes:sync <id> --idempotency-key <string>
+```
+
+Check this captured Stripe payment using the original account. A status cannot be supplied by the caller.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:disputes:sync --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:experiments`
+
+List paywall experiments
+
+```sh
+palbase palpay:experiments
+```
+
+At most one hundred experiments per page.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:experiments --json
+
+```text
+      --dry-run             Check the inputs offline without sending a request or writing an output file
+      --out <new file>      Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --placement <string>  Placement key.
+      --before <string>     Exclusive last id of the previous page.
+```
+
+### `palbase palpay:experiments:get`
+
+Get one experiment
+
+```sh
+palbase palpay:experiments:get <id>
+```
+
+Includes its variants and status.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:experiments:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:experiments:results`
+
+Measure screen conversion
+
+```sh
+palbase palpay:experiments:results <id>
+```
+
+One paid purchase per chain. Subsequent invoices and refunds affect the relevant currency totals. Only sandbox results are available.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:experiments:results --json
+
+```text
+      --dry-run                Check the inputs offline without sending a request or writing an output file
+      --out <new file>         Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --window-days <integer>  Days after first exposure. Between one and ninety. Defaults to seven.
+```
+
+### `palbase palpay:experiments:start`
+
+Test two to four published screens
+
+```sh
+palbase palpay:experiments:start --idempotency-key <string> --file <path | ->
+```
+
+Assignments stay stable per viewer and experiment.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:experiments:start --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:experiments:stop`
+
+Stop an experiment
+
+```sh
+palbase palpay:experiments:stop <id> --idempotency-key <string>
+```
+
+Retain the control screen.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:experiments:stop --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:experiments:winner`
+
+Apply the winning screen
+
+```sh
+palbase palpay:experiments:winner <id> --idempotency-key <string> --file <path | ->
+```
+
+Updates the referring rules or the placement in one transaction.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:experiments:winner --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:finance:compare`
+
+Compare a statement line
+
+```sh
+palbase palpay:finance:compare --idempotency-key <string> --file <path | ->
+```
+
+Compare the reported net to the net proceeds at the time of import, without booking an adjustment.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:compare --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:finance:comparisons`
+
+Read statement comparisons
+
+```sh
+palbase palpay:finance:comparisons
+```
+
+Review recorded amounts and differences in minor units, newest first.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:comparisons --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>  Number of records to return.
+      --cursor <string>  Opaque next_cursor from the previous page.
+      --discrepancies    Only lines with a difference.
+```
+
+### `palbase palpay:finance:ledger`
+
+Read the settlement journal
+
+```sh
+palbase palpay:finance:ledger
+```
+
+Read each debit and credit in transaction minor units. Settlement information on converted costs is supplementary.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:ledger --json
+
+```text
+      --dry-run               Check the inputs offline without sending a request or writing an output file
+      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>       Number of records to return.
+      --cursor <string>       Opaque next_cursor from the previous page.
+      --from <string>         Inclusive posting time.
+      --until <string>        Exclusive posting time.
+      --currency <string>     Transaction currency.
+      --payment-id <string>   One payment and all its movements.
+      --account-ref <string>  Original account.
+```
+
+### `palbase palpay:finance:ledger:audit`
+
+Reconcile payments with the journal
+
+```sh
+palbase palpay:finance:ledger:audit
+```
+
+Compare sales, fees, refunds, transfers, bank payments and disputes by currency. Reports up to 25 affected payment identifiers per currency. Pending processor costs are counted separately. No adjustments are booked.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:ledger:audit --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:finance:ledger:export`
+
+Export the settlement journal
+
+```sh
+palbase palpay:finance:ledger:export --out <new file>
+```
+
+Download the entire selection as CSV, including original processor settlement information where available. Narrow the time range for exports larger than 10,000 rows.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:ledger:export --json
+
+```text
+      --dry-run               Check the inputs offline without sending a request or writing an output file
+      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --from <string>         Inclusive posting time.
+      --until <string>        Exclusive posting time.
+      --currency <string>     Transaction currency.
+      --payment-id <string>   One payment and all its movements.
+      --account-ref <string>  Original account.
+```
+
+### `palbase palpay:finance:summary`
+
+Summarize financial movements
+
+```sh
+palbase palpay:finance:summary
+```
+
+Aggregates posted movements in the requested period for each currency. The default includes all history.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:summary --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --from <string>   Inclusive start.
+      --until <string>  Exclusive end.
+```
+
+### `palbase palpay:finance:usage:audit`
+
+Reconcile usage for one customer
+
+```sh
+palbase palpay:finance:usage:audit <id>
+```
+
+Compare ledger entries, live lots, debt, reservations, quota usage and reversals over one consistent snapshot.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:usage:audit --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:finance:wallet`
+
+List wallet transactions
+
+```sh
+palbase palpay:finance:wallet
+```
+
+Read the complete set of debits and credits for each wallet transaction. Requires the isolated Wallet service.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:wallet --json
+
+```text
+      --dry-run               Check the inputs offline without sending a request or writing an output file
+      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>       Number of records to return.
+      --cursor <string>       Opaque next_cursor from the previous page.
+      --from <string>         Inclusive start of the period.
+      --until <string>        Exclusive end of the period.
+      --wallet-key <string>   One wallet.
+      --customer-id <string>  Customer on either side of a transfer.
+      --kind <string>         Exact transaction kind.
+```
+
+### `palbase palpay:finance:wallet:audit`
+
+Verify wallet balances
+
+```sh
+palbase palpay:finance:wallet:audit
+```
+
+Check all transactions, lots, open holds, debt and order reservations. Only period totals use the date filter. Hold and release amounts are reported separately from settled money. Requires the isolated Wallet service.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:wallet:audit --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --from <string>   Inclusive start of the period.
+      --until <string>  Exclusive end of the period.
+```
+
+### `palbase palpay:finance:wallet:export`
+
+Export wallet transactions
+
+```sh
+palbase palpay:finance:wallet:export --out <new file>
+```
+
+Download one CSV row per debit or credit, up to 500 transactions within the signed report size limit. Narrow the date range for larger reports. Requires the isolated Wallet service.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:wallet:export --json
+
+```text
+      --dry-run               Check the inputs offline without sending a request or writing an output file
+      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --from <string>         Inclusive start of the period.
+      --until <string>        Exclusive end of the period.
+      --wallet-key <string>   One wallet.
+      --customer-id <string>  Customer on either side of a transfer.
+      --kind <string>         Exact transaction kind.
+```
+
+### `palbase palpay:invoices:get`
+
+Read an invoice
+
+```sh
+palbase palpay:invoices:get <id>
+```
+
+Use its status and payment id to follow the payment.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:invoices:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:invoices:pay`
+
+Charge a saved card
+
+```sh
+palbase palpay:invoices:pay <id> --idempotency-key <string> --file <path | ->
+```
+
+Uses the original invoice and its connection. Confirm the returned status before changing access.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:invoices:pay --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:invoices:send`
+
+Send the invoice by email
+
+```sh
+palbase palpay:invoices:send <id> --idempotency-key <string>
+```
+
+Uses the original invoice and its connection. Confirm the returned status before changing access.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:invoices:send --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:invoices:sync`
+
+Verify payment status
+
+```sh
+palbase palpay:invoices:sync <id> --idempotency-key <string>
+```
+
+Uses the original invoice and its connection. Confirm the returned status before changing access.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:invoices:sync --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:invoices:void`
+
+Void an open invoice
+
+```sh
+palbase palpay:invoices:void <id> --idempotency-key <string>
+```
+
+Uses the original invoice and its connection. Confirm the returned status before changing access.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:invoices:void --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:invoices:write-off`
+
+Mark an invoice uncollectible
+
+```sh
+palbase palpay:invoices:write-off <id> --idempotency-key <string>
+```
+
+Uses the original invoice and its connection. Confirm the returned status before changing access.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:invoices:write-off --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:links:issue`
+
+Issue a private link for a guest order
+
+```sh
+palbase palpay:links:issue <id> --idempotency-key <string> --file <path | ->
+```
+
+Use an eligible original guest checkout, a product label and the revision shown. Issuing a replacement invalidates the old link. No direct amounts, wallet loads, card storage, transfers or subscriptions.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:links:issue --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:links:policy:get`
+
+Read order link permissions
+
+```sh
+palbase palpay:links:policy:get <id>
+```
+
+Read the current shop label and revision for this test account.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:links:policy:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:links:policy:set`
+
+Configure sandbox order links
+
+```sh
+palbase palpay:links:policy:set <id> --idempotency-key <string> --file <path | ->
+```
+
+Enabling requires a fresh probe of this verified account and no outstanding suspension. This does not approve a live merchant.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:links:policy:set --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:links:revoke`
+
+Invalidate an order link
+
+```sh
+palbase palpay:links:revoke <id> --idempotency-key <string>
+```
+
+Disable future opens of the link and QR code. A payment already submitted at the bank still requires reconciliation.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:links:revoke --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:me:coupons:redeem`
+
+Activate a code
+
+```sh
+palbase palpay:me:coupons:redeem --idempotency-key <string> --file <path | ->
+```
+
+Bind an eligible code to your account and refresh offering prices.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:coupons:redeem --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:me:guest:claim`
+
+Prepare to link a guest
+
+```sh
+palbase palpay:me:guest:claim
+```
+
+Call before leaving an authenticated guest session. Keep this proof private.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:guest:claim --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:me:guest:link`
+
+Link verified guest purchases
+
+```sh
+palbase palpay:me:guest:link --file -
+```
+
+Present the proof after signing in to a permanent account. Never transfers payment methods, billing addresses or Wallet balances. Duplicate delivery to the same account is safe.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:guest:link --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->        Read the private JSON request from standard input only
+```
+
+### `palbase palpay:me:invoices`
+
+Read customer invoices
+
+```sh
+palbase palpay:me:invoices
+```
+
+Read this customer’s most recent invoices.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:invoices --json
+
+```text
+      --dry-run               Check the inputs offline without sending a request or writing an output file
+      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --before <string>       Read entries created before this time.
+      --purchase-id <string>  Filter by purchase.
+```
+
+### `palbase palpay:me:methods`
+
+Read my saved methods
+
+```sh
+palbase palpay:me:methods
+```
+
+Only the masked information of this authenticated customer. No provider tokens or card numbers are returned.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:methods --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:me:methods:add`
+
+Start card setup
+
+```sh
+palbase palpay:me:methods:add --idempotency-key <string> --file <path | ->
+```
+
+Open the returned private secure page to save a card without a charge. Wait for a verified method before using it.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:methods:add --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:me:methods:default`
+
+Choose a default payment method
+
+```sh
+palbase palpay:me:methods:default <method_id>
+```
+
+Selects an existing method for the same customer and connection only.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:methods:default --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:me:methods:remove`
+
+Remove my saved payment method
+
+```sh
+palbase palpay:me:methods:remove <method_id>
+```
+
+Unlinks the method from the original processor customer and retires its local reference. Only the owner may repeat this command.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:methods:remove --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:me:offers`
+
+Read eligible promotions
+
+```sh
+palbase palpay:me:offers
+```
+
+No impression is recorded. The signed quote for a plan includes the applicable price.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:offers --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:me:offers:claim`
+
+Claim access
+
+```sh
+palbase palpay:me:offers:claim <offer> --idempotency-key <string>
+```
+
+Take an eligible timed entitlement once. A monetary discount instead requires a purchase.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:offers:claim --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:me:offers:purchase`
+
+Purchase a quoted plan
+
+```sh
+palbase palpay:me:offers:purchase --idempotency-key <string> --file <path | ->
+```
+
+Use a unique client reference. Sales never accept a price or renewal account from a buyer.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:offers:purchase --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:me:offers:view`
+
+Record an impression
+
+```sh
+palbase palpay:me:offers:view <offer> --idempotency-key <string> --file <path | ->
+```
+
+Use one reference per actual display of this promotion. This does not activate or consume an offer.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:offers:view --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:me:portal`
+
+Open the customer portal
+
+```sh
+palbase palpay:me:portal --file <path | ->
+```
+
+The URL grants temporary access to a private page. Do not log or share it.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:portal --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:me:profile:clear`
+
+Clear receipt details
+
+```sh
+palbase palpay:me:profile:clear --revision <string>
+```
+
+Clears only the selected profile. Cards, purchases, invoices and access remain.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:profile:clear --json
+
+```text
+      --dry-run            Check the inputs offline without sending a request or writing an output file
+      --out <new file>     Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --revision <string>  Required. Current profile revision.
+```
+
+### `palbase palpay:me:profile:get`
+
+Read a payment profile
+
+```sh
+palbase palpay:me:profile:get
+```
+
+Personal billing details are kept separate from purchases and access.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:profile:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:me:profile:set`
+
+Replace a payment profile
+
+```sh
+palbase palpay:me:profile:set --file <path | ->
+```
+
+An edit must carry the last revision. A retry with the same values does not produce a second change.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:profile:set --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:me:purchases:get`
+
+Look up a purchase
+
+```sh
+palbase palpay:me:purchases:get <id>
+```
+
+A pending purchase grants no access.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:purchases:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:me:redemptions:checkout`
+
+Prepare a web purchase for the app
+
+```sh
+palbase palpay:me:redemptions:checkout <id>
+```
+
+Only for a verified web purchase in an isolated guest session. For a guest with other benefits use intentional guest linking.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:redemptions:checkout --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:me:redemptions:preview`
+
+Preview before accepting a purchase
+
+```sh
+palbase palpay:me:redemptions:preview --file -
+```
+
+Read product and plan without disclosing the payer or taking ownership.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:redemptions:preview --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->        Read the private JSON request from standard input only
+```
+
+### `palbase palpay:me:redemptions:purchase`
+
+Accept a web purchase
+
+```sh
+palbase palpay:me:redemptions:purchase --file -
+```
+
+Sign in to the receiving account and confirm acceptance. Retry on the same account is safe.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:redemptions:purchase --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->        Read the private JSON request from standard input only
+```
+
+### `palbase palpay:me:refund-preference`
+
+Choose whether to share consumption with Apple
+
+```sh
+palbase palpay:me:refund-preference --idempotency-key <string> --file <path | ->
+```
+
+Disclose consumption for a refund request only with the current account’s explicit consent.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:refund-preference --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:me:spend`
+
+Spend your own credits
+
+```sh
+palbase palpay:me:spend --idempotency-key <string> --file <path | ->
+```
+
+Only for currencies with client spending explicitly enabled.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:spend --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:me:state`
+
+Read the signed-in customer
+
+```sh
+palbase palpay:me:state
+```
+
+Use active access grants for feature checks. Server time and verified receipts determine access.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:state --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:me:stores:prepare`
+
+Prepare a native purchase
+
+```sh
+palbase palpay:me:stores:prepare --file <path | ->
+```
+
+Bind this account, selected store product and eligible offer to a stable reference. The native sheet uses the store price. No payment or benefit is recorded.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:stores:prepare --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:me:stores:report`
+
+Verify a store purchase or restore
+
+```sh
+palbase palpay:me:stores:report --file -
+```
+
+Replay a verified receipt without repeating its benefits. Finish an Apple transaction only after a successful response. Play confirmation is handled by the server.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:stores:report --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->        Read the private JSON request from standard input only
+```
+
+### `palbase palpay:me:subscriptions:manage`
+
+Manage a subscription
+
+```sh
+palbase palpay:me:subscriptions:manage <id> --idempotency-key <string> --file <path | ->
+```
+
+A period-end cancellation preserves the paid period. Refresh after the provider confirms it.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:subscriptions:manage --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:monetization:settings:get`
+
+Read access and reporting preferences
+
+```sh
+palbase palpay:monetization:settings:get
+```
+
+Independent from payment branding. Uses recorded fees when available.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:monetization:settings:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:monetization:settings:set`
+
+Save access and reporting preferences
+
+```sh
+palbase palpay:monetization:settings:set --idempotency-key <string> --file <path | ->
+```
+
+Use the revision returned by GetMonetizationSettings. Existing receipts keep their amounts.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:monetization:settings:set --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:offerings`
+
+Read an offering
+
+```sh
+palbase palpay:offerings --placement <string>
+```
+
+Reading plans does not count as an exposure. Use the signed quote for the current customer.
+Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACCESS_TOKEN.
+palbase palpay:describe palpay:offerings --json
+
+```text
+      --dry-run             Check the inputs offline without sending a request or writing an output file
+      --out <new file>      Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --placement <string>  Required. Where the plans are shown.
+      --currency <string>   Exact selling currency.
+      --locale <string>     Preferred language.
+      --channel <string>    Storefront.
+```
+
+### `palbase palpay:offers:rules`
+
+Read offer eligibility
+
+```sh
+palbase palpay:offers:rules
+```
+
+Read the effective eligibility rule for each published offer in catalog order.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:offers:rules --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:offers:rules:set`
+
+Select eligible customers
+
+```sh
+palbase palpay:offers:rules:set --idempotency-key <string> --file <path | ->
+```
+
+The default requires an activated code. Public, first purchase and win-back eligibility must be explicit.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:offers:rules:set --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:offers:stats`
+
+Read offer results
+
+```sh
+palbase palpay:offers:stats
+```
+
+Lifetime counts by published offer in catalog order, with confirmed redemptions by provider or promotional grant.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:offers:stats --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:payments`
+
+List payments
+
+```sh
+palbase palpay:payments
+```
+
+Newest orders first. Multiple attempts share one payment.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:payments --json
+
+```text
+      --dry-run             Check the inputs offline without sending a request or writing an output file
+      --out <new file>      Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>     Number of records to return.
+      --cursor <string>     Opaque next_cursor from the previous page.
+      --payer-id <string>   Filter by customer id.
+      --order-ref <string>  Exact order reference.
+```
+
+### `palbase palpay:payments:cancel`
+
+Cancel a pending payment or authorization
+
+```sh
+palbase palpay:payments:cancel <id> --idempotency-key <string>
+```
+
+Close an untouched or declined checkout, or release an authorized hold. A pending bank response cannot be overridden. Capture and cancellation are mutually exclusive.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:payments:cancel --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:payments:capture`
+
+Capture an authorization
+
+```sh
+palbase palpay:payments:capture <id> --idempotency-key <string>
+```
+
+Request full capture of an existing authorization. Observe the payment until the processor confirms.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:payments:capture --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:payments:create`
+
+Create a payment
+
+```sh
+palbase palpay:payments:create --idempotency-key <string> --file <path | ->
+```
+
+Call from a trusted project server. The order reference permanently identifies the original amount, terms and parties. Share only checkout with the payer.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:payments:create --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:payments:get`
+
+Inspect a payment
+
+```sh
+palbase palpay:payments:get <id>
+```
+
+Returns the attempts, refunds and journal entries from one consistent snapshot.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:payments:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:payments:recheck`
+
+Investigate the original attempt
+
+```sh
+palbase palpay:payments:recheck <id> --idempotency-key <string>
+```
+
+Request a check on a pending processor result. A return or a delayed webhook never establishes success.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:payments:recheck --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:payments:refund`
+
+Reserve a refund
+
+```sh
+palbase palpay:payments:refund <id> --idempotency-key <string> --file <path | ->
+```
+
+The reference identifies this refund for the life of the sale. A pending refund reserves the amount until settlement. Simulation outcomes apply only to simulator payments.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:payments:refund --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:paywalls`
+
+List active paywalls
+
+```sh
+palbase palpay:paywalls
+```
+
+Draft bodies are available from the individual screen.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:paywalls:assets`
+
+List registered screen assets
+
+```sh
+palbase palpay:paywalls:assets
+```
+
+Content and digests are scoped to this project.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:assets --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:paywalls:assets:delete`
+
+Unregister an unused asset
+
+```sh
+palbase palpay:paywalls:assets:delete <id> --idempotency-key <string>
+```
+
+Keeps the underlying stored file.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:assets:delete --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:paywalls:assets:register`
+
+Inspect and register an asset
+
+```sh
+palbase palpay:paywalls:assets:register --idempotency-key <string> --file <path | ->
+```
+
+Only accepts relative paths in this project’s paywall-assets bucket.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:assets:register --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:paywalls:create`
+
+Start a purchase screen
+
+```sh
+palbase palpay:paywalls:create --idempotency-key <string> --file <path | ->
+```
+
+Use revision zero for a new draft.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:create --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:paywalls:delete`
+
+Archive an unused screen
+
+```sh
+palbase palpay:paywalls:delete <name or id> --idempotency-key <key> (--file <request> | --revision <n>)
+```
+
+Rejects active references. Editions remain available for reporting.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:delete --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --revision <n>              Require the revision you read. Use 0 to create.
+```
+
+### `palbase palpay:paywalls:edit`
+
+Replace a draft
+
+```sh
+palbase palpay:paywalls:edit <id> --idempotency-key <string> --file <path | ->
+```
+
+Requires the current revision. Published editions remain immutable.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:edit --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:paywalls:get`
+
+Get a paywall draft
+
+```sh
+palbase palpay:paywalls:get <name or id> [--version <n>] [--out <file>]
+```
+
+Includes the latest revision number.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:get --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <value>      Write the editable definition to a new file and its schema under palbase/
+      --version <value>  Read a published version instead of the draft
+```
+
+### `palbase palpay:paywalls:publish`
+
+Publish a checked screen
+
+```sh
+palbase palpay:paywalls:publish <name or id> --idempotency-key <key> (--file <request> | --revision <n>)
+```
+
+Every referenced plan and asset must be available.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:publish --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --revision <n>              Require the revision you read. Use 0 to create.
+```
+
+### `palbase palpay:paywalls:sample`
+
+Read the bytes of a sample
+
+```sh
+palbase palpay:paywalls:sample <id>
+```
+
+Check the template digest before copying into the project bucket.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:sample --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:paywalls:templates`
+
+List built-in paywall definitions
+
+```sh
+palbase palpay:paywalls:templates
+```
+
+A template carries schema-checked data, including the ids of any sample assets.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:templates --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:paywalls:validate`
+
+Validate a screen
+
+```sh
+palbase palpay:paywalls:validate --file <file> [--publish]
+```
+
+Runs draft or publication checks without saving the document.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:validate --json
+
+```text
+      --file <file | ->  Read a local paywall definition. Use - for stdin.
+      --publish          Check all publication rules including assets and packages
+      --dry-run          Check the file locally without contacting the project
+```
+
+### `palbase palpay:paywalls:versions`
+
+List immutable editions
+
+```sh
+palbase palpay:paywalls:versions <id>
+```
+
+Up to fifty per page.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:versions --json
+
+```text
+      --dry-run           Check the inputs offline without sending a request or writing an output file
+      --out <new file>    Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --before <integer>  Exclusive version number.
+```
+
+### `palbase palpay:paywalls:versions:get`
+
+Read a specific edition
+
+```sh
+palbase palpay:paywalls:versions:get <id> <number>
+```
+
+Includes the original definition.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:paywalls:versions:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:paywalls:view`
+
+Record a visible paywall
+
+```sh
+palbase palpay:paywalls:view <id> --idempotency-key <string> --file -
+```
+
+Use the decision once, within fifteen minutes, for the same viewer.
+Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACCESS_TOKEN.
+palbase palpay:describe palpay:paywalls:view --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                  Read the private JSON request from standard input only
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:placements`
+
+List named purchase surfaces
+
+```sh
+palbase palpay:placements
+```
+
+Includes ordered targeting rules.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:placements --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:placements:attributes`
+
+List the names used by targeting
+
+```sh
+palbase palpay:placements:attributes
+```
+
+Does not return viewer values.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:placements:attributes --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:placements:delete`
+
+Retire a placement
+
+```sh
+palbase palpay:placements:delete <placement> --idempotency-key <key> (--file <request> | --revision <n>)
+```
+
+Stop its experiments before archiving.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:placements:delete --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --revision <n>              Require the revision you read. Use 0 to create.
+```
+
+### `palbase palpay:placements:get`
+
+Inspect a placement
+
+```sh
+palbase palpay:placements:get <id>
+```
+
+Returns the current revision and default screen.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:placements:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:placements:preview`
+
+Explain the decision for a sample viewer
+
+```sh
+palbase palpay:placements:preview <id> --file <path | ->
+```
+
+Never issues a view receipt.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:placements:preview --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:placements:resolve`
+
+Choose a compatible screen and current plans
+
+```sh
+palbase palpay:placements:resolve <id> --file <path | ->
+```
+
+Read-only. An installation id allows consistent assignment while signed out. Only prices in the signed offering are actionable.
+Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACCESS_TOKEN.
+palbase palpay:describe palpay:placements:resolve --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:placements:results`
+
+Measure screen conversion
+
+```sh
+palbase palpay:placements:results <id>
+```
+
+One paid purchase per chain. Subsequent invoices and refunds affect the relevant currency totals. Only sandbox results are available.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:placements:results --json
+
+```text
+      --dry-run                Check the inputs offline without sending a request or writing an output file
+      --out <new file>         Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --window-days <integer>  Days after first exposure. Between one and ninety. Defaults to seven.
+```
+
+### `palbase palpay:placements:rules:put`
+
+Replace the ordered rules
+
+```sh
+palbase palpay:placements:rules:put <id> --idempotency-key <string> --file <path | ->
+```
+
+All conditions in a rule must pass.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:placements:rules:put --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:placements:set`
+
+Place a published screen
+
+```sh
+palbase palpay:placements:set <placement> --idempotency-key <key> (--file <request> | --revision <n> --paywall <name or id>)
+```
+
+Use revision zero to create. Requires the current revision to edit.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:placements:set --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --revision <n>              Require the revision you read. Use 0 to create.
+      --paywall <value>           Use this published paywall by name or id
+```
+
+### `palbase palpay:purchases`
+
+Read purchases
+
+```sh
+palbase palpay:purchases
+```
+
+Newest 50 purchases first.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:purchases --json
+
+```text
+      --dry-run               Check the inputs offline without sending a request or writing an output file
+      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --before <string>       Read entries created before this time.
+      --customer-id <string>  Filter by customer.
+```
+
+### `palbase palpay:purchases:get`
+
+Inspect a purchase
+
+```sh
+palbase palpay:purchases:get <id>
+```
+
+Inspect the renewal owner, currently available commands and up to 50 recent actions. Every change checks the current version.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:purchases:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:risk`
+
+Inspect the review queue
+
+```sh
+palbase palpay:risk
+```
+
+Review processor exceptions, unusual refund patterns and merchant reports.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:risk --json
+
+```text
+      --dry-run              Check the inputs offline without sending a request or writing an output file
+      --out <new file>       Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>      Number of records to return.
+      --cursor <string>      Opaque next_cursor from the previous page.
+      --state <string>       Filter the current state.
+      --payment-id <string>  Restrict to one sale.
+```
+
+### `palbase palpay:risk:decide`
+
+Record a review decision
+
+```sh
+palbase palpay:risk:decide <id> --idempotency-key <string> --file <path | ->
+```
+
+Provide the current revision. Record a document, an external escalation or reply by reference, suspend links or close the review. An escalation here records an external action without sending data. Resolving does not reenable links.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:risk:decide --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:risk:get`
+
+Inspect a review
+
+```sh
+palbase palpay:risk:get <id>
+```
+
+Read the original payment, its current refunds, account reference and operator decisions.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:risk:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:routes`
+
+Read routing rules
+
+```sh
+palbase palpay:routes
+```
+
+The revision changes with the explicit rules. Marketplace orders inherit payment settings for the same currency unless overridden. Other unconfigured sandbox routes use simulation.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:routes --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:routes:replace`
+
+Replace routing rules atomically
+
+```sh
+palbase palpay:routes:replace --idempotency-key <string> --file <path | ->
+```
+
+Send the current revision and all explicit overrides. Omitted routes revert to their sandbox defaults. Stale edits, duplicate destinations and unavailable accounts leave the current rules intact.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:routes:replace --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:routes:set`
+
+Route new sales
+
+```sh
+palbase palpay:routes:set --idempotency-key <string> --file <path | ->
+```
+
+Route future payments, marketplace orders or subscriptions. Marketplace orders inherit the payment route until you explicitly choose a separate destination or simulator. Existing transactions keep their connection. Set simulator to true to clear a route. Test clocks are available on Stripe sandbox subscriptions.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:routes:set --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:sandbox:dispute`
+
+Exercise the dispute lifecycle
+
+```sh
+palbase palpay:sandbox:dispute <id> --idempotency-key <string> --file <path | ->
+```
+
+Simulator payments only. Use the same reference and amounts throughout one case.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:sandbox:dispute --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:sandbox:payment`
+
+Simulate a processor result
+
+```sh
+palbase palpay:sandbox:payment <id> --idempotency-key <string> --file <path | ->
+```
+
+Applies one simulator event to a particular attempt. A provider transaction cannot be simulated.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:sandbox:payment --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:sandbox:payout`
+
+Test a bank payout
+
+```sh
+palbase palpay:sandbox:payout <id> --idempotency-key <string> --file <path | ->
+```
+
+Records the outcome of a simulated bank transfer against the net proceeds of a captured order. Reuse the reference to settle or return that payout.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:sandbox:payout --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:sandbox:seller-payout`
+
+Record a simulated bank transfer
+
+```sh
+palbase palpay:sandbox:seller-payout <id> --idempotency-key <string> --file <path | ->
+```
+
+Only for the simulator after release. A bank return does not refund the buyer.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:sandbox:seller-payout --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:sandbox:seller-verification`
+
+Set a simulated seller decision
+
+```sh
+palbase palpay:sandbox:seller-verification <id> --idempotency-key <string> --file <path | ->
+```
+
+Real provider accounts cannot be activated or blocked by this operation.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:sandbox:seller-verification --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:sandbox:subscription`
+
+Advance a simulated subscription
+
+```sh
+palbase palpay:sandbox:subscription <id> --idempotency-key <string> --file <path | ->
+```
+
+Each event requires the expected version. This route refuses provider purchases.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:sandbox:subscription --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:sellers`
+
+List sellers
+
+```sh
+palbase palpay:sellers
+```
+
+Filter by an exact seller reference across test accounts.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:sellers --json
+
+```text
+      --dry-run             Check the inputs offline without sending a request or writing an output file
+      --out <new file>      Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>     Number of records to return.
+      --cursor <string>     Opaque next_cursor from the previous page.
+      --reference <string>  Exact reference.
+```
+
+### `palbase palpay:sellers:account`
+
+Read a seller balance
+
+```sh
+palbase palpay:sellers:account <id>
+```
+
+See earnings after refunds and chargebacks. Amounts held, transferred, to recover, paid out to a bank and awaiting bank confirmation are separate for each currency.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:sellers:account --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:sellers:enroll`
+
+Register a seller
+
+```sh
+palbase palpay:sellers:enroll <id> --idempotency-key <string> --file <path | ->
+```
+
+Queue provider onboarding. Use a fresh seller UUID and keep it for retries. Registration alone is not authorization to pay a seller.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:sellers:enroll --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:sellers:get`
+
+Read a seller
+
+```sh
+palbase palpay:sellers:get <id>
+```
+
+Check requirements and transfer eligibility separately from bank payout eligibility.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:sellers:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:sellers:ledger`
+
+List seller movements
+
+```sh
+palbase palpay:sellers:ledger <id>
+```
+
+Read shares, returns, transfers, reversals and confirmed bank movements on this seller account only.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:sellers:ledger --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>  Number of records to return.
+      --cursor <string>  Opaque next_cursor from the previous page.
+```
+
+### `palbase palpay:sellers:onboard`
+
+Create an onboarding link
+
+```sh
+palbase palpay:sellers:onboard <id> --idempotency-key <string>
+```
+
+Creates a hosted link for one seller. Only use it in the authenticated seller flow.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:sellers:onboard --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:sellers:sync`
+
+Refresh seller requirements
+
+```sh
+palbase palpay:sellers:sync <id> --idempotency-key <string>
+```
+
+Look up this seller at the account where it registered.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:sellers:sync --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:settings:get`
+
+Read sandbox preferences
+
+```sh
+palbase palpay:settings:get
+```
+
+Returns the environment mode and optional PalPay brand visibility.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:settings:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:settings:set`
+
+Change brand visibility
+
+```sh
+palbase palpay:settings:set --idempotency-key <string> --file <path | ->
+```
+
+Changes the optional credit on the buyer checkout. Required payment notices remain visible.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:settings:set --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:splits:decide`
+
+Decide on a seller share
+
+```sh
+palbase palpay:splits:decide <id> --idempotency-key <string> --file <path | ->
+```
+
+Block or unblock an item or release its remaining seller share. Resume reconciles the original Stripe instruction. If absent within the safe replay period it resends the same key. An accepted instruction can still be processing.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:splits:decide --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:stores`
+
+List connected store apps
+
+```sh
+palbase palpay:stores
+```
+
+Read the configured sandbox bundle and notification status. No keys are returned.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:stores --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:stores:check`
+
+Verify access to a sandbox app
+
+```sh
+palbase palpay:stores:check --channel <string>
+```
+
+Check the connection without sending a notification, publishing products or changing a purchase.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:stores:check --json
+
+```text
+      --dry-run           Check the inputs offline without sending a request or writing an output file
+      --out <new file>    Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --channel <string>  Required. App platform.
+```
+
+### `palbase palpay:stores:connect`
+
+Connect a sandbox store app
+
+```sh
+palbase palpay:stores:connect --idempotency-key <string> --file -
+```
+
+Use revision zero for a new app. Rotation keeps the app identity and cannot change an existing callback at the provider.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:stores:connect --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                  Read the private JSON request from standard input only
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:stores:disconnect`
+
+Disconnect a sandbox app
+
+```sh
+palbase palpay:stores:disconnect --idempotency-key <string> --file <path | ->
+```
+
+Remove the encrypted key at the supplied revision. Preserve purchase history and existing rights.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:stores:disconnect --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:stores:grant`
+
+Delegate a sandbox store connection
+
+```sh
+palbase palpay:stores:grant --file <path | ->
+```
+
+Choose the app and the revision before issuing a private URL. Only the key owner enters credentials. A new invitation invalidates the previous one for this platform.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:stores:grant --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:stores:test-notification`
+
+Request or check an Apple test
+
+```sh
+palbase palpay:stores:test-notification --idempotency-key <string> --file -
+```
+
+Send an empty object to request delivery or supply the previous token for its status. A TEST event does not grant access.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:stores:test-notification --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                  Read the private JSON request from standard input only
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:subscriptions:charts`
+
+List available subscription reports
+
+```sh
+palbase palpay:subscriptions:charts
+```
+
+Includes filter values and the measures for each chart.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:subscriptions:charts --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:subscriptions:charts:get`
+
+Measure subscription activity
+
+```sh
+palbase palpay:subscriptions:charts:get <chart>
+```
+
+Isolated sandbox. All values use the reporting currency. Missing conversions appear explicitly.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:subscriptions:charts:get --json
+
+```text
+      --dry-run                Check the inputs offline without sending a request or writing an output file
+      --out <new file>         Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --csv                    Write the report as CSV with --out
+      --from <string>          The first day, YYYY-MM-DD: 30 days, 12 weeks or 12 months before `to` unless said.
+      --to <string>            The last day, YYYY-MM-DD, included: today unless said (a later day is today).
+      --resolution <string>    The periods: day, week (ISO, Monday to Sunday) or month; day unless said.
+      --segment <string>       Split the chart by a dimension (a segmentable chart's).
+      --filter <value>         Keep what has, for each dimension named, one of the values given: one dimension:value a parameter, repeated for more (filter=store:app_store&filter=country:TR&filter=country:DE), at most 20; the value is everything after the first colon (commas and colons are the value's). A segmentable chart's. Repeat for more values.
+      --currency <string>      The currency to report money in, for this answer: one the European Central Bank publishes a reference rate for. The project's reporting currency (settings) unless said.
+      --revenue-type <string>  What of the money a monetary chart counts: gross (what customers paid), net_of_taxes, or proceeds (net of taxes and the store's commission); gross unless said. What the ledger does not state is estimated, and the answer says so (estimated).
+      --window-days <integer>  The conversion charts' conversion timeframe and the lifetime charts' customer lifetime, in days from a customer's first day (0: that day); to now unless said.
+      --cohort <string>        The cohort explorer's cohorts: new_customers (by their first day; unless said) or new_paying_customers (by their first payment).
+```
+
+### `palbase palpay:subscriptions:invoices`
+
+Read invoices
+
+```sh
+palbase palpay:subscriptions:invoices
+```
+
+Track each sale or subscription period including failures and refunds.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:subscriptions:invoices --json
+
+```text
+      --dry-run               Check the inputs offline without sending a request or writing an output file
+      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --before <string>       Read entries created before this time.
+      --customer-id <string>  Filter by customer.
+      --purchase-id <string>  Filter by purchase.
+```
+
+### `palbase palpay:subscriptions:manage`
+
+Manage a web subscription
+
+```sh
+palbase palpay:subscriptions:manage <id> --idempotency-key <string> --file <path | ->
+```
+
+Change seats for the next period or request an allowed action from the renewal owner.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:subscriptions:manage --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:subscriptions:overview`
+
+Measure subscription activity
+
+```sh
+palbase palpay:subscriptions:overview
+```
+
+Isolated sandbox. All values use the reporting currency. Missing conversions appear explicitly.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:subscriptions:overview --json
+
+```text
+      --dry-run                Check the inputs offline without sending a request or writing an output file
+      --out <new file>         Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --revenue-type <string>  What of the money a monetary chart counts: gross (what customers paid), net_of_taxes, or proceeds (net of taxes and the store's commission); gross unless said. What the ledger does not state is estimated, and the answer says so (estimated).
+      --currency <string>      The currency to report money in, for this answer: one the European Central Bank publishes a reference rate for. The project's reporting currency (settings) unless said.
+```
+
+### `palbase palpay:web:logo`
+
+Read current checkout artwork
+
+```sh
+palbase palpay:web:logo <id> --out <new file>
+```
+
+Only the current merchant logo is public at its project-specific image identifier. Replacing or clearing it closes this URL. This image grants no access to a payment.
+This public read sends no app or project credentials to PalPay.
+palbase palpay:describe palpay:web:logo --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:web:readiness`
+
+Inspect effective sandbox capabilities
+
+```sh
+palbase palpay:web:readiness
+```
+
+Read the effective route for each currency and purpose. Device and bank eligibility are checked at hosted checkout. Check the connection separately to verify current credentials.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:web:readiness --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:paywalls:put`
+
+Create or edit a paywall from a local definition at an expected revision, optionally publishing it
+
+```sh
+palbase palpay:paywalls:put <name or id> --file <file> --revision <n> --idempotency-key <key> [--publish]
+```
+
+```text
+      --revision <n>           Require the revision you read. Use 0 to create.
+      --file <file | ->        Read a local paywall definition. Use - for stdin.
+      --idempotency-key <key>  Required. Reuse the key and original input when retrying a change.
+      --dry-run                Check the file locally without contacting the project
+      --publish                Check publication rules, save the draft and publish the returned revision
+```
+
+### `palbase palpay:placements:rules:get`
+
+Read placement rules and their revision as a file for palpay:placements:rules:put
+
+```sh
+palbase palpay:placements:rules:get <placement> [--out <file>]
+```
+
+```text
+      --out <new file>  Write the editable JSON to a new file
+```
+
+### `palbase palpay:paywalls:guide`
+
+Print the offline paywall authoring guide with complete examples for AI
+
+```sh
+palbase palpay:paywalls:guide
+```
+
+```text
+      --out <file>  Write under palbase/ for local editing
+```
+
+### `palbase palpay:paywalls:schema`
+
+Print the JSON Schema used to edit PalPay paywalls
+
+```sh
+palbase palpay:paywalls:schema
+```
+
+```text
+      --out <file>  Write under palbase/ for local editing
+```
+
+### `palbase palpay:paywalls:new`
+
+Write a new paywall's definition to a file from one of the module's templates, selling the catalog's own packages, its pictures uploaded to the project
+
+```sh
+palbase palpay:paywalls:new <name> --template <key> [--package <template package>=<product.plan> …] [--out <palbase/palpay/paywalls/name.json>]
+```
+
+A template sells pro.monthly, pro.yearly, family.monthly, family.yearly and lifetime.once: each is renamed to the catalog's package that stands for it — the same one when the catalog sells it, else a plan of the same period. One that nothing stands for is said, and stays: --package `pro.yearly=<product>.<plan>` names it.
+A template's pictures are uploaded to the project's public bucket paywall-assets (made when there is none; a private one is left as it is, and nothing is written) and registered; the definition names the project's assets in their place.
+Nothing is saved to the environment but those assets: the file is edited, checked and looked at (palpay:paywalls:validate, :preview, :check), then saved with palpay:paywalls:put `<name>` --file `<file>` --revision 0 --idempotency-key `<save-key>`.
+
+```text
+      --template <key>     the template, as palpay:paywalls:templates lists them
+      --package <from=to>  a template's package and the catalog's that stands for it (repeat it, or a comma list)
+      --out <file>         where under palbase/ (default: palbase/palpay/paywalls/<name>.json)
+```
+
+### `palbase palpay:paywalls:preview`
+
+A picture of a paywall as an app draws it — the SDK's own renderer, in a headless browser — to look at before it is saved
+
+```sh
+palbase palpay:paywalls:preview <name|id> | --file <paywall.json> [--platform ios|android|web|macos] [--appearance light|dark] [--locale <tag>] [--text-size default|largest] [--package <key>] [--state tab=<id>,switch=on|off,sheet=<id>] [--full] [--all] [--out <png>] [--html <file>]
+```
+
+It draws the file being edited (--file), or a paywall's draft by its name. The picture is the platform's screen: its status bar and home indicator kept clear, as on a phone. --full draws the whole paywall instead: the part that scrolls in full, the header and the footer once.
+Prices are the environment's catalog's, as the platform sells each package; a package it does not sell there is drawn at a sample price, and named. The project's assets are downloaded and drawn when their bytes are the ones registered.
+It needs Chrome, Chromium, Edge or Brave (PALBASE_BROWSER names another; PALBASE_BROWSER_ARGS adds to its arguments, as --no-sandbox in a container that has no sandbox for it). Without one the page is written as HTML to open, and it exits 3; when the browser or the renderer cannot draw it, 4.
+--all draws every platform in both appearances at both text sizes into one folder (`palbase/palpay/paywalls/.preview/<name>/`). --html writes the page alone, to open in a browser. palpay:paywalls:check measures what is drawn and lists what is wrong.
+
+```text
+      --file <paywall.json>      the definition to draw ('-': stdin)
+      --locale <tag>             the reader's language (default: the definition's default_locale)
+      --package <product.plan>   the package selected
+      --state <k=v,…>            tab=<id> (every tabs component on it), switch=on|off, sheet=<id> (open)
+      --width <px>               the screen's width in CSS pixels (default: the platform's)
+      --height <px>              the screen's height (default: the platform's)
+      --platform <platform>      ios (default), android or web: the screen and the platform's rules
+      --appearance <appearance>  light (default) or dark
+      --text-size <size>         default, or largest: every text at the largest size a reader sets
+      --full                     the whole paywall, as tall as it is, not the screen alone
+      --all                      every platform × appearance × text size, into one folder
+      --out <file>               the PNG under palbase/ (default: palbase/palpay/paywalls/.preview/<name>-<platform>-<appearance>.png); with --all, the folder
+      --html <file>              write the page alone, as HTML under palbase/, to open in a browser
+```
+
+### `palbase palpay:paywalls:check`
+
+Measure a paywall as an app draws it, on every screen, and list what is wrong — code — where — what — exiting 1 while anything is
+
+```sh
+palbase palpay:paywalls:check <name|id> | --file <paywall.json> [--platform …] [--appearance …] [--text-size …] [--locale <tag>] [--package <key>] [--state …]
+```
+
+It draws the paywall with the SDK's own renderer in a headless browser — every platform, light and dark, at the default and the largest text size, unless a flag names one — and measures what shows:
+overflow_x: wider than the screen · text_cut: a text cut off · word_broken: a word (a price) broken across lines · purchase_hidden: no purchase button on the screen as it opens · covered_by_footer: an interactive part still under the fixed footer with the paywall scrolled to its end · large_gap: an empty band over 12% of the screen · contrast: text under WCAG's 4.5:1 (3:1 large) · selection_contrast: the selected package or tab under 3:1 from the others · small_target: a target under 44×44 on a phone, 24×24 on the web (a switch, a link inside a sentence and a carousel's dots aside) · image_missing: an image that did not load · repeated_text: the same words twice in one package.
+Each names the component by its path in the definition (root.children[2]) and the words it shows. A text over a picture or a gradient is said apart, as not measured (unmeasured_contrast): a note, not a problem.
+--json prints { problems: [{ code, where, message, screens }], notes: [ … ], screens }.
+It exits 0 when nothing is wrong, 1 when something is (and on a refusal: --json then prints { error } instead), 3 without a browser, 4 when the browser or the renderer could not draw the paywall.
+
+```text
+      --file <paywall.json>      the definition to draw ('-': stdin)
+      --locale <tag>             the reader's language (default: the definition's default_locale)
+      --package <product.plan>   the package selected
+      --state <k=v,…>            tab=<id> (every tabs component on it), switch=on|off, sheet=<id> (open)
+      --width <px>               the screen's width in CSS pixels (default: the platform's)
+      --height <px>              the screen's height (default: the platform's)
+      --platform <platform>      ios, android, web or macos alone (default: all four)
+      --appearance <appearance>  light or dark alone (default: both)
+      --text-size <size>         default or largest alone (default: both)
+```
+
+### `palbase palpay:paywalls:assets:upload`
+
+Upload a paywall asset to project storage and register its verified bytes with PalPay
+
+```sh
+palbase palpay:paywalls:assets:upload <file> [--kind image|video|font|html]
+```
+
+```text
+      --kind <value>  Check the expected kind of the file
+```
+
+### `palbase palpay:storekit`
+
+Generate an Xcode StoreKit test file from the published PalPay iOS catalog
+
+```sh
+palbase palpay:storekit [--app <app>] [--out <palbase/….storekit>] [--storefront <code>] [--revision <n>] [--check]
+```
+
+All plans need a price or price override in the selected currency. No currency conversion is performed.
+Reads only PalPay and the project app. Keeps Xcode test settings when regenerating. Does not contact App Store Connect.
+Add the file in Xcode and select it under Edit Scheme → Run → Options → StoreKit Configuration. Choose None before an App Store sandbox run.
+To verify Xcode purchases on a local Palbase server, export the public certificate from Xcode and use palpay:storekit:certificate. A hosted project requires Apple sandbox transactions.
+
+```text
+      --app <app>          Palbase app slug or ID. Defaults to the only matching app in this checkout or project.
+      --out <path>         Default: palbase/environments/<env>/palpay/<app>.storekit
+      --storefront <code>  Three-letter Apple storefront, e.g. TUR, DEU or USA. Defaults to the file or catalog currency.
+      --revision <n>       Read this published catalog revision. Defaults to the current revision.
+      --check              Compare without writing. Inspect matches, notes and revision in JSON.
+```
+
+### `palbase palpay:storekit:certificate`
+
+Trust the Xcode public test certificate for one app on a local Palbase development server
+
+```sh
+palbase palpay:storekit:certificate <certificate.cer> [--app <app>] --revision <n> --idempotency-key <key>
+```
+
+Only for palbase.localhost. Select the .storekit file in Xcode, then Editor → Save Public Certificate. Accepts DER or PEM.
+Use the iOS store revision from palpay:stores or 0 for the first connection. Repeat the original key and input after an interrupted response.
+
+```text
+      --app <app>              Palbase app slug or ID. Defaults to the only matching app in this checkout or project.
+      --revision <n>           Require the revision you read. Use 0 to create.
+      --idempotency-key <key>  Required. Reuse the key and original input when retrying a change.
+```
+
+### `palbase palpay:stores:doctor`
+
+Check the app, store IDs, published catalog and optional simulator or emulator without making a purchase
+
+```sh
+palbase palpay:stores:doctor [--app <app>] [--device <booted | simulator UDID | emulator-5554>]
+```
+
+Validates the published catalog without saving. catalog_problems includes store-specific warnings such as missing review information.
+Checks only this project and the selected virtual device. Does not verify an Apple or Google account, store availability, approval or transactions.
+Use palpay:stores:check to test connected store credentials. Use palpay:storekit to generate the local iOS test catalog.
+
+```text
+      --app <app>        Palbase app slug or ID. Defaults to the only matching app in this checkout or project.
+      --device <device>  Inspect one booted simulator with xcrun or emulator with adb. Omit to skip local checks.
 ```
 
 ## `wallet`
