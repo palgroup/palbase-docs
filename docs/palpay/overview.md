@@ -138,7 +138,9 @@ Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard op
 | `coupon_write` | write | Coupons | Make the coupon an offer's discount is. |
 | `billing_clock_write` | write | Test Clocks | Move a sandbox subscription through its periods (a test key alone). |
 
-A project that pays sellers their share also gives `connected_account_write`, `account_link_write`, `transfer_write`. `billing_clock_write` is used by a test key alone, to move a sandbox subscription through its periods.
+A project that pays sellers their share also gives `connected_account_write`, `account_link_write` and `transfer_write`, and in the **In connected accounts** column `payout_read` and `balance_read`. With those two, PalPay reads each seller's bank payouts at Stripe and shows a share as paid to the seller's bank once the payout that carried it is paid (`bank_paid` in the seller's balance). Without them a transferred share stays `unconfirmed`. An iyzico marketplace needs nothing more: PalPay reads iyzico's report of completed seller payouts every six hours and shows a share as paid once a day's payout carried the item's whole seller amount. iyzico pays a seller on the marketplace's payout schedule after the item is approved, so until then the share stays `unconfirmed`. `billing_clock_write` is used by a test key alone, to move a sandbox subscription through its periods.
+
+On its hosted checkout page Stripe offers Apple Pay or Google Pay when the buyer's device and browser can pay with one, and Stripe picks which: Chrome on a Mac is offered Apple Pay even with a card in Google Pay. When your web app shows the card form in its own page (`preferences.presentation` `embedded` or `custom`), link the connection with its `publishable_key` and register every domain that shows the form in the Stripe Dashboard under **Settings → Payment method domains**, in the sandbox too. Without the registration Stripe offers no Apple Pay, Google Pay or Link there.
 
 ## Show membership on another device
 

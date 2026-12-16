@@ -82,6 +82,8 @@ func buy(_ choice: PalPayStorePlan, reference: String, client: PalbaseClient) as
         return "Waiting for approval"
     case .purchased:
         return "Purchase verified"
+    case .scheduled:
+        return "Your plan changes at the next renewal"
     @unknown default:
         return "Check your purchases"
     }
@@ -92,7 +94,7 @@ PalPay checks the product type and the regular subscription period against the c
 
 Use `name` and `displayPrice` from the store. When `offer` is present, show its price, period, count and payment mode alongside the recurring terms. Hide unavailable products. If a promised offer is missing, stop and let the buyer review the options again.
 
-Start `buy` from the purchase button. Persist one reference for that attempt, including retries. While `sales.store.isPresenting` is true, disable the action. If `sales.store.deliveryError` is present, let the buyer check the previous attempt. The SDK finishes a transaction after server verification. A pending transaction grants no access on its own. Offer `try await sales.restore()` on a Restore Purchases action. It may require App Store authentication.
+Start `buy` from the purchase button. Persist one reference for that attempt, including retries. While `sales.store.isPresenting` is true, disable the action. If `sales.store.deliveryError` is present, let the buyer check the previous attempt. A plan change that the App Store applies at the renewal returns `.scheduled`: the current plan keeps its access until then, and the purchase's `nextPlan` names the coming one. The SDK finishes a transaction after server verification. A pending transaction grants no access on its own. Offer `try await sales.restore()` on a Restore Purchases action. It may require App Store authentication.
 
 ## Present a published purchase screen
 

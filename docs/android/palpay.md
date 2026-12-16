@@ -27,6 +27,16 @@ class Membership(private val client: PalbaseClient) {
 
 Show a sales prompt only for `INACTIVE` and no pending order for the membership. In `customer.value.data?.purchases` check for `PENDING` or `REVIEW` on offers whose `entitlements` include the requested access. A pending credit pack should leave the membership state unchanged. `LOADING`, `SIGNED_OUT` and `UNAVAILABLE` each need a separate screen state. The customer feed reflects purchases on other devices and clears previous data on sign-out. Recheck access on the server before fulfilling a protected request.
 
+## Create the products in Play Console
+
+Create each Android product of the published catalog in Play Console. PalPay names them by the catalog's keys:
+
+- A subscription's product ID is its product key. Each plan is an auto-renewing base plan whose ID is the plan key, with `-` for `_`: the `pro` subscription has the base plans `month` and `year`. A one-time product's ID is its product key.
+- A plan with an `intro` in the catalog needs an offer with the ID `intro` on its base plan. Choose **Developer-determined (in-app)** eligibility and add the phases of the plan's introductory terms, such as a one-week free trial for `free_trial` lasting `P1W`. PalPay names this offer to a customer who has not had the product on any channel, as it gives the web trial. Catalog validation warns with `play_offer_required` for each such plan, so `palpay:stores:doctor` lists them under `catalog_problems`. A catalog offer keyed `intro` is refused for a product sold on Google Play.
+- A catalog offer with a discount or a trial needs an offer on each of its base plans. Its ID is the offer key, with `-` for `_`, and its eligibility is also developer-determined. Play sells one offer per purchase, so a customer who received the catalog offer buys it instead of `intro`.
+
+The SDK buys only the offer that PalPay names. When Play does not have that offer, the plan stays unavailable for that customer, and nothing is sold at other terms. A sale of an offer that PalPay did not name for this customer is not accepted.
+
 ## Present Google Play pricing
 
 In an app that sells through PalPay, call `pb.palpay.monetization.resumePurchases()` at startup. Pass the current menu's `data` to `products` when available. It matches the exact product, base plan and offer in Play. Display the localized price, billing period and cycle count for every phase in `plan.phases`. If the selected offer is unavailable, ask the buyer to review a new selection.
@@ -52,15 +62,20 @@ class PlayOrders(client: PalbaseClient) {
             PalPayPurchaseResult.Cancelled -> "No purchase made"
             PalPayPurchaseResult.Pending -> "Waiting for confirmation"
             is PalPayPurchaseResult.Purchased -> "Purchase verified"
+            is PalPayPurchaseResult.Scheduled -> "Your plan changes at the next renewal"
         }
 
     suspend fun restore() = sales.restore()
 }
 ```
 
-Pass the current activity only on a buyer action. Keep one reference for the attempt across retries. Disable the button while `activityState.value.isPresenting` is true. Show a retry or restore action for a delivery error. A pending payment alone never grants access. The server verifies a completed purchase and records the grant before acknowledging or consuming it.
+A plan change that Google Play applies at the renewal returns `Scheduled`: the current plan keeps its access until then, and the purchase's `nextPlan` names the coming one. Pass the current activity only on a buyer action. Keep one reference for the attempt across retries. Disable the button while `activityState.value.isPresenting` is true. Show a retry or restore action for a delivery error. A pending payment alone never grants access. The server verifies a completed purchase and records the grant before acknowledging or consuming it.
 
 The restore action checks owned purchases. Your server keeps the balance for consumable packs that Play has already consumed. A repeated report of the same purchase cannot issue a second credit.
+
+A Google account holds one subscription per product. On a device where it holds another customer's purchase, for example after a different sign-in, that purchase gives the signed-in customer nothing. Restore fails with `store_other_account` when none of the account's purchases is theirs. A purchase that Play refuses because the product is already owned fails with the same code. The published purchase screen shows its own message for this code.
+
+A customer who already has a plan of the product — bought on the web, in another of your apps, or the same plan — is refused before Google Play's sheet opens, with `already_subscribed`: Play changes only a subscription it sold in this app, and a second sale would charge twice for the same access. Nothing is charged. The plan is managed where it was bought. The published purchase screen shows its own message for this code.
 
 ## Present a published purchase screen
 
@@ -96,6 +111,6 @@ Call `resumePurchases()` on startup as described above. The screen follows new p
 
 [Register the Android app](https://palbase.studio/docs/android/overview) with the package name and signing certificate for the build under test. Use the same package when [connecting Google Play from the CLI](https://palbase.studio/docs/palpay/cli#connect-a-new-app). Keep the publisher credential on the server.
 
-Use a [Play license tester](https://developer.android.com/google/play/billing/test/setup) on a device with Google Play. Sign in to the app with a Palbase test account. Check the package, the product ID, the base plan and any eligible offer. A device without a matching product must leave that choice unavailable. Open the placement, confirm that the Play sheet shows a test purchase and select the test payment method. Verify `palpay:customers:state` and the access on a second client. Restore on the same account and check that the grant stayed unique. Check that pending, cancellation, refund and revocation produce the expected access on both clients.
+Use a [Play license tester](https://developer.android.com/google/play/billing/test/setup) on a device with Google Play. Sign in to the app with a Palbase test account. Check the package, the product ID, the base plan and any eligible offer. A device without a matching product must leave that choice unavailable. Open the placement, confirm that the Play sheet shows a test purchase and select the test payment method. Verify `palpay:customers:state` and the access on a second client. Restore on the same account and check that the grant stayed unique. Check that pending, cancellation, refund and revocation produce the expected access on both clients. The Play Store app on the test device keeps its product list for a while. After you add or change an offer in Play Console, clear the Play Store app's storage on that device so the plan shows the new offer.
 
 The account can also receive a temporary grant from `palpay:customers:access:grant`. Revoke that grant before testing the purchase so that it cannot conceal a missing Play grant.

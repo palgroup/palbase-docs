@@ -96,13 +96,15 @@ It needs no sign-in, and a page changed here is found by what it says now within
 
 ## Asking Palbase's support line
 
-What the docs do not answer — a command or call that fails with nothing to act on, a page that is wrong or missing, something Palbase seems not to do — goes to Palbase's support line:
+Use `support:ask` for a question about Palbase. To help customers in your own app, see [Support](https://palbase.studio/docs/support/overview) and the [project commands](https://palbase.studio/docs/cli/reference#support).
 
 ```sh
-palbase support:ask "machines:deploy fails with build_failed and the log ends at npm ci — what is wrong?"
+palbase support:ask "Why does my machine build stop at npm ci?" --no-context
 ```
 
-The answer comes from these docs and from what the environment shows you: its machines, their last builds and the end of a failed build's log, read with your own sign-in or token and sent with the question. When the answer is that Palbase lacks something, the CLI prints a case number: Palbase has it, and you are told by email when Palbase closes it. An answer that finds nothing lacking is printed alone, with no case number. Keys, tokens and passwords in a question are masked before anyone reads it. Palbase keeps every question with its answer — masked, without what the environment showed or who asked — to see what it is asked most and make these docs better there; a project's questions go when the project is deleted. An agent asks with an environment token that has the `support` scope. A person asks 30 questions an hour, a project 60.
+With `--no-context`, the CLI sends just the question. Otherwise it can include the environment's machines, recent builds and the end of a failed build log, limited to what your sign-in or token can read. Leave credentials and customer information out of your question. Palbase masks recognized secrets. It keeps the masked question and answer to improve documentation until the project is deleted. A filed issue may include masked project context.
+
+If the command prints a case number, save it. Palbase emails you when the related issue closes. For an environment token with the `support` scope, the organization's owners receive that email. A person can ask 30 questions an hour and a project can ask 60.
 
 ## What the commands cover
 
@@ -128,4 +130,4 @@ The answer comes from these docs and from what the environment shows you: its ma
 | [`databases`](https://palbase.studio/docs/cli/reference#databases), [`db`](https://palbase.studio/docs/cli/reference#db) | Databases, their backups, connection addresses, `psql`, dumps and schema plans ([Databases](https://palbase.studio/docs/machines/databases)) |
 | [`config`](https://palbase.studio/docs/cli/reference#config), [`types`](https://palbase.studio/docs/cli/reference#types) | Comparing and copying module settings between environments, and the environment's names as TypeScript types |
 | [`docs`](https://palbase.studio/docs/cli/reference#docs) | Searching these docs by meaning ([Searching the docs](#searching-the-docs)) |
-| [`support`](https://palbase.studio/docs/cli/reference#support) | A question to Palbase's support line ([Asking Palbase's support line](#asking-palbases-support-line)) |
+| [`support`](https://palbase.studio/docs/cli/reference#support) | [Your app's help desk](https://palbase.studio/docs/support/overview) and [questions for Palbase](#asking-palbases-support-line) |

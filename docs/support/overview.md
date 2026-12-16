@@ -6,7 +6,7 @@ A customer opens a ticket from your app. Your team replies from a desk you build
 
 ## Set up the desk
 
-1. Decide which topic keys the app offers. Show a label such as “Where is my order?” and send `order`. Keep the list in the app or your own public configuration. Support settings require your server's key.
+1. Decide which topic keys the app offers. Show a label such as “Where is my order?” and send `order`. Load the current form fields from `GET /support/intake`. Use stable topic keys across app versions.
 2. Create dedicated [Auth roles](https://palbase.studio/docs/auth/users#roles) for the desk and list them in `staff_roles`. Add each person with a role and teams. Choose names and pictures that customers can see. Use separate accounts for staff and customers in your tests.
 3. Route topics to teams, with a default for everything else. Choose manual pickup, round robin or least loaded. A team member needs permission, capacity and availability to receive automatic work. Show the queue even when nobody can take it.
 4. Walk through one ticket as a guest and two staff members. Have both try to claim it. After one wins, leave a private note and hand it off. Verify that the second member has the history, the guest sees the answer and only staff see the note.
@@ -19,6 +19,31 @@ palbase support:teams:list
 palbase support:staff:list
 palbase support:tickets:counts
 ```
+
+## Configure an environment in Studio
+
+Open the project, select the environment and choose **Build → Support** as an owner or administrator. Set up a development environment first. These settings control your app's desk. Staff answer customers in your own [desk](https://palbase.studio/docs/web/support#the-staff-desk).
+
+1. In **Help desk**, enable support. Set capacity, retention and what happens when a customer writes to an absent worker. Retention starts at the most recent closure. Open tickets stay available.
+2. Save the roles managers may assign. A role must have `support.desk` and contain only Support permissions. For the first manager, include `support.manage_staff`. Verify the app user ID in Authentication → Users before you register that manager. Enroll staff in a second factor before requiring it.
+3. In **Topics and forms**, create a team, select the default queue and route a topic to it. Check the form on an older client before making a field required.
+4. For automatic replies, open **Approved first answers** in **Topics and forms**. Choose a text model from the catalog or enter its ID. Check that the provider is available to this project and review its rates. A listing alone does not confirm access. Add a sample question and the exact answer a customer should see.
+5. Test an approved question with a new ticket and accept the prompt to share the first message. Then ask for a person. Check that staff can still reply in that conversation. To turn off matching, remove the answers and clear the model ID in the same save.
+6. In **Hours and targets**, set the time zone and weekly hours, then check a holiday and an out-of-hours request.
+7. Use **Connections** for optional customer details, assignment suggestions, action approval and custom actions. Save each signing key in your server's secrets when shown. Changing an active connection invalidates its old key. Verify a signed test request before turning on an operation that depends on it.
+
+## Avoid overwriting another editor
+
+Studio checks the saved version when you submit. In scripts, use the value from the read you reviewed. Preserve the full timestamp including fractional seconds.
+
+| Change | Value to send |
+|---|---|
+| `support:settings:set` or `support:teams:set` | Set `if_updated_at` in the JSON file to the saved `updated_at`. Use `null` to create only. |
+| `support:teams:remove` | Pass `--if-updated-at` with the timestamp from `support:teams:list`. |
+| `support:staff:update`, `support:staff:availability` or `support:staff:remove` | Pass `--if-version` with the integer `version` from `support:staff:get`. |
+| `support:hooks:set` | Send the current connection ID as `previous_id` when replacing a connection. |
+
+For a `409` with `settings_changed`, `team_changed` or `staff_changed`, read the current values and compare them with the proposed edit. Ask the operator to review the result before resubmitting. Omitting the version skips that check.
 
 ## Add a team member
 
@@ -181,3 +206,9 @@ Screen sharing requires a separate user action. Stop it when leaving the convers
 When someone withdraws permission, cancel local capture and pending uploads immediately. Keep them off for this call even if an earlier approval arrives late. Read the current call to verify the stop. Until it shows `completed`, tell the user that other speakers may still be submitting audio and offer to retry the stop. Discard incomplete clips if a microphone disconnects. Ask the speaker again after a change of microphone.
 
 Transcript reads are audited. See [web](https://palbase.studio/docs/web/support#ticket-calls), [iOS](https://palbase.studio/docs/ios/support#ticket-calls) and [Android](https://palbase.studio/docs/android/support#ticket-calls).
+
+## Ask Palbase about the platform
+
+Use [`palbase support:ask`](https://palbase.studio/docs/cli/overview#asking-palbases-support-line) for a platform question. Use `support:tickets:open` to start a conversation with a customer of your app.
+
+If Palbase files an issue, keep the case number printed by the CLI. The case tracks who should receive a closure email. It does not create a project user, a customer conversation or an item in your team's queue. Several cases can refer to the same issue. Each keeps its own number and notification. A personal sign-in directs the notification to the person who asked. With an environment token, the organization's owners receive it.

@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.128.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.136.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-863 commands in 43 groups.
+864 commands in 43 groups.
 
 ## Global flags
 
@@ -3321,17 +3321,17 @@ Exits 1 on any problem: a check for CI.
 
 ### `palbase support:ask`
 
-Ask Palbase's support line about Palbase: answered from its documentation and what this environment shows; what Palbase lacks is logged, and you are mailed when Palbase closes it
+Ask Palbase about its platform and get a case number if an issue is filed
 
 ```sh
 palbase support:ask "<question>" [--no-context]
 ```
 
-It is answered by a model Palbase pays for, from Palbase's documentation and — unless --no-context — this environment's machines, their last builds and a failed build's log, read with your sign-in or PALBASE_TOKEN (what it cannot read is left out).
-Keys, tokens and passwords in what is sent are masked before anything reads them.
-When the answer finds something Palbase lacks, it is logged under a case the CLI prints, and you are mailed when it is closed (asked with an environment token, the owners of its organization are). An answer that finds nothing lacking is printed alone, with no case number.
-Palbase keeps every question with its answer, masked, to see what it is asked most and make its docs better there — not what this environment showed, nor who asked; a project's questions go when the project is deleted.
-A person asks 30 questions an hour, a project's people 60. An environment token narrowed to the support scope asks too.
+This contacts Palbase's support line. To open a customer ticket in your own project, use support:tickets:open.
+A model paid for by Palbase answers from the documentation. By default the CLI includes the machines and recent builds you can read and the end of a failed build log. Use --no-context to send just the question.
+Keep private data and credentials out of your question. Palbase masks recognized secrets. It retains the masked question and answer for documentation improvements until the project is deleted. A filed issue can also include masked project context.
+Save the case number when one is printed. Palbase emails you when the issue closes. If you use an environment token, organization owners receive the email.
+Each person can ask 30 questions an hour. Each project can ask 60. An environment token with the support scope can ask questions.
 
 ```text
       --no-context  send the question alone, nothing of this environment's machines
@@ -3448,7 +3448,8 @@ palbase support:teams:remove <team key>
 Runs as the project’s server. Use --json for the complete response, including file keys when present.
 
 ```text
-      --move-to <move_to>  team to receive this team’s work
+      --move-to <move_to>              team to receive this team’s work
+      --if-updated-at <if_updated_at>  only remove the team with this updated_at timestamp
 ```
 
 ### `palbase support:staff:list`
@@ -3505,7 +3506,8 @@ Runs as the project’s server. Use --json for the complete response, including 
 Send a JSON object for PATCH /support/desk/staff/{user_id}. Keep message and note text out of shell history.
 
 ```text
-      --file <path>  read UpdateStaffRequest as JSON from a file or from stdin (-)
+      --file <path>              read UpdateStaffRequest as JSON from a file or from stdin (-)
+      --if-version <if_version>  only change the staff version that you reviewed
 ```
 
 ### `palbase support:staff:availability`
@@ -3520,7 +3522,8 @@ Runs as the project’s server. Use --json for the complete response, including 
 Send a JSON object for PUT /support/desk/staff/{user_id}/availability. Keep message and note text out of shell history.
 
 ```text
-      --file <path>  read AvailabilityRequest as JSON from a file or from stdin (-)
+      --file <path>              read AvailabilityRequest as JSON from a file or from stdin (-)
+      --if-version <if_version>  only change the staff version that you reviewed
 ```
 
 ### `palbase support:staff:remove`
@@ -3532,6 +3535,10 @@ palbase support:staff:remove <user id>
 ```
 
 Runs as the project’s server. Use --json for the complete response, including file keys when present.
+
+```text
+      --if-version <if_version>  only change the staff version that you reviewed
+```
 
 ### `palbase support:issues:list`
 
@@ -4154,7 +4161,7 @@ palbase stores:apple
 Connect an App Store Connect API key, or sign an Apple ID in: either goes from this computer straight to the environment, never through Studio
 
 ```sh
-palbase stores:apple:connect --key-file <AuthKey_KEYID.p8> --issuer-id <issuer id> [--key-id <KEYID>] | --apple-id <email> [--team <team>] | [--apple-id <email>] --print-link
+palbase stores:apple:connect --key-file <AuthKey_KEYID.p8> --issuer-id <issuer id> [--key-id <KEYID>] | --apple-id <email> [--team <team>] [--hybrid] | [--apple-id <email> [--hybrid]] --print-link
 ```
 
 App Store Connect → Users and Access → Integrations → App Store Connect API makes the key and shows the Issuer ID; stores:apple then says what its role reaches.
@@ -4163,6 +4170,7 @@ Studio is asked for a one-time grant alone; the key is posted with it to the env
 
 ```text
       --apple-id <email>             sign this Apple ID in instead of connecting a key
+      --hybrid                       with --apple-id, require hybrid HPKE for the sign-in link and password
       --team <team>                  the Apple ID's team, by name or id, when it is in more than one
       --key-file <AuthKey_KEYID.p8>  the .p8 file Apple gave when the key was made
       --key-id <KEYID>               the key's id (default: from the file's name)
@@ -5887,7 +5895,7 @@ Inspect a masked account
 palbase palpay:connections:get <id>
 ```
 
-Review the sandbox connection, enabled routes and time of the last verified notification. Credentials and remote identifiers are excluded.
+Review the connection, enabled routes and time of the last verified notification. Credentials and remote identifiers are excluded.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:connections:get --json
 
@@ -5898,7 +5906,7 @@ palbase palpay:describe palpay:connections:get --json
 
 ### `palbase palpay:connections:grant`
 
-Delegate a sandbox connection
+Delegate a connection
 
 ```sh
 palbase palpay:connections:grant --file <path | ->
@@ -5923,7 +5931,7 @@ Link a test account
 palbase palpay:connections:link <id> --idempotency-key <string> --file -
 ```
 
-Choose a unique account UUID and verify a sandbox connection before routing any orders. Only credentials for that same account can replace them.
+Choose a unique account UUID and verify a connection before routing any orders. Only credentials for that same account can replace them.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:connections:link --json
@@ -6676,7 +6684,7 @@ Submit evidence to the processor
 palbase palpay:disputes:respond <id> --idempotency-key <string> --file <path | ->
 ```
 
-Submit a Stripe test file ID or documented sandbox evidence fixture once. The case stays open pending a decision.
+Submit a Stripe file ID once, or in a test environment a documented evidence fixture. The case stays open pending a decision.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:disputes:respond --json
 
@@ -6749,7 +6757,7 @@ Measure screen conversion
 palbase palpay:experiments:results <id>
 ```
 
-One paid purchase per chain. Subsequent invoices and refunds affect the relevant currency totals. Only sandbox results are available.
+One paid purchase per chain. Subsequent invoices and refunds affect the relevant currency totals.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:experiments:results --json
 
@@ -7171,7 +7179,7 @@ palbase palpay:describe palpay:links:policy:get --json
 
 ### `palbase palpay:links:policy:set`
 
-Configure sandbox order links
+Configure order links
 
 ```sh
 palbase palpay:links:policy:set <id> --idempotency-key <string> --file <path | ->
@@ -7205,6 +7213,26 @@ palbase palpay:describe palpay:links:revoke --json
 ```text
       --dry-run                   Check the inputs offline without sending a request or writing an output file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:live`
+
+Open the environment to real payments
+
+```sh
+palbase palpay:live --idempotency-key <string> --file <path | ->
+```
+
+One way. The catalog, screens, offers, settings and store apps stay; what testing left goes, and only once discard_test_data says so. From then on the same calls take real money: the simulator and test keys are refused, and a currency sells once its own live account is connected. live_unavailable: real payments are not open on this Palbase yet.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:live --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
 ```
 
@@ -8304,7 +8332,7 @@ Measure screen conversion
 palbase palpay:placements:results <id>
 ```
 
-One paid purchase per chain. Subsequent invoices and refunds affect the relevant currency totals. Only sandbox results are available.
+One paid purchase per chain. Subsequent invoices and refunds affect the relevant currency totals.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:placements:results --json
 
@@ -8456,7 +8484,7 @@ Read routing rules
 palbase palpay:routes
 ```
 
-The revision changes with the explicit rules. Marketplace orders inherit payment settings for the same currency unless overridden. Other unconfigured sandbox routes use simulation.
+The revision changes with the explicit rules. Marketplace orders inherit payment settings for the same currency unless overridden. In a test environment other unconfigured routes use simulation; a live one takes no payment on them (payment_account_required).
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:routes --json
 
@@ -8473,7 +8501,7 @@ Replace routing rules atomically
 palbase palpay:routes:replace --idempotency-key <string> --file <path | ->
 ```
 
-Send the current revision and all explicit overrides. Omitted routes revert to their sandbox defaults. Stale edits, duplicate destinations and unavailable accounts leave the current rules intact.
+Send the current revision and all explicit overrides. Omitted routes revert to their defaults. Stale edits, duplicate destinations and unavailable accounts leave the current rules intact.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:routes:replace --json
@@ -8751,7 +8779,7 @@ palbase palpay:describe palpay:sellers:sync --json
 
 ### `palbase palpay:settings:get`
 
-Read sandbox preferences
+Read the environment's payment settings
 
 ```sh
 palbase palpay:settings:get
@@ -8812,7 +8840,7 @@ List connected store apps
 palbase palpay:stores
 ```
 
-Read the configured sandbox bundle and notification status. No keys are returned.
+Read the configured app and its notification status. No keys are returned.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:stores --json
 
@@ -8823,7 +8851,7 @@ palbase palpay:describe palpay:stores --json
 
 ### `palbase palpay:stores:check`
 
-Verify access to a sandbox app
+Verify access to a store app
 
 ```sh
 palbase palpay:stores:check --channel <string>
@@ -8842,13 +8870,13 @@ palbase palpay:describe palpay:stores:check --json
 
 ### `palbase palpay:stores:connect`
 
-Connect a sandbox store app
+Connect a store app
 
 ```sh
 palbase palpay:stores:connect --idempotency-key <string> --file -
 ```
 
-Use revision zero for a new app. Rotation keeps the app identity and cannot change an existing callback at the provider.
+Use revision zero for a new app. Rotation keeps the app identity and cannot change an existing callback at the provider. A Google Play app needs no credentials: connect Google Play for the project, invite its account in Play Console with access to the app and its financial data, then enter the returned notification_topic there. app_not_registered: the project has no Android app with this package. play_not_invited: Play does not let the account read the app yet. google_unavailable: Google Play cannot be reached for this app yet. Try again later.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:stores:connect --json
@@ -8862,7 +8890,7 @@ palbase palpay:describe palpay:stores:connect --json
 
 ### `palbase palpay:stores:disconnect`
 
-Disconnect a sandbox app
+Disconnect a store app
 
 ```sh
 palbase palpay:stores:disconnect --idempotency-key <string> --file <path | ->
@@ -8882,7 +8910,7 @@ palbase palpay:describe palpay:stores:disconnect --json
 
 ### `palbase palpay:stores:grant`
 
-Delegate a sandbox store connection
+Delegate a store connection
 
 ```sh
 palbase palpay:stores:grant --file <path | ->
@@ -8944,7 +8972,7 @@ Measure subscription activity
 palbase palpay:subscriptions:charts:get <chart>
 ```
 
-Isolated sandbox. All values use the reporting currency. Missing conversions appear explicitly.
+All values use the reporting currency. Missing conversions appear explicitly.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:subscriptions:charts:get --json
 
@@ -9010,7 +9038,7 @@ Measure subscription activity
 palbase palpay:subscriptions:overview
 ```
 
-Isolated sandbox. All values use the reporting currency. Missing conversions appear explicitly.
+All values use the reporting currency. Missing conversions appear explicitly.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:subscriptions:overview --json
 
@@ -9040,7 +9068,7 @@ palbase palpay:describe palpay:web:logo --json
 
 ### `palbase palpay:web:readiness`
 
-Inspect effective sandbox capabilities
+Inspect what each currency can take
 
 ```sh
 palbase palpay:web:readiness
@@ -9210,7 +9238,7 @@ To verify Xcode purchases on a local Palbase server, export the public certifica
       --out <path>         Default: palbase/environments/<env>/palpay/<app>.storekit
       --storefront <code>  Three-letter Apple storefront, e.g. TUR, DEU or USA. Defaults to the file or catalog currency.
       --revision <n>       Read this published catalog revision. Defaults to the current revision.
-      --check              Compare without writing. Inspect matches, notes and revision in JSON.
+      --check              Compare without writing. Inspect matches, differences, notes and revision in JSON.
 ```
 
 ### `palbase palpay:storekit:certificate`
@@ -10812,7 +10840,7 @@ palbase apps:env:unset <app>
 Write each environment's settings and backend clients (Palbe) of this checkout's apps under palbase/ — nothing else is touched
 
 ```sh
-palbase apps:sync [<app>…] [--check] [--types <env>] [--remove <app>]… [--backend [<machine>=]<dir> [--entry <file>]] [--as <machine>=<name>]…
+palbase apps:sync [<app>…] [--check] [--types <env>] [--remove <app>]… [--backend [<machine>=]<dir> [--entry <file>]] [--as <machine>=<name>]… [--transit <env>/<machine>=<1|2>]…
 ```
 
 The apps named join this checkout's (palbase/project.json); with none named, its apps are synced. --remove unlinks an app from palbase/project.json and removes its generated files.
@@ -10822,12 +10850,13 @@ The apps named join this checkout's (palbase/project.json); with none named, its
 A backend is `pb.<name>` in the apps — pb.shopApi.rooms.create() for the machine shop-api — unless --as names it (--as shop-api=shop): the name is the checkout's, the same in every environment, and none of the client's own (auth, flags, storage, …). Machines of different environments may take one name — Production's backend and Development's backend-dev both pb.backend with --as backend-dev=backend — so the app's code builds against either; two machines of one environment may not.
 
 ```text
-      --check                    write nothing; exit 1 when the checkout is not what the project gives now
-      --types <env>              the environment the editor's types are of (remembered in palbase/project.json)
-      --remove <app>             unlink an app (slug or id) from palbase/project.json and remove its generated files
-      --backend <[machine=]dir>  a backend's checkout here: its Palbe made from the contract it writes for one environment (-E or non-production), never overwriting production unasked
-      --entry <file>             with --backend, the backend's entry file (default src/main.ts)
-      --as <machine=name>        a backend's name in the apps (pb.<name>): its machine's camelCased unless named; the same in every environment, and another environment's machine may take it too (remembered in palbase/project.json)
+      --check                          write nothing; exit 1 when the checkout is not what the project gives now
+      --types <env>                    the environment the editor's types are of (remembered in palbase/project.json)
+      --remove <app>                   unlink an app (slug or id) from palbase/project.json and remove its generated files
+      --backend <[machine=]dir>        a backend's checkout here: its Palbe made from the contract it writes for one environment (-E or non-production), never overwriting production unasked
+      --entry <file>                   with --backend, the backend's entry file (default src/main.ts)
+      --transit <env/machine=version>  remember the encrypted request version for one backend, 1 for classic or 2 for hybrid HPKE on supported clients
+      --as <machine=name>              a backend's name in the apps (pb.<name>): its machine's camelCased unless named; the same in every environment, and another environment's machine may take it too (remembered in palbase/project.json)
 ```
 
 ### `palbase apps:sdkconfig`
@@ -10918,7 +10947,7 @@ A project's machines are the project's: each is bound to one of its environments
 Call a route of a machine's backend as its apps do: the fields its contract marks encrypted sealed, its answer's opened
 
 ```sh
-palbase machines:call <machine> <METHOD> <path> [--data <json>] [--token <access token>]
+palbase machines:call <machine> <METHOD> <path> [--data <json>] [--token <access token>] [--hybrid]
 ```
 
 palbase machines:call api POST /patients --data '{"name":"Ada","tc":"10000000146"}'
@@ -10927,6 +10956,7 @@ The route is found in the machine's contract; a field it marks encrypted (palbas
 The machine is the project's: the command acts in the environment it is bound to. -E picks it where two environments hold its name, and is refused when it names another. Its encrypted fields are sealed to that environment's key.
 
 ```text
+      --hybrid         require hybrid HPKE for encrypted fields
       --data <json>    the request's body, as JSON
       --token <token>  a user's access token: the call is theirs
 ```
