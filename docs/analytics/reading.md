@@ -126,9 +126,11 @@ The answer's `rows` are the cohorts, newest first: `cohort_start`, `cohort_size`
 palbase analytics:summary --window 7d
 palbase analytics:events --name purchase --window 24h --limit 20
 palbase analytics:events --user 3f2c9a1e-…    # one person's, newest first
+palbase analytics:people --window 7d           # the window's people, with their accounts
+palbase analytics:people ada@example.com       # one person: by any id they went by, or their account's address
 ```
 
-`--window` takes `30m`, `24h`, `7d`; both commands read the environment chosen with `palbase use` or `-E` ([CLI reference](https://palbase.studio/docs/cli/reference#analytics)).
+`--window` takes `30m`, `24h`, `7d`; every command reads the environment chosen with `palbase use` or `-E` ([CLI reference](https://palbase.studio/docs/cli/reference#analytics)). `analytics:events` shows each event's person, device (platform, app version, OS) and what sent it, reads 500 at a time up to `--limit`, and says the cursor to read on from (`--cursor`). `analytics:people` with no id lists the window's people as `GET /analytics/people` does, each with their account from one read of auth (one auth could not read says "not read", not "no account"). With an id it opens the person who went by it; with an address, the person of the account whose address it is, as auth says — someone an app only set that address of is listed beside, marked as the app's unchecked word, never opened as them. Either way: their ids and installs, account, last device and place, and newest events; no one found exits 1.
 
 ## Errors
 

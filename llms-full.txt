@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.136.0",
+    "palbase": "^0.146.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.136.0"
+    "palbase": "^0.146.0"
   }
 }
 ```
@@ -1078,7 +1078,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.136.0"
+    "palbase": "^0.146.0"
   }
 }
 ```
@@ -1825,9 +1825,9 @@ If the command prints a case number, save it. Palbase emails you when the relate
 
 # CLI reference
 
-Every command of `palbase` 0.136.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.146.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-864 commands in 43 groups.
+865 commands in 43 groups.
 
 ## Global flags
 
@@ -2711,15 +2711,16 @@ Users go 1000 a call. One refused does not stop the others; a user whose id or a
 
 ### `palbase auth:users:list`
 
-The environment's users: id, email, verified, last sign-in; --banned for the banned alone
+The environment's users: id, email, verified, last sign-in; --banned for the banned alone, --email for one address's account
 
 ```sh
-palbase auth:users:list [--banned] [--limit <n>]
+palbase auth:users:list [--banned] [--limit <n>] | --email <address>
 ```
 
 ```text
-      --banned     only the banned
-      --limit <n>  how many at most (default 100)
+      --banned           only the banned
+      --limit <n>        how many at most (default 100)
+      --email <address>  the account whose address it is: a whole address, in any case
 ```
 
 ### `palbase auth:users:get`
@@ -3469,17 +3470,38 @@ A shorter retention removes what is older within minutes.
 
 ### `palbase analytics:events`
 
-The events analytics recorded, newest first: by name, by user, over a window
+The events analytics recorded, newest first: whose, from which device and app version, and what sent them
 
 ```sh
-palbase analytics:events [--name <event>] [--user <distinct-id>] [--window <24h>] [--limit <n>]
+palbase analytics:events [--name <event>] [--user <distinct-id>] [--window <24h>] [--limit <n>] [--cursor <c>]
 ```
+
+Read 500 at a time, following the cursor until --limit; the last page's cursor (--cursor) reads on from where it stopped.
 
 ```text
       --name <event>   only this event's
       --user <id>      only this user's (their distinct id)
       --window <span>  how far back: 30m, 24h, 7d (default 24h)
-      --limit <n>      how many (default 50)
+      --limit <n>      how many (default 50, at most 10000)
+      --cursor <c>     where a read before stopped: its next cursor
+```
+
+### `palbase analytics:people`
+
+The window's people, most recently seen first, with their accounts; or one person by an id they went by or their account's address
+
+```sh
+palbase analytics:people [<id or email>] [--window <7d>] [--limit <n>] [--cursor <c>]
+```
+
+With no id: the people who sent an event in the window, each once whatever ids they went by, with their account, their app and their events in it.
+With an id they went by: that person — their ids and installs, account, last device and place, and newest events.
+With an address: the person of the account whose address it is, as auth says. Someone an app only set that address of is not taken for them: they are listed, with the app's word marked unchecked, to be named by id.
+
+```text
+      --window <span>  how far back the list looks: 24h, 7d, 90d (default 7d)
+      --limit <n>      how many people (default 50, at most 1000), or a person's newest events (default 10, at most 100)
+      --cursor <c>     where a list before stopped: its next cursor
 ```
 
 ### `palbase analytics:summary`
@@ -4331,14 +4353,14 @@ palbase ai:settings:get
 Change what the environment allows its chats, and its monthly AI budget: a setting left out is left as it is
 
 ```sh
-palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--allow-client-handoff on|off] [--deleted-user-messages keep|delete] [--auto-leaning cost|balanced|quality] [--auto-allow <models>|none] [--auto-deny <models>|none] [--auto-shadow on|off] [--palbase-key-fallback on|off] [--fallback-models <json>|none] [--decision-model <model>|default] [--client-direct on|off] [--subagent-depth <n>] [--subagents-at-once <n>]
+palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-local-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--allow-client-handoff on|off] [--deleted-user-messages keep|delete] [--auto-leaning cost|balanced|quality] [--auto-allow <models>|none] [--auto-deny <models>|none] [--auto-shadow on|off] [--palbase-key-fallback on|off] [--fallback-models <json>|none] [--decision-model <model>|default] [--client-direct on|off] [--subagent-depth <n>] [--subagents-at-once <n>]
 ```
 
 --open-secrets-for-app-users yes lets the work an app's user starts (a member's message, goal or voice) have the environment's open secrets (ai:env:set --open): anyone who signs in to the app can then drive an agent to read them — asked of you wherever it is turned on (-y confirms it). Off (the default), only the work its developers and its server start has them. Said, yes or no, by an owner or an admin of the organization signed in as themselves, never with a key or a token (PALBASE_TOKEN): refused before anything is sent.
 --monthly-budget is the most the environment spends a month on Palbase's models (the platform's provider keys), at what it is billed: past it a call they would serve is refused (ai_budget_reached) until the month turns (UTC) or the budget is raised, and the organization's owners are emailed once. Its own provider keys are not counted: their provider bills them. palbase ai:spend says what is spent.
 Only an owner or an admin of the organization sets it, as themselves: a member's change of it is refused, and so is a key's or a token's — what spends the money does not raise its own limit.
 --user-machines on lets the app's signed-in users enrol a Mac or a Linux box of their own from the app, with their session and no secret key on the device (pb.ai.machines.keys.create); off (the default), such a key is refused (user_machines_disabled) and only the server mints one for a user it names. Turned off, the machines people already enrolled stay theirs and keep serving. --user-machine-limit is how many machines one user holds at most (1–20, 3 by default), a key still waiting for its machine counted as one: a user at it mints no new key (machine_limit_reached); lowered, nobody's machine is taken away.
-What the app's signed-in members do with their own session: --member-agents names the agents a member starts a chat with (comma-separated, empty: no member starts one; it needs --user-daily-limit and --user-monthly-limit above 0); --member-models and --member-efforts what a chat's owner picks its model and effort from (efforts: none, minimal, low, medium, high, xhigh, max; empty offers no effort at all); --member-delete says who deletes a chat for everyone besides the server (off, owner, all); --member-rename who names a chat (off, owner, all); --member-archive whether a member archives a chat from their own list; --user-daily-limit and --user-monthly-limit are the most one person's AI work costs a day and a month, in US dollars (0: no spending; none: no limit); --user-chats-per-hour is the most chats one member starts an hour (1–10000); --user-turns-at-once is the most turns one person has at work at once (1–100, 2 by default): one past it is refused (too_many_turns) until a turn of theirs ends; --member-voice-control on lets a voice's starter wake and put to sleep a manual voice of their own, and any member of the chat put it to sleep (off, the default: the server alone does); --deleted-user-messages is what becomes of a deleted account's messages in the chats others are in: keep (written by "Deleted user") or delete.
+What the app's signed-in members do with their own session: --member-agents names the agents a member starts a chat with (comma-separated, empty: no member starts one; it needs --user-daily-limit and --user-monthly-limit above 0); --member-local-models adds choices only on the signed-in chat owner's own read-only coding CLI. It gives no Cloud access. --member-models and --member-efforts name what a chat's owner picks its model and effort from (efforts: none, minimal, low, medium, high, xhigh, max; empty offers no effort at all); --member-delete says who deletes a chat for everyone besides the server (off, owner, all); --member-rename who names a chat (off, owner, all); --member-archive whether a member archives a chat from their own list; --user-daily-limit and --user-monthly-limit are the most one person's AI work costs a day and a month, in US dollars (0: no spending; none: no limit); --user-chats-per-hour is the most chats one member starts an hour (1–10000); --user-turns-at-once is the most turns one person has at work at once (1–100, 2 by default): one past it is refused (too_many_turns) until a turn of theirs ends; --member-voice-control on lets a voice's starter wake and put to sleep a manual voice of their own, and any member of the chat put it to sleep (off, the default: the server alone does); --deleted-user-messages is what becomes of a deleted account's messages in the chats others are in: keep (written by "Deleted user") or delete.
 --allow-client-handoff on lets a signed-in app user hand a chat off to another target (a machine, the cloud) with their own session (pb.ai.chats.open(...).handoff); off (the default) keeps handoffs to the server. Turning it on is an owner's or an admin's, signed in as themselves.
 Making any of these wider — an agent, a model or an effort added, delete, rename or archive turned wider, a limit or the chats an hour raised, deleted accounts' messages deleted — is an owner's or an admin's, signed in as themselves, never a key's or a token's (PALBASE_TOKEN); narrowing is anyone's.
 A turn of model auto (a chat's, an agent's, POST /ai/v1/responses with model auto) is given its model and effort as it begins: --auto-leaning says how it chooses (cost: the cheapest that will do; balanced, the default; quality: the best), --auto-allow the models it may choose among (comma-separated; none: every text model the environment can call, the newest of each family), --auto-deny those it never chooses (none: no list), --auto-shadow on writes, beside each turn that names its model, what auto would have chosen (its decision is the environment's, in no turn's cost).
@@ -4355,6 +4377,7 @@ When a model's provider does not serve a call before its answer starts (down, ov
       --user-machines <on|off>                the app's signed-in users enrol machines of their own
       --user-machine-limit <n>                how many machines one user holds at most (1–20)
       --member-agents <names|empty>           the agents a member starts a chat with themselves (comma-separated; empty: none)
+      --member-local-models <models|empty>    extra models on the chat owner’s own read-only coding CLI (bare model names, comma-separated, empty to clear)
       --member-models <models|empty>          the models a chat's owner picks its model from (comma-separated; empty: none)
       --member-efforts <rungs|empty>          the effort rungs a chat's owner picks from (none, minimal, low, medium, high, xhigh, max; empty: no effort)
       --member-delete <off|owner|all>         who deletes a chat for everyone besides the server
@@ -5025,7 +5048,7 @@ palbase ai:mcp:get <scope> <name> [--user <id>]
 Put an MCP server in a scope, whole: its address, how it is signed in to, what it requires — its secret piped in, never shown or on the command line
 
 ```sh
-palbase ai:mcp:put <scope> <name> [--from <file.json>] [--url <url>] [--auth <auth>] [--description <text>] [--requires <permission[ on <object>]>] [--discovery <auto|eager|lazy>] [--approval yes|no] [--workspace yes|no] [--token-stdin | --client-secret-stdin]
+palbase ai:mcp:put <scope> <name> [--from <file.json>] [--url <url>] [--auth <auth>] [--description <text>] [--requires <permission[ on <object>]>] [--discovery <auto|eager|lazy|direct>] [--approval yes|no] [--workspace yes|no] [--token-stdin | --client-secret-stdin]
 ```
 
 --from reads the server as JSON, as palbase/mcp.json writes each one (oauth and its tools' own settings with it); a flag given beside it takes its field's place.
@@ -5038,7 +5061,7 @@ A project's server names the object what it requires is asked on (code.write on 
       --auth <auth>            how it is signed in to: none, project_token, user_oauth, user_token
       --description <text>     what it is for, as the agent is told
       --requires <permission>  the permission of the project's Access a turn's person needs to be given it (code.write, or code.write on product:p1)
-      --discovery <mode>       auto, eager, lazy: how a turn finds its tools
+      --discovery <mode>       auto, eager, lazy, direct: how a turn finds its tools, or direct to reserve listed user_oauth tools for the backend
       --approval <yes|no>      every call waits for a person's yes
       --workspace <yes|no>     it is the project's own, told the chat's workspace in each call
       --token-stdin            read the project's token from stdin (auth project_token)
@@ -9245,7 +9268,7 @@ Purchase a quoted plan
 palbase palpay:me:offers:purchase --idempotency-key <string> --file <path | ->
 ```
 
-Use a unique client reference. Sales never accept a price or renewal account from a buyer.
+Use a unique client reference. Sales never accept a price or renewal account from a buyer. A customer who already has a plan of the offer's product, bought here or in a store app, is answered 409 already_subscribed: the plan is managed where it was bought. One still being paid is answered 409 invalid_state.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:offers:purchase --json
 
@@ -9479,7 +9502,7 @@ Prepare a native purchase
 palbase palpay:me:stores:prepare --file <path | ->
 ```
 
-Bind this account, selected store product and eligible offer to a stable reference. The native sheet uses the store price. No payment or benefit is recorded.
+Bind this account, selected store product and eligible offer to a stable reference. The native sheet uses the store price. No payment or benefit is recorded. A customer who already has a plan of the product — the same plan, one bought on the web or in another app, or one bought once — is answered 409 already_subscribed: the store changes only a subscription of its own app. A purchase still being paid is answered 409 invalid_state.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:stores:prepare --json
 
@@ -9497,7 +9520,7 @@ Verify a store purchase or restore
 palbase palpay:me:stores:report --file -
 ```
 
-Replay a verified receipt without repeating its benefits. Finish an Apple transaction only after a successful response. Play confirmation is handled by the server.
+Replay a verified receipt without repeating its benefits. Finish an Apple transaction only after a successful response. Play confirmation is handled by the server. A purchase that belongs to another account answers 409 store_other_account and gives this account nothing: on a shared store account, skip it when restoring.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:stores:report --json
 
@@ -10644,7 +10667,7 @@ Decide on a seller share
 palbase palpay:splits:decide <id> --idempotency-key <string> --file <path | ->
 ```
 
-Block or unblock an item or release its remaining seller share. Resume reconciles the original Stripe instruction. If absent within the safe replay period it resends the same key. An accepted instruction can still be processing.
+Block or unblock an item or release its remaining seller share. A release the processor refused moved no money: once its cause is fixed, release it again as a new instruction. Resume reconciles the original Stripe instruction. If absent within the safe replay period it resends the same key. An accepted instruction can still be processing.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:splits:decide --json
 
@@ -21360,6 +21383,13 @@ What the person asks for out loud is handed over, as the voice's `delegation` sa
 |---|---|
 | `"chat"` (the default) | The request is a message of the voice's member to the chat's agent — a turn of its own, or into the one at work — with what was said before it given to the agent as context. When that turn ends, the voice says its answer back. No code of yours is needed. |
 | `"events"` | Your backend is told: `ai.voice.delegated` carries the request's `delegation_id`, its `text` and what was said before it (`earlier`). Have it done, and answer with a `speak` command naming the `delegation_id`. |
+| `"client"` | Only the signed-in member in a private chat can take a pending action. The app verifies the target and runs an approved client tool or handles `delegate`. A request creates no chat turn on its own. |
+
+For a private voice, name the live `model` at the start. Choose `client_tools` from your agent's client tools. The app may send up to eight names and a 16 KiB `client_context` snapshot. Keep tools that need an approval or permission check in a normal chat turn. The app must validate each incoming argument and recheck its own current authorization before writing.
+
+WebRTC carries Realtime media. For a private stream, set `transport.type` to `"pcm"` and post `append_audio` to the voice's commands endpoint with `audio: {sequence, rate, data}`. Send 1–500 ms of mono, little-endian PCM16 as base64 per chunk. Start at sequence 1. Realtime takes 24 kHz and requires `text_only: true` over PCM. Gemini Live takes 16 kHz and generates billable audio. A shared call cannot control a private tool.
+
+Use `next_action` to wait up to nine seconds. While working, keep a request open with the current action's `delegation_id`. On `interrupted`, stop the old operation immediately. Use `action_result` or `action_failed` with that ID and a short `text` result. A local stop can send `cancel_actions`. On disconnect, verify any outstanding write before accepting more work. Never replay it on the next connection. Closing the voice ends billing for the stream.
 
 What was said either way is the chat's: a `transcript` part of its stream for each line, and the same line in its history (`messages`, of `kind: "voice"`, with `voice: { id, role }`). The stream's `voice` part says when it began and when it ended. The end is told once, with its `close_reason` and `seconds`, whatever ended the voice: the person's connection was lost, the voice was closed, or the platform lost it (`lost`). A chat whose voice is live has its pipe written whether or not a turn is at work. A voice's start and end are the events `ai.voice.started` and `ai.voice.closed` (its `seconds` and `close_reason`).
 
@@ -24469,7 +24499,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.136.0"
+    "palbase": "^0.146.0"
   }
 }
 ```
@@ -24538,6 +24568,12 @@ What comes back:
 | `pb.<backend>` | Your backend's routes and gateways, typed: `pb.backend.notes.create({ title })`, from the module `palbase apps:sync` writes the app. See [Calling Your Backend](/docs/web/backend-calls) and [Gateways](/docs/web/gateways). |
 
 A client is one project. Make it once and import it where you need it: each client keeps its own socket and its own copy of the session. An app whose checkout runs `palbase apps:sync` has its client made for it: it imports `pb` from `palbase/<app>`, made with its environment's address and key, and gives it the options above with `connect(options)` ([Calling Your Backend](/docs/web/backend-calls#the-generated-module)).
+
+## Private voice actions
+
+When a signed-in member chooses a live model, `pb.ai.chats.startClientVoice(chatId, options)` opens a billable private voice for their chat. Specify `model`, `transport` and the `clientTools` your agent allows. The app can supply a snapshot of the current selection in `clientContext`. Keep that snapshot free of credentials.
+
+With `transport: {type: "pcm"}`, use `voice.appendAudio(bytes, rate, sequence)` in real time. In parallel, call `voice.nextAction()` for a tool request. Validate the arguments and authorization in the app. Keep waiting with `voice.nextAction(action.id)` during execution and stop local work on an interruption. Use `voice.reply` for the verified outcome. When the member stops, stop recording, cancel local work, call `voice.cancelActions()` and close the stream with `voice.close()`. See [live voice](/docs/backend/ai#voice) for audio formats and reconnection.
 
 ## Calling the project from a browser
 
@@ -27720,7 +27756,7 @@ The headers say what the server cannot tell from the body:
 | Header | Effect |
 |---|---|
 | `idempotency-key` | The same key sent again within two minutes is not kept twice. Send one per event, and send it again with a retry. |
-| `x-platform` | `web`, `ios` or `android`, kept with the event. |
+| `x-platform` | `web`, `ios`, `android` or `macos` (a Mac app), kept with the event: a read of one platform (`platform=web`) finds it. `pb.analytics` sends `web`. |
 | `x-palbase-client-version` | Your app's version, kept with the event. |
 | `x-os-version` | The operating system's version. |
 | `x-palbase-installation` | The install it came from (`pb.installation.id`): the platform's events about the install — a push that reached it while no one was signed in — are its person's. Sent only with `analytics` granted. |
@@ -27793,7 +27829,7 @@ A rule is one to twenty conditions, every one of which holds (`match: "all"`, un
 | `event` | did (`did: true`, `at_least` times, 1 unless said) or did not (`did: false`) an event in the last `within`: `amount` `minutes`, `hours` or `days`, a year at most. The event is an app's own or one of Palbase's (`billing.purchase.completed`, `notification.opened` …). |
 | `property` | has a property: `eq`, `neq`, `gt`, `gte`, `lt`, `lte` (numbers), `contains` (text, any case), `set`, `not_set`. |
 | `place` | was last in a `country`, `region` or `city`: `eq`, `neq`, or `in` a list of up to 50. |
-| `platform` | last sent from `ios`, `android` or `web`: `eq`, `neq` or `in`. |
+| `platform` | last sent from `ios`, `android`, `web` or `macos` (a Mac app): `eq`, `neq` or `in`. |
 
 `neq` holds for a person the value is not known of, as not `eq`. A user who is deleted leaves every audience and never comes back to one. Studio's **Analytics › Audiences** screen builds a rule a condition at a time, previews it, and lists each audience's people.
 
@@ -27804,13 +27840,15 @@ The secret key's reads and the analytics settings are also commands of the CLI, 
 ```sh
 palbase analytics:summary --window 7d
 palbase analytics:events --name checkout_started --window 24h --limit 20
+palbase analytics:people ada@example.com
 palbase analytics:settings:set retention_days=30
 ```
 
 | Command | What it does |
 |---|---|
 | [`palbase analytics:summary`](/docs/cli/reference#palbase-analyticssummary) | What analytics counted over a window (`30m`, `24h`, `7d`): events, users, sessions, the top events. |
-| [`palbase analytics:events`](/docs/cli/reference#palbase-analyticsevents) | The events recorded, newest first: by name, by user (their distinct id), over a window. |
+| [`palbase analytics:events`](/docs/cli/reference#palbase-analyticsevents) | The events recorded, newest first: by name, by user (their distinct id), over a window; each with its person, device and what sent it, 500 at a time by the cursor (`--cursor`). |
+| [`palbase analytics:people`](/docs/cli/reference#palbase-analyticspeople) | The window's people, most recently seen first, with their accounts; or one person by an id they went by or their account's address (never by an address an app only set of them): their ids, account, last device and newest events. |
 | [`palbase analytics:settings:get`](/docs/cli/reference#palbase-analyticssettingsget), [`palbase analytics:settings:set`](/docs/cli/reference#palbase-analyticssettingsset) | How long events are kept (`retention_days`), the share of performance samples kept (`perf_sample_pct`), whether bodies are kept (`console_bodies`). A shorter retention removes what is older within minutes. |
 
 ## Related
@@ -28430,7 +28468,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.49.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.54.0")
 ```
 
 | Product | What it is |
@@ -29794,7 +29832,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.49.0 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.54.0 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -30157,10 +30195,10 @@ Use the call's screen sharing control only after an explicit choice. For optiona
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.49.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.54.0")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.49.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.54.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -31392,7 +31430,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.49.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.54.0")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -31469,6 +31507,14 @@ A microphone the person refuses throws `microphone_denied`. A refusal from your 
 | `close()` | Ends it here: the connection, the microphone, and the audio session it set up. |
 
 Call `close()` when the voice is done, and close it on your backend too (`Palbase.ai.chats.voice.close`). A `PBVoice` the app lets go of without closing it is closed as it goes, so the microphone does not stay open behind it.
+
+## Private tool requests over PCM
+
+For an app that already captures audio, link `PalbaseAI`. The signed-in member can start a private stream in an existing chat with `pb.ai.voice.start(chatId: chatId, transport: .pcm, model: model, delegation: .client, clientTools: ["resize"], textOnly: true)`. This example assumes the member selected a Realtime model and your agent exposes a client tool named `resize`. Starting a live voice can incur a charge. Ask before starting capture and show a stop control throughout the stream.
+
+Use the returned voice ID with `pb.ai.voice.appendAudio`. Send mono signed little-endian PCM16 at 24 kHz for Realtime. For Gemini Live, omit `textOnly` and use 16 kHz. Gemini Live generates billable output audio even if the app stays silent. Number the chunks from one and keep each chunk between 1 and 500 ms.
+
+In a separate task, call `pb.ai.voice.nextAction`. An empty result means the wait expired. While executing an action, pass its ID as `activeId` to the next wait. Stop local work immediately on interruption. Confirm the member still permits each operation, validate the arguments and verify the outcome before calling `reply`. On local stop, stop capture and the worker, then call `cancelActions` and `close`. After a disconnect, check whether the previous change took effect before accepting another request.
 
 ## What was said
 
@@ -35709,6 +35755,7 @@ Studio's **Auth › Users** lists the environment's users, newest first: their a
 ```sh
 palbase auth:users:list --limit 500
 palbase auth:users:list --banned
+palbase auth:users:list --email ada@example.com   # the account whose address it is
 palbase auth:users:get usr_01J…
 ```
 
@@ -38352,6 +38399,7 @@ export async function showFields(
 ```
 
 - Mount once per payment revision. Abort the signal when the screen closes. The SDK releases the fields on a new revision or account change.
+- In a custom layout the `payment` container holds the wallets' buttons (Apple Pay, Google Pay, Link) above the card fields, and hides them on a device with no wallet. A wallet's payment confirms the same order once, without the card fields, and calls `onSubmitted` like your button does.
 - Start with a disabled button. Show it only when the returned object has a `submit` method. Call that method on a tap. An embedded form already contains its own button.
 - Keep watching the same payment after submission. If the result is unclear, check its latest state before offering another action. Show success only after PalPay confirms it.
 - When the container is narrower than `minimumWidth` in CSS pixels or a form cannot load, offer the existing `next_action.url`. The buyer can continue the same attempt in the browser, including from a native app. Measure a container whose width stays the same when its contents are hidden. Check it again on rotation.
@@ -38393,7 +38441,14 @@ Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard op
 
 A project that pays sellers their share also gives `connected_account_write`, `account_link_write` and `transfer_write`, and in the **In connected accounts** column `payout_read` and `balance_read`. With those two, PalPay reads each seller's bank payouts at Stripe and shows a share as paid to the seller's bank once the payout that carried it is paid (`bank_paid` in the seller's balance). Without them a transferred share stays `unconfirmed`. An iyzico marketplace needs nothing more: PalPay reads iyzico's report of completed seller payouts every six hours and shows a share as paid once a day's payout carried the item's whole seller amount. iyzico pays a seller on the marketplace's payout schedule after the item is approved, so until then the share stays `unconfirmed`. `billing_clock_write` is used by a test key alone, to move a sandbox subscription through its periods.
 
-On its hosted checkout page Stripe offers Apple Pay or Google Pay when the buyer's device and browser can pay with one, and Stripe picks which: Chrome on a Mac is offered Apple Pay even with a card in Google Pay. When your web app shows the card form in its own page (`preferences.presentation` `embedded` or `custom`), link the connection with its `publishable_key` and register every domain that shows the form in the Stripe Dashboard under **Settings → Payment method domains**, in the sandbox too. Without the registration Stripe offers no Apple Pay, Google Pay or Link there.
+Stripe offers Apple Pay and Google Pay when the wallet is enabled under **Settings → Payment methods** in the Stripe account and the buyer's device and browser can pay with it; a wallet that is off there is offered nowhere. On Stripe's hosted page that is all it takes. When your web app shows the card form in its own page (`preferences.presentation` `embedded` or `custom`), link the connection with its `publishable_key` and register every domain that shows the form in the Stripe Dashboard under **Settings → Payment method domains**, in the sandbox too: without the registration Stripe offers no Apple Pay, Google Pay or Link there. A custom form shows the wallets' buttons above the card fields.
+
+## Hear the provider's notifications
+
+Every connection has a `webhook_url` (`palbase palpay:connections:get <id>`). Send the provider's notifications there and PalPay learns a payment's outcome within seconds, also when the buyer never comes back to your page. Without them PalPay still reads each payment itself, only later. A notification counts only when it is signed for that connection: any other is answered with `404` and changes nothing. The connection's `last_notification_at` is the newest one PalPay accepted.
+
+- **iyzico.** In the iyzico merchant panel open **Ayarlar → Firma Ayarları → İşyeri Bildirimleri**, turn on **Ödeme bildirimlerini gönder** and enter the `webhook_url`. iyzico signs its notifications (`X-IYZ-SIGNATURE-V3`) only once it has enabled signatures on the account: ask entegrasyon@iyzico.com, for the sandbox account and the live account each. An iyzico account has one notification address, so it notifies one connection. An account that sells subscriptions has a second section there, **İşyeri Abonelik Ödeme Bildirimleri**: turn on the successful (and, if you want them, the failed) subscription payment notifications with the same `webhook_url`, and link the connection with your merchant number (**Üye İşyeri Numarası**, on the same page) as `merchant_id`. iyzico signs a subscription notification with that number but does not send it, so without it PalPay cannot verify them and the subscription route reads `signed_hooks: false`.
+- **Stripe.** In the Stripe Dashboard add a webhook endpoint at the `webhook_url` for events on your account with `checkout.session.*`, `payment_intent.*`, `refund.*`, `invoice.*`, `setup_intent.*`, `customer.subscription.*` and `charge.dispute.*`, then link the connection again with its key and the endpoint's signing secret as `webhook_secret`. Events of other integrations on the same account are ignored.
 
 ## Show membership on another device
 
@@ -40017,10 +40072,10 @@ export function formatFailure(code: string | undefined): string {
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.49.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
+Add `https://github.com/palgroup/palbase-swift` (0.54.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.49.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.54.0")
 ```
 
 Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
@@ -44812,9 +44867,11 @@ The answer's `rows` are the cohorts, newest first: `cohort_start`, `cohort_size`
 palbase analytics:summary --window 7d
 palbase analytics:events --name purchase --window 24h --limit 20
 palbase analytics:events --user 3f2c9a1e-…    # one person's, newest first
+palbase analytics:people --window 7d           # the window's people, with their accounts
+palbase analytics:people ada@example.com       # one person: by any id they went by, or their account's address
 ```
 
-`--window` takes `30m`, `24h`, `7d`; both commands read the environment chosen with `palbase use` or `-E` ([CLI reference](/docs/cli/reference#analytics)).
+`--window` takes `30m`, `24h`, `7d`; every command reads the environment chosen with `palbase use` or `-E` ([CLI reference](/docs/cli/reference#analytics)). `analytics:events` shows each event's person, device (platform, app version, OS) and what sent it, reads 500 at a time up to `--limit`, and says the cursor to read on from (`--cursor`). `analytics:people` with no id lists the window's people as `GET /analytics/people` does, each with their account from one read of auth (one auth could not read says "not read", not "no account"). With an id it opens the person who went by it; with an address, the person of the account whose address it is, as auth says — someone an app only set that address of is listed beside, marked as the app's unchecked word, never opened as them. Either way: their ids and installs, account, last device and place, and newest events; no one found exits 1.
 
 ## Errors
 

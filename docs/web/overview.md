@@ -48,7 +48,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.136.0"
+    "palbase": "^0.146.0"
   }
 }
 ```
@@ -117,6 +117,12 @@ What comes back:
 | `pb.<backend>` | Your backend's routes and gateways, typed: `pb.backend.notes.create({ title })`, from the module `palbase apps:sync` writes the app. See [Calling Your Backend](https://palbase.studio/docs/web/backend-calls) and [Gateways](https://palbase.studio/docs/web/gateways). |
 
 A client is one project. Make it once and import it where you need it: each client keeps its own socket and its own copy of the session. An app whose checkout runs `palbase apps:sync` has its client made for it: it imports `pb` from `palbase/<app>`, made with its environment's address and key, and gives it the options above with `connect(options)` ([Calling Your Backend](https://palbase.studio/docs/web/backend-calls#the-generated-module)).
+
+## Private voice actions
+
+When a signed-in member chooses a live model, `pb.ai.chats.startClientVoice(chatId, options)` opens a billable private voice for their chat. Specify `model`, `transport` and the `clientTools` your agent allows. The app can supply a snapshot of the current selection in `clientContext`. Keep that snapshot free of credentials.
+
+With `transport: {type: "pcm"}`, use `voice.appendAudio(bytes, rate, sequence)` in real time. In parallel, call `voice.nextAction()` for a tool request. Validate the arguments and authorization in the app. Keep waiting with `voice.nextAction(action.id)` during execution and stop local work on an interruption. Use `voice.reply` for the verified outcome. When the member stops, stop recording, cancel local work, call `voice.cancelActions()` and close the stream with `voice.close()`. See [live voice](https://palbase.studio/docs/backend/ai#voice) for audio formats and reconnection.
 
 ## Calling the project from a browser
 

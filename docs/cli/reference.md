@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.136.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.146.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-864 commands in 43 groups.
+865 commands in 43 groups.
 
 ## Global flags
 
@@ -888,15 +888,16 @@ Users go 1000 a call. One refused does not stop the others; a user whose id or a
 
 ### `palbase auth:users:list`
 
-The environment's users: id, email, verified, last sign-in; --banned for the banned alone
+The environment's users: id, email, verified, last sign-in; --banned for the banned alone, --email for one address's account
 
 ```sh
-palbase auth:users:list [--banned] [--limit <n>]
+palbase auth:users:list [--banned] [--limit <n>] | --email <address>
 ```
 
 ```text
-      --banned     only the banned
-      --limit <n>  how many at most (default 100)
+      --banned           only the banned
+      --limit <n>        how many at most (default 100)
+      --email <address>  the account whose address it is: a whole address, in any case
 ```
 
 ### `palbase auth:users:get`
@@ -1646,17 +1647,38 @@ A shorter retention removes what is older within minutes.
 
 ### `palbase analytics:events`
 
-The events analytics recorded, newest first: by name, by user, over a window
+The events analytics recorded, newest first: whose, from which device and app version, and what sent them
 
 ```sh
-palbase analytics:events [--name <event>] [--user <distinct-id>] [--window <24h>] [--limit <n>]
+palbase analytics:events [--name <event>] [--user <distinct-id>] [--window <24h>] [--limit <n>] [--cursor <c>]
 ```
+
+Read 500 at a time, following the cursor until --limit; the last page's cursor (--cursor) reads on from where it stopped.
 
 ```text
       --name <event>   only this event's
       --user <id>      only this user's (their distinct id)
       --window <span>  how far back: 30m, 24h, 7d (default 24h)
-      --limit <n>      how many (default 50)
+      --limit <n>      how many (default 50, at most 10000)
+      --cursor <c>     where a read before stopped: its next cursor
+```
+
+### `palbase analytics:people`
+
+The window's people, most recently seen first, with their accounts; or one person by an id they went by or their account's address
+
+```sh
+palbase analytics:people [<id or email>] [--window <7d>] [--limit <n>] [--cursor <c>]
+```
+
+With no id: the people who sent an event in the window, each once whatever ids they went by, with their account, their app and their events in it.
+With an id they went by: that person — their ids and installs, account, last device and place, and newest events.
+With an address: the person of the account whose address it is, as auth says. Someone an app only set that address of is not taken for them: they are listed, with the app's word marked unchecked, to be named by id.
+
+```text
+      --window <span>  how far back the list looks: 24h, 7d, 90d (default 7d)
+      --limit <n>      how many people (default 50, at most 1000), or a person's newest events (default 10, at most 100)
+      --cursor <c>     where a list before stopped: its next cursor
 ```
 
 ### `palbase analytics:summary`
@@ -2508,14 +2530,14 @@ palbase ai:settings:get
 Change what the environment allows its chats, and its monthly AI budget: a setting left out is left as it is
 
 ```sh
-palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--allow-client-handoff on|off] [--deleted-user-messages keep|delete] [--auto-leaning cost|balanced|quality] [--auto-allow <models>|none] [--auto-deny <models>|none] [--auto-shadow on|off] [--palbase-key-fallback on|off] [--fallback-models <json>|none] [--decision-model <model>|default] [--client-direct on|off] [--subagent-depth <n>] [--subagents-at-once <n>]
+palbase ai:settings:set [--clients on|off] [--messages-per-minute <n>] [--history-limit <bytes>|none] [--monthly-budget <usd>|none] [--open-secrets-for-app-users yes|no] [--user-machines on|off] [--user-machine-limit <n>] [--member-agents <names>|empty] [--member-models <names>|empty] [--member-local-models <names>|empty] [--member-efforts <rungs>|empty] [--member-delete off|owner|all] [--member-rename off|owner|all] [--member-archive on|off] [--user-daily-limit <usd>|none] [--user-monthly-limit <usd>|none] [--user-chats-per-hour <n>] [--user-turns-at-once <n>] [--member-voice-control on|off] [--allow-client-handoff on|off] [--deleted-user-messages keep|delete] [--auto-leaning cost|balanced|quality] [--auto-allow <models>|none] [--auto-deny <models>|none] [--auto-shadow on|off] [--palbase-key-fallback on|off] [--fallback-models <json>|none] [--decision-model <model>|default] [--client-direct on|off] [--subagent-depth <n>] [--subagents-at-once <n>]
 ```
 
 --open-secrets-for-app-users yes lets the work an app's user starts (a member's message, goal or voice) have the environment's open secrets (ai:env:set --open): anyone who signs in to the app can then drive an agent to read them — asked of you wherever it is turned on (-y confirms it). Off (the default), only the work its developers and its server start has them. Said, yes or no, by an owner or an admin of the organization signed in as themselves, never with a key or a token (PALBASE_TOKEN): refused before anything is sent.
 --monthly-budget is the most the environment spends a month on Palbase's models (the platform's provider keys), at what it is billed: past it a call they would serve is refused (ai_budget_reached) until the month turns (UTC) or the budget is raised, and the organization's owners are emailed once. Its own provider keys are not counted: their provider bills them. palbase ai:spend says what is spent.
 Only an owner or an admin of the organization sets it, as themselves: a member's change of it is refused, and so is a key's or a token's — what spends the money does not raise its own limit.
 --user-machines on lets the app's signed-in users enrol a Mac or a Linux box of their own from the app, with their session and no secret key on the device (pb.ai.machines.keys.create); off (the default), such a key is refused (user_machines_disabled) and only the server mints one for a user it names. Turned off, the machines people already enrolled stay theirs and keep serving. --user-machine-limit is how many machines one user holds at most (1–20, 3 by default), a key still waiting for its machine counted as one: a user at it mints no new key (machine_limit_reached); lowered, nobody's machine is taken away.
-What the app's signed-in members do with their own session: --member-agents names the agents a member starts a chat with (comma-separated, empty: no member starts one; it needs --user-daily-limit and --user-monthly-limit above 0); --member-models and --member-efforts what a chat's owner picks its model and effort from (efforts: none, minimal, low, medium, high, xhigh, max; empty offers no effort at all); --member-delete says who deletes a chat for everyone besides the server (off, owner, all); --member-rename who names a chat (off, owner, all); --member-archive whether a member archives a chat from their own list; --user-daily-limit and --user-monthly-limit are the most one person's AI work costs a day and a month, in US dollars (0: no spending; none: no limit); --user-chats-per-hour is the most chats one member starts an hour (1–10000); --user-turns-at-once is the most turns one person has at work at once (1–100, 2 by default): one past it is refused (too_many_turns) until a turn of theirs ends; --member-voice-control on lets a voice's starter wake and put to sleep a manual voice of their own, and any member of the chat put it to sleep (off, the default: the server alone does); --deleted-user-messages is what becomes of a deleted account's messages in the chats others are in: keep (written by "Deleted user") or delete.
+What the app's signed-in members do with their own session: --member-agents names the agents a member starts a chat with (comma-separated, empty: no member starts one; it needs --user-daily-limit and --user-monthly-limit above 0); --member-local-models adds choices only on the signed-in chat owner's own read-only coding CLI. It gives no Cloud access. --member-models and --member-efforts name what a chat's owner picks its model and effort from (efforts: none, minimal, low, medium, high, xhigh, max; empty offers no effort at all); --member-delete says who deletes a chat for everyone besides the server (off, owner, all); --member-rename who names a chat (off, owner, all); --member-archive whether a member archives a chat from their own list; --user-daily-limit and --user-monthly-limit are the most one person's AI work costs a day and a month, in US dollars (0: no spending; none: no limit); --user-chats-per-hour is the most chats one member starts an hour (1–10000); --user-turns-at-once is the most turns one person has at work at once (1–100, 2 by default): one past it is refused (too_many_turns) until a turn of theirs ends; --member-voice-control on lets a voice's starter wake and put to sleep a manual voice of their own, and any member of the chat put it to sleep (off, the default: the server alone does); --deleted-user-messages is what becomes of a deleted account's messages in the chats others are in: keep (written by "Deleted user") or delete.
 --allow-client-handoff on lets a signed-in app user hand a chat off to another target (a machine, the cloud) with their own session (pb.ai.chats.open(...).handoff); off (the default) keeps handoffs to the server. Turning it on is an owner's or an admin's, signed in as themselves.
 Making any of these wider — an agent, a model or an effort added, delete, rename or archive turned wider, a limit or the chats an hour raised, deleted accounts' messages deleted — is an owner's or an admin's, signed in as themselves, never a key's or a token's (PALBASE_TOKEN); narrowing is anyone's.
 A turn of model auto (a chat's, an agent's, POST /ai/v1/responses with model auto) is given its model and effort as it begins: --auto-leaning says how it chooses (cost: the cheapest that will do; balanced, the default; quality: the best), --auto-allow the models it may choose among (comma-separated; none: every text model the environment can call, the newest of each family), --auto-deny those it never chooses (none: no list), --auto-shadow on writes, beside each turn that names its model, what auto would have chosen (its decision is the environment's, in no turn's cost).
@@ -2532,6 +2554,7 @@ When a model's provider does not serve a call before its answer starts (down, ov
       --user-machines <on|off>                the app's signed-in users enrol machines of their own
       --user-machine-limit <n>                how many machines one user holds at most (1–20)
       --member-agents <names|empty>           the agents a member starts a chat with themselves (comma-separated; empty: none)
+      --member-local-models <models|empty>    extra models on the chat owner’s own read-only coding CLI (bare model names, comma-separated, empty to clear)
       --member-models <models|empty>          the models a chat's owner picks its model from (comma-separated; empty: none)
       --member-efforts <rungs|empty>          the effort rungs a chat's owner picks from (none, minimal, low, medium, high, xhigh, max; empty: no effort)
       --member-delete <off|owner|all>         who deletes a chat for everyone besides the server
@@ -3202,7 +3225,7 @@ palbase ai:mcp:get <scope> <name> [--user <id>]
 Put an MCP server in a scope, whole: its address, how it is signed in to, what it requires — its secret piped in, never shown or on the command line
 
 ```sh
-palbase ai:mcp:put <scope> <name> [--from <file.json>] [--url <url>] [--auth <auth>] [--description <text>] [--requires <permission[ on <object>]>] [--discovery <auto|eager|lazy>] [--approval yes|no] [--workspace yes|no] [--token-stdin | --client-secret-stdin]
+palbase ai:mcp:put <scope> <name> [--from <file.json>] [--url <url>] [--auth <auth>] [--description <text>] [--requires <permission[ on <object>]>] [--discovery <auto|eager|lazy|direct>] [--approval yes|no] [--workspace yes|no] [--token-stdin | --client-secret-stdin]
 ```
 
 --from reads the server as JSON, as palbase/mcp.json writes each one (oauth and its tools' own settings with it); a flag given beside it takes its field's place.
@@ -3215,7 +3238,7 @@ A project's server names the object what it requires is asked on (code.write on 
       --auth <auth>            how it is signed in to: none, project_token, user_oauth, user_token
       --description <text>     what it is for, as the agent is told
       --requires <permission>  the permission of the project's Access a turn's person needs to be given it (code.write, or code.write on product:p1)
-      --discovery <mode>       auto, eager, lazy: how a turn finds its tools
+      --discovery <mode>       auto, eager, lazy, direct: how a turn finds its tools, or direct to reserve listed user_oauth tools for the backend
       --approval <yes|no>      every call waits for a person's yes
       --workspace <yes|no>     it is the project's own, told the chat's workspace in each call
       --token-stdin            read the project's token from stdin (auth project_token)
@@ -7422,7 +7445,7 @@ Purchase a quoted plan
 palbase palpay:me:offers:purchase --idempotency-key <string> --file <path | ->
 ```
 
-Use a unique client reference. Sales never accept a price or renewal account from a buyer.
+Use a unique client reference. Sales never accept a price or renewal account from a buyer. A customer who already has a plan of the offer's product, bought here or in a store app, is answered 409 already_subscribed: the plan is managed where it was bought. One still being paid is answered 409 invalid_state.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:offers:purchase --json
 
@@ -7656,7 +7679,7 @@ Prepare a native purchase
 palbase palpay:me:stores:prepare --file <path | ->
 ```
 
-Bind this account, selected store product and eligible offer to a stable reference. The native sheet uses the store price. No payment or benefit is recorded.
+Bind this account, selected store product and eligible offer to a stable reference. The native sheet uses the store price. No payment or benefit is recorded. A customer who already has a plan of the product — the same plan, one bought on the web or in another app, or one bought once — is answered 409 already_subscribed: the store changes only a subscription of its own app. A purchase still being paid is answered 409 invalid_state.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:stores:prepare --json
 
@@ -7674,7 +7697,7 @@ Verify a store purchase or restore
 palbase palpay:me:stores:report --file -
 ```
 
-Replay a verified receipt without repeating its benefits. Finish an Apple transaction only after a successful response. Play confirmation is handled by the server.
+Replay a verified receipt without repeating its benefits. Finish an Apple transaction only after a successful response. Play confirmation is handled by the server. A purchase that belongs to another account answers 409 store_other_account and gives this account nothing: on a shared store account, skip it when restoring.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:stores:report --json
 
@@ -8821,7 +8844,7 @@ Decide on a seller share
 palbase palpay:splits:decide <id> --idempotency-key <string> --file <path | ->
 ```
 
-Block or unblock an item or release its remaining seller share. Resume reconciles the original Stripe instruction. If absent within the safe replay period it resends the same key. An accepted instruction can still be processing.
+Block or unblock an item or release its remaining seller share. A release the processor refused moved no money: once its cause is fixed, release it again as a new instruction. Resume reconciles the original Stripe instruction. If absent within the safe replay period it resends the same key. An accepted instruction can still be processing.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:splits:decide --json
 

@@ -9,7 +9,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](https:/
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.49.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.54.0")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -86,6 +86,14 @@ A microphone the person refuses throws `microphone_denied`. A refusal from your 
 | `close()` | Ends it here: the connection, the microphone, and the audio session it set up. |
 
 Call `close()` when the voice is done, and close it on your backend too (`Palbase.ai.chats.voice.close`). A `PBVoice` the app lets go of without closing it is closed as it goes, so the microphone does not stay open behind it.
+
+## Private tool requests over PCM
+
+For an app that already captures audio, link `PalbaseAI`. The signed-in member can start a private stream in an existing chat with `pb.ai.voice.start(chatId: chatId, transport: .pcm, model: model, delegation: .client, clientTools: ["resize"], textOnly: true)`. This example assumes the member selected a Realtime model and your agent exposes a client tool named `resize`. Starting a live voice can incur a charge. Ask before starting capture and show a stop control throughout the stream.
+
+Use the returned voice ID with `pb.ai.voice.appendAudio`. Send mono signed little-endian PCM16 at 24 kHz for Realtime. For Gemini Live, omit `textOnly` and use 16 kHz. Gemini Live generates billable output audio even if the app stays silent. Number the chunks from one and keep each chunk between 1 and 500 ms.
+
+In a separate task, call `pb.ai.voice.nextAction`. An empty result means the wait expired. While executing an action, pass its ID as `activeId` to the next wait. Stop local work immediately on interruption. Confirm the member still permits each operation, validate the arguments and verify the outcome before calling `reply`. On local stop, stop capture and the worker, then call `cancelActions` and `close`. After a disconnect, check whether the previous change took effect before accepting another request.
 
 ## What was said
 

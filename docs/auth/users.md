@@ -11,6 +11,7 @@ Studio's **Auth › Users** lists the environment's users, newest first: their a
 ```sh
 palbase auth:users:list --limit 500
 palbase auth:users:list --banned
+palbase auth:users:list --email ada@example.com   # the account whose address it is
 palbase auth:users:get usr_01J…
 ```
 

@@ -735,6 +735,13 @@ What the person asks for out loud is handed over, as the voice's `delegation` sa
 |---|---|
 | `"chat"` (the default) | The request is a message of the voice's member to the chat's agent — a turn of its own, or into the one at work — with what was said before it given to the agent as context. When that turn ends, the voice says its answer back. No code of yours is needed. |
 | `"events"` | Your backend is told: `ai.voice.delegated` carries the request's `delegation_id`, its `text` and what was said before it (`earlier`). Have it done, and answer with a `speak` command naming the `delegation_id`. |
+| `"client"` | Only the signed-in member in a private chat can take a pending action. The app verifies the target and runs an approved client tool or handles `delegate`. A request creates no chat turn on its own. |
+
+For a private voice, name the live `model` at the start. Choose `client_tools` from your agent's client tools. The app may send up to eight names and a 16 KiB `client_context` snapshot. Keep tools that need an approval or permission check in a normal chat turn. The app must validate each incoming argument and recheck its own current authorization before writing.
+
+WebRTC carries Realtime media. For a private stream, set `transport.type` to `"pcm"` and post `append_audio` to the voice's commands endpoint with `audio: {sequence, rate, data}`. Send 1–500 ms of mono, little-endian PCM16 as base64 per chunk. Start at sequence 1. Realtime takes 24 kHz and requires `text_only: true` over PCM. Gemini Live takes 16 kHz and generates billable audio. A shared call cannot control a private tool.
+
+Use `next_action` to wait up to nine seconds. While working, keep a request open with the current action's `delegation_id`. On `interrupted`, stop the old operation immediately. Use `action_result` or `action_failed` with that ID and a short `text` result. A local stop can send `cancel_actions`. On disconnect, verify any outstanding write before accepting more work. Never replay it on the next connection. Closing the voice ends billing for the stream.
 
 What was said either way is the chat's: a `transcript` part of its stream for each line, and the same line in its history (`messages`, of `kind: "voice"`, with `voice: { id, role }`). The stream's `voice` part says when it began and when it ended. The end is told once, with its `close_reason` and `seconds`, whatever ended the voice: the person's connection was lost, the voice was closed, or the platform lost it (`lost`). A chat whose voice is live has its pipe written whether or not a turn is at work. A voice's start and end are the events `ai.voice.started` and `ai.voice.closed` (its `seconds` and `close_reason`).
 

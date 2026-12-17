@@ -91,7 +91,7 @@ The headers say what the server cannot tell from the body:
 | Header | Effect |
 |---|---|
 | `idempotency-key` | The same key sent again within two minutes is not kept twice. Send one per event, and send it again with a retry. |
-| `x-platform` | `web`, `ios` or `android`, kept with the event. |
+| `x-platform` | `web`, `ios`, `android` or `macos` (a Mac app), kept with the event: a read of one platform (`platform=web`) finds it. `pb.analytics` sends `web`. |
 | `x-palbase-client-version` | Your app's version, kept with the event. |
 | `x-os-version` | The operating system's version. |
 | `x-palbase-installation` | The install it came from (`pb.installation.id`): the platform's events about the install — a push that reached it while no one was signed in — are its person's. Sent only with `analytics` granted. |
@@ -164,7 +164,7 @@ A rule is one to twenty conditions, every one of which holds (`match: "all"`, un
 | `event` | did (`did: true`, `at_least` times, 1 unless said) or did not (`did: false`) an event in the last `within`: `amount` `minutes`, `hours` or `days`, a year at most. The event is an app's own or one of Palbase's (`billing.purchase.completed`, `notification.opened` …). |
 | `property` | has a property: `eq`, `neq`, `gt`, `gte`, `lt`, `lte` (numbers), `contains` (text, any case), `set`, `not_set`. |
 | `place` | was last in a `country`, `region` or `city`: `eq`, `neq`, or `in` a list of up to 50. |
-| `platform` | last sent from `ios`, `android` or `web`: `eq`, `neq` or `in`. |
+| `platform` | last sent from `ios`, `android`, `web` or `macos` (a Mac app): `eq`, `neq` or `in`. |
 
 `neq` holds for a person the value is not known of, as not `eq`. A user who is deleted leaves every audience and never comes back to one. Studio's **Analytics › Audiences** screen builds a rule a condition at a time, previews it, and lists each audience's people.
 
@@ -175,13 +175,15 @@ The secret key's reads and the analytics settings are also commands of the CLI, 
 ```sh
 palbase analytics:summary --window 7d
 palbase analytics:events --name checkout_started --window 24h --limit 20
+palbase analytics:people ada@example.com
 palbase analytics:settings:set retention_days=30
 ```
 
 | Command | What it does |
 |---|---|
 | [`palbase analytics:summary`](https://palbase.studio/docs/cli/reference#palbase-analyticssummary) | What analytics counted over a window (`30m`, `24h`, `7d`): events, users, sessions, the top events. |
-| [`palbase analytics:events`](https://palbase.studio/docs/cli/reference#palbase-analyticsevents) | The events recorded, newest first: by name, by user (their distinct id), over a window. |
+| [`palbase analytics:events`](https://palbase.studio/docs/cli/reference#palbase-analyticsevents) | The events recorded, newest first: by name, by user (their distinct id), over a window; each with its person, device and what sent it, 500 at a time by the cursor (`--cursor`). |
+| [`palbase analytics:people`](https://palbase.studio/docs/cli/reference#palbase-analyticspeople) | The window's people, most recently seen first, with their accounts; or one person by an id they went by or their account's address (never by an address an app only set of them): their ids, account, last device and newest events. |
 | [`palbase analytics:settings:get`](https://palbase.studio/docs/cli/reference#palbase-analyticssettingsget), [`palbase analytics:settings:set`](https://palbase.studio/docs/cli/reference#palbase-analyticssettingsset) | How long events are kept (`retention_days`), the share of performance samples kept (`perf_sample_pct`), whether bodies are kept (`console_bodies`). A shorter retention removes what is older within minutes. |
 
 ## Related
