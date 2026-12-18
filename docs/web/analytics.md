@@ -52,7 +52,7 @@ The calls go from the browser straight to the project's address, which answers a
 
 An event is the signed-in user's when someone is signed in, and this browser's anonymous visitor's otherwise; once they sign in, their anonymous history is theirs. A session is half an hour without an event.
 
-What the client reads on its own goes as the page's **route**, not its address: no query, no fragment, and a path segment that is not a word of the route (a number, an id, an email, a token) becomes `:id`. `/orders/8f1c…/receipt?token=…` is sent as `/orders/:id/receipt`. The browser's referrer is cut the same way, since on a same-site arrival it is the whole previous address. What your code passes to `page()` is sent as you passed it.
+What the client reads on its own goes as the page's **route**, not its address: no query, no fragment, and a path segment that is not a word of the route (a number, an id, an email, a token) becomes `:id`. `/orders/8f1c…/receipt?token=…` is sent as `/orders/:id/receipt`. The browser's referrer is cut the same way, since on a same-site arrival it is the whole previous address. What your code passes to `page()` is sent as you passed it. To send an address of your own the same way, pass it through `routeOf` from `palbase/web`: ``pb.analytics.page({ referrer: `${location.origin}${routeOf(previousPath)}` })``.
 
 The browser's own measures, once started:
 

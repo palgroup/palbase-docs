@@ -121,7 +121,7 @@ export interface SupportGatewayDecideMessage {
 
 export interface SupportGatewaySayMessage {
   clientId?: string;
-  delivery?: "next" | "now";
+  delivery?: "next" | "now" | "later";
   text: string;
 }
 

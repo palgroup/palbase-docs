@@ -7,7 +7,7 @@ Add `palbase-support` to a [configured project](https://palbase.studio/docs/andr
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.43.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.46.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-support")
     implementation("studio.palbase:palbase-messaging")

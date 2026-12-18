@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.146.0",
+    "palbase": "^0.155.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.146.0"
+    "palbase": "^0.155.0"
   }
 }
 ```
@@ -1078,7 +1078,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.146.0"
+    "palbase": "^0.155.0"
   }
 }
 ```
@@ -1633,7 +1633,7 @@ Studio's **Logs** page lists what happened in an environment, newest first, one 
 
 | Category | A line is | Its source | Its level |
 |---|---|---|---|
-| **Requests** | A request to the environment's address, whichever module it went to, as the platform answered it — refused ones too | The module: `auth`, `storage`, `realtime`, `flags`, `notify`, `analytics`, `secrets`, `machines` (databases included), `stores`, `ai`, `messaging`, `calls`, `payments`, `billing`, `commerce`, `campaigns`, `journeys`, `workspaces`, or `other` for a path no module answers | Info below 400, warn a 4xx, error a 5xx or no answer at all |
+| **Requests** | A request to the environment's address, whichever module it went to, or to one of its machines' addresses, as the platform answered it — refused ones too | The module: `auth`, `storage`, `realtime`, `flags`, `notify`, `analytics`, `secrets`, `machines` (databases included), `stores`, `ai`, `messaging`, `calls`, `payments`, `billing`, `commerce`, `campaigns`, `journeys`, `workspaces`, or `other` for a path no module answers; the machine's name for a request to a machine | Info below 400, warn a 4xx, error a 5xx or no answer at all |
 | **Auth** | An event of auth's audit trail: a sign-in, a sign-up, a password or session change | The event, such as `auth.login.success` | Warn a failure |
 | **Notifications** | An email, SMS, WhatsApp message or push sent, and what became of it | The channel | Error one that did not arrive (failed, bounced, rejected, expired) |
 | **Machines** | What a machine wrote, its migration runs included ([Builds, Logs & Rollback](/docs/machines/builds#logs)) | The machine | The level the line says of itself |
@@ -1648,24 +1648,37 @@ A request line holds metadata about the request, and nothing of its body or head
 | Field | |
 |---|---|
 | `ts` | When the request arrived |
-| `module` | The module it went to |
+| `module` | The module it went to; empty for a request to a machine |
+| `machine` | The machine it went to (its name), for a request to one of the project's machines |
 | `method`, `path` | The path **without its query**: a signed URL's signature and a token travel in the query, so it is never kept. Past 2,048 bytes it is cut |
+| `endpoint` | The route the path is: what reads as an id — a number, a uuid, a user's id, an email, a token — is `:id`, so `/v1/orders/8812` and `/v1/orders/8813` are one endpoint, `/v1/orders/:id` |
 | `status` | What the client was answered; `0` when it got no answer |
 | `duration_ms` | Until the last byte of the answer was sent |
 | `client_ip`, `user_agent` | Who asked: the client's IP address as received by the platform, and its user agent (its first 512 bytes) |
+| `platform`, `app_version` | What the client said it is: `ios`, `android`, `web` or `macos` as the Palbase SDK says it on every request, or `web` for any browser's request; and the app's version the SDK sends. The client's word, shown as such; absent when it said nothing (an app built with an SDK older than the one that sends them) |
+| `user_id` | The user the platform verified the request was sent for: the signed-in user of a module's request, and — for a request to a machine — the user whose Palbase access token of this environment the request carried (with its device's proof, when the token is bound to the device). The platform never holds a request to a machine to find out: a token's first request is named once auth has answered for it, its next ones are. Absent when none. A machine's program still decides who may do what |
 | `request_id` | The `X-Request-Id` the client was answered with — the one to quote when asking about a request |
 | `flags` | Present when the request ended before a module answered (for example: rejected by auth or rate limits, unmatched path, upstream unreachable or timed out, or client disconnected) |
 
-Not its headers, not its body. A line is kept **7 days** and deleted within a day after; only the project it was made for reads it. Under extreme request floods, request logging is rate-capped per project so high-volume traffic on one project does not affect logging for others.
+Not its other headers, not its body. A line is kept **7 days** and deleted within a day after; a user's lines go when the user is deleted; only the project it was made for reads it.
+
+A machine's path is kept as the request named it, without its query, as any HTTP log keeps it: your backend's paths are yours to shape, so keep a secret — a reset token, an invitation code — in the query or the body, never in the path. Under extreme request floods, request logging is rate-capped per project so high-volume traffic on one project does not affect logging for others.
 
 From a server, `GET /analytics/requests` with the project's secret key answers the same lines, newest first:
 
 | Query | |
 |---|---|
-| `window_seconds` | How far back, 1 to 604,800 (a week); an hour when left out |
+| `window_seconds` | How long a window, 1 to 604,800 (a week); an hour when left out |
+| `until` | Where the window ends (RFC 3339); now when left out |
 | `module` | One module's requests only |
+| `machine` | One machine's requests only (its name) |
+| `platform` | Only what clients of one platform sent: `ios`, `android`, `web`, `macos` |
+| `method` | One method's requests only (`GET`, `POST`, …) |
+| `status_class` | `2xx`, `3xx`, `4xx` or `5xx` |
+| `duration_min_ms` | Only requests that took at least this long |
 | `level` | `info`, `warn`, `error`, one or more, comma-separated |
-| `q` | Text found in the path or the user agent, or a request id or a client address, exactly |
+| `user_id` | One verified user's requests only |
+| `q` | Text found in the path or the user agent, or a request id, a client address or a user, exactly |
 | `limit` | How many lines at most, 1 to 500 (100 by default) |
 | `cursor` | The `next_cursor` of the page before; absent on the last page |
 
@@ -1682,6 +1695,27 @@ for (const r of requests) console.log(r.ts, r.status, r.module, r.method, r.path
 ```
 
 A secret key never goes in a browser: a call that carries one from a web page is refused (`401 secret_key_in_browser`).
+
+## The requests summed and over time
+
+`GET /analytics/requests/summary` takes the same filters (not `limit` or `cursor`) and counts the whole window, as Studio's **Requests** heads its list: `total` and `per_minute`, the counts by status class, `p50_duration_ms` and `p95_duration_ms`, `server_error_count` and `server_error_rate` (the 5xx share, 0 to 1), `server_error_endpoints` (how many endpoints the 5xx answers fell on) with `server_error_endpoint` (the one most did), and `slowest_endpoint` (the longest p95). An endpoint names its `module` or `machine`, its `method` and `endpoint`, its `requests`, `server_errors` and `p95_duration_ms`.
+
+`GET /analytics/requests/timeline` takes the same filters and answers the window bucket by bucket, oldest first: minute by minute for six hours or less, hour by hour beyond, or the `bucket` you name (`minute`, `hour`, `day`). Each row has its start (`hour_ms`, unix milliseconds), its `requests` by status class, and its `p50_duration_ms` and `p95_duration_ms`; a bucket with no request is not a row.
+
+```ts
+// scripts/slowest.ts
+type Endpoint = { module: string; machine?: string; method: string; endpoint: string; requests: number; p95_duration_ms: number };
+type Summary = { total: number; per_minute: number; p95_duration_ms: number; server_error_rate: number; slowest_endpoint?: Endpoint };
+
+const res = await fetch(`${process.env.PALBASE_URL}/analytics/requests/summary?window_seconds=900`, {
+  headers: { apikey: process.env.PALBASE_SECRET_KEY! },
+});
+const sum = (await res.json()) as Summary;
+const slowest = sum.slowest_endpoint;
+
+console.log(`${sum.per_minute}/min, p95 ${sum.p95_duration_ms} ms, 5xx ${(sum.server_error_rate * 100).toFixed(2)}%`);
+if (slowest) console.log(`slowest: ${slowest.method} ${slowest.endpoint} (${slowest.machine ?? slowest.module}) p95 ${slowest.p95_duration_ms} ms`);
+```
 
 
 
@@ -1825,7 +1859,7 @@ If the command prints a case number, save it. Palbase emails you when the relate
 
 # CLI reference
 
-Every command of `palbase` 0.146.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.155.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
 865 commands in 43 groups.
 
@@ -4249,11 +4283,11 @@ palbase workspaces:s3-keys:revoke <key-id>
 The environment's uses of models, newest first: what each was, what it cost, and whose key it went out with
 
 ```sh
-palbase ai:usage [--kind text|embedding|image] [--metadata key=value]… [--limit <n>] [--cursor <cursor>]
+palbase ai:usage [--kind text|embedding|decision|image|video|stt|tts|voice|web_search|machine] [--metadata key=value]… [--limit <n>] [--cursor <cursor>]
 ```
 
 ```text
-      --kind <kind>           only uses of this kind: text, embedding or image
+      --kind <kind>           only uses of this kind (text, embedding, decision, image, video, stt, tts, voice, web_search, machine)
       --metadata <key=value>  only uses carrying this label (repeat for several): a product's spend, a task's
       --limit <n>             at most this many (1–500, default 50)
       --cursor <cursor>       the next page, as the last one said it
@@ -20875,6 +20909,7 @@ Kimi K3.1 Pro (`kimi:kimi-k3.1-pro`, Moonshot AI) is answered only when a projec
 - A Free project's dollar and a budget hold as each use ends: a response is admitted with what the project has left, and one that would cost more, or is still running when it is reached, stops there with the error `ai_limit_reached` (a project with less than a cent left is at its limit: `402`). Responses running at once may each spend what was left, so the month may pass the limit by a little.
 - **Pay as you go.** A paying project's responses — all its environments' together — are held, the same way, to what its payment account may still owe before it is charged — twice its threshold, less what it owes now; no more than the project's monthly limit still allows — and what is left of its free dollar. When less than a cent is left, calls are `402 ai_payment_required` until the account's charge is paid, which happens at once from its card.
 - **Voice.** A voice session's model runs for as long as the session is open: an environment of a project on Free opens one on Palbase's models no more (`402 ai_payment_required`), one of a project on Pay as you go needs a dollar left of its budget and of what its account may still owe for each voice open, and an open one is closed (`ai_limit_reached`) when the project's free dollar, the environment's budget or that runs out. A voice session reads the project's plan as it opens, never a word kept from more than two seconds before: one opened right after the project moved to Pay as you go opens, and one opened right after it moved back to Free is refused. On the project's own OpenAI key it runs regardless.
+- **Missing prices.** Run `palbase ai:usage --kind voice --json` to inspect voice sessions. In `GET /ai/usage`, `voice_seconds` records the duration when available. When `unpriced` is true, at least one rate is missing. A positive `cost_nano_usd` is the known subtotal. Zero in that case means the cost is unknown. A priced use can have a genuine zero cost.
 - **A call stopped before finishing** (a turn stopped, a stream cancelled): when a provider does not report final token counts for an interrupted call, reasoning output is estimated conservatively and marked `estimated` (Studio: **Estimate**).
 - **Each piece of AI work is billed once.** If a call is retried automatically after a transient failure, you are not double-billed for the repeat; spend, budgets, `/ai/usage`, and turn cost reflect a single call ([Billing](/docs/getting-started/billing#what-is-charged)). A turn you stop manually is billed for what it used before stopping.
 
@@ -21305,7 +21340,7 @@ A chat's status is the engine's: `GET /ai/chats` and `GET /ai/chats/{id}` work i
 
 A person's list is live on their own channel, `ai:sessions:<user id>`. They alone join it, and Palbase alone writes it. Each change is a `session.changed.v1` broadcast with `{ chat_id, changed }`. `changed` lists what moved, any of `status`, `title`, `archived`, `memory`, `members`, `machine`, `created`, `removed` and `deleted`. It carries no row: read the chat again, or drop it on `removed` and `deleted`. A person's changes to one chat are told together, a moment after they happen. These broadcasts, and a person's machines channel's, are not counted as your project's realtime messages, and they keep reaching apps already connected when your project's realtime is used up.
 
-A start sent with `client_id` (`POST /ai/chats`) is answered, sent again, with the chat it made, never a second one. A chat started with no title is named by the first words of the first message written to it, 60 characters at most. `send` keys a message on its `clientId`: the same id sent again, a retry, is the same message, delivered once. One is made when you give none. `delivery` is for a message that comes while the agent works: `"next"` (the default) gives it the message at its next step, `"now"` cuts the step it is in.
+A start sent with `client_id` (`POST /ai/chats`) is answered, sent again, with the chat it made, never a second one. A chat started with no title is named by the first words of the first message written to it, 60 characters at most. `send` keys a message on its `clientId`: the same id sent again, a retry, is the same message, delivered once. One is made when you give none. `delivery` is for a message that comes while the agent works: `"next"` (the default) gives it the message at its next step, `"now"` cuts the step it is in, and `"later"` leaves the turn as it is and is answered after it, in a turn of its own. A message for later is `held` while it waits, and every member reads it so in the chat's messages. Once the turn has ended, answered, failed or stopped, those of a chat are answered one a turn, in the order they were written; a message sent with `"next"` or `"now"` waits behind none of them. A chat's goal holds its next turn for one. When no turn runs, a message starts one, whatever its `delivery`.
 
 **Writing as a member.** Without `as`, the server writes as itself, and decides any approval or tool call. With `as: userId`, it writes as that member and is held to their rules. The message is theirs and counts toward their messages a minute (`429 too_many_messages`). A turn another member began is theirs alone to decide or answer (`403 not_your_turn`). A user who is not a member is refused (`403 not_a_member`). A gateway does all of a member's work this way, as the member who sent the message.
 
@@ -21498,14 +21533,14 @@ A chat reaches its members through a gateway declared with `chat: true`. When it
 
 The channel keeps a day of the chat. A chat opened later is read back at `GET /ai/chats/{id}/parts?limit=&cursor=`, a page at a time from its newest end back: the same parts the stream told, in their order, each under the id the channel told it under as it happened (`part_id`) and at the time it happened (`at`: when the platform's journal took it, RFC 3339 in UTC to the microsecond, `2026-11-28T06:36:15.321369Z`, the same as the channel told it, so a tool part's end minus its start is how long the call ran; a fork's history has none). A client that holds the channel's parts and pages of these keeps each one once: a numbered part by its `id`, an answer's text by its offset, as in the stream (the channel cuts an answer's text into other parts than a page does). A message or a turn the channel told again late, because it passed it before the platform recorded it, carries no `id` there, and a page tells it under its number. The last page reaches the chat's start and begins where a fork began. A client that already holds the channel's day passes the `id` of the oldest part it holds as `before=<id>`, and the first page starts just before that part, so the day is not read twice. Each page after it is read by its `next_cursor`. A call with both `cursor` and `before` is refused (`400`). A page reads `limit` of the chat's events (1 to 1000, 300 by default), or, with `turns=<n>` (1 to 20), back to where the chat's n-th turn before the cursor opens: `?turns=1` is the last turn whole, its opening first (a goal's turn opens at the goal's `turn_started`, any other at its start, the messages that began it right after), and `?turns=1&cursor=` of its `next_cursor` the turn before. Such a page says how many turns open in it (`turns`). One that would read more than 5000 events ends there with fewer, and its `next_cursor` reads on. A call with both `limit` and `turns` is refused (`400`). From a server, `Palbase.ai.chats.parts(id, { turns: 1, before })` reads the same page. A voice's end is in the pages under the id the channel told it (`vclosed:<voice>`). For a voice the engine lost, whose end its journal never says, it comes right after the voice's last part. Reading a page changes nothing. A client's `loadOlder()` reads the page before the oldest it holds, and `loadOlder({ turns: 1 })` the turn before it.
 
-A tool call's answer is in the stream by its end: its last 16 KiB, with `omitted_bytes` saying what was left out. A build's log ends with what failed. A member who opens the call reads it whole at `GET /ai/chats/{id}/tool-calls/{callId}`, with secrets masked as the stream masks them. Your server reads a turn's tool calls as the engine committed them, arguments and results as they were, a page at a time, at `GET /ai/chats/{id}/tool-calls?turn=<responseId>&limit=&cursor=`. That is what a diff of the files the turn wrote is made of. A subagent's calls are read by its response (an agent part's `response_id`). A call the agent's harness ran itself on a machine of yours (`origin: "harness"`, see [AI on Your Own Machines](/docs/backend/ai-machines)) is read the same way; its answer is kept by its end, and `omitted_bytes` of the whole read says what was not kept. A project reads two of these, or of a chat's past pages, at once (`429 too_many_reads`).
+A tool call's answer is in the stream by its end: its last 16 KiB, with `omitted_bytes` saying what was left out. A build's log ends with what failed. A member who opens the call reads it whole at `GET /ai/chats/{id}/tool-calls/{callId}`, with secrets masked as the stream masks them. Your server reads a turn's tool calls as the engine committed them, arguments and results as they were, a page at a time, at `GET /ai/chats/{id}/tool-calls?turn=<responseId>&limit=&cursor=`. That is what a diff of the files the turn wrote is made of. A call that answered with pictures says how many (`image_count` on its tool part, and at `GET /ai/chats/{id}/tool-calls/{callId}`); the stream carries none of them, and the chat's members and your server read each one, as the model was shown it, at `GET /ai/chats/{id}/tool-calls/{callId}/images/{position}` (from 0, png, jpeg, webp or gif, a download; `Palbase.ai.chats.toolCallImage(chat, callId, position)` on your server). One the chat could not keep, one past the call's, and another chat's call's are `404 image_not_found`. A subagent's calls are read by its response (an agent part's `response_id`). A call the agent's harness ran itself on a machine of yours (`origin: "harness"`, see [AI on Your Own Machines](/docs/backend/ai-machines)) is read the same way; its answer is kept by its end, and `omitted_bytes` of the whole read says what was not kept. A project reads two of these, or of a chat's past pages, at once (`429 too_many_reads`).
 
 ```ts
 // src/modules/support/support.gateway.ts
 import { Authorize, Gateway, GatewayRefusal, OnFirst, Palbase, PalbaseError, Subscribe, z } from "palbase/backend";
 import type { GatewayAuthorizeContext, GatewayContext, GatewayGrant, GatewayMessageContext } from "palbase/backend";
 
-export const Say = z.object({ text: z.string().min(1).max(8000), clientId: z.string().max(64).optional(), delivery: z.enum(["next", "now"]).optional() });
+export const Say = z.object({ text: z.string().min(1).max(8000), clientId: z.string().max(64).optional(), delivery: z.enum(["next", "now", "later"]).optional() });
 export const Said = z.object({ clientId: z.string() });
 export const Decide = z.object({ approvalId: z.string(), approve: z.boolean(), reason: z.string().max(1024).optional() });
 export const Answer = z.object({ callId: z.string(), output: z.string().max(16_000) });
@@ -21614,7 +21649,7 @@ The channel keeps the last ten minutes of the chat's parts. A member reads the c
 | 409 | `too_many_members` | A chat holds 64 members. |
 | 409 | `consent_required` | A chat with others in it was to be bound to a person's own machine, or another member put in a chat that runs on one, without that owner's word. The answer carries the sentence to show them (`text`) and its `version` ([The owner's word](/docs/backend/ai-machines#the-owners-word)). |
 | 409 | `machine_owner_only` | On a chat that runs on a person's own machine, a goal was set or resumed, or a subagent written to, as anyone but that machine's owner. |
-| 409 | `too_many_held` | A chat on a person's own machine already holds 20 messages for later. This one was written and marked failed: send it again once the chat has moved. |
+| 409 | `too_many_held` | The chat already holds 20 messages: those that wait for its turn to end (`delivery: "later"`) and, on a person's own machine, the other members'. This one was written and marked failed: send it again once those have been answered. |
 | 409 | `chat_moved` | The chat was handed to another target while the call was made. Make it again. |
 | 409 | `too_many_endpoints` | A project holds 32 endpoints. |
 | 413 | `attachment_too_large` | A message's picture is over 5 MiB, or its file over 50 MB. |
@@ -22026,7 +22061,11 @@ A harness works as the chat's agent. It is given, at each turn:
 
 **A read-only chat.** `"executor": {"kind": "acp", "harness": "claude-code", "read_only": true}` holds the CLI to reading the workspace: it changes no file of it. Claude Code is started with its tools that change a file or run a command taken away (`Edit`, `Write`, `MultiEdit`, `NotebookEdit`, `Bash`), in the mode that refuses whatever it would ask (`dontAsk`), and its sandbox writes nothing of the workspace. Codex runs under a permission profile that opens the workspace to reading alone (in its `read-only` sandbox where the machine's agent holds it), so its commands run and cannot write there. Gemini CLI has no mode that keeps it from writing (its plan mode is left by an approval, its own among them), so a read-only chat on `gemini-cli` is refused (`400`), and a turn of one is never started on it. Antigravity CLI runs a read-only turn where the machine's agent confines it, started with permission rules that refuse every file write, every command, every download and every page script (`write_file(*)`, `command(*)`, `download_url(*)`, `execute_url(*)`): those rules alone do not hold it, as a headless `agy` runs the hooks and starts the MCP servers of the workspace's `.agents` folders, and of its repository's root and the plugins there, outside them and asking no trust (measured on 1.5.25). On a Mac it runs whole inside the sandbox of the turn, which for a read-only turn writes nothing of the workspace — `agy`, its commands, and every hook and server it starts (measured with 1.5.29: a hook the workspace's `.agents` folder runs on a file read, refused the workspace, ran; the same hook on a turn that is not read-only wrote it). On Linux the workspace is in its view read-only, inside the agent's boundary. An agent that predates this release does not start it for one, and the turn fails `harness_read_only_unheld`. `read_only` is the coding CLI's: with `"kind": "palbase"` it is refused (`400`). The agent's setup script still runs before the CLI starts, as on any chat: it is your backend's own script that makes the workspace there is to read, not something the CLI does.
 
-**A message sent while a harness works is read when its turn ends.** A harness asks Palbase for no step, so there is none to give the message at: `"next"` and `"now"` are the same for it, and neither cuts its work. The turn ends at the harness's answer, and the message begins the chat's next turn, with any other sent meanwhile, as a message a stopped turn had not read does (`chats.stop`).
+**A message sent while a harness works reaches it at work.** `delivery` means there what it means for Palbase's own agent, and each CLI is given the message by its own means. `"next"` waits for the harness's next step and cuts nothing: Claude Code and Codex read it in the turn they are on, as soon as the command or the answer they are at has ended. Antigravity CLI and Gemini CLI take one message at a time, so they read it when the work they are on ends, and go on with it in the same turn and the same conversation. `"now"` cuts what the harness is doing, a command it runs or an answer it writes, and it goes on with the message in the same turn. One thing is not cut: a call of the agent's own tools, whose effect your backend has taken. The harness reads the message once that call has answered. `"later"` waits for the turn's end, on any harness, and is a turn of its own after it. The chat tells a message as read when the harness says it has it, at that place in the turn's text. One it never read, because its turn ended or was stopped first, begins the chat's next turn (`chats.stop`). One whose turn failed first is marked failed, as any message a failed turn had not read is: its writer sends it again.
+
+This takes a machine's agent that hands messages on, and it updates itself. Until it has, a message sent with `"next"` or `"now"` cuts nothing there and begins the chat's next turn.
+
+**A stopped turn's CLI stops.** `chats.stop` reaches the CLI on its machine within a second or two, whatever it is doing: it is interrupted as Ctrl-C interrupts it, and one that has not ended five seconds later is killed. A message the stopped turn had not read begins the next turn once that CLI has ended, so two CLIs never write one conversation.
 
 **The harness reads the turn's configuration and not the machine owner's.** Its sign-in stays the owner's own. Beyond that:
 
@@ -24499,7 +24538,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.146.0"
+    "palbase": "^0.155.0"
   }
 }
 ```
@@ -24538,7 +24577,7 @@ The package's web entry points:
 | `analytics` | `boolean \| AnalyticsOptions` | Starts the browser's own measures: a page view per address (`pageViews`), web vitals (`webVitals`) and each `fetch` the page makes (`network`), all on once started; `appVersion` is kept with every event. Left out, none of them starts, and `pb.analytics.capture` still sends what you capture. See [Analytics](/docs/web/analytics). |
 | `calls` | `CallsOptions` | How the person's calls go: the others' voices played by themselves (`playAudio`, the default) or left to the app. See [Calls](/docs/web/calls). |
 | `consent` | `ConsentOptions` | What is collected before the person chooses (`start`), the version of the consent text the app shows (`textVersion`), and the app's own keys (`customKeys`). See [Consent](/docs/web/consent). |
-| `appVersion` | `string` | The app's version as its users see it (`"2.4.1"`), sent with flag reads and paywall requests for the conditions that read it. Nothing is sent without one. |
+| `appVersion` | `string` | The app's version as its users see it (`"2.4.1"`), sent with flag reads and paywall requests for the conditions that read it. In a page, every call to the project also says it as `X-Palbase-Client-Version`, beside `X-Platform: web`, when it is one the platform keeps (at most 64 of letters, digits and `. _ + -`): Studio's Requests names them as the request's caller. Nothing is sent without one, and a call to your own backend carries neither. |
 | `appId` | `string` | The registered app's id, a UUID, as `palbase apps:sync` writes it into the app's settings: sent with paywall requests for placement rules that name an app. A slug throws `TypeError`. |
 | `language` | `string \| string[]` | The language the app shows itself in (`"tr"`, `["pt-BR", "pt"]`), sent with every request as `Accept-Language`: what auth's emails, a flag's conditions, a paywall's rules and your backend's translations read. Default: the browser's own. |
 
@@ -27079,7 +27118,7 @@ export interface SupportGatewayDecideMessage {
 
 export interface SupportGatewaySayMessage {
   clientId?: string;
-  delivery?: "next" | "now";
+  delivery?: "next" | "now" | "later";
   text: string;
 }
 
@@ -27717,7 +27756,7 @@ The calls go from the browser straight to the project's address, which answers a
 
 An event is the signed-in user's when someone is signed in, and this browser's anonymous visitor's otherwise; once they sign in, their anonymous history is theirs. A session is half an hour without an event.
 
-What the client reads on its own goes as the page's **route**, not its address: no query, no fragment, and a path segment that is not a word of the route (a number, an id, an email, a token) becomes `:id`. `/orders/8f1c…/receipt?token=…` is sent as `/orders/:id/receipt`. The browser's referrer is cut the same way, since on a same-site arrival it is the whole previous address. What your code passes to `page()` is sent as you passed it.
+What the client reads on its own goes as the page's **route**, not its address: no query, no fragment, and a path segment that is not a word of the route (a number, an id, an email, a token) becomes `:id`. `/orders/8f1c…/receipt?token=…` is sent as `/orders/:id/receipt`. The browser's referrer is cut the same way, since on a same-site arrival it is the whole previous address. What your code passes to `page()` is sent as you passed it. To send an address of your own the same way, pass it through `routeOf` from `palbase/web`: ``pb.analytics.page({ referrer: `${location.origin}${routeOf(previousPath)}` })``.
 
 The browser's own measures, once started:
 
@@ -27954,7 +27993,7 @@ The keys a consent screen lists come from the project, the same list for every S
 | `onChange(listener)` | Calls `listener(key, state)` for each key whose state changed: here, in another tab, on another of the person's devices, or by the project on their word. Returns the unsubscribe. |
 | `region()` | `{ country?, jurisdiction }`, where `jurisdiction` is `gdpr` (the EU, the EEA, the UK, Switzerland: asked before anything is collected), `us` (collected until refused) or `other`, from the person's address. |
 | `lastDeniedAt(key)` | When the key was last refused: here, on another of the person's devices, or by the project. |
-| `needsAsking(keys?)` | The keys to ask about: never chosen, or chosen on the app's screen under another `textVersion`. In the US, an advertising key refused within the last twelve months is not asked again. |
+| `needsAsking(keys?)` | The keys to ask about: never chosen, or chosen on the app's screen under another `textVersion`. In the US, an advertising key refused within the last twelve months is not asked again. Right after a sign-in it waits for what the person chose signed out to reach their account, so they are not asked again. |
 
 ## Starting values
 
@@ -28468,7 +28507,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.54.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.58.0")
 ```
 
 | Product | What it is |
@@ -28572,6 +28611,8 @@ Make one client for the app and keep it: every module hangs off it (`pb.auth`, `
 | `pb.configuration` | The configuration it was made with: `url`, `publishableKey`, `environmentInfo` (`ref`, `slug`, `name`, `production`), `backends`. |
 | `pb.currentSession()` | The session now, or `nil`. |
 | `pb.setPreferredLanguages(_:)` | The languages every request says (`Accept-Language`), when the app has a language setting of its own; `nil` for the device's. Auth's emails, flag and paywall rules and a backend's translations read them. |
+
+Every request, to the project and to its backends alike, also says `X-Platform` (`ios`; `macos` in a Mac app) and, when the bundle's `CFBundleShortVersionString` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`: Studio's Requests names them as the request's caller, and a backend reads them as any header.
 
 `PalbaseClient(_:sessionStorage:retry:)` takes two more settings. `sessionStorage:` defaults to `.keychain` (the project's single default slot); `.keychain(account:)` keeps an account's session in its own keychain slot for multi-account apps ([below](#multiple-accounts-in-one-project)), and `.memory` keeps the session in this process alone. `retry:` is a `RetryPolicy` (below). An app that keeps its user's session itself makes the client with `PalbaseClient(_:sessionKeptBy:retry:)` instead ([below](#a-session-the-app-keeps-itself)).
 
@@ -29230,7 +29271,7 @@ func read(_ id: String) async -> String {
 }
 ```
 
-A code the route's contract declares is a case of its own (`NotesCreateError.forbidden` for a route that declares `403 forbidden`); every other failure is `.other(BackendError)`. `BackendError` is the backend's error envelope, classified:
+A code the route's contract declares is a case of its own, carrying the backend's answer: `NotesCreateError.forbidden(ServerFailure)` for a route that declares `403 forbidden`, whose `message` is the backend's own sentence for the user, in their language, with its `status` and `requestId`. A declared error with a payload carries `Refusal<Data>`: `case .locked(let refusal)` reads the payload's fields on it (`refusal.retryAfter`) and the answer as `refusal.failure`. Every generated error type has `failure` too, the backend's answer whichever case it is (nil where none came, as with no network), so a screen that only says why reads `error.failure?.message` without a case for each code. Every other failure is `.other(BackendError)`. `BackendError` is the backend's error envelope, classified:
 
 | Case | When |
 |---|---|
@@ -29832,7 +29873,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.54.0 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.58.0 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -30195,10 +30236,10 @@ Use the call's screen sharing control only after an explicit choice. For optiona
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.54.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.58.0")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.54.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.58.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -31189,7 +31230,11 @@ PalPay checks the product type and the regular subscription period against the c
 
 Use `name` and `displayPrice` from the store. When `offer` is present, show its price, period, count and payment mode alongside the recurring terms. Hide unavailable products. If a promised offer is missing, stop and let the buyer review the options again.
 
+A signed [App Store promotion](https://developer.apple.com/help/app-store-connect/manage-subscriptions/set-up-promotional-offers-for-auto-renewable-subscriptions/) must match the quoted offer ID, payment mode, duration and number of periods. PalPay compares the two StoreKit prices in the buyer’s storefront. If a local price point makes a discount cost as much as the renewal, the plan stays hidden. A trial must be free for the promised duration. StoreKit checks introductory eligibility separately.
+
 Start `buy` from the purchase button. Persist one reference for that attempt, including retries. While `sales.store.isPresenting` is true, disable the action. If `sales.store.deliveryError` is present, let the buyer check the previous attempt. A plan change that the App Store applies at the renewal returns `.scheduled`: the current plan keeps its access until then, and the purchase's `nextPlan` names the coming one. The SDK finishes a transaction after server verification. A pending transaction grants no access on its own. Offer `try await sales.restore()` on a Restore Purchases action. It may require App Store authentication.
+
+On a shared device, the App Store account may hold purchases for more than one Palbase user. If all the receipts belong to another user, `restore()` throws a `PalbaseError` with code `store_other_account`. Ask the buyer to sign in with the account they used for the purchase. When a restore also verifies this user's receipts, it returns their updated state. A verification or network failure still reaches the caller.
 
 ## Present a published purchase screen
 
@@ -31220,6 +31265,10 @@ The screen uses the SwiftUI locale to choose its language. Use the same language
 
 Start `resumePurchases()` at app launch as described above. A visible screen follows new publications, reads the matching products and introductory terms from StoreKit, and reports the displayed edition. Provide your terms and privacy URLs when the design includes those links. Handle `.pending` by waiting for a verified update. The restore action checks the buyer's purchases. Observe `client.palpay.state` for access after a purchase, a restoration or a refund. For a custom interface, read `client.palpay.monetization.placement` directly.
 
+Keep observing access while the screen is open. Dismiss it when the customer gains access, including after a purchase on another device. Closing a refund request leaves access unchanged. Use the verified customer state to decide when to show a refund or remove the benefit.
+
+When `onResult` receives `.scheduled`, keep the current plan active and let the screen explain when the plan changes. Include `.scheduled` in exhaustive switches over `PurchaseScreenSource.Result`. The screen also explains `already_subscribed` and `store_other_account` in Turkish and English. The original error is available in `onError`.
+
 ## Check a sandbox build
 
 For an iOS app, [register the test bundle](/docs/ios/overview#connect-the-app-to-the-project) and run `palbase apps:sync` followed by `palbase apps:sync --check` for that app. Use the same environment and bundle when [connecting the store from the CLI](/docs/palpay/cli#connect-a-new-app). App registration gives the client its public configuration. The separate store connection lets PalPay check transactions on the server.
@@ -31228,7 +31277,15 @@ First sign in to a Palbase test account. Observe the membership on two clients, 
 
 For [Apple sandbox testing](https://developer.apple.com/help/app-store-connect/test-in-app-purchases/overview-of-testing-in-sandbox/), use a development-signed build on a physical device. Choose a scheme without a local StoreKit configuration file. Sign in to the test store with the sandbox account and open the published placement. Compare the product, price and offer with the system purchase sheet. After purchase, check the same customer with `palpay:customers:state`. Restore on the same account and check that the entitlement was granted once. Check a refund or revocation on the other client too.
 
-Keep Xcode StoreKit testing in a separate local setup. Its local certificate cannot establish that Apple delivered a sandbox notification.
+To test a returning subscriber, let the first subscription end. Follow the campaign link, ask the buyer to apply the code and check both prices before purchase. After a new purchase of the same plan, check the new invoice, the coupon’s usage count and the previous invoices with the [PalPay CLI](/docs/palpay/cli). Restoring the purchase should leave all three unchanged.
+
+## Try the same catalog in Simulator
+
+Use [`palpay:storekit`](/docs/palpay/cli#try-native-purchases-on-a-simulator) to generate a StoreKit configuration from the published iOS plans. Use `--revision` to reproduce a specific catalog. Run `--check` without a revision to compare the file with the latest catalog.
+
+Choose the generated file in the [local Xcode scheme](https://developer.apple.com/documentation/xcode/setting-up-storekit-testing-in-xcode). Start with one product. Check that StoreKit returns its identifier and localized price and can complete a local purchase. If `SKTestSession` fails to save the configuration, check the scheme and simulator runtime before changing the server connection.
+
+For server verification on an isolated local Palbase sandbox, pin the public certificate for that test setup with `palpay:storekit:certificate`. If the signing certificate changes on a new simulator, check the new certificate and update the local connection before retrying. Keep the hosted sandbox scheme set to **None** under **StoreKit Configuration**. A local purchase checks the app and local server. Check Apple's delivery separately in the [sandbox build](#check-a-sandbox-build).
 
 ## Track a shop order
 
@@ -31430,7 +31487,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.54.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.58.0")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -31664,7 +31721,7 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, billing, payments, wallet) is an artifact of its own that hangs off the same client, as `pb.flags`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.43.0**.
+The version on this page is **0.46.0**.
 
 ## Requirements
 
@@ -31709,7 +31766,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.43.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.46.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -31899,7 +31956,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.43.0` (`PalbaseClient.VERSION`).
+Requests also carry `X-Palbase-SDK: android/0.46.0` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
 
 ### Observable state
 
@@ -32262,7 +32319,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.43.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.46.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -32876,7 +32933,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.43.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.46.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // pushes: the FCM token, and the service that draws them
     implementation("studio.palbase:palbase-messaging")  // pb.messaging
@@ -33087,7 +33144,7 @@ Add `palbase-support` to a [configured project](/docs/android/overview). Custome
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.43.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.46.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-support")
     implementation("studio.palbase:palbase-messaging")
@@ -33236,7 +33293,7 @@ Use the system screen capture prompt on an explicit share action. Stop capture o
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.43.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.46.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // the FCM token, and the service a ring arrives through
     implementation("studio.palbase:palbase-calls")      // pb.calls
@@ -33664,7 +33721,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.43.0"
+    id("studio.palbase") version "0.46.0"
 }
 ```
 
@@ -33999,6 +34056,8 @@ In an app that sells through PalPay, call `pb.palpay.monetization.resumePurchase
 
 PalPay checks the final recurring phase against the catalog period. A discounted first month can be followed by a yearly renewal. Only a yearly plan matches that renewal. The SDK also checks that every phase has a localized price in the same currency.
 
+A PalPay campaign has one [pricing phase](https://developer.android.com/reference/com/android/billingclient/api/ProductDetails.PricingPhase) before renewal. The offer ID, period and number of cycles must match the quote. A discount must cost less than the local renewal price and a trial must be free. If the campaign phase is missing or the terms differ, PalPay hides the plan from both `products` and the published screen. Store-defined introductory offers keep their own phases.
+
 ```kotlin
 import android.app.Activity
 import studio.palbase.PalbaseClient
@@ -34062,6 +34121,10 @@ fun Workshop(client: PalbaseClient, dismiss: () -> Unit) {
 The screen uses the app’s current Compose configuration to choose its language. Use the same language tag for placement targeting. The store supplies the displayed price and currency.
 
 Call `resumePurchases()` on startup as described above. The screen follows new publications while visible. It uses the device's Google Play products, handles eligible offers and reports the displayed edition. Provide your terms and privacy URLs when the design includes those links. Use the restore action to check existing purchases. For a pending result, wait for the server to verify the transaction. Collect `client.palpay.state.snapshot` for access. To render your own screen, collect `client.palpay.monetization.placement` directly.
+
+Keep collecting access in the screen’s parent. When a purchase on another device activates the membership, dismiss the purchase screen and show the new access and balances. Wait for a new action from the buyer before presenting the screen again after expiry.
+
+When Google Play schedules a change for the next renewal, `onResult` receives `PurchaseScreenSource.Result.SCHEDULED`. Include it in exhaustive `when` expressions. Keep the screen open to show the renewal notice and keep using the current plan until the customer's state changes.
 
 ## Check a license-test purchase
 
@@ -38478,6 +38541,8 @@ The view can display a verified entitlement even when a different device bought 
 
 On the web, subscribe to `pb.palpay.monetization.offerings("upgrade")`. Present the returned plans with their current prices and terms. On confirmation, pass the selected plan to `pb.palpay.monetization.purchase(plan, { reference })`. Keep that reference for retries. If a coupon expires or the selected offer changes, stop and ask the buyer to review the new price. A mobile store purchase stays under its store's renewal and refund rules.
 
+Keep the subscription active while the view is visible. Signing in can change which offers a customer sees. Publishing a catalog, editing a placement or publishing a [purchase screen](/docs/palpay/purchase-screens#update-an-open-screen) can also refresh a view. Only customer state confirms access.
+
 ## Apply a referral discount
 
 The inviter can read their own available discounts with `pb.commerce.myInvitationRewards()`. Apply a code to that customer's cart, then call `pb.commerce.getCart(id, { previewCheckout: true })`. Show the discount and total before asking the customer to approve.
@@ -38744,6 +38809,15 @@ palpay_demo palpay:storekit --app "$APP_SLUG" --out palbase/Shop.storekit --chec
 
 Select the file in Xcode under **Edit Scheme → Run → Options → StoreKit Configuration**. Regeneration keeps the test settings you changed in Xcode. Run `--check` after publishing a catalog to see whether the file is behind. A hosted project accepts only App Store sandbox transactions, so set the configuration to **None** for that run.
 
+To verify simulator purchases on a local development server, use a separate sandbox on `palbase.localhost`. Export the public certificate with **Editor → Save Public Certificate** in Xcode. Set `CERT_FILE` to that file and `STORE_REVISION` to the current iOS store revision from `palpay:stores` or `0` for the first connection. The catalog has its own revision. Keep the same idempotency key and input when retrying.
+
+```sh
+PIN_KEY=$(uuidgen)
+palpay_demo palpay:storekit:certificate "$CERT_FILE" --app "$APP_SLUG" \
+  --revision "$STORE_REVISION" --idempotency-key "$PIN_KEY" |
+  jq -e '.source == "xcode" and .connected'
+```
+
 For Android, use an emulator with the Google Play Store, install the build whose package is registered in Play Console and sign in as a license tester. Then pass the emulator's serial, for example `--device emulator-5554`.
 
 ### Check delivery
@@ -38902,6 +38976,18 @@ palpay_demo palpay:paywalls:get "$screen" --version 1 --out "$folder/workshop-fi
 
 For a revision conflict, keep your edits, read the new draft and merge the intended change before trying again. To reuse an older edition, validate the exported definition, save it against the current draft revision and publish a new edition. Update placement targeting with `palpay:placements:rules:put` and the revision in the exported rules file. Check `palpay:placements:results` and `palpay:experiments:results` for recorded outcomes.
 
+## Update an open screen
+
+Keep one placement open in the app. Save a draft with a different headline, check that the old headline stays visible, then publish the draft. The open screen should show the new headline without a reload. A draft alone never changes the published screen.
+
+Web, Swift and Android clients listen for changes to published catalogs, screens and placement decisions. This works before sign-in too. The notice carries only a revision. The SDK asks PalPay for the current decision again, using the same placement, customer context and supported schema. An older app can still receive the most recent edition it understands. The SDK also checks again after reconnecting.
+
+For your own screen, observe the [offers](/docs/palpay/overview#show-membership-on-another-device) for as long as the screen is visible. Use a stable purchase reference for each customer action. A refreshed offer never starts a purchase. Show the current price and ask the customer to confirm a changed offer.
+
+To try withdrawal, use a temporary placement. Archive it while the view is open. The SDK clears the offer when PalPay confirms the placement is gone. Keep observing the same placement key. If you attach a published screen to that key again, the view receives a fresh decision.
+
+A temporary network failure can leave the last response in memory. In a custom UI, check the resource error before enabling purchase. On the web use a `ready` snapshot. Read the latest store price again before asking for confirmation.
+
 ## Show the placement on the web
 
 For your own UI, observe `pb.palpay.monetization.placement`, show the selected offering and report its view once it is visible. For a published screen, mount the optional web renderer in a visible container. This example expects an authenticated buyer, a current attempt reference and a plan that requires no additional contact data. Supply your app's contact flow when the plan requires it.
@@ -38933,6 +39019,8 @@ export function showWorkshop(host: HTMLElement, sales: PalPay, reference: string
 ```
 
 A provider's hosted page, such as Stripe Checkout for a subscription, can be ready only after the purchase answers. The screen then calls `onResult` again, once, with its `redirect_url`. Keep observing [customer state](/docs/palpay/overview) for access. Use one reference per purchase attempt and preserve it for a retry. Call the returned cleanup function when the container leaves the page. The renderer reports the visible decision, follows new publications and handles selection. Do not send a second view manually. Web restore refreshes the signed-in account. A customer who already has a plan of the product — bought in a store app, or the same plan — is refused with `already_subscribed` (a `PalbaseError` passed to `onError`) and nothing is charged: tell them the plan is managed where it was bought.
+
+If the placement becomes unavailable, keep the membership status and restore action visible in your app. A missing offer tells you nothing about an existing subscription. When the screen returns, use the controls on the current screen. The web renderer disconnects the old buttons when it removes them or when you call `screen.destroy()`.
 
 For native store prices and purchase sheets, see [SwiftUI](/docs/ios/palpay) and [Compose](/docs/android/palpay). You can also edit the same draft in Studio with layers, theme controls, undo and redo. A draft becomes visible to other devices after publication.
 
@@ -40072,10 +40160,10 @@ export function formatFailure(code: string | undefined): string {
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.54.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
+Add `https://github.com/palgroup/palbase-swift` (0.58.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.54.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.58.0")
 ```
 
 Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
@@ -40225,7 +40313,7 @@ Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optio
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.43.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.46.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-payments")
     implementation("studio.palbase:palbase-payments-ui")

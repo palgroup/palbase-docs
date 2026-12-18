@@ -94,7 +94,11 @@ PalPay checks the product type and the regular subscription period against the c
 
 Use `name` and `displayPrice` from the store. When `offer` is present, show its price, period, count and payment mode alongside the recurring terms. Hide unavailable products. If a promised offer is missing, stop and let the buyer review the options again.
 
+A signed [App Store promotion](https://developer.apple.com/help/app-store-connect/manage-subscriptions/set-up-promotional-offers-for-auto-renewable-subscriptions/) must match the quoted offer ID, payment mode, duration and number of periods. PalPay compares the two StoreKit prices in the buyer’s storefront. If a local price point makes a discount cost as much as the renewal, the plan stays hidden. A trial must be free for the promised duration. StoreKit checks introductory eligibility separately.
+
 Start `buy` from the purchase button. Persist one reference for that attempt, including retries. While `sales.store.isPresenting` is true, disable the action. If `sales.store.deliveryError` is present, let the buyer check the previous attempt. A plan change that the App Store applies at the renewal returns `.scheduled`: the current plan keeps its access until then, and the purchase's `nextPlan` names the coming one. The SDK finishes a transaction after server verification. A pending transaction grants no access on its own. Offer `try await sales.restore()` on a Restore Purchases action. It may require App Store authentication.
+
+On a shared device, the App Store account may hold purchases for more than one Palbase user. If all the receipts belong to another user, `restore()` throws a `PalbaseError` with code `store_other_account`. Ask the buyer to sign in with the account they used for the purchase. When a restore also verifies this user's receipts, it returns their updated state. A verification or network failure still reaches the caller.
 
 ## Present a published purchase screen
 
@@ -125,6 +129,10 @@ The screen uses the SwiftUI locale to choose its language. Use the same language
 
 Start `resumePurchases()` at app launch as described above. A visible screen follows new publications, reads the matching products and introductory terms from StoreKit, and reports the displayed edition. Provide your terms and privacy URLs when the design includes those links. Handle `.pending` by waiting for a verified update. The restore action checks the buyer's purchases. Observe `client.palpay.state` for access after a purchase, a restoration or a refund. For a custom interface, read `client.palpay.monetization.placement` directly.
 
+Keep observing access while the screen is open. Dismiss it when the customer gains access, including after a purchase on another device. Closing a refund request leaves access unchanged. Use the verified customer state to decide when to show a refund or remove the benefit.
+
+When `onResult` receives `.scheduled`, keep the current plan active and let the screen explain when the plan changes. Include `.scheduled` in exhaustive switches over `PurchaseScreenSource.Result`. The screen also explains `already_subscribed` and `store_other_account` in Turkish and English. The original error is available in `onError`.
+
 ## Check a sandbox build
 
 For an iOS app, [register the test bundle](https://palbase.studio/docs/ios/overview#connect-the-app-to-the-project) and run `palbase apps:sync` followed by `palbase apps:sync --check` for that app. Use the same environment and bundle when [connecting the store from the CLI](https://palbase.studio/docs/palpay/cli#connect-a-new-app). App registration gives the client its public configuration. The separate store connection lets PalPay check transactions on the server.
@@ -133,7 +141,15 @@ First sign in to a Palbase test account. Observe the membership on two clients, 
 
 For [Apple sandbox testing](https://developer.apple.com/help/app-store-connect/test-in-app-purchases/overview-of-testing-in-sandbox/), use a development-signed build on a physical device. Choose a scheme without a local StoreKit configuration file. Sign in to the test store with the sandbox account and open the published placement. Compare the product, price and offer with the system purchase sheet. After purchase, check the same customer with `palpay:customers:state`. Restore on the same account and check that the entitlement was granted once. Check a refund or revocation on the other client too.
 
-Keep Xcode StoreKit testing in a separate local setup. Its local certificate cannot establish that Apple delivered a sandbox notification.
+To test a returning subscriber, let the first subscription end. Follow the campaign link, ask the buyer to apply the code and check both prices before purchase. After a new purchase of the same plan, check the new invoice, the coupon’s usage count and the previous invoices with the [PalPay CLI](https://palbase.studio/docs/palpay/cli). Restoring the purchase should leave all three unchanged.
+
+## Try the same catalog in Simulator
+
+Use [`palpay:storekit`](https://palbase.studio/docs/palpay/cli#try-native-purchases-on-a-simulator) to generate a StoreKit configuration from the published iOS plans. Use `--revision` to reproduce a specific catalog. Run `--check` without a revision to compare the file with the latest catalog.
+
+Choose the generated file in the [local Xcode scheme](https://developer.apple.com/documentation/xcode/setting-up-storekit-testing-in-xcode). Start with one product. Check that StoreKit returns its identifier and localized price and can complete a local purchase. If `SKTestSession` fails to save the configuration, check the scheme and simulator runtime before changing the server connection.
+
+For server verification on an isolated local Palbase sandbox, pin the public certificate for that test setup with `palpay:storekit:certificate`. If the signing certificate changes on a new simulator, check the new certificate and update the local connection before retrying. Keep the hosted sandbox scheme set to **None** under **StoreKit Configuration**. A local purchase checks the app and local server. Check Apple's delivery separately in the [sandbox build](#check-a-sandbox-build).
 
 ## Track a shop order
 

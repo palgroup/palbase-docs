@@ -117,7 +117,7 @@ func read(_ id: String) async -> String {
 }
 ```
 
-A code the route's contract declares is a case of its own (`NotesCreateError.forbidden` for a route that declares `403 forbidden`); every other failure is `.other(BackendError)`. `BackendError` is the backend's error envelope, classified:
+A code the route's contract declares is a case of its own, carrying the backend's answer: `NotesCreateError.forbidden(ServerFailure)` for a route that declares `403 forbidden`, whose `message` is the backend's own sentence for the user, in their language, with its `status` and `requestId`. A declared error with a payload carries `Refusal<Data>`: `case .locked(let refusal)` reads the payload's fields on it (`refusal.retryAfter`) and the answer as `refusal.failure`. Every generated error type has `failure` too, the backend's answer whichever case it is (nil where none came, as with no network), so a screen that only says why reads `error.failure?.message` without a case for each code. Every other failure is `.other(BackendError)`. `BackendError` is the backend's error envelope, classified:
 
 | Case | When |
 |---|---|

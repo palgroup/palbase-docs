@@ -91,7 +91,7 @@ The keys a consent screen lists come from the project, the same list for every S
 | `onChange(listener)` | Calls `listener(key, state)` for each key whose state changed: here, in another tab, on another of the person's devices, or by the project on their word. Returns the unsubscribe. |
 | `region()` | `{ country?, jurisdiction }`, where `jurisdiction` is `gdpr` (the EU, the EEA, the UK, Switzerland: asked before anything is collected), `us` (collected until refused) or `other`, from the person's address. |
 | `lastDeniedAt(key)` | When the key was last refused: here, on another of the person's devices, or by the project. |
-| `needsAsking(keys?)` | The keys to ask about: never chosen, or chosen on the app's screen under another `textVersion`. In the US, an advertising key refused within the last twelve months is not asked again. |
+| `needsAsking(keys?)` | The keys to ask about: never chosen, or chosen on the app's screen under another `textVersion`. In the US, an advertising key refused within the last twelve months is not asked again. Right after a sign-in it waits for what the person chose signed out to reach their account, so they are not asked again. |
 
 ## Starting values
 

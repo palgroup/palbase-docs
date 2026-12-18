@@ -48,7 +48,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.146.0"
+    "palbase": "^0.155.0"
   }
 }
 ```
@@ -87,7 +87,7 @@ The package's web entry points:
 | `analytics` | `boolean \| AnalyticsOptions` | Starts the browser's own measures: a page view per address (`pageViews`), web vitals (`webVitals`) and each `fetch` the page makes (`network`), all on once started; `appVersion` is kept with every event. Left out, none of them starts, and `pb.analytics.capture` still sends what you capture. See [Analytics](https://palbase.studio/docs/web/analytics). |
 | `calls` | `CallsOptions` | How the person's calls go: the others' voices played by themselves (`playAudio`, the default) or left to the app. See [Calls](https://palbase.studio/docs/web/calls). |
 | `consent` | `ConsentOptions` | What is collected before the person chooses (`start`), the version of the consent text the app shows (`textVersion`), and the app's own keys (`customKeys`). See [Consent](https://palbase.studio/docs/web/consent). |
-| `appVersion` | `string` | The app's version as its users see it (`"2.4.1"`), sent with flag reads and paywall requests for the conditions that read it. Nothing is sent without one. |
+| `appVersion` | `string` | The app's version as its users see it (`"2.4.1"`), sent with flag reads and paywall requests for the conditions that read it. In a page, every call to the project also says it as `X-Palbase-Client-Version`, beside `X-Platform: web`, when it is one the platform keeps (at most 64 of letters, digits and `. _ + -`): Studio's Requests names them as the request's caller. Nothing is sent without one, and a call to your own backend carries neither. |
 | `appId` | `string` | The registered app's id, a UUID, as `palbase apps:sync` writes it into the app's settings: sent with paywall requests for placement rules that name an app. A slug throws `TypeError`. |
 | `language` | `string \| string[]` | The language the app shows itself in (`"tr"`, `["pt-BR", "pt"]`), sent with every request as `Accept-Language`: what auth's emails, a flag's conditions, a paywall's rules and your backend's translations read. Default: the browser's own. |
 

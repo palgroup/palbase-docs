@@ -178,6 +178,8 @@ The view can display a verified entitlement even when a different device bought 
 
 On the web, subscribe to `pb.palpay.monetization.offerings("upgrade")`. Present the returned plans with their current prices and terms. On confirmation, pass the selected plan to `pb.palpay.monetization.purchase(plan, { reference })`. Keep that reference for retries. If a coupon expires or the selected offer changes, stop and ask the buyer to review the new price. A mobile store purchase stays under its store's renewal and refund rules.
 
+Keep the subscription active while the view is visible. Signing in can change which offers a customer sees. Publishing a catalog, editing a placement or publishing a [purchase screen](https://palbase.studio/docs/palpay/purchase-screens#update-an-open-screen) can also refresh a view. Only customer state confirms access.
+
 ## Apply a referral discount
 
 The inviter can read their own available discounts with `pb.commerce.myInvitationRewards()`. Apply a code to that customer's cart, then call `pb.commerce.getCart(id, { previewCheckout: true })`. Show the discount and total before asking the customer to approve.

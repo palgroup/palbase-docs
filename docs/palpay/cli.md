@@ -224,6 +224,15 @@ palpay_demo palpay:storekit --app "$APP_SLUG" --out palbase/Shop.storekit --chec
 
 Select the file in Xcode under **Edit Scheme → Run → Options → StoreKit Configuration**. Regeneration keeps the test settings you changed in Xcode. Run `--check` after publishing a catalog to see whether the file is behind. A hosted project accepts only App Store sandbox transactions, so set the configuration to **None** for that run.
 
+To verify simulator purchases on a local development server, use a separate sandbox on `palbase.localhost`. Export the public certificate with **Editor → Save Public Certificate** in Xcode. Set `CERT_FILE` to that file and `STORE_REVISION` to the current iOS store revision from `palpay:stores` or `0` for the first connection. The catalog has its own revision. Keep the same idempotency key and input when retrying.
+
+```sh
+PIN_KEY=$(uuidgen)
+palpay_demo palpay:storekit:certificate "$CERT_FILE" --app "$APP_SLUG" \
+  --revision "$STORE_REVISION" --idempotency-key "$PIN_KEY" |
+  jq -e '.source == "xcode" and .connected'
+```
+
 For Android, use an emulator with the Google Play Store, install the build whose package is registered in Play Console and sign in as a license tester. Then pass the emulator's serial, for example `--device emulator-5554`.
 
 ### Check delivery

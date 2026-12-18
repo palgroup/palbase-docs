@@ -121,6 +121,18 @@ palpay_demo palpay:paywalls:get "$screen" --version 1 --out "$folder/workshop-fi
 
 For a revision conflict, keep your edits, read the new draft and merge the intended change before trying again. To reuse an older edition, validate the exported definition, save it against the current draft revision and publish a new edition. Update placement targeting with `palpay:placements:rules:put` and the revision in the exported rules file. Check `palpay:placements:results` and `palpay:experiments:results` for recorded outcomes.
 
+## Update an open screen
+
+Keep one placement open in the app. Save a draft with a different headline, check that the old headline stays visible, then publish the draft. The open screen should show the new headline without a reload. A draft alone never changes the published screen.
+
+Web, Swift and Android clients listen for changes to published catalogs, screens and placement decisions. This works before sign-in too. The notice carries only a revision. The SDK asks PalPay for the current decision again, using the same placement, customer context and supported schema. An older app can still receive the most recent edition it understands. The SDK also checks again after reconnecting.
+
+For your own screen, observe the [offers](https://palbase.studio/docs/palpay/overview#show-membership-on-another-device) for as long as the screen is visible. Use a stable purchase reference for each customer action. A refreshed offer never starts a purchase. Show the current price and ask the customer to confirm a changed offer.
+
+To try withdrawal, use a temporary placement. Archive it while the view is open. The SDK clears the offer when PalPay confirms the placement is gone. Keep observing the same placement key. If you attach a published screen to that key again, the view receives a fresh decision.
+
+A temporary network failure can leave the last response in memory. In a custom UI, check the resource error before enabling purchase. On the web use a `ready` snapshot. Read the latest store price again before asking for confirmation.
+
 ## Show the placement on the web
 
 For your own UI, observe `pb.palpay.monetization.placement`, show the selected offering and report its view once it is visible. For a published screen, mount the optional web renderer in a visible container. This example expects an authenticated buyer, a current attempt reference and a plan that requires no additional contact data. Supply your app's contact flow when the plan requires it.
@@ -152,5 +164,7 @@ export function showWorkshop(host: HTMLElement, sales: PalPay, reference: string
 ```
 
 A provider's hosted page, such as Stripe Checkout for a subscription, can be ready only after the purchase answers. The screen then calls `onResult` again, once, with its `redirect_url`. Keep observing [customer state](https://palbase.studio/docs/palpay/overview) for access. Use one reference per purchase attempt and preserve it for a retry. Call the returned cleanup function when the container leaves the page. The renderer reports the visible decision, follows new publications and handles selection. Do not send a second view manually. Web restore refreshes the signed-in account. A customer who already has a plan of the product — bought in a store app, or the same plan — is refused with `already_subscribed` (a `PalbaseError` passed to `onError`) and nothing is charged: tell them the plan is managed where it was bought.
+
+If the placement becomes unavailable, keep the membership status and restore action visible in your app. A missing offer tells you nothing about an existing subscription. When the screen returns, use the controls on the current screen. The web renderer disconnects the old buttons when it removes them or when you call `screen.destroy()`.
 
 For native store prices and purchase sheets, see [SwiftUI](https://palbase.studio/docs/ios/palpay) and [Compose](https://palbase.studio/docs/android/palpay). You can also edit the same draft in Studio with layers, theme controls, undo and redo. A draft becomes visible to other devices after publication.

@@ -43,6 +43,8 @@ In an app that sells through PalPay, call `pb.palpay.monetization.resumePurchase
 
 PalPay checks the final recurring phase against the catalog period. A discounted first month can be followed by a yearly renewal. Only a yearly plan matches that renewal. The SDK also checks that every phase has a localized price in the same currency.
 
+A PalPay campaign has one [pricing phase](https://developer.android.com/reference/com/android/billingclient/api/ProductDetails.PricingPhase) before renewal. The offer ID, period and number of cycles must match the quote. A discount must cost less than the local renewal price and a trial must be free. If the campaign phase is missing or the terms differ, PalPay hides the plan from both `products` and the published screen. Store-defined introductory offers keep their own phases.
+
 ```kotlin
 import android.app.Activity
 import studio.palbase.PalbaseClient
@@ -106,6 +108,10 @@ fun Workshop(client: PalbaseClient, dismiss: () -> Unit) {
 The screen uses the app’s current Compose configuration to choose its language. Use the same language tag for placement targeting. The store supplies the displayed price and currency.
 
 Call `resumePurchases()` on startup as described above. The screen follows new publications while visible. It uses the device's Google Play products, handles eligible offers and reports the displayed edition. Provide your terms and privacy URLs when the design includes those links. Use the restore action to check existing purchases. For a pending result, wait for the server to verify the transaction. Collect `client.palpay.state.snapshot` for access. To render your own screen, collect `client.palpay.monetization.placement` directly.
+
+Keep collecting access in the screen’s parent. When a purchase on another device activates the membership, dismiss the purchase screen and show the new access and balances. Wait for a new action from the buyer before presenting the screen again after expiry.
+
+When Google Play schedules a change for the next renewal, `onResult` receives `PurchaseScreenSource.Result.SCHEDULED`. Include it in exhaustive `when` expressions. Keep the screen open to show the renewal notice and keep using the current plan until the customer's state changes.
 
 ## Check a license-test purchase
 

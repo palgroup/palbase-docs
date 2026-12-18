@@ -36,7 +36,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.54.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.58.0")
 ```
 
 | Product | What it is |
@@ -140,6 +140,8 @@ Make one client for the app and keep it: every module hangs off it (`pb.auth`, `
 | `pb.configuration` | The configuration it was made with: `url`, `publishableKey`, `environmentInfo` (`ref`, `slug`, `name`, `production`), `backends`. |
 | `pb.currentSession()` | The session now, or `nil`. |
 | `pb.setPreferredLanguages(_:)` | The languages every request says (`Accept-Language`), when the app has a language setting of its own; `nil` for the device's. Auth's emails, flag and paywall rules and a backend's translations read them. |
+
+Every request, to the project and to its backends alike, also says `X-Platform` (`ios`; `macos` in a Mac app) and, when the bundle's `CFBundleShortVersionString` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`: Studio's Requests names them as the request's caller, and a backend reads them as any header.
 
 `PalbaseClient(_:sessionStorage:retry:)` takes two more settings. `sessionStorage:` defaults to `.keychain` (the project's single default slot); `.keychain(account:)` keeps an account's session in its own keychain slot for multi-account apps ([below](#multiple-accounts-in-one-project)), and `.memory` keeps the session in this process alone. `retry:` is a `RetryPolicy` (below). An app that keeps its user's session itself makes the client with `PalbaseClient(_:sessionKeptBy:retry:)` instead ([below](#a-session-the-app-keeps-itself)).
 
