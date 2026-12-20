@@ -89,3 +89,15 @@ const slowest = sum.slowest_endpoint;
 console.log(`${sum.per_minute}/min, p95 ${sum.p95_duration_ms} ms, 5xx ${(sum.server_error_rate * 100).toFixed(2)}%`);
 if (slowest) console.log(`slowest: ${slowest.method} ${slowest.endpoint} (${slowest.machine ?? slowest.module}) p95 ${slowest.p95_duration_ms} ms`);
 ```
+
+## How many errors and warnings, source by source
+
+Studio's **Logs** says above each source how many lines its window holds and how many of them are errors and warnings. Each source is counted by the module that keeps it, over the window you give (`since` and `until`, RFC 3339; the hour before `until`, and now, unless you say):
+
+| Source | Read | What it counts |
+|---|---|---|
+| Requests | `GET /analytics/requests/summary` | Every request (`total`); a 5xx or no answer an error (`server_error_count`), a 4xx a warning (`client_error_count`) |
+| Machines | `GET /machines/{name}/logs/counts` | A machine's lines (`lines`), and those whose JSON says it is an error or a warning (`errors`, `warnings`): its `level` as a word — `warning` is a warning; `err`, `fatal`, `panic`, `critical`, `crit`, `alert` and `emerg` are errors — or pino's number (40, 50, 60). A line that is not JSON says no level. A week back at most |
+| Builds | `GET /machines/{name}/builds/counts` | A machine's builds begun in the window, by state (`states`): a `failed` one an error, a `cancelled` one a warning |
+| Auth | `GET /admin/audit/counts` | The audit trail's events by result (`results`): a `failure` a warning. Nothing of the events' content |
+| Notifications | `GET /notify/messages/counts` | The messages the list's filters let through (`channel`, `status`, `category`, …; the window is `created_after` and `created_before`), by status (`statuses`): one that did not reach its recipient (`failed`, `bounced`, `undelivered`, `expired`, `rejected`, `complained`) an error |

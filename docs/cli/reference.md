@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.155.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.157.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-865 commands in 43 groups.
+873 commands in 43 groups.
 
 ## Global flags
 
@@ -789,6 +789,91 @@ palbase auth:roles:delete <name> [--force]
       --force  delete it although users hold it
 ```
 
+### `palbase auth:roles:preview`
+
+Preview which grants change and how many users gain or lose an effective permission
+
+```sh
+palbase auth:roles:preview <name> --permissions <a.b,c.d>
+```
+
+```text
+      --permissions <list>  the proposed list, comma-separated or repeated. Use "" to preview removing all grants
+```
+
+### `palbase auth:permissions:list`
+
+List declared permissions, undeclared names in use and whether the catalog is enforced
+
+```sh
+palbase auth:permissions:list
+```
+
+### `palbase auth:permissions:set`
+
+Declare a permission or edit its description
+
+```sh
+palbase auth:permissions:set <resource.action> [--description <text>]
+```
+
+```text
+      --description <text>  what this permission allows
+```
+
+### `palbase auth:permissions:delete`
+
+Remove a declared permission once no role uses it
+
+```sh
+palbase auth:permissions:delete <resource.action>
+```
+
+### `palbase auth:permissions:strict`
+
+Require every role permission to be declared, or allow undeclared names again
+
+```sh
+palbase auth:permissions:strict <yes|no>
+```
+
+### `palbase auth:permissions:types`
+
+Write the environment’s permission and role names to palbase/auth-permissions.d.ts for TypeScript
+
+```sh
+palbase auth:permissions:types
+```
+
+### `palbase auth:permissions:history`
+
+Show recent role and permission changes with the actor and changes to grants
+
+```sh
+palbase auth:permissions:history [--user <id>] [--role <name>] [--permission <name>] [--limit <n>] [--cursor <cursor>]
+```
+
+```text
+      --permission <name>  a permission such as orders.refund
+      --role <name>        an application role
+      --user <id>          only assignments for this user
+      --limit <n>          changes per page, 1 to 200
+      --cursor <cursor>    next_cursor from a previous page
+```
+
+### `palbase auth:users:permissions`
+
+Show a user’s effective permissions, the roles granting them and the reason for a permission decision
+
+```sh
+palbase auth:users:permissions <user-id> [--permission <name>] [--role <name>]
+```
+
+```text
+      --permission <name>  a permission such as orders.refund
+      --role <name>        an application role
+```
+
 ### `palbase auth:hooks:list`
 
 The blocking hooks: what auth calls, and waits for, before a sign-up, a sign-in, a token
@@ -982,7 +1067,7 @@ Give a user a role of the environment; giving one they hold changes nothing
 palbase auth:users:roles:grant <user-id> <role>
 ```
 
-Roles are the environment's: palbase auth:roles:list names them, palbase auth:roles:set makes one. What the user's next token carries follows at once.
+Roles belong to the environment. Use palbase auth:roles:list to see them and palbase auth:roles:set to define one. Permission checks use the current grants on each request. The token's role describes the database identity.
 
 ### `palbase auth:users:roles:revoke`
 
@@ -992,7 +1077,7 @@ Take a role back from a user; taking one they do not hold changes nothing
 palbase auth:users:roles:revoke <user-id> <role>
 ```
 
-Roles are the environment's: palbase auth:roles:list names them, palbase auth:roles:set makes one. What the user's next token carries follows at once.
+Roles belong to the environment. Use palbase auth:roles:list to see them and palbase auth:roles:set to define one. Permission checks use the current grants on each request. The token's role describes the database identity.
 
 ### `palbase auth:users:sign-out`
 

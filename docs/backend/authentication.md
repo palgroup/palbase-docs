@@ -80,8 +80,11 @@ export class CatalogController {
 | `{ verifiedEmail: true }` | A signed-in user whose token says `email_verified: true`, or `403 email_not_verified`. |
 | `{ aal: "aal2" }` | A user who signed in with a second factor (a passkey that verified its user, an authenticator or SMS code, a step-up), or `401 insufficient_user_authentication`. `"aal3"` asks more: a key that never leaves its device; `"aal1"` is a sign-in of any kind. An email code is not a second factor ([below](#second-factors-and-their-strength)). Implies a signed-in user: with `required: false` the app stops at boot. |
 | `{ maxAge: 300 }` | A user who last proved who they are — signed in, or stepped up since — within the last 300 seconds, or `401 insufficient_user_authentication` with `max_age`. With `aal`, both: `{ aal: "aal2", maxAge: 300 }` is "a second factor within the last 5 minutes", what sending money or changing the account's email asks. Whole seconds above 0. Implies a signed-in user; an `@Upload` route cannot ask for it (the app stops at boot). |
+| `{ permission: "orders.refund" }` | A signed-in user with this current application permission. |
+| `{ role: "cashier" }` | A signed-in user holding this application role. |
+| `{ access: { type: "order", idParam: "id", permission: "refund" } }` | A signed-in user who holds the named [Access permission](https://palbase.studio/docs/access/backend#route-checks) on the order named by the path parameter. |
 
-`role` and `permission` fields are refused when the app boots. Its token carries no application roles, and Palbase does not check them against a database, so the boot stops with an error naming the route, saying the role check has no database to run against and that the role is to be checked in the service. How to check one is [below](#roles).
+Combine requirements in a single auth object. Every condition must pass. The app rejects unknown option keys, malformed names, a missing Access path parameter, an undeclared Access type or action and a combination of a grant check with `required: false` at startup. For a typed list of Auth grants, [generate the names](https://palbase.studio/docs/auth/users#permission-catalog).
 
 ## What the caller is answered
 
@@ -244,49 +247,55 @@ The environment's iOS and Android apps are its registered apps (`palbase apps:en
 
 ## Roles
 
-The token says who the user is, not which application roles they hold. Roles are defined and assigned in the project's auth module, with the secret key: `PUT /admin/roles/{name}` defines one with its permissions, and `PUT /admin/users/{uid}/roles/{role}` gives it to a user. A backend that needs one asks for the user's roles where it decides:
+Define application roles and permissions in [Auth](https://palbase.studio/docs/auth/users#roles). Each guarded request asks Auth about the verified user in the current environment, even if that user signed in before a grant was revoked. The token’s `role` identifies their database role.
 
 ```ts
-// src/modules/admin/admin-guard.service.ts
-import { Forbidden, Injectable, Palbase, type UserT } from "palbase/backend";
+import { Controller, Palbase, Post, User, type UserT } from "palbase/backend";
 
-@Injectable()
-export class AdminGuard {
-  async assertAdmin(user: UserT): Promise<void> {
-    const { data } = await Palbase.auth.adminListUserRoles({ path: { uid: user.id } });
-    if (!data.roles.includes("admin")) throw new Forbidden("This needs the admin role");
+@Controller("/orders")
+export class OrdersController {
+  @Post("/refund", { auth: { permission: "orders.refund", aal: "aal2" } })
+  refund(@User() user: UserT): { approvedBy: string } {
+    return { approvedBy: user.id };
+  }
+
+  @Post("/review", { auth: { role: "cashier" } })
+  async review(@User() user: UserT): Promise<{ canRefund: boolean }> {
+    return { canRefund: await Palbase.auth.hasPermission(user.id, "orders.refund") };
   }
 }
 ```
 
+Use `auth: { role: "cashier", permission: "orders.refund" }` to require both. The permission may come from another role. A missing token gives `401`. A missing grant, a deleted account or a banned account fails the grant check with `403 forbidden`. When Auth cannot be reached, the handler stays closed and the route returns `503 auth_unavailable`. The engine also checks permissions on retries with an idempotency key and at both steps of a file upload.
+
+### Asking from a service
+
+On a server use `createServer({ url, secretKey }).auth`. In a Palbase backend the same methods are on `Palbase.auth`.
+
 ```ts
-// src/modules/admin/admin.controller.ts
-import { Controller, Delete, Param, User, type UserT } from "palbase/backend";
-import { AdminGuard } from "./admin-guard.service";
+import { Palbase, type UserT } from "palbase/backend";
 
-@Controller("/admin-tools")
-export class AdminController {
-  constructor(private readonly guard: AdminGuard) {}
+// Use the check your action needs. Each call reads the current grants.
+export function canRefund(user: UserT) {
+  return Palbase.auth.hasPermission(user.id, "orders.refund");
+}
 
-  @Delete("/posts/{id}")
-  async removePost(@Param("id") id: string, @User() user: UserT): Promise<{ removed: string }> {
-    await this.guard.assertAdmin(user);
-    return { removed: id };
-  }
+export function isCashier(user: UserT) {
+  return Palbase.auth.hasRole(user.id, "cashier");
+}
+
+export function canRefundAtRegister(user: UserT) {
+  return Palbase.auth.allows(user.id, { role: "cashier", permission: "orders.refund" });
+}
+
+export function explainAccess(user: UserT) {
+  return Palbase.auth.permissionsOf(user.id);
 }
 ```
 
-```ts
-// src/modules/admin/admin.module.ts
-import { Module } from "palbase/backend";
-import { AdminController } from "./admin.controller";
-import { AdminGuard } from "./admin-guard.service";
+The three boolean helpers return false for a missing user. A service outage throws. The report lists the effective names in `permissions` and the grants from each role in `sources`. To inspect a specific refusal use `Palbase.auth.adminUserPermissions({ path: { uid: user.id }, query: { permission: "orders.refund" } })` and read `data.reason`. The report without a check has `reason: "not_checked"` for an active user.
 
-@Module({ controllers: [AdminController], providers: [AdminGuard] })
-export class AdminModule {}
-```
-
-Assigning a role from your own code is the same client: `Palbase.auth.adminAssignUserRole({ path: { uid, role: "admin" } })`. A role that is not defined is `400 role_not_defined`.
+Assign an existing role from trusted server code with `Palbase.auth.adminAssignUserRole({ path: { uid, role: "cashier" } })`. An undefined role returns `400 role_not_defined`. Keep the secret key on the server.
 
 ## Auth and the database
 

@@ -6,25 +6,28 @@ Every environment has its own auth: its users, their sessions, the ways they may
 
 ## Where it is configured
 
-Three places change the same configuration, and each sees what the others did:
+Studio, the CLI and the Auth API read and update the same environment.
 
-- **Studio**, under the environment's **Auth** section: **Overview** (sign-ups and sign-ins over time), **Users**, **Providers**, **Sessions**, **Audit**, **Test accounts**, **Templates** and **Settings**.
-- **The CLI**: its `auth:*` commands act on the environment chosen with `palbase use`, or the one `-E` names. A change to a production environment asks for confirmation first ([CLI](https://palbase.studio/docs/cli/overview#choosing-an-environment)).
-- **The auth module's admin calls**, `/admin/*` at the project's address, with a secret key: `createServer({ url, secretKey }).auth` on any server, `Palbase.auth` in a `palbase/backend` app. An app's publishable key reaches none of them.
+- In **Studio**, open **Authentication** in the environment. **Users** shows accounts and sign-in activity. Use **Roles** to group permissions, **Permissions** to review the catalog and **Permission history** to see who changed them. The other pages are **Providers**, **Sessions**, **Audit log**, **Test accounts**, **Templates** and **Settings**.
+- The **CLI** runs `auth:*` commands in the environment selected with `palbase use` or `-E`. It asks for confirmation before changing a production environment. See [Choosing an environment](https://palbase.studio/docs/cli/overview#choosing-an-environment).
+- Call the **Auth API** at `/admin/*` on the project's address with a secret key. Use `createServer({ url, secretKey }).auth` on a server or `Palbase.auth` in a `palbase/backend` app. An app's publishable key cannot call these endpoints.
 
 | What | Studio | CLI | Admin call |
 |---|---|---|---|
-| The settings | **Auth › Settings** (passwords, email confirmation, passkeys, email links, token lifetimes, security emails) | [`auth:settings:get`](https://palbase.studio/docs/cli/reference#palbase-authsettingsget), [`auth:settings:set`](https://palbase.studio/docs/cli/reference#palbase-authsettingsset) | `GET`/`PUT /admin/auth-settings` |
-| Sign-in providers | **Auth › Providers** | `auth:providers:*` | `/admin/providers`, `/admin/social-auth` |
-| Users | **Auth › Users** | `auth:users:*`, `auth:import` | `/admin/users` |
-| Sessions | **Auth › Sessions** | `auth:users:sign-out` | `/admin/sessions` |
-| Roles | — | `auth:roles:*` | `/admin/roles` |
+| The settings | **Authentication › Settings** (passwords, email confirmation, passkeys, email links, token lifetimes, security emails) | [`auth:settings:get`](https://palbase.studio/docs/cli/reference#palbase-authsettingsget), [`auth:settings:set`](https://palbase.studio/docs/cli/reference#palbase-authsettingsset) | `GET`/`PUT /admin/auth-settings` |
+| Sign-in providers | **Authentication › Providers** | `auth:providers:*` | `/admin/providers`, `/admin/social-auth` |
+| Users | **Authentication › Users** | `auth:users:*`, `auth:import` | `/admin/users` |
+| Sessions | **Authentication › Sessions** | `auth:users:sign-out` | `/admin/sessions` |
+| [Roles](https://palbase.studio/docs/auth/users#roles) | **Authentication › Roles** | `auth:roles:*` | `/admin/roles` |
+| [Permission catalog](https://palbase.studio/docs/auth/users#permission-catalog) | **Authentication › Permissions** | `auth:permissions:*` | `/admin/permissions` |
+| Effective permissions | **Authentication › Users** → select a user | `auth:users:permissions` | `/admin/users/{uid}/permissions` |
+| [Permission changes](https://palbase.studio/docs/auth/users#permission-history) | **Authentication › Permission history** | `auth:permissions:history` | `/admin/permissions/history` |
 | Blocking hooks | — | `auth:hooks:*` | `/admin/hooks` |
 | OAuth clients | — | `auth:oauth-clients:*` | `/admin/oauth-clients` |
 | Signing keys | — | `auth:signing-keys`, `auth:signing-keys:rotate` | `/admin/signing-keys` |
-| The audit trail | **Auth › Audit** | `auth:audit`, `auth:audit:export`, `auth:audit:verify` | `/admin/audit` |
-| Test users | **Auth › Test accounts** | `auth:test-users:*` | `/admin/test-users` |
-| Auth's emails | **Auth › Templates** | `notify:templates:*` | `/notify/templates/email/{slug}/{locale}` |
+| The audit trail | **Authentication › Audit** | `auth:audit`, `auth:audit:export`, `auth:audit:verify` | `/admin/audit` |
+| Test users | **Authentication › Test accounts** | `auth:test-users:*` | `/admin/test-users` |
+| Auth's emails | **Authentication › Templates** | `notify:templates:*` | `/notify/templates/email/{slug}/{locale}` |
 
 The pages of this section:
 
@@ -63,6 +66,24 @@ console.log(saved.data.password_min_length, saved.headers.get("etag"));
 
 Every field is checked against the values that will be in force together, so a maximum password length below the minimum, or a refresh token shorter-lived than the access token, is refused (`400`).
 
+### Minimum sign-in policy
+
+Set `sign_in_policy` for one environment through the admin API. Start with a test environment. Have users enroll and **test** their credentials before raising the minimum. Keep a separate working passkey for anyone who might need to replace a lost authenticator.
+
+| Value | What opens a user session |
+|---|---|
+| `standard` (default) | Existing sign-in methods, subject to account factors, device checks and project rules. |
+| `mfa` | A verified authenticator app code (TOTP) or an independent SMS challenge after the first method, or a passkey with user verification. A second text after phone sign-in does not qualify. |
+| `passkey` | A normal WebAuthn credential with user presence and user verification. Recovery credentials have a separate purpose. |
+
+1. Read `GET /admin/auth-settings` on your server and keep the response's `ETag` including its quotes. Keep the secret key on the server.
+2. Send `PUT /admin/auth-settings` with that value in `If-Match` and a JSON body such as `{"sign_in_policy":"mfa"}`. A missing revision returns 428. A stale one returns 412. Read the settings again and review the change before retrying.
+3. Read the setting back and test a new sign-in. Raising the minimum **ends every existing user session in the environment**, including sessions that already met it. Refresh tokens for those sessions stop working. Returning to `standard` permits new sign-ins without restoring any ended sessions.
+
+In both stricter modes, a trusted device, an email code or a recovery code alone cannot satisfy the minimum. New users can start with passkey signup where enabled. A password-only signup is refused even when the address would need confirmation. A user without a qualifying factor can receive `403 second_factor_required`. For `403 passkey_required`, start the normal WebAuthn flow. Apply the same rules to [sign-in with your own server](https://palbase.studio/docs/auth/openid-provider#signing-in-with-your-own-server).
+
+The stricter modes set a one-hour idle limit and a 24-hour absolute limit on a new session. A shorter configured lifetime still applies. A refresh cannot lower the required authentication level.
+
 ### New users
 
 `signups_enabled` (default `true`) lets your apps create accounts. Off, every way a client opens one answers `403 signups_closed`: a sign-up with a password, a passkey sign-up, a guest, a phone's first code and a provider's first sign-in. People who have an account sign in as before, and your server still creates users with the secret key (`POST /admin/users`, imports, test users): it is how a closed app lets someone in.
@@ -84,7 +105,7 @@ palbase auth:settings:set signups_enabled=false
 | `confirm_email_required` | `false` | A new email account confirms its address before it signs in. With it on, a sign-up answers no session, and a sign-in before the confirmation is `403 email_not_confirmed`. |
 | `email_verification_method` | `code` | How an address is confirmed: a one-time `code` in the email, or a `link`. |
 
-With `confirm_email_required` off a new user is signed in before confirming their address, but nothing that signs in to the account is added until they confirm it — a second factor (authenticator app, text or email code), a passkey, recovery codes, a recovery contact, a trusted device, a first password or a linked provider is answered `403 email_unconfirmed` — so have your app ask for the confirmation before it offers MFA or a passkey.
+Under `standard`, with `confirm_email_required` off a new user is signed in before confirming their address, but nothing that signs in to the account is added until they confirm it — a second factor (authenticator app, text or email code), a passkey, recovery codes, a recovery contact, a trusted device, a first password or a linked provider is answered `403 email_unconfirmed` — so have your app ask for the confirmation before it offers MFA or a passkey.
 
 A password found in a known breach is refused at sign-up and on every change (`400 password_breached`). Users created with the secret key can skip that check (`skip_password_hibp`).
 
@@ -92,7 +113,7 @@ A password found in a known breach is refused at sign-up and on every change (`4
 
 | Key | Default | What it says |
 |---|---|---|
-| `app_name` | none | Your app's name, as its people know it (`Koz`): what an [invitation](https://palbase.studio/docs/auth/users#inviting-someone)'s email and page say the person is invited to — "Koz invited you", "Join Koz". One line, 64 characters at most. Empty: "An app invited you". Only the invitation says it; auth's other emails stay brand-neutral. **Auth › Settings › Your app** sets it too. |
+| `app_name` | none | Your app's name, as its people know it (`Koz`): what an [invitation](https://palbase.studio/docs/auth/users#inviting-someone)'s email and page say the person is invited to — "Koz invited you", "Join Koz". One line, 64 characters at most. Empty: "An app invited you". Only the invitation says it; auth's other emails stay brand-neutral. **Authentication › Settings › Your app** sets it too. |
 
 ### Links in auth emails
 
@@ -152,7 +173,7 @@ Those two, and [Have I Been Pwned](https://haveibeenpwned.com), are connected wi
 
 ### Security emails
 
-`security_notifications` lists the changes a user is emailed about: `password_changed`, `email_changed` (told to the old address), `identity_linked`, `identity_unlinked`, `mfa_factor_enrolled`, `mfa_factor_removed`, `mfa_recovery_code_used` (with how many codes are left), `passkey_added`, `passkey_removed`. A second factor or a passkey added or removed, and a recovery code used (`mfa_factor_enrolled`, `mfa_factor_removed`, `mfa_recovery_code_used`, `passkey_added`, `passkey_removed`), are mailed by default, in every project: a change to what a user signs in with that they did not make is how a stolen password shows. A recovery code opens that one sign-in: the account's second factors stay, and the next sign-in asks for one again. The others are off until the project turns them on. Each is sent only to a confirmed address, in the user's language, with its own template (`auth.security_<kind>`). **Auth › Settings › Security notifications** turns each on and off.
+`security_notifications` lists the changes a user is emailed about: `password_changed`, `email_changed` (told to the old address), `identity_linked`, `identity_unlinked`, `mfa_factor_enrolled`, `mfa_factor_removed`, `mfa_recovery_code_used` (with how many codes are left), `passkey_added`, `passkey_removed`. A second factor or a passkey added or removed, and a recovery code used (`mfa_factor_enrolled`, `mfa_factor_removed`, `mfa_recovery_code_used`, `passkey_added`, `passkey_removed`), are mailed by default, in every project: a change to what a user signs in with that they did not make is how a stolen password shows. A recovery code opens that one sign-in: the account's second factors stay, and the next sign-in asks for one again. The others are off until the project turns them on. Each is sent only to a confirmed address, in the user's language, with its own template (`auth.security_<kind>`). **Authentication › Settings › Security notifications** turns each on and off.
 
 ### The OpenID provider
 
@@ -181,7 +202,7 @@ Keys rotate on their own every 90 days. A key is published in the key set a day 
 
 Auth sends its emails through the project's notifications, from templates that belong to the environment: `auth.email_verify` and `auth.email_verify_code` (confirming an address), `auth.password_reset`, `auth.magic_link`, `auth.user_invitation` (an [invitation](https://palbase.studio/docs/auth/users#inviting-someone)), `auth.mfa_otp` (a sign-in code by email), and the security emails above. A phone code is the SMS template `auth.sms_otp`.
 
-**Auth › Templates** edits them in each language and sends a test. Until the environment has its own email provider, auth's mail goes through the platform's shared sender with the default text; your edits are used once your own provider is connected ([Notifications](https://palbase.studio/docs/backend/notifications#every-channel-but-one-needs-a-provider-of-yours)). The shared sender holds each environment to its limits — 10 emails a minute and 100 an hour on Free, 60 and 1,000 when it pays —, each address to 5 an hour and 20 a day, sends nothing to an address that bounced or to a domain that takes no mail, and stops an environment whose mail bounces for a day ([The shared sender's limits](https://palbase.studio/docs/backend/notifications#the-shared-senders-limits)). The routes that send these emails to the address they name — a sign-in link, a reset, a verification sent again, a recovery started — ask a [proof of work](https://palbase.studio/docs/web/auth#proof-of-work) first, which the SDKs solve. The same templates are reachable as any others: `palbase notify:templates:set`, or `PUT /notify/templates/email/{slug}/{locale}` ([Templates](https://palbase.studio/docs/backend/notifications#templates)).
+**Authentication › Templates** edits them in each language and sends a test. Until the environment has its own email provider, auth's mail goes through the platform's shared sender with the default text; your edits are used once your own provider is connected ([Notifications](https://palbase.studio/docs/backend/notifications#every-channel-but-one-needs-a-provider-of-yours)). The shared sender holds each environment to its limits — 10 emails a minute and 100 an hour on Free, 60 and 1,000 when it pays —, each address to 5 an hour and 20 a day, sends nothing to an address that bounced or to a domain that takes no mail, and stops an environment whose mail bounces for a day ([The shared sender's limits](https://palbase.studio/docs/backend/notifications#the-shared-senders-limits)). The routes that send these emails to the address they name — a sign-in link, a reset, a verification sent again, a recovery started — ask a [proof of work](https://palbase.studio/docs/web/auth#proof-of-work) first, which the SDKs solve. The same templates are reachable as any others: `palbase notify:templates:set`, or `PUT /notify/templates/email/{slug}/{locale}` ([Templates](https://palbase.studio/docs/backend/notifications#templates)).
 
 ## Between environments
 

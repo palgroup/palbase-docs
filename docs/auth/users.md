@@ -111,9 +111,23 @@ export class PasswordChanged {
 | Studio (the user's page) | CLI | Admin call | What it does |
 |---|---|---|---|
 | **Create reset token** | — | `POST /admin/users/{uid}/reset-password` | A one-hour password reset token, answered to you, with no email sent. The person sets a new password with it (`pb.auth.password.confirmReset(token, …)`). |
-| **Reset MFA** | — | `DELETE /admin/users/{uid}/mfa` | Removes every second factor and recovery code, for someone who lost their authenticator: they sign in with their first factor and enroll again. |
+| **Reset MFA** | — | `DELETE /admin/users/{uid}/mfa` | Removes MFA factors and recovery codes, ends sessions and clears trusted devices. The environment’s [sign-in minimum](https://palbase.studio/docs/auth/overview#minimum-sign-in-policy) still applies. Verify the owner independently and make sure they have another permitted way in before a reset. |
 | **Revoke all sessions** | `auth:users:sign-out` | `POST /admin/users/{uid}/sessions/revoke-all` | Ends every session: each device signs in again. |
 | — | — | `POST /admin/users/{uid}/credentials/revoke-all` | Ends every session and refresh token, and revokes the user's attested and trusted devices and pending transactions, at once. The account stays. |
+
+### Replacing an authenticator
+
+Complete TOTP or SMS enrollment in the same session within five minutes. Save the ten new recovery codes securely when shown. They replace earlier codes only after successful verification. The code used to verify a TOTP enrollment has already been spent. Wait for the next code before signing in. Removing a verified factor or a passkey signs the account out. A `409 last_auth_method` means the user must add another permitted method first.
+
+Under `standard` a permitted recovery code can finish a pending MFA challenge once. A recovery passkey uses its own WebAuthn flow. Either recovery ends previous sessions, clears device trust and leaves enrolled factors in place. The resulting `aal1` session cannot prove a recent sign-in for sensitive changes. Neither recovery method satisfies a stricter minimum.
+
+### Recovery contacts
+
+A user can invite up to five distinct contacts. The owner's own address cannot serve as a contact. Each contact must accept their invitation. Removing or verifying a contact cancels outstanding votes.
+
+- Submit `POST /auth/recovery/initiate` with `{"email":"user@example.com"}`. A `202` response contains a private `status_token`. It acknowledges the request without confirming an account or mail delivery.
+- Poll `POST /auth/recovery/status` with the token in a JSON body, `{"status_token":"…"}`. Keep it out of URLs and logs. Receipts last up to 72 hours. A pending receipt starts with both counts at zero. A missing or expired receipt returns 404.
+- Each verified contact can vote once. A strict majority must approve, with at least two contacts in either stricter mode. One denial closes the request. Approval ends sessions and clears trusted devices. It issues no login token and preserves the user's factors.
 
 ## Banning
 
@@ -150,19 +164,23 @@ Everything auth holds about one person, as they may ask for it under the GDPR (a
 
 ## Roles
 
-A role is a name your app gives users, with the permissions it stands for. Roles are defined in the environment and given to users; your code decides what they allow.
+An application role groups permissions in one environment. A user gets the union of the permissions on all their roles. For example, if both `editor` and `publisher` grant `posts.publish`, removing `editor` leaves the user able to publish. Banned accounts fail permission checks.
+
+Open **Authentication › Roles** in Studio to create or edit a role. **Review changes** shows how many users hold it and how many would gain or lose an effective permission. The second count excludes banned accounts and accounts whose other roles cover all changed grants. It describes the current assignments. Removing a role can also affect routes that require that role by name.
+
+The same work is available in the CLI.
 
 ```sh
 palbase auth:roles:set editor --permissions posts.publish,posts.delete_any --description "Edits everyone's posts"
 palbase auth:roles:set member --permissions posts.write --default yes
 palbase auth:roles:list
-palbase auth:roles:delete editor --force
+palbase auth:roles:preview editor --permissions posts.publish
 ```
 
 - A role's name is lowercase letters, digits and `_`, 64 at most. `anon`, `authenticated`, `service_role` and names starting `backend_` are the platform's.
 - A permission is `resource.action`: lowercase, one dot, no wildcard (`posts.delete_any`). `--permissions` replaces the role's list; `""` empties it. Users who hold the role have the new list at once.
 - `--default yes` gives the role to every new user, however the account is made: a sign-up with a password, a provider (Google, Apple …), a phone code or a passkey, a guest, an account made in Studio or with `POST /admin/users`, an invitation, a [test user](https://palbase.studio/docs/backend/test-users), an import. It is theirs from the account's first answer (`user.roles`), and `user.permissions_changed` says so. One role at most is the default; the users who were there before it keep what they hold.
-- A role users hold is deleted only with `--force`, which takes it from them; without it the answer is `409`.
+- To delete a role that users hold, confirm the role name in Studio or run `palbase auth:roles:delete editor --force`. Without confirmation Auth returns `409`.
 
 A role is given to a user, and taken back, from three places:
 
@@ -172,21 +190,54 @@ palbase auth:users:roles:revoke usr_2f9c editor
 palbase auth:users:roles:list usr_2f9c
 ```
 
-- **In Studio**, on the user's page (**Authentication › Users**, the user): **Roles** lists what the account holds; **Give role** offers the environment's other roles, **Remove** takes one back after a confirmation. Giving and taking are an admin's of the organization; a member sees what is held.
+- **In Studio**, on the user's page (**Authentication › Users**, the user): **Roles** lists what the account holds; **Give role** offers the environment's other roles, **Remove** takes one back after a confirmation. Admins and owners can make changes. Members can inspect grants. **Effective permissions** lists every role behind each name. Enter a name to ask Auth for the account’s current decision.
 - **From your server**, where the app decides it — a sign-up that makes someone staff, an approval:
 
 | Admin call | What it does |
 |---|---|
 | `PUT /admin/users/{uid}/roles/{role}` | Gives the user the role. A role that is not defined is `400 role_not_defined`. |
-| `DELETE /admin/users/{uid}/roles/{role}` | Takes it from them. |
+| `DELETE /admin/users/{uid}/roles/{role}` | Removes a role. Repeating a revocation is safe. A missing user returns `404 user_not_found`. |
 | `GET /admin/users/{uid}/roles` | The roles they hold; `404 user_not_found` for a user the project does not have. |
 | `PUT /admin/roles/{name}`, `DELETE /admin/roles/{name}` | What `auth:roles:set` and `auth:roles:delete` call. |
+| `GET /admin/users/{uid}/permissions` | Effective permissions and role sources. Use `?permission=posts.publish`, `?role=editor` or both for a decision. |
+| `POST /admin/roles/{name}/preview` | Preview a proposed `permissions` array. Send an empty list to preview removing all grants. |
+| `GET` or `PUT /admin/permissions` | Read or replace the declared catalog and strict mode setting. |
+| `GET /admin/permissions/history` | Read changes, newest first. Filter by `user_id`, `role` or `permission`. |
+
+A role update preserves omitted fields. An explicit `permissions` list replaces the grants. To avoid overwriting someone else’s edit, send the role’s `revision` as `expected_revision` in a PUT body or DELETE query. Use `"new"` for creation. A stale revision returns `409 role_changed`.
+
+### Permission catalog
+
+Open **Authentication › Permissions** for the role matrix. Each column shows what one role grants. Declaring a name documents it. To give someone that permission, add it to a role and assign the role. Check it on the [backend](https://palbase.studio/docs/backend/authentication#roles) before performing the action.
+
+```sh
+palbase auth:permissions:set orders.refund --description "Refund paid orders"
+palbase auth:roles:set cashier --permissions orders.refund
+palbase auth:users:roles:grant usr_2f9c cashier
+palbase auth:users:permissions usr_2f9c --permission orders.refund
+palbase auth:permissions:list
+```
+
+Strict mode starts **off**. The matrix marks names already used by roles but missing from the catalog. Review them for typos. Declare each valid name or remove it from its roles. Then run `palbase auth:permissions:strict yes` or enable strict mode in Studio. Auth refuses undeclared grants in strict mode. It also refuses to delete a declaration while any role uses it. The admin API requires the complete list of names and descriptions, `strict`, and the catalog’s current `expected_revision` on every save.
+
+Run `palbase auth:permissions:types` from your TypeScript app and include `palbase/auth-permissions.d.ts` in your TypeScript project. It types both route options and server helpers, including existing grants in environments with strict mode off. Regenerate it after changing a name. Type checking is local. The server asks Auth for the current decision on every guarded request.
+
+### Permission history
+
+**Authentication › Permission history** records the actor, time, role and changes to grants, including automatic assignments at signup. History starts when this feature is enabled on the platform. An individual user filter shows assignments and revocations. Use a role filter to see edits to that shared role. A removed grant in the history can still be supplied by another role.
+
+```sh
+palbase auth:permissions:history --role cashier --limit 20
+palbase auth:permissions:history --user usr_2f9c --json
+```
+
+Pass the returned `next_cursor` as `--cursor` to read older changes. Repeating an assignment or revocation that changes nothing produces no extra event or history entry. Large role edits queue permission notifications in batches of up to 256 users. Checks read the live grants immediately. A delayed notification carries the current set when that batch runs.
 
 ### Who defines and gives them
 
 | Who | A development environment | A production environment |
 |---|---|---|
-| An admin or the owner of the organization, signed in to the CLI (`palbase auth:roles:set`, `palbase auth:users:roles:grant`) or to Studio (a user's **Roles**) | Yes | Yes |
+| An admin or the owner of the organization, signed in to the CLI (`palbase auth:roles:set`, `palbase auth:users:roles:grant`) or to Studio (**Roles**, **Permissions** or a user’s **Roles**) | Yes | Yes |
 | An admin [access token](https://palbase.studio/docs/getting-started/access-tokens) of the organization (`pbo_…`, a CI job's `PALBASE_TOKEN`) | Yes | Yes |
 | A member of the organization, or a member access token | No: `403 console_role_required` — they read the roles and who holds them | No, the same |
 | The app's backend, with its secret key (`Palbase.auth.adminAssignUserRole`, [Authentication](https://palbase.studio/docs/backend/authentication#roles)) | Yes | Yes |
@@ -194,7 +245,7 @@ palbase auth:users:roles:list usr_2f9c
 
 An agent that builds the app sets up its roles where the app is built: in a development environment its token runs `palbase auth:roles:set customer --default yes`, and gives a test user another role with `PUT /admin/users/{uid}/roles/staff` — or makes the user with a [test user template](https://palbase.studio/docs/backend/test-users#a-template-can-give-the-user-a-role) that gives it. In a production environment — and in one not known to be a development environment: of no Studio project — the same calls answer `403 token_out_of_scope`, saying what does them there: a person, signed in; the backend's own code, with its secret key; or the default role, which every new user gets. A test user the token makes in production holds the default role too, as every new account does: what a default role lets a person do, give it to anyone who signs up. A token narrowed with `--scope` reaches roles in neither.
 
-The roles a user holds are in the `user` of every sign-in answer, as `roles`, not in their access token. A backend asks for them where it decides (the [Roles](https://palbase.studio/docs/backend/authentication#roles) section of Authentication shows how), and hears `user.permissions_changed`, with the user's whole permission list, each time a role is given, taken or changed.
+Sign-in responses include a snapshot in `user.roles`. The token’s `role` describes the database identity. Use [current grants](https://palbase.studio/docs/backend/authentication#roles) to authorize requests and `user.permissions_changed` to refresh displays.
 
 ## Bringing users over
 

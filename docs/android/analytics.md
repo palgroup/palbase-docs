@@ -97,13 +97,21 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.46.0"
+    id("studio.palbase") version "0.47.2"
 }
 ```
 
 The plugin rewrites, as the app is built, each `OkHttpClient()`, `OkHttpClient.Builder.build()`, `URL.openConnection()` and a connection's `getResponseCode()` and `getInputStream()` — in the app and in every library it takes — to the SDK, which does what was asked and times it. It reaches no network, and an app without `palbase-analytics` is built as it was. Each timing is turned off in `AnalyticsOptions(network = false, appStart = false)`.
 
+Each visit to a screen goes, while `performance` is granted, as a `screen` sample named for the screen when the person leaves it (another screen, the app paused): how long they were on it while `performance` was granted, and its counters `frames_total` (each frame drawn, as the system timed it: FrameMetrics), `frames_slow` (drawn in more than 16 ms, the time taken to the nearest millisecond) and `frames_frozen` (more than 700 ms) — Firebase Performance's thresholds, as it rounds them. A screen is what the app names with `screen(name)`, or its activity's class name until it names one; a name given in the activity's `onCreate` or `onStart` is kept. Studio's **Performance** shows them as slow frames, platform by platform: iOS counts each display tick while the app is active, so its share is its own. Turned off with `AnalyticsOptions(frames = false)`.
+
 An app whose users can grant `performance` declares these timings in Play Console's Data safety form as **App info and performance › Diagnostics**, collected, for analytics.
+
+### Crashes and ANRs
+
+From the moment `pb.analytics` is first touched, an uncaught exception is written as the process dies — while `analytics` is granted — and sent on the next launch as a `$crash` event, at the time it happened: `$exception_type` (the class of the exception's innermost cause — what reaches the handler often wraps the app's own exception, as "Unable to start activity" does), `$frame` (where that cause was thrown, in the app's own code when a frame of it is on the stack: `com.example.CartViewModel.pay(CartViewModel.kt:42)`) and `$version` (the version it happened in). The exception's message is never sent: it is the app's words. The handler the app had before is called after, as if the SDK's were not there.
+
+On Android 11 and later the system's record of the app's runs adds an ANR — the system stopped the app for not answering — as a `$hang` (`$exception_type` `ANR`) and a crash in native code as a `$crash` (`native`). A `$hang` on Android is an ANR alone, an app the system stopped; on iOS it is every hang MetricKit reports, the app kept running — compare the two platforms' hangs apart, each with the version its run said; Android 8 to 10 keeps no such record. Only the app's own process sends them, once each. Withdrawing `analytics` deletes the crashes written. Studio's **Performance** reads them as crash-free sessions, version by version. Turned off with `AnalyticsOptions(crashes = false)`; declared in the Data safety form as **App info and performance › Crash logs**, collected, for analytics.
 
 What the app measures itself:
 

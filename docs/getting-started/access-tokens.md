@@ -80,7 +80,7 @@ They answer `403 token_out_of_scope` (or `person_only`), whoever minted the toke
 - set a user's password or email: create or import users, change a user's email (test users are its to make);
 - create an OAuth client or a service account, rotate one's key, or change where an OAuth client's codes go;
 - make, change or remove an auth hook, whose claims go into every user's token, an app's role among them;
-- in a production environment, define an app's role or give or take one from a user, or change a help desk's settings — the roles its admins give (see below);
+- in a production environment, edit the permission catalog, define an app's role or give or take one from a user, or change a help desk's settings — the roles its admins give (see below);
 - create a database, or make new passwords for one: both answers show its passwords;
 - read a secret's value, a task's payload (it may carry a token) or a coupon's one-time codes. Setting a secret is allowed;
 - set or remove a sign-in provider's client secret, or change which apps' sign-ins with it the environment takes (its client ids);

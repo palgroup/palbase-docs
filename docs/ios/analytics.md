@@ -74,8 +74,9 @@ While `performance` is granted, the SDK times on its own:
 
 - **Every request the SDK makes** — to the project's modules and to your backend through `HTTPTransport` — as a `network` sample: its method, its address as its route (no query, an id in the path as `:id`), its status and how long it took. What analytics itself sends is not timed, nor a request the app cancelled, nor a web socket. To time the app's own `URLSession` requests too (the SDK does not swizzle `URLSession`), use `pb.analytics.session(configuration:)` or wrap your delegate with `pb.analytics.urlSessionDelegate(wrapping:)`.
 - **How long the launch took**, from the process's start to the app before the person, as an `app_start` sample named `cold`. A launch the system began ahead of the person (prewarming), or one begun in the background (a push, a fetch) and opened later, is not one.
+- **Each screen's frames**, as a `screen` sample named for the screen when the person leaves it (another screen, the app no longer active): how long they were on it while `performance` was granted, and its counters `frames_total` (every display tick while the app is active), `frames_slow` (those more than 1/59 s after the one before: a frame the app was late for) and `frames_frozen` (more than 700 ms) — Firebase Performance's thresholds. A screen is what the app names with `screen(_:)`, `App` until it names one. Studio's **Performance** shows them as slow frames, platform by platform: Android counts each frame drawn, so its share is its own. iOS, iPadOS, tvOS and visionOS.
 
-Before `performance` is granted nothing is recorded. Each is turned off in the configuration: `AnalyticsOptions(network: false, appStart: false)`.
+Before `performance` is granted nothing is recorded. Each is turned off in the configuration: `AnalyticsOptions(network: false, appStart: false, frames: false)`.
 
 The SDK's privacy manifest declares these timings as **Performance Data**, linked to the user, for analytics, so Xcode's Privacy Report lists it. An app whose users can grant `performance` adds Performance Data to its App Privacy answers in App Store Connect.
 
@@ -107,7 +108,7 @@ They are collected while `performance` is granted. While `analytics` is not, a t
 
 ### Crashes and hangs
 
-The system tells an app of its crashes and hangs on the launch after them (MetricKit, on iOS and on macOS). From the moment `pb.analytics` is first touched, the SDK sends each one:
+The system tells an app of its crashes and hangs on the launch after them (MetricKit, on iOS and on macOS). A hang here is any MetricKit reports — the main thread stopped answering for a while and the app went on; Android's `$hang` is an ANR alone, an app the system stopped, so compare the two platforms' hangs apart. From the moment `pb.analytics` is first touched, the SDK sends each one:
 
 - while `analytics` is granted, a `$crash` or `$hang` event: `$exception_type` and `$signal` by name (`EXC_BAD_ACCESS`, `SIGSEGV`), `$exception_name` for an Objective-C exception, `$version` and `$build` of the build it happened in, `$frame`, the top frame of the crashing thread as `binary+0xoffset`, and a hang's `$seconds`;
 - while `diagnostics` is granted, a console history of the kind `crash` (a hang's `error`), which **Analytics › Debug history** shows: the exception and signal, the build, and the crashing thread's frames from the top, each its binary, its offset and its UUID.

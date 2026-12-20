@@ -277,7 +277,11 @@ A service account is a machine's identity in the environment: a `client_id` and 
 When your server decides who a person is in a way of its own (an employee directory, a game console's account, a sign-in your company already has), it can sign them in to the environment as one of its users. The user must exist: make them first with `POST /admin/users`, or [import](https://palbase.studio/docs/auth/users#bringing-users-over) them.
 
 1. Your server mints a custom token for the user: `POST /admin/token/custom` with the secret key, `{ user_id, expires_in? }` (at most an hour, the default).
-2. It hands the token to the app, which exchanges it for a session at `POST /auth/token/exchange` (`{ custom_token }`).
+2. The app exchanges the ticket once at `POST /auth/token/exchange` with `{ custom_token }`. Check the response before saving a session.
+
+A direct session starts at `aal1`. When the server returns `mfa_required: true`, keep `mfa_token` in memory and offer the returned `factors`. For an authenticator app, submit `{ mfa_token, type: "totp", code }` to `POST /auth/mfa/challenge`. Save the access and refresh tokens only after success. If you use DPoP, keep the same key through the challenge. An interrupted sign-in may require a new ticket from your server.
+
+The [sign-in minimum](https://palbase.studio/docs/auth/overview#minimum-sign-in-policy) still applies. For `403 passkey_required`, offer interactive passkey sign-in. A custom token by itself cannot authorize changes that require recent user authentication.
 
 The token is good once (`401 token_used` a second time); a banned user's is refused (`403 user_banned`).
 
@@ -298,10 +302,22 @@ export async function customTokenFor(userId: string): Promise<string> {
 // src/exchange.ts
 import { pb } from "./lib/palbase";
 
-export async function signInWith(customToken: string): Promise<string> {
+type Challenge = { mfa_required: true; mfa_token: string; factors: string[] };
+
+function isChallenge(value: unknown): value is Challenge {
+  return typeof value === "object" && value !== null &&
+    "mfa_required" in value && value.mfa_required === true &&
+    "mfa_token" in value && typeof value.mfa_token === "string" &&
+    "factors" in value && Array.isArray(value.factors) &&
+    value.factors.every((factor) => typeof factor === "string");
+}
+
+export async function signInWith(customToken: string) {
   const { data } = await pb.auth.api.exchangeCustomToken({ body: { custom_token: customToken } });
+  if (isChallenge(data)) return data;
+  if (!data.access_token || !data.refresh_token) throw new Error("Incomplete sign-in");
   await pb.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token, expires_in: data.expires_in });
-  return data.user.id;
+  return { userId: data.user.id };
 }
 ```
 

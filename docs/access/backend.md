@@ -98,6 +98,29 @@ export const sessions = defineTable("sessions", {
 
 A list filtered this way is not checked row by row. The permission compiles to a set the database joins against, and the columns it reads are indexed like any column a policy reads.
 
+## Route checks
+
+Combine an environment-wide [Auth permission](https://palbase.studio/docs/auth/users#permission-catalog) with Access on a specific product. In this example Auth must grant `products.release` and the caller must hold `code.write` on the product named by the route.
+
+```ts
+import { Controller, Param, Post } from "palbase/backend";
+
+@Controller("/products")
+export class ReleaseController {
+  @Post("/:id/release", {
+    auth: {
+      permission: "products.release",
+      access: { type: "product", idParam: "id", permission: "code.write" },
+    },
+  })
+  release(@Param("id") id: string): { product: string } {
+    return { product: id };
+  }
+}
+```
+
+The app checks the object type, permission and path parameter at startup. At request time Access runs inside the handler’s database transaction, using the caller’s identity. Removing either grant blocks the next request, including a retry that would replay a stored answer. To require only a signed-in user’s object permission, keep just `access` in the auth object. Keep row policies on the underlying tables to protect other routes and queries. App roles and object relationships have independent lifecycles.
+
 ## Asking: `Database.$access`
 
 ```ts

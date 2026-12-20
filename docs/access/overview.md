@@ -68,7 +68,7 @@ A schema is a rule about who sees what, and a rule that is widened by mistake is
 ## What it is not
 
 - **Not sign-in.** Who the user *is* comes from [Auth](https://palbase.studio/docs/auth/overview): the verified access token's `sub` is the subject every check is about.
-- **App-wide roles.** [Auth roles](https://palbase.studio/docs/auth/users#roles) apply across your app. The sign-in response lists them in `user.roles`. Check current permissions where you authorize an operation. Use Access when the answer depends on *which* object.
+- **App-wide roles.** [Auth roles](https://palbase.studio/docs/auth/users#roles) apply across your app. The sign-in response lists them in `user.roles`. Check current permissions where you authorize an operation. Use Access when the answer depends on *which* object. A [route check](https://palbase.studio/docs/access/backend#route-checks) can require both.
 - **Not a place for your data.** Relationships say who is what of which object. The objects themselves stay in your tables.
 
 ## The pages
