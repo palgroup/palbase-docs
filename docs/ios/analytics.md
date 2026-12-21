@@ -35,6 +35,8 @@ Nothing is collected for a key the person has not granted, and nothing for one w
 | `identify(traits:)` | Ties this device's anonymous events to the signed-in user, with their traits. It is done by itself after each sign-in. |
 | `flush()` | Sends what is held now. |
 
+Every event, screen and session start carries `$locale`, the app's locale (`Locale.current`: the language the person set for the app in Settings, else the device's, with the region); an event that names its own `$locale` keeps it. An audience's `language` condition reads it ([Audiences](https://palbase.studio/docs/web/analytics#audiences)).
+
 An event is held for up to 5 seconds, or until 20 are held, and they go together; what is held when the app goes to the background goes then, and what is held when it closes offline is kept on disk and sent at the next launch. With no one signed in, events are an anonymous id's, made the first time one is needed; after a sign-in they are the user's, and the anonymous id's are tied to them. A session is a run of events with no gap of 30 minutes.
 
 ## The person's properties

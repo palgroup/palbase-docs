@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.157.0",
+    "palbase": "^0.160.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.157.0"
+    "palbase": "^0.160.0"
   }
 }
 ```
@@ -1078,7 +1078,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.157.0"
+    "palbase": "^0.160.0"
   }
 }
 ```
@@ -1871,9 +1871,9 @@ If the command prints a case number, save it. Palbase emails you when the relate
 
 # CLI reference
 
-Every command of `palbase` 0.157.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.160.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-873 commands in 43 groups.
+910 commands in 43 groups.
 
 ## Global flags
 
@@ -3944,7 +3944,7 @@ It is not undone: asked before it is done, whatever the environment (-y confirms
 
 ### `palbase config:diff`
 
-How two environments' module settings differ (auth, storage, flags, notify, realtime, analytics, messaging, calls)
+Compare two environments' settings or preview a PalPay publication with --only palpay
 
 ```sh
 palbase config:diff --from <env> --to <env> [--only <modules>]
@@ -3952,11 +3952,15 @@ palbase config:diff --from <env> --to <env> [--only <modules>]
 
 - a key only in --from, + only in --to, ~ in both with other values. Ids, times and versions are not compared; a secret is compared as set or not, never by its value.
 Exit code 0 when they are the same, 1 when they differ. --json gives each difference with both values.
+For --only palpay, --out saves the reviewed plan in a new private file. With no --out, --json includes the approval. A blocker returns its code and key without a publishable file.
+Use palbase palpay:schema config:diff --json for the --map schema and examples. Only published screens are read. All referenced assets must exist in the destination. Use destination IDs for edits after the first publication.
 
 ```text
       --from <env>      the environment compared from (slug or ref)
       --to <env>        the environment compared to (slug or ref)
-      --only <modules>  only these, comma-separated: auth,storage,flags,notify,realtime,analytics,messaging,calls (the default)
+      --only <modules>  choose among auth,storage,flags,notify,realtime,analytics,messaging,calls (the default), or use --only palpay for a reviewed publication
+      --map <path | ->  PalPay destination mapping JSON from a file or stdin
+      --out <new file>  save the reviewed PalPay plan to publish with config:copy
 ```
 
 ### `palbase config:copy`
@@ -3972,11 +3976,14 @@ A secret is never copied: a provider's credentials and a sign-in client's secret
 What the target holds that its users depend on is not taken by a copy: a bucket with files, a role users hold, a topic users follow are left and said.
 Machines, databases and sites are not settings: they are the project's, each bound to one environment (machines:create -E, machines:move --to).
 Exit code 0 when the two are the same afterwards, 1 when a difference remains.
+PalPay requires --only palpay, the preview from config:diff --out, and an idempotency key. Replaying that file with the same key returns the original publication. A changed destination rejects a new publication.
 
 ```text
-      --from <env>      the environment compared from (slug or ref)
-      --to <env>        the environment compared to (slug or ref)
-      --only <modules>  only these, comma-separated: auth,storage,flags,notify,realtime,analytics,messaging,calls (the default)
+      --from <env>               the environment compared from (slug or ref)
+      --to <env>                 the environment compared to (slug or ref)
+      --only <modules>           choose among auth,storage,flags,notify,realtime,analytics,messaging,calls (the default), or use --only palpay for a reviewed publication
+      --file <path | ->          the reviewed PalPay preview file or stdin
+      --idempotency-key <value>  a distinct key for each PalPay publication
 ```
 
 ## `secrets`
@@ -7414,7 +7421,7 @@ palbase palpay:describe <command or operation>
 Print a standalone JSON Schema for a PalPay request or reply
 
 ```sh
-palbase palpay:schema <command or operation> [--response]
+palbase palpay:schema <command, operation or config:diff> [--response]
 ```
 
 ```text
@@ -7547,6 +7554,24 @@ palbase palpay:describe palpay:catalog:validate --json
       --dry-run          Check the inputs offline without sending a request or writing an output file
       --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:checkout:cancel`
+
+Cancel an open checkout
+
+```sh
+palbase palpay:checkout:cancel <id> --file -
+```
+
+Submit the revision the buyer saw. An untouched checkout or a Pay with iyzico challenge can be closed. For a late charge, follow charge_return on the canceled payment. Never fulfill a canceled order.
+Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACCESS_TOKEN.
+palbase palpay:describe palpay:checkout:cancel --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->        Read the private JSON request from standard input only
 ```
 
 ### `palbase palpay:checkout:form`
@@ -7810,6 +7835,63 @@ palbase palpay:describe palpay:companies:profile:set --json
       --file <path | ->  Read the JSON request from a file or standard input
 ```
 
+### `palbase palpay:configuration:get`
+
+Read the publishable configuration
+
+```sh
+palbase palpay:configuration:get
+```
+
+Read the current revision, catalog, branding, published screen references, asset checksums and placements in one snapshot. Draft content, store review notes and customer records stay private.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:configuration:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:configuration:preview`
+
+Preview a configuration publication
+
+```sh
+palbase palpay:configuration:preview --file <path | ->
+```
+
+Validate the target revision, catalog, placements, paywalls and registered assets together without committing them. Return the digest for approval. Use the same plan and target for publication.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:configuration:preview --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:configuration:publish`
+
+Publish a reviewed configuration
+
+```sh
+palbase palpay:configuration:publish --idempotency-key <string> --file <path | ->
+```
+
+Supply the digest and exact plan from the preview. A changed target or an unsaved screen edit blocks the entire publication. Only the approved changes and their events commit together. The request limit is one MiB.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:configuration:publish --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
 ### `palbase palpay:connections`
 
 List test accounts
@@ -7854,7 +7936,7 @@ Verify current account access
 palbase palpay:connections:check <id>
 ```
 
-Probe the original test account. Returns a timestamp on success. This check cannot attest to every payment method or to webhook delivery.
+Verify the original account and report charge and payout permissions separately. Unknown means the provider did not attest to a permission. This check cannot confirm individual payment methods, webhook delivery or bank deposits.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:connections:check --json
@@ -7862,6 +7944,25 @@ palbase palpay:describe palpay:connections:check --json
 ```text
       --dry-run         Check the inputs offline without sending a request or writing an output file
       --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:connections:check-iyzico-pwi-sandbox`
+
+Check Pay with iyzico sandbox permission
+
+```sh
+palbase palpay:connections:check-iyzico-pwi-sandbox <id> --idempotency-key <string>
+```
+
+Request a test checkout page with a fixed synthetic basket. The page is discarded. No charge, order or buyer session is created. A page confirms initialization only. This check never enables the payment method.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:connections:check-iyzico-pwi-sandbox --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
 ```
 
 ### `palbase palpay:connections:get`
@@ -7898,6 +7999,44 @@ palbase palpay:describe palpay:connections:grant --json
       --dry-run          Check the inputs offline without sending a request or writing an output file
       --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase palpay:connections:iyzico-pwi`
+
+Read Pay with iyzico permissions
+
+```sh
+palbase palpay:connections:iyzico-pwi <id>
+```
+
+This account binding covers one credential generation. Check approved and enabled uses separately. A sandbox page check does not grant access.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:connections:iyzico-pwi --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:connections:iyzico-pwi:set`
+
+Set Pay with iyzico preferences
+
+```sh
+palbase palpay:connections:iyzico-pwi:set <id> --idempotency-key <string> --file <path | ->
+```
+
+Use the binding and revision just read. Each use requires independent approval. Disabling a use retires its buyer sessions.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:connections:iyzico-pwi:set --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
 ```
 
 ### `palbase palpay:connections:link`
@@ -7937,6 +8076,26 @@ palbase palpay:describe palpay:connections:operations --json
       --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --limit <integer>  Number of records to return.
       --cursor <string>  Opaque next_cursor from the previous page.
+```
+
+### `palbase palpay:connections:reserve-merchant`
+
+Reserve a sandbox application on a specific platform connection
+
+```sh
+palbase palpay:connections:reserve-merchant <id> --idempotency-key <string> --file <path | ->
+```
+
+If multiple sandbox platform agreements cover the same country and currency, a connection administrator can reserve the application on one eligible managed connection. Use the PalPay connection ID. Only the first reservation binds the business. An identical retry returns that application. A different connection or business conflicts. No provider account is created and no route changes. The business continues through the normal application and sync operations.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:connections:reserve-merchant --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
 ```
 
 ### `palbase palpay:coupons`
@@ -8902,6 +9061,25 @@ palbase palpay:describe palpay:finance:ledger:export --json
       --account-ref <string>  Original account.
 ```
 
+### `palbase palpay:finance:statement`
+
+Read the proceeds and check a provider payout for one sale
+
+```sh
+palbase palpay:finance:statement <id>
+```
+
+Read a captured payment in its original account. Omit both options for a local calculation. Set verify to true to compare the card charge, fee and each refund with the original provider. This does not prove collection of seller debts or service fees. Supply a report date to ask Stripe or iyzico for the matching sale. A Stripe report uses the automatic payout creation day in UTC. An iyzico report uses the settlement day in Istanbul. A provider report cannot confirm that a seller, a separate business or a bank customer received funds. Simulator payouts are reported separately. The request never sends money or changes a route.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:statement --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --date <string>   Report date for a card payment, YYYY-MM-DD. The date must lie between payment creation and today in the report time zone.
+      --verify          Compare a Stripe or iyzico card receipt with the ledger. No payout report is requested unless a date is also supplied.
+```
+
 ### `palbase palpay:finance:summary`
 
 Summarize financial movements
@@ -9195,13 +9373,13 @@ palbase palpay:describe palpay:links:revoke --json
 
 ### `palbase palpay:live`
 
-Open the environment to real payments
+Change the payment state of the selected target
 
 ```sh
 palbase palpay:live --idempotency-key <string> --file <path | ->
 ```
 
-One way. The catalog, screens, offers, settings and store apps stay; what testing left goes, and only once discard_test_data says so. From then on the same calls take real money: the simulator and test keys are refused, and a currency sells once its own live account is connected. live_unavailable: real payments are not open on this Palbase yet.
+Confirm the environment and latest live_revision. Prepare an empty target, configure its real channels and preview again to activate. Pause new sales before replacing a live channel. Resume after a new check. No action moves or deletes test data.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:live --json
@@ -9211,6 +9389,24 @@ palbase palpay:describe palpay:live --json
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:live:preview`
+
+Inspect the target before changing real payment settings
+
+```sh
+palbase palpay:live:preview
+```
+
+Read the current state and revision. Checks Wallet and the accounts used by real routes without changing anything or initiating a charge. No result confirms an external bank deposit.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:live:preview --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
 ```
 
 ### `palbase palpay:me:coupons:redeem`
@@ -9284,6 +9480,59 @@ palbase palpay:describe palpay:me:invoices --json
       --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --before <string>       Read entries created before this time.
       --purchase-id <string>  Filter by purchase.
+```
+
+### `palbase palpay:me:iyzico-session`
+
+Check my last Pay with iyzico method
+
+```sh
+palbase palpay:me:iyzico-session --purpose <string>
+```
+
+For the selected purpose, supply an existing payment ID to check its original connection. Otherwise the default TRY route applies. No reusable credential is returned.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:iyzico-session --json
+
+```text
+      --dry-run              Check the inputs offline without sending a request or writing an output file
+      --out <new file>       Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --purpose <string>     Required. purpose
+      --payment-id <string>  payment_id
+```
+
+### `palbase palpay:me:iyzico-sessions`
+
+List my open iyzico sessions
+
+```sh
+palbase palpay:me:iyzico-sessions
+```
+
+Check pending, active and retiring authorizations, including off-route ones.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:iyzico-sessions --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:me:iyzico-sessions:unlink`
+
+Disconnect my Pay with iyzico session
+
+```sh
+palbase palpay:me:iyzico-sessions:unlink <session_id>
+```
+
+Stop reuse immediately. A 202 means the provider has not confirmed termination yet. Check again by the same ID.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:me:iyzico-sessions:unlink --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
 ```
 
 ### `palbase palpay:me:methods`
@@ -9677,6 +9926,103 @@ palbase palpay:describe palpay:me:subscriptions:manage --json
       --dry-run                   Check the inputs offline without sending a request or writing an output file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:merchant:application`
+
+Check the business application
+
+```sh
+palbase palpay:merchant:application
+```
+
+Read the current sandbox application. To check availability before applying, supply both country and currency. A missing or ambiguous platform never creates an account.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:merchant:application --json
+
+```text
+      --dry-run            Check the inputs offline without sending a request or writing an output file
+      --out <new file>     Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --country <string>   Business country. Supply currency with it.
+      --currency <string>  Settlement currency. Supply country with it.
+```
+
+### `palbase palpay:merchant:apply`
+
+Start a business application
+
+```sh
+palbase palpay:merchant:apply --idempotency-key <string> --file <path | ->
+```
+
+Reserve one application for this project. Use the business country, currency and type. An identical request returns the same application. A different identity conflicts. Sync the application to contact the provider.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:merchant:apply --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:merchant:connect`
+
+Connect a verified sandbox shop
+
+```sh
+palbase palpay:merchant:connect --idempotency-key <string> --file -
+```
+
+Provision a direct charge channel for one reviewed Stripe Standard application. The channel uses the registered platform, account and currency. This operation does not change routes. Use a revision-checked payments route for hosted checkout. Use the latest application revision and a new signing secret to rotate the connected webhook.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:merchant:connect --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                  Read the private JSON request from standard input only
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:merchant:onboard`
+
+Open secure business verification
+
+```sh
+palbase palpay:merchant:onboard
+```
+
+Request a fresh private URL when the application needs information. Only the business representative should open it. Never log or share it. Only a subsequent review can confirm the result.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:merchant:onboard --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase palpay:merchant:sync`
+
+Review a business application
+
+```sh
+palbase palpay:merchant:sync --idempotency-key <string>
+```
+
+The first review requests the sandbox account. Subsequent reviews check that same business with the provider. Use a fresh idempotency key to request a new review. A review cannot activate a payment route.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:merchant:sync --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
 ```
 
@@ -10666,7 +11012,7 @@ palbase palpay:describe palpay:sellers:account --json
 Register a seller
 
 ```sh
-palbase palpay:sellers:enroll <id> --idempotency-key <string> --file <path | ->
+palbase palpay:sellers:enroll <id> --idempotency-key <string> --file -
 ```
 
 Queue provider onboarding. Use a fresh seller UUID and keep it for retries. Registration alone is not authorization to pay a seller.
@@ -10677,8 +11023,27 @@ palbase palpay:describe palpay:sellers:enroll --json
 ```text
       --dry-run                   Check the inputs offline without sending a request or writing an output file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->           Read the JSON request from a file or standard input
+      --file <->                  Read the private JSON request from standard input only
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:sellers:enroll-store`
+
+Onboard store PSP sub-merchant account
+
+```sh
+palbase palpay:sellers:enroll-store <store_id> --file -
+```
+
+Enroll a store in the current project. PalPay requires country and currency. Retry a lost response with the same store ID and application. Changing the beneficiary requires separate review. Environment tokens cannot change where the store gets paid.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:sellers:enroll-store --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->        Read the private JSON request from standard input only
 ```
 
 ### `palbase palpay:sellers:get`
@@ -10798,7 +11163,7 @@ Decide on a seller share
 palbase palpay:splits:decide <id> --idempotency-key <string> --file <path | ->
 ```
 
-Block or unblock an item or release its remaining seller share. A release the processor refused moved no money: once its cause is fixed, release it again as a new instruction. Resume reconciles the original Stripe instruction. If absent within the safe replay period it resends the same key. An accepted instruction can still be processing.
+Block or unblock a seller share. For payments created directly in PalPay, release its remaining amount here. A Commerce order must be released through its store order after delivery and the hold period. Use palpay:splits:release-order with the order line's payments_split_id on 409 commerce_release_required. iyzico approves a whole item without an amount. A partial refund or chargeback before approval returns 409 seller_share_changed. Check the split, review and verified statement. Retrying or unblocking cannot change the original approval amount. The buyer can still receive the remaining refund while the share is held. For an explicit processor refusal, correct the cause before sending a new release. Resume reconciles the original Stripe instruction and can replay its key during the safe period after a negative search. Accepted instructions can still be processing.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:splits:decide --json
 
@@ -10807,6 +11172,25 @@ palbase palpay:describe palpay:splits:decide --json
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
+### `palbase palpay:splits:release-order`
+
+Release the seller share for a delivered PalPay store order
+
+```sh
+palbase palpay:splits:release-order <store_order_id> --idempotency-key <string> --file <path | ->
+```
+
+Use the store order ID and its line's payments_split_id. Commerce checks the same delivery, hold, return and cancellation conditions as the scheduled release. A successful answer contains the split id. Status released confirms the seller transfer. Status releasing means PalPay has accepted the request and the provider has yet to confirm it. Check the payment for the transfer and bank status. Keep one Idempotency-Key per action. Retry with the same key after a lost response, order_busy or split_not_due. Read the order again on split_mismatch. A seller_share_changed response requires reconciliation before approval.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:splits:release-order --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. A stable key for this store order and seller share.
 ```
 
 ### `palbase palpay:stores`
@@ -11026,6 +11410,25 @@ palbase palpay:describe palpay:subscriptions:overview --json
       --currency <string>      The currency to report money in, for this answer: one the European Central Bank publishes a reference rate for. The project's reporting currency (settings) unless said.
 ```
 
+### `palbase palpay:wallet:top-up`
+
+Open a checkout for my wallet
+
+```sh
+palbase palpay:wallet:top-up --idempotency-key <string> --file <path | ->
+```
+
+Open a PalPay checkout for the signed-in customer's own balance. Wallet must confirm the currency and amount. Use the returned checkout to observe and confirm the payment. Only a verified successful payment can credit the wallet.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe palpay:wallet:top-up --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+```
+
 ### `palbase palpay:web:logo`
 
 Read current checkout artwork
@@ -11144,6 +11547,7 @@ It needs Chrome, Chromium, Edge or Brave (PALBASE_BROWSER names another; PALBASE
 --all draws every platform in both appearances at both text sizes into one folder (`palbase/palpay/paywalls/.preview/<name>/`). --html writes the page alone, to open in a browser. palpay:paywalls:check measures what is drawn and lists what is wrong.
 
 ```text
+      --prices <state>           ready (default), loading (no prices yet) or error (no price for --package, or for any package if omitted)
       --file <paywall.json>      the definition to draw ('-': stdin)
       --locale <tag>             the reader's language (default: the definition's default_locale)
       --package <product.plan>   the package selected
@@ -11170,10 +11574,12 @@ palbase palpay:paywalls:check <name|id> | --file <paywall.json> [--platform …]
 It draws the paywall with the SDK's own renderer in a headless browser — every platform, light and dark, at the default and the largest text size, unless a flag names one — and measures what shows:
 overflow_x: wider than the screen · text_cut: a text cut off · word_broken: a word (a price) broken across lines · purchase_hidden: no purchase button on the screen as it opens · covered_by_footer: an interactive part still under the fixed footer with the paywall scrolled to its end · large_gap: an empty band over 12% of the screen · contrast: text under WCAG's 4.5:1 (3:1 large) · selection_contrast: the selected package or tab under 3:1 from the others · small_target: a target under 44×44 on a phone, 24×24 on the web (a switch, a link inside a sentence and a carousel's dots aside) · image_missing: an image that did not load · repeated_text: the same words twice in one package.
 Each names the component by its path in the definition (root.children[2]) and the words it shows. A text over a picture or a gradient is said apart, as not measured (unmeasured_contrast): a note, not a problem.
+Also checks publication against the catalog. Errors such as fixed_price and unknown_package are problems on all screens. Warnings are notes.
 --json prints { problems: [{ code, where, message, screens }], notes: [ … ], screens }.
 It exits 0 when nothing is wrong, 1 when something is (and on a refusal: --json then prints { error } instead), 3 without a browser, 4 when the browser or the renderer could not draw the paywall.
 
 ```text
+      --prices <state>           ready (default), loading (no prices yet) or error (no price for --package, or for any package if omitted)
       --file <paywall.json>      the definition to draw ('-': stdin)
       --locale <tag>             the reader's language (default: the definition's default_locale)
       --package <product.plan>   the package selected
@@ -11252,25 +11658,333 @@ Use palpay:stores:check to test connected store credentials. Use palpay:storekit
       --device <device>  Inspect one booted simulator with xcrun or emulator with adb. Omit to skip local checks.
 ```
 
+### `palbase palpay:merchant:status`
+
+Check payment routes, account permissions and optional seller balances without changing the project
+
+```sh
+palbase palpay:merchant:status [--connection <id>] [--seller <id>]
+```
+
+Use a signed-in developer or an authorized organization token. Reads the active connections and asks each selected provider for its current status.
+Prepared and paused targets use real credentials but do not accept new sales. Run palpay:live:preview to check the next transition.
+A platform account cannot confirm the permissions of a store or seller. Unknown means the provider gave no evidence.
+A payout permission does not confirm a bank payment. Seller balances are the last recorded values. See palpay:sellers:ledger for individual entries.
+
+```text
+      --connection <id>  Probe only this active connection. The report still lists all routes.
+      --seller <id>      Include one marketplace seller and its recorded balances in minor units.
+```
+
 ## `wallet`
+
+### `palbase wallet:charge`
+
+Charge customer wallet
+
+```sh
+palbase wallet:charge --idempotency-key <string> --file -
+```
+
+Atomically debits a customer's closed-loop wallet (by customer_id or single-use QR spend_token) with double-entry ledger accounting and FIFO lot expiry. Requires Idempotency-Key.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe wallet:charge --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                  Read the private JSON request from standard input only
+      --idempotency-key <string>  Required. Unique client-supplied idempotency key (1-255 chars) ensuring safe retries without duplicate charges, refunds, or ledger movements.
+```
+
+### `palbase wallet:credit`
+
+Credit customer wallet
+
+```sh
+palbase wallet:credit --idempotency-key <string> --file <path | ->
+```
+
+Grants promotional rewards, cashback, or administrative adjustments to a customer wallet with optional lot expiry. Requires Idempotency-Key. A future vests_at schedules a pending lot. An immediate credit returns a transaction and balance. Retrying the original key after vesting can return the same lot with status 200.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe wallet:credit --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Unique client-supplied idempotency key (1-255 chars) ensuring safe retries without duplicate charges, refunds, or ledger movements.
+```
+
+### `palbase wallet:customers:freeze`
+
+Freeze or unfreeze customer wallet
+
+```sh
+palbase wallet:customers:freeze <customer_id> <wallet_key> --file <path | ->
+```
+
+Freezes or unfreezes spending on a customer's wallet (e.g. during fraud or chargeback investigation).
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe wallet:customers:freeze --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase wallet:customers:get`
+
+Get customer wallet balances
+
+```sh
+palbase wallet:customers:get <customer_id>
+```
+
+Reads all closed-loop wallet balances for a specific customer.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe wallet:customers:get --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase wallet:holds:commit`
+
+Commit wallet hold
+
+```sh
+palbase wallet:holds:commit <hold_id> [--file <path | ->]
+```
+
+Commits an active wallet hold for the full or partial amount, releasing any unused remainder back to available balance. A payment's wallet share (a hold its payment made) is its payment's: 409 hold_belongs_to_payment.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe wallet:holds:commit --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase wallet:holds:create`
+
+Create two-phase wallet hold
+
+```sh
+palbase wallet:holds:create --idempotency-key <string> --file -
+```
+
+Reserves funds in a customer wallet for an in-flight order, ride, or AI job. Must be committed or released before TTL expiry. Requires Idempotency-Key.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe wallet:holds:create --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                  Read the private JSON request from standard input only
+      --idempotency-key <string>  Required. Unique client-supplied idempotency key (1-255 chars) ensuring safe retries without duplicate charges, refunds, or ledger movements.
+```
+
+### `palbase wallet:holds:extend`
+
+Extend wallet hold
+
+```sh
+palbase wallet:holds:extend <hold_id> --file <path | ->
+```
+
+Gives an open wallet hold ttl_seconds more from now (60 to 86400), in the database's clock. A hold whose time is over is 409 hold_expired, with available_now. Closed to an environment's token in a production environment (403 token_out_of_scope): the app's backend extends holds there. A payment's wallet share (a hold its payment made) is its payment's: 409 hold_belongs_to_payment.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+In production, use an account or organization identity.
+palbase palpay:describe wallet:holds:extend --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase wallet:holds:release`
+
+Release wallet hold
+
+```sh
+palbase wallet:holds:release <hold_id>
+```
+
+Releases an active wallet hold and returns the reserved funds to available balance. A payment's wallet share (a hold its payment made) is its payment's: 409 hold_belongs_to_payment.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe wallet:holds:release --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase wallet:holds:retake`
+
+Retake wallet hold
+
+```sh
+palbase wallet:holds:retake <hold_id> [--file <path | ->]
+```
+
+Commits a wallet hold whose time is over: still held, it is committed; already let go, its amount (or the amount sent) is taken again from what the wallet has now, or refused 409 insufficient_wallet_balance as any spend. An open hold is committed as commit does, and a hold committed already answers its commit. Closed to an environment's token in a production environment (403 token_out_of_scope). A payment's wallet share (a hold its payment made) is its payment's: 409 hold_belongs_to_payment.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+In production, use an account or organization identity.
+palbase palpay:describe wallet:holds:retake --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase wallet:me`
+
+List my wallet balances
+
+```sh
+palbase wallet:me
+```
+
+Returns the signed-in customer's live closed-loop wallet balances (available, held, frozen).
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe wallet:me --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase wallet:me:spend-token`
+
+Create single-use QR spend token
+
+```sh
+palbase wallet:me:spend-token --file <path | ->
+```
+
+Mints a short-lived single-use opaque spend token (`pst_...`) the customer presents as a QR code for POS or merchant wallet charges.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe wallet:me:spend-token --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase wallet:me:top-up`
+
+Top up my wallet
+
+```sh
+palbase wallet:me:top-up --idempotency-key <string> --file -
+```
+
+Creates and initiates a real-money PaymentIntent to top up one of the customer's wallets. The top-up's channel is the project's routing's: a `channel` naming another than routing picks answers `403 channel_choice_forbidden`. In an environment gone live, a top-up through a test or sandbox channel answers `409 channel_mode_mismatch` before its form. Past the buyer's limit of failed payments — by its address, and by the customer — it answers `429 velocity_limit_exceeded`, as a confirmation does, and a card refused here counts toward it. Pay with iyzico requires the signed-in buyer, a fresh payment, an explicit iyzico_pwi approval and an Idempotency-Key. Always use the same key and amounts after an interruption. Check the payment status on return. Authorizing a different method requires a fresh checkout. An unavailable channel only accepts the existing checkout methods.
+Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
+palbase palpay:describe wallet:me:top-up --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                  Read the private JSON request from standard input only
+      --idempotency-key <string>  Required. Unique client-supplied idempotency key (1-255 chars), the user's own: a top-up sent again under it is the payment the first made. One whose answer was lost (503 payment_outcome_unknown, which names the payment as intent_id) is asked of its provider again, and its card is never charged twice.
+```
+
+### `palbase wallet:pending:void`
+
+Void pending wallet credits
+
+```sh
+palbase wallet:pending:void --file <path | ->
+```
+
+Voids unvested pending cashback or referral wallet lots tied to a refunded order or source reference.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe wallet:pending:void --json
+
+```text
+      --dry-run          Check the inputs offline without sending a request or writing an output file
+      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->  Read the JSON request from a file or standard input
+```
+
+### `palbase wallet:test-balances:close`
+
+Close test balances
+
+```sh
+palbase wallet:test-balances:close
+```
+
+Closes the wallets' test balances before the environment goes live: each wallet's balance and any debt of test money goes to a closed test account, with a closing line in the ledger, and the answer names what was closed, wallet by wallet. What `reset_test_balances: true` does on a live channel's connect, for a path that has none (the Stripe App, an environment token's link). Asked again, it closes nothing. Refused with `409 already_live` once the environment has gone live, and with `409 test_money_open` — its `open` lists what — while a payment, a hold, a scheduled credit or an owed credit is open. Closed to environment tokens.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe wallet:test-balances:close --json
+
+```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase wallet:transfer`
+
+Transfer wallet balance
+
+```sh
+palbase wallet:transfer --idempotency-key <string> --file <path | ->
+```
+
+Atomically transfers closed-loop wallet balance between two customers with deadlock-free ordered row locking. Backend secret-key only; requires Idempotency-Key.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe wallet:transfer --json
+
+```text
+      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Unique client-supplied idempotency key (1-255 chars) ensuring safe retries without duplicate charges, refunds, or ledger movements.
+```
 
 ### `palbase wallet:wallets`
 
-List configured closed-loop wallet definitions for the environment
+List wallet definitions
 
 ```sh
 palbase wallet:wallets
 ```
 
-### `palbase wallet:wallets:put`
-
-Create or update a closed-loop wallet definition (currency, top-up bounds, expiry)
-
-```sh
-palbase wallet:wallets:put --key <key> --name <name> --currency <ISO> [--kind fiat|points] [--min <minor units>] [--max <minor units>] [--expires-days <n>] [--inactive]
-```
+Lists configured closed-loop wallets for the project.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe wallet:wallets --json
 
 ```text
+      --dry-run         Check the inputs offline without sending a request or writing an output file
+      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+```
+
+### `palbase wallet:wallets:put`
+
+Create or update wallet definition
+
+```sh
+palbase wallet:wallets:put (--file <path | -> | --key <key> --name <name> --currency <ISO> [--kind fiat|points] [--min <minor units>] [--max <minor units>] [--expires-days <n>] [--inactive])
+```
+
+Creates or updates a closed-loop wallet definition (currency, top-up bounds, expiry policy).
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe wallet:wallets:put --json
+
+```text
+      --dry-run             Check the inputs offline without sending a request or writing an output file
+      --out <new file>      Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->     Read the JSON request from a file or standard input
       --key <key>           stable lowercase wallet key (e.g. try, usd, store_credit)
       --name <name>         human-readable wallet display name
       --currency <ISO>      3-letter ISO 4217 currency code (e.g. TRY, USD)
@@ -19599,6 +20313,8 @@ A push is one message per user, delivered to **every device of theirs** — an E
 
 **Devices are the app's to register**, and the iOS and Android SDKs do it for you: `POST /notify/devices` with the token its push SDK gave it (`device_id`, `platform` — `android`, `ios`, `ios_voip` or `web` — `token`, the install's `installation_id`, and an iOS token's `apns_environment`: `sandbox` or `production`). With no one signed in, the publishable key alone registers it as the install's, proven with the install's secret (`X-Palbase-Installation-Secret`): a push that names the install — `to: { installation_ids }` — reaches it, so an app reaches people who never signed up. When someone signs in, their registration takes the device and it is theirs; signed out, the app registers it as the install's again. A user's device is the session's it was registered in: when the session ends — the user signed out or ended it from another device, its refresh token was revoked, an admin revoked it — the device is forgotten, and no push of theirs reaches it. A token another device held moves to this one. Your backend reads a user's devices (never their tokens) with `listUserDevices({ path: { user_id } })`. It forgets one with `deleteMyDevice({ path: { device_id } })` and the secret key — every registration of that device in the environment, whoever is signed in on it, no one included: a test device, a lost phone, an install no session will forget; from a terminal, `palbase notify:devices:list` finds it and `palbase notify:devices:delete <device_id>` forgets it.
 
+**A device push reaches** is told as it comes and goes: `notification.device.registered` when it is new, or now another person's or in another language, and `notification.device.removed` when it is signed out of, deleted, its token is dead or taken by another device, or it went unused for 90 days (`{ device, platform, user_id, installation_id, locale, notifications }`, never the token). `notifications` is whether the person lets the app show notifications on the device, as the SDK reads it at each registration: Android registers a token whatever they chose, and iOS keeps one after they turned notifications off. Both events go into the person's timeline and to your webhook. A deleted user's devices go untold. What an audience's `push` and `language` conditions read is notify's own word of each device, kept in step every hour and again each week ([Audiences](/docs/web/analytics#audiences)): the devices you had before these events count too, a thousand a project an hour.
+
 **An app taken off a phone** shows when its next push goes: APNs answers `410`, FCM `UNREGISTERED`. The device is forgotten, and `notification.uninstalled` (`{ platform, provider, device_id, installation_id, user_id }`) goes into the person's timeline and to your webhook — the uninstall you can count and reach back for by other means.
 
 **How a push went on each device** is the app's to say, and the SDKs say it: every push carries a sealed receipt (`pb_receipt` in its data), and the app reports with it, no sign-in needed (`POST /notify/receipts`): it reached the phone (`delivered` — on iOS from the app's Notification Service Extension, even with the app closed; on Android as the app draws the notification), it could not be shown (`not_shown`: the app's notifications or its channel are off), it was `opened`, `dismissed`, or a button tapped (`action`). A push no device reported on by the time it expired (its `ttl`, or the providers' four weeks) is `unconfirmed`: the phone may have been off, or its report lost — not "not delivered". Each stage reached for the first time is an event (`notification.delivered`, `notification.opened` …) in the person's timeline. On Android a push goes to FCM as data only (`pb_title`, `pb_body`, `pb_receipt` and your own keys), and the app's own messaging service draws it ([Android notifications](/docs/android/notifications)): a system-drawn notification runs no app code, and nothing of it could be told.
@@ -24647,7 +25363,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.157.0"
+    "palbase": "^0.160.0"
   }
 }
 ```
@@ -27955,6 +28671,7 @@ The secret key's calls:
 | `GET /analytics/audiences`, `GET /analytics/audiences/{id}` | Each audience with its rule, how many are in it, when it was last worked out, and `state`: `ready`, or `pending` while a rule made or changed is worked out. |
 | `PATCH /analytics/audiences/{id}` | Changes its name, description or rule. A changed rule is worked out anew, and, like a new one, tells no one at once. |
 | `GET /analytics/audiences/{id}/members` | A page of its members: each one's person id, the user they signed in as, and the installs their events came from. |
+| `GET /analytics/audiences/{id}/changes` | How its size moved in the last `window_seconds` (7 days unless said): how many entered, how many left, and `net`, counted from the window's start or the rule's last change, whichever is later (`since`, `rule_changed`). |
 | `DELETE /analytics/audiences/{id}` | Deletes it and its members. |
 
 A rule is one to twenty conditions, every one of which holds (`match: "all"`, unless said) or at least one (`"any"`):
@@ -27965,21 +28682,27 @@ A rule is one to twenty conditions, every one of which holds (`match: "all"`, un
   "conditions": [
     { "type": "event", "event": "purchase", "did": false, "within": { "amount": 7, "unit": "days" } },
     { "type": "event", "event": "app_opened", "did": true, "at_least": 3, "within": { "amount": 30, "unit": "days" } },
-    { "type": "property", "key": "plan", "op": "neq", "value": "pro" },
+    { "type": "property", "key": "tier", "op": "not_in", "value": ["gold", "silver"] },
     { "type": "place", "field": "city", "op": "in", "value": ["Istanbul", "Kadıköy"] },
-    { "type": "platform", "op": "eq", "value": "ios" }
+    { "type": "platform", "op": "eq", "value": "ios" },
+    { "type": "plan", "op": "not_in", "value": ["pro/monthly", "pro/annual"] },
+    { "type": "language", "op": "eq", "value": "tr" },
+    { "type": "push", "value": true }
   ]
 }
 ```
 
 | Condition | Picks a person who… |
 |---|---|
-| `event` | did (`did: true`, `at_least` times, 1 unless said) or did not (`did: false`) an event in the last `within`: `amount` `minutes`, `hours` or `days`, a year at most. The event is an app's own or one of Palbase's (`billing.purchase.completed`, `notification.opened` …). |
-| `property` | has a property: `eq`, `neq`, `gt`, `gte`, `lt`, `lte` (numbers), `contains` (text, any case), `set`, `not_set`. |
-| `place` | was last in a `country`, `region` or `city`: `eq`, `neq`, or `in` a list of up to 50. |
-| `platform` | last sent from `ios`, `android`, `web` or `macos` (a Mac app): `eq`, `neq` or `in`. |
+| `event` | did (`did: true`) an event `at_least`, `at_most` or `exactly` so many times (at least once unless said; `at_most` counts the ones who never did it too), or did not (`did: false`), in the last `within`: `amount` `minutes`, `hours` or `days`, a year at most. The event is an app's own or one of Palbase's (`billing.purchase.completed`, `notification.opened` …). |
+| `property` | has a property: `eq`, `neq`, `in` or `not_in` a list of up to 50, `gt`, `gte`, `lt`, `lte` (numbers), `contains` (text, any case), `set`, `not_set`. |
+| `place` | was last in a `country`, `region` or `city`: `eq`, `neq`, or `in` or `not_in` a list of up to 50. |
+| `platform` | last sent from `ios`, `android`, `web` or `macos` (a Mac app): `eq`, `neq`, `in` or `not_in`. |
+| `plan` | holds a plan of the catalog by a live subscription (a trial, paid, in grace or being charged again), as billing knows it: `eq`, `neq`, `in` or `not_in` a plan as its product and its key (`pro/monthly`: a plan's key is its product's own). A person with two subscriptions holds both plans; a trial or a paid one past its end holds none, a paused one none. Billing keeps analytics in step every hour, so a plan bought before you made the audience counts too. A store's test purchases count (a tester's sandbox Pro is a plan), so an audience with a `plan` condition is never trusted: no journey gives on it. |
+| `language` | speaks a language, by what their app last said (the SDK sends `$locale` with each event: on iOS the language the app shows itself in, with the region; on Android the one the person set for the app, else the device's; on the web the browser's) or, for a signed-in person whose app said none, their newest push device's: `eq`, `neq`, `in` or `not_in` an ISO 639 code (`tr`, `en`). |
+| `push` | can be reached by push (`value: true`) as an audience's push goes: a device of a signed-in person's, or, for someone who never signed in, a device of an install of theirs no one is signed in on — registered, not removed, and its notifications not turned off as far as the SDK says. A VoIP token takes calls alone and counts for nothing here. `false` picks the ones none reaches. |
 
-`neq` holds for a person the value is not known of, as not `eq`. A user who is deleted leaves every audience and never comes back to one. Studio's **Analytics › Audiences** screen builds a rule a condition at a time, previews it, and lists each audience's people.
+`neq` and `not_in` hold for a person the value is not known of, as not `eq` and not `in`. A user who is deleted leaves every audience and never comes back to one. Studio's **Analytics › Audiences** screen builds a rule a condition at a time, previews it, and lists each audience's people.
 
 ## From the CLI
 
@@ -28616,7 +29339,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.59.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.62.0")
 ```
 
 | Product | What it is |
@@ -29982,7 +30705,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.59.1 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.62.0 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -30345,10 +31068,10 @@ Use the call's screen sharing control only after an explicit choice. For optiona
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.59.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.62.0")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.59.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.62.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -30751,6 +31474,8 @@ Nothing is collected for a key the person has not granted, and nothing for one w
 | `identify(traits:)` | Ties this device's anonymous events to the signed-in user, with their traits. It is done by itself after each sign-in. |
 | `flush()` | Sends what is held now. |
 
+Every event, screen and session start carries `$locale`, the app's locale (`Locale.current`: the language the person set for the app in Settings, else the device's, with the region); an event that names its own `$locale` keeps it. An audience's `language` condition reads it ([Audiences](/docs/web/analytics#audiences)).
+
 An event is held for up to 5 seconds, or until 20 are held, and they go together; what is held when the app goes to the background goes then, and what is held when it closes offline is kept on disk and sent at the next launch. With no one signed in, events are an anonymous id's, made the first time one is needed; after a sign-in they are the user's, and the anonymous id's are tied to them. A session is a run of events with no gap of 30 minutes.
 
 ## The person's properties
@@ -31004,7 +31729,7 @@ func turnOnNotifications() async {
 
 | Method | What it does |
 |---|---|
-| `register(apnsToken:locale:)` | Records the APNs token, at every launch and whenever it changes, with the device's time zone and the app's version: a push for the person's own hour goes at that hour here, and their quiet hours are on this clock. |
+| `register(apnsToken:locale:)` | Records the APNs token, at every launch and whenever it changes, with the device's time zone and the app's version: a push for the person's own hour goes at that hour here, and their quiet hours are on this clock. It says too whether iOS shows the app's notifications (allowed, provisionally too): an audience's `push` condition counts a device that shows none as reached by no push. |
 | `requestPushAuthorization(options:)` | Shows the system's prompt (`.alert`, `.badge`, `.sound` by default) and, allowed, registers for remote notifications. The app's alone: an extension has no application to register. |
 | `didReceive(_:)` | Reports a push opened, dismissed (a category with `.customDismissAction`), or a button tapped. It returns at once. |
 | `report(_:) async` | The same, waited for: it returns once the report is sent, or kept for the next launch. |
@@ -31597,7 +32322,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.59.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.62.0")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -31831,7 +32556,7 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, billing, payments, wallet) is an artifact of its own that hangs off the same client, as `pb.flags`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.47.2**.
+The version on this page is **0.50.0**.
 
 ## Requirements
 
@@ -31876,7 +32601,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.47.2"))
+    implementation(platform("studio.palbase:palbase-bom:0.50.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -32066,7 +32791,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.47.2` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
+Requests also carry `X-Palbase-SDK: android/0.50.0` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
 
 ### Observable state
 
@@ -32429,7 +33154,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.47.2"))
+    implementation(platform("studio.palbase:palbase-bom:0.50.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -33043,7 +33768,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.47.2"))
+    implementation(platform("studio.palbase:palbase-bom:0.50.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // pushes: the FCM token, and the service that draws them
     implementation("studio.palbase:palbase-messaging")  // pb.messaging
@@ -33254,7 +33979,7 @@ Add `palbase-support` to a [configured project](/docs/android/overview). Custome
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.47.2"))
+    implementation(platform("studio.palbase:palbase-bom:0.50.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-support")
     implementation("studio.palbase:palbase-messaging")
@@ -33403,7 +34128,7 @@ Use the system screen capture prompt on an explicit share action. Stop capture o
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.47.2"))
+    implementation(platform("studio.palbase:palbase-bom:0.50.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // the FCM token, and the service a ring arrives through
     implementation("studio.palbase:palbase-calls")      // pb.calls
@@ -33814,6 +34539,8 @@ When a key is withdrawn, what was held of it is deleted, on the device too, and 
 | `identify(traits)` | Ties this device's anonymous events to the signed-in user, with their traits. It is done by itself at sign-in, with the next send. |
 | `flush()` | Sends what is held now, of the keys granted now. |
 
+Every event, screen and session start carries `$locale`, the language the person set for the app (Android 13's per-app language), else the device's; an event that names its own `$locale` keeps it. An audience's `language` condition reads it ([Audiences](/docs/web/analytics#audiences)).
+
 An event is sent as the signed-in user, or, with no one signed in, under an anonymous id the device keeps (`anon_…`). A session is the events with no more than 30 minutes between them. When the user signs out, the anonymous id goes, and the next person on the device is someone new.
 
 What is held goes together: 5 seconds after the first of it, as soon as 20 events, screens and timings are held, and when the app's screens are hidden. What is held when the app closes is kept on the device and sent at the next launch.
@@ -33831,7 +34558,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.47.2"
+    id("studio.palbase") version "0.50.0"
 }
 ```
 
@@ -33941,6 +34668,8 @@ class ShopApp : Application() {
 - **Signing in** re-registers the token with the user's session so the device belongs to that user.
 - **Signing out** (or session expiry) drops the device from the previous user and re-registers it for the anonymous install, so the next person on the phone never receives the previous user's notifications.
 - You can also call `pb.notify.register(fcmToken, locale)` manually when needed.
+
+Each registration says whether Android shows the app's notifications (`areNotificationsEnabled`): FCM hands a token whatever the person chose, and an audience's `push` condition counts a device that shows none as reached by no push.
 
 `pb.notify.deviceId` is how the project names this device: `android-` and the installation's id. `unregister()` forgets it for the signed-in user, and it receives nothing until it is registered again. `devices()` lists the user's devices.
 
@@ -35214,6 +35943,8 @@ The platform waits **10 seconds** for an answer, follows no redirect, and tries 
 | `notification.sent` / `notification.failed` | A message ended sent, or failed. | `{ message_id, channel, rail, template, … }` |
 | `notification.received` | A user sent a WhatsApp message to the project's number. | the message |
 | `notification.uninstalled` | A push service said no app holds a device's token any more: the app was taken off the phone. The device is forgotten. | `{ platform, provider, device_id, installation_id, user_id }` |
+| `notification.device.registered` | A device came to be reached by push, or what it is moved: new to the project, now another person's, on another platform, in another language, its notifications turned on or off. Its app's word, never a store's. | `{ device, platform, user_id, installation_id, locale, notifications }` |
+| `notification.device.removed` | A device is reached by push no more: signed out of, deleted, its token dead or taken by another device, or unused for 90 days. | `{ device, platform, user_id, installation_id, locale, notifications }` |
 | `notification.push_failing` | A push provider started failing for its own fault — its APNs key refused, a topic the key may not send to: every push through it fails until its setting is fixed ([Apple (APNs)](/docs/backend/notifications#every-channel-but-one-needs-a-provider-of-yours)). At most once a day a provider. | `{ project_id, channel, provider, error, failing_since }` |
 | `journey.entered` / `journey.converted` | A person entered a journey, or their run reached its goal. A try on a test user's events carry `test: true` ([Journeys](/docs/backend/journeys#events)). | `{ journey, journey_id, run_id, user_id, test }` |
 | `journey.step` | A person's run took a step. | `{ journey, journey_id, run_id, user_id, step, kind, outcome, test }` |
@@ -35533,6 +36264,8 @@ What to do is a code beside each sentence, so your server tells your users in yo
 # Auth
 
 Every environment has its own auth: its users, their sessions, the ways they may sign in, and the rules for all three. Nothing of it is shared with another environment, and nothing in it needs code of yours. This section is about setting it up and running it. Signing a person in from an app is [Web Auth](/docs/web/auth), and checking their token in a backend is [Authentication](/docs/backend/authentication).
+
+Already have a login service or corporate identity provider? [External sign-in](/docs/auth/external-sign-in) lets you keep it while Palbase handles account mapping and module access.
 
 ## Where it is configured
 
@@ -36488,11 +37221,296 @@ The audit trail is whole: 18342 events, each chained to the one before.
 
 
 
+<!-- ===== auth/external-sign-in ===== -->
+
+# External sign-in
+
+Keep your current login and use a Palbase session for the same person across modules. A connection belongs to one environment. Palbase selects the account by the connection and the source's permanent user ID. Changing an email address, a display name or a phone number cannot select a different account.
+
+| What you already run | Connection | What the client does |
+|---|---|---|
+| A backend that validates its own sessions | `backend` | Ask your backend for a one-time code and exchange it using PKCE. |
+| An OpenID Connect identity provider | `oidc` | Start a browser authorization request and complete the return to your registered callback. |
+
+If you want a partner application to sign in through Palbase as the identity provider, see [OpenID Provider](/docs/auth/openid-provider).
+
+## Choose how to handle the first sign-in
+
+Start in a separate environment. Use a dedicated client registration and separate secrets in every environment. The examples call the project's HTTPS origin from its SDK configuration. For `/admin` use the project secret in the `apikey` header from a trusted administrative service. On `/auth` use the publishable key. All JSON requests use `Content-Type: application/json`.
+
+| `provisioning` | First sign-in of an unknown subject |
+|---|---|
+| `existing_only`, the default | Refused until an administrator binds the subject to an existing user. |
+| `approval_required` | HTTP 202 with `approval_pending`. One review request is kept for seven days. No account or session is created while it waits. |
+| `auto_create` | Create an account with the project's default roles when signups and local policy allow it. |
+
+A subject is case-sensitive and must never be recycled. Use a stable database ID, or the OIDC `sub` for the registered issuer and client. An identity is unique in its connection. Each local account can have at most one identity per connection. Different connections can use the same subject with independent accounts. To use the same local account across two connections, verify and bind each one explicitly.
+
+### Bind a known customer
+
+Verify ownership of both accounts independently. Each email address or phone number already on the Palbase account must be verified. Anonymous accounts, banned users and platform owners cannot be linked. Send `POST /admin/external-connections/{connection}/identities` with the two permanent IDs.
+
+```json
+{
+  "subject": "customer-8215",
+  "user_id": "usr_0192f5e0-7c1a-7b3e-8d4f-1a2b3c4d5e6f"
+}
+```
+
+Keep the identity ID and ETag. A duplicate or conflicting binding returns 409. An existing binding cannot be reassigned. Start the next login after the binding succeeds.
+
+### Review a request
+
+Read `GET /admin/external-connections/{connection}/identities?status=pending`. Both identity and connection lists take `limit` from 1 to 100 and an opaque `cursor` from the previous page's `next_cursor`. Protect the identity list because it contains the original subject.
+
+Send `POST /admin/external-connections/{connection}/identities/{identity}/decision` with `If-Match` set to the quoted identity ID, a dot and its current revision, for example `"sid_123.1"`. A missing precondition returns 428. On 412, read the current record and check it again.
+
+- `{"action":"approve","user_id":"usr_…" }` binds a verified existing account.
+- `{"action":"approve"}` allows the next fresh login to create an account under `approval_required`.
+- `{"action":"block"}` denies the subject, ends its sessions and keeps the decision across future sign-ins.
+- `{"action":"restore"}` restores a blocked mapping to its original user. Review an unbound blocked subject with `approve`.
+
+## Connect your own backend
+
+Create a connection with `POST /admin/external-connections`.
+
+```json
+{
+  "name": "Customer portal",
+  "kind": "backend",
+  "provisioning": "existing_only",
+  "max_session_seconds": 900
+}
+```
+
+Save `id` and store `connection_key` immediately in your backend's secret manager. A new key is shown once. Its holder can vouch for any subject on this connection, so give it only to the service that verifies logins. Keep the project secret out of that service.
+
+1. The app creates a verifier locally. It sends only the S256 challenge to your backend.
+2. Your backend checks the user session, CSRF protection and the expected browser origin. It gets the subject, session ID and timestamps from the validated session on the server.
+3. Your backend calls `POST /auth/external/issue` with the connection credential and returns the resulting code only to the initiating app, over HTTPS with `Cache-Control: no-store`.
+4. The app redeems the code at `POST /auth/external/exchange` with its original verifier. A code lasts at most 60 seconds and can be exchanged once.
+
+### Backend example
+
+Call this function only after session and request verification. Supply the server configuration from your secret store. Use a separate, non-secret identifier for the source session. A session cookie or access token must never serve as this identifier.
+
+```ts
+// src/server/issue-login.ts
+type VerifiedSession = {
+  subject: string
+  sessionId: string
+  authenticatedAt: Date
+  expiresAt: Date
+}
+
+type BackendConfig = {
+  projectOrigin: string
+  publishableKey: string
+  connectionId: string
+  connectionKey: string
+}
+
+export async function issueLogin(
+  config: BackendConfig,
+  source: VerifiedSession,
+  challenge: string,
+) {
+  if (typeof challenge !== "string" || !/^[A-Za-z0-9_-]{43}$/.test(challenge)) {
+    throw new Error("Invalid S256 challenge")
+  }
+  const response = await fetch(new URL("/auth/external/issue", config.projectOrigin), {
+    method: "POST",
+    redirect: "error",
+    headers: { apikey: config.publishableKey, "content-type": "application/json" },
+    body: JSON.stringify({
+      connection_id: config.connectionId,
+      connection_key: config.connectionKey,
+      subject: source.subject,
+      source_session_id: source.sessionId,
+      authenticated_at: source.authenticatedAt.toISOString(),
+      expires_at: source.expiresAt.toISOString(),
+      code_challenge: challenge,
+    }),
+  })
+  if (response.status !== 201) throw new Error("Cannot issue a sign-in code")
+  const { code, expires_at } = await response.json()
+  return Response.json({ code, expires_at }, { headers: { "cache-control": "no-store" } })
+}
+```
+
+`authenticated_at` is the original authentication time, at most 24 hours ago. Use the real future source expiry, at most 365 days away. The Palbase session ends at the earliest applicable deadline, including the connection cap of 60 to 3600 seconds. Its default is 900 seconds. Refresh and subsequent step-up cannot extend the upstream deadline. A fresh external sign-in is required when the session ends.
+
+### Web client example
+
+Use the [Web client's transport](/docs/web/overview) for the exchange. It sends the publishable key and handles the proof-of-work challenge. The existing `setSession` and `mfa` APIs finish the local login. In this example `/my-session/palbase-code` is a same-origin route that you implement with `issueLogin` above. Validate the CSRF token against the source session there.
+
+```ts
+// src/external-login.ts
+import { createClient } from "palbase/web"
+
+export function browserClient(url: string, publishableKey: string) {
+  return createClient({ url, publishableKey })
+}
+
+type Client = ReturnType<typeof browserClient>
+type Tokens = { access_token: string, refresh_token: string, expires_in: number }
+type Challenge = { mfa_required: true, mfa_token: string, factors: string[] }
+
+function base64url(bytes: Uint8Array) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+}
+
+export async function pkce() {
+  const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)))
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))
+  return { verifier, challenge: base64url(new Uint8Array(hash)) }
+}
+
+export async function finish(pb: Client, oidc: boolean, body: Record<string, string>) {
+  const reply = await pb.transport.send({
+    op: oidc ? "ExchangeExternalOIDC" : "ExchangeExternalCode",
+    method: "POST",
+    path: oidc ? "/auth/external/oidc/exchange" : "/auth/external/exchange",
+    auth: [["ApiKeyAuth"]],
+    answers: { 200: "json", 202: "json" },
+    body: { kind: "json", contentType: "application/json", value: body },
+  })
+  if (reply.status === 202) return { pending: true } as const
+  const login = reply.data as Tokens | Challenge
+  if ("mfa_required" in login) return login
+  return { user: await pb.auth.setSession(login) }
+}
+
+export async function signInFromPortal(pb: Client, csrf: string) {
+  const { verifier, challenge } = await pkce()
+  const r = await fetch("/my-session/palbase-code", {
+    method: "POST",
+    mode: "same-origin",
+    redirect: "error",
+    headers: { "content-type": "application/json", "x-csrf-token": csrf },
+    body: JSON.stringify({ code_challenge: challenge }),
+  })
+  if (!r.ok) throw new Error("Portal sign-in failed")
+  const { code } = await r.json()
+  return finish(pb, false, { code, code_verifier: verifier })
+}
+```
+
+Keep `mfa_token` in memory. For an offered TOTP factor, call `pb.auth.mfa.challenge(mfa_token, "totp", code)`. For an offered SMS factor, call `pb.auth.mfa.sendSmsCode(mfa_token)` and then `pb.auth.mfa.challenge(mfa_token, "sms", code)`. An external assertion supplies one factor. The session uses `aal1` and method `external`, or `aal2` after the independent local challenge. Recovery codes and trusted devices cannot replace the challenge in this flow.
+
+## Connect an OpenID Connect provider
+
+Register a dedicated authorization-code client at your issuer. Give each connection a distinct callback page in your app. Register that exact HTTPS URL and use the exact issuer for your organization, including its path and any trailing slash. On the admin server call `POST /admin/external-connections`. Substitute the client secret at runtime.
+
+```json
+{
+  "name": "Workforce",
+  "kind": "oidc",
+  "issuer": "https://id.example.com/acme",
+  "client_id": "customer-portal",
+  "client_secret": "<read from your secret manager>",
+  "redirect_uri": "https://portal.example.com/sso/return",
+  "token_endpoint_auth_method": "client_secret_basic",
+  "signing_alg": "RS256",
+  "provisioning": "approval_required"
+}
+```
+
+Palbase reads [OpenID discovery](https://openid.net/specs/openid-connect-discovery-1_0.html) when you create or rotate the connection. The issuer, authorization endpoint, token endpoint and JWKS must use the same public HTTPS origin, without redirects. Use lower-case DNS hostnames, the default HTTPS port, plain paths and no query or fragment. Private hosts are blocked. Supported client methods are `client_secret_basic`, `client_secret_post` and `none`. Omit the secret for `none`.
+
+Choose one supported signing algorithm from `RS256`, `PS256` or `ES256`. The provider must support code flow with PKCE S256, a nonce and `max_age`. It must return a signed ID token with `kid`, `sub`, `auth_time` and the registered client as the sole audience. Public keys are read from the pinned JWKS endpoint. A provider requiring PAR or a different endpoint origin needs a compatible registration before it can be used.
+
+1. Create a new verifier and challenge with `pkce()`. POST `connection_id` and `code_challenge` to `/auth/external/oidc/start` with the Web transport. Keep the verifier, returned `state`, connection ID and callback URI together in the initiating browser tab for at most five minutes.
+2. Redirect to the exact returned `authorization_url`. Palbase uses a separate verifier and nonce with the issuer and requests only the `openid` scope.
+3. On the registered page, check that the actual URL origin and path are the expected callback. Reject errors, duplicate parameters and unknown or mismatched state. Remove the saved transaction and clear the query string before loading any analytics. Set `Referrer-Policy: no-referrer` on this page.
+4. Call `finish(pb, true, body)` with `connection_id`, `redirect_uri`, the original `code_verifier` and the returned `state` and `code`. Forward the returned `iss` unchanged when present. It is required when the provider advertises issuer identification.
+
+### Browser redirect and return
+
+Use the same client and the same trusted configuration on both pages. Set `connection`, `issuer` and `callback` from your app configuration. Never read them from a link or a return parameter. This example keeps a single pending sign-in per tab. Starting again replaces the previous one.
+
+```ts
+// src/workforce.ts
+import { browserClient, finish, pkce } from "./external-login"
+
+type Client = ReturnType<typeof browserClient>
+type Registration = { connection: string, issuer: string, callback: string }
+type Start = { authorization_url: string, state: string, expires_at: string }
+const storageKey = "workforce-sign-in"
+
+export async function startSSO(pb: Client, config: Registration) {
+  const { verifier, challenge } = await pkce()
+  const reply = await pb.transport.send({
+    op: "StartExternalOIDC",
+    method: "POST",
+    path: "/auth/external/oidc/start",
+    auth: [["ApiKeyAuth"]],
+    answers: { 200: "json" },
+    body: { kind: "json", contentType: "application/json", value: {
+      connection_id: config.connection, code_challenge: challenge,
+    } },
+  })
+  const { authorization_url, state, expires_at } = reply.data as Start
+  const target = new URL(authorization_url)
+  if (target.protocol !== "https:" || target.origin !== new URL(config.issuer).origin ||
+      target.searchParams.get("state") !== state ||
+      target.searchParams.get("redirect_uri") !== config.callback) {
+    throw new Error("Unexpected authorization request")
+  }
+  sessionStorage.setItem(storageKey, JSON.stringify({ ...config, state, verifier, expires_at }))
+  location.assign(target.href)
+}
+
+export async function completeSSO(pb: Client, config: Registration) {
+  const url = new URL(location.href)
+  const q = url.searchParams
+  history.replaceState(null, "", url.pathname)
+  const raw = sessionStorage.getItem(storageKey)
+  sessionStorage.removeItem(storageKey)
+  if (!raw || url.origin + url.pathname !== config.callback || url.hash ||
+      q.has("error") || [...q.keys()].some(k => q.getAll(k).length !== 1)) {
+    throw new Error("Invalid callback")
+  }
+  const saved = JSON.parse(raw)
+  const state = q.get("state")
+  const code = q.get("code")
+  if (!code || !state || state !== saved.state || saved.issuer !== config.issuer ||
+      saved.connection !== config.connection || saved.callback !== config.callback ||
+      !(Date.parse(saved.expires_at) > Date.now()) ||
+      (q.has("iss") && q.get("iss") !== config.issuer)) {
+    throw new Error("Invalid or expired sign-in")
+  }
+  return finish(pb, true, {
+    connection_id: config.connection, redirect_uri: config.callback,
+    code_verifier: saved.verifier, state, code,
+    ...(q.has("iss") ? { iss: config.issuer } : {}),
+  })
+}
+```
+
+The issuer's email, roles and assurance claims never set local privileges. Palbase verifies the issuer response, then applies the binding, risk decisions, hooks, account status, session limits and [sign-in policy](/docs/auth/overview). Under `passkey`, use interactive Palbase passkey sign-in. Under `mfa` an account needs a qualifying local factor before external login. Plan that enrollment before switching policy. A strict risk decision requires an enrolled TOTP factor for this flow. An initial external login cannot authorize sensitive changes requiring recent local authentication.
+
+## Logout, rotation and incidents
+
+- For a backend session, propagate every logout with `POST /auth/external/revoke`. Send `connection_id`, `connection_key` and exactly one of `source_session_id` or `subject`. A session ID closes that source session across devices. For a subject, also send `revoked_at` with the original RFC 3339 logout time. Palbase closes sign-ins through this connection authenticated up to and including that second. Wait for HTTP 204 and reuse the original time on retries to preserve later sign-ins. Issue a new source session ID on the next login.
+- For a provider that supports [OpenID back-channel logout](https://openid.net/specs/openid-connect-backchannel-1_0.html), register `https://<ref>.palbase.studio/oauth/backchannel-logout?connection_id=<id>`. The issuer posts a signed `logout_token` as form data. A session-specific notification needs the same `sid` on the ID and logout tokens. A `sub`-only notification closes that subject's sessions up to the event time. Configure a short local lifetime when the issuer cannot send notifications.
+- Also clear the app's local session at logout. Signing out locally does not terminate a separate session at your issuer. For your own services requiring immediate revocation, check [session standing](/docs/backend/authentication) before acting. Offline JWT verification alone cannot learn about a recent logout.
+- Read `GET /admin/external-connections/{connection}` and use its ETag in `If-Match`. Send `PATCH /admin/external-connections/{connection}` with `{"enabled":false}` for emergency suspension. This ends the connection's sessions and invalidates unfinished logins. Other connections and local logins remain independent.
+- Send `POST /admin/external-connections/{connection}/rotate` with `{}` for a backend key or a public OIDC client. For confidential clients send `client_secret` with its replacement. Store the newly issued backend key immediately. Every successful rotation or settings change ends sessions for that connection. Read the new ETag before further writes.
+
+Account for bursts from shared server addresses. The sign-in service limits backend issue and revoke separately to 600 requests per minute per IP for each operation. Signed provider logout has its own limit of 150 per minute per IP. Honor `Retry-After` on 429 and prioritize logout delivery.
+
+Keep credentials, codes, state, user identifiers and tokens out of URLs you construct, telemetry, support tickets and application logs. Record the request ID and outcome for diagnosis. Review the [audit trail](/docs/auth/audit) by connection and identity ID. A lost exchange response requires a fresh login. On HTTP 202 wait for a review decision, then start a new flow.
+
+
+
 <!-- ===== auth/openid-provider ===== -->
 
 # OpenID Provider
 
 Every environment is an OAuth 2.0 authorization server and OpenID Connect provider for its own users. Another app (a partner's site, a CLI, a TV app, a tool of your own) signs a person in with their account in your app, the way apps offer "Sign in with Google", and gets an access token and an ID token for them. You register each such app as an **OAuth client** of the environment. This is not how your own app signs its users in: that is [Web Auth](/docs/web/auth).
+
+To let your users sign in through an existing identity provider, follow [External sign-in](/docs/auth/external-sign-in).
 
 The provider's issuer is the project's address, and everything about it is in its discovery document:
 
@@ -38713,7 +39731,7 @@ Open it in Studio under **PalPay → Settings → Real payments**. `live_availab
 
 ## Connect a Stripe key
 
-Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard open **Developers → API keys → Create secret key**, choose **Sharing with a third-party service** and then **Custom permissions**. Give the key each permission below and leave every other at None. A key without one of them still connects. Stripe then refuses the call that needs it when a buyer pays, a period renews or a dispute is answered. The purchase's history shows that work waiting with `reason: account_unavailable`.
+Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard open **Developers → API keys → Create secret key**, choose **Sharing with a third-party service** and then **Custom permissions**. Grant the permissions for the features you use and leave unrelated permissions at None. A key can connect even if a feature has insufficient access. Stripe then refuses the call that needs it when a buyer pays, a period renews or a dispute is answered. The purchase's history shows that work waiting with `reason: account_unavailable`.
 
 | Permission | Access | Stripe resource | What PalPay does with it |
 | --- | --- | --- | --- |
@@ -38727,11 +39745,42 @@ Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard op
 | `balance_read` | read | Balance | Read the fee and net of a payment. |
 | `dispute_write` | write | Payment Disputes | Read a payment's disputes and submit evidence. |
 | `subscription_write` | write | Subscriptions | Read, change and cancel a subscription. |
+| `tax_settings_read` | read | Tax Settings | Optional. Check whether Stripe Tax setup is pending after Stripe rejects an automatic-tax invoice. |
 | `invoice_write` | write | Invoices | Read a subscription's periods and issue, pay or void a company's invoice. |
 | `coupon_write` | write | Coupons | Make the coupon an offer's discount is. |
 | `billing_clock_write` | write | Test Clocks | Move a sandbox subscription through its periods (a test key alone). |
 
-A project that pays sellers their share also gives `connected_account_write`, `account_link_write` and `transfer_write`, and in the **In connected accounts** column `payout_read` and `balance_read`. With those two, PalPay reads each seller's bank payouts at Stripe and shows a share as paid to the seller's bank once the payout that carried it is paid (`bank_paid` in the seller's balance). Without them a transferred share stays `unconfirmed`. An iyzico marketplace needs nothing more: PalPay reads iyzico's report of completed seller payouts every six hours and shows a share as paid once a day's payout carried the item's whole seller amount. iyzico pays a seller on the marketplace's payout schedule after the item is approved, so until then the share stays `unconfirmed`. `billing_clock_write` is used by a test key alone, to move a sandbox subscription through its periods.
+### Recover a blocked invoice
+
+A denied invoice read or write puts the invoice in review and stops automatic retries. Look up the original invoice with `palbase palpay:companies:invoices <company-id> --json`. Match the reference before continuing.
+
+- For `invoice_read_permission_required` or `invoice_write_permission_required`, check the connection's Invoices access in the same Stripe account and mode.
+- For `invoice_tax_setup_required`, complete Stripe Tax setup for that account. PalPay reports this code only if Stripe confirms pending setup. Without Tax Settings read access a rejected draft can return `invoice_setup_refused` instead.
+
+After correcting the account, run `palbase palpay:invoices:sync <invoice-id> --idempotency-key <repair-id> --yes --json`. Check the resulting status and payment ID before requesting payment. A sync can finish issuing a draft. If the draft's retry window has expired, reconcile it with Stripe before issuing another invoice.
+
+### Stripe Connect permissions
+
+For a [direct charge](https://docs.stripe.com/connect/direct-charges), Stripe records the sale on the connected shop. Set each permission in the indicated column of the restricted key. Enable only the operations you use. A key can open a checkout yet lack access to the resulting refunds or disputes.
+
+| Stripe column | Permission | Access | Resource | Operation |
+|---|---|---|---|---|
+| In connected accounts | `checkout_session_write` | write | Checkout Sessions | Open and verify the shop's checkout. |
+| In connected accounts | `charge_write` | write | Charges and Refunds | Read the charge and its refunds, then issue a refund when requested. |
+| In connected accounts | `dispute_write` | write | Payment Disputes | Read a case and submit evidence. Read access alone only lets you inspect it. |
+| In connected accounts | `payment_intent_write` | write | PaymentIntents | Capture or cancel a held payment. |
+| In your account | `connected_account_write` | write | Accounts | Register a shop or seller and read its permissions. |
+| In your account | `account_link_write` | write | Account Links | Open hosted onboarding. |
+| In your account | `application_fee_write` | write | Application Fees | Verify a direct charge's platform fee and handle fee refunds. |
+| In your account | `transfer_write` | write | Transfers | Pay a marketplace seller and reverse a transfer on a refund. |
+| In connected accounts | `payout_read` | read | Payouts | Read the seller's payouts. |
+| In connected accounts | `balance_read` | read | Balance | Match a transfer to a payout through the seller's balance transactions. |
+
+The seller's balance shows `bank_paid` once the transfer matches a payout that Stripe reports as paid. Without a match, the transfer stays `unconfirmed`. For a dispute, [check the original payment and follow the case](/docs/palpay/cli#follow-a-stripe-dispute).
+
+An iyzico marketplace needs no additional permissions for payout reporting. PalPay checks iyzico's report every six hours. A seller's share stays `unconfirmed` until the report includes the item's full seller amount. The payout follows the marketplace's schedule after approval.
+
+### Wallets
 
 Stripe offers Apple Pay and Google Pay when the wallet is enabled under **Settings → Payment methods** in the Stripe account and the buyer's device and browser can pay with it; a wallet that is off there is offered nowhere. On Stripe's hosted page that is all it takes. When your web app shows the card form in its own page (`preferences.presentation` `embedded` or `custom`), link the connection with its `publishable_key` and register every domain that shows the form in the Stripe Dashboard under **Settings → Payment method domains**, in the sandbox too: without the registration Stripe offers no Apple Pay, Google Pay or Link there. A custom form shows the wallets' buttons above the card fields.
 
@@ -38940,6 +39989,75 @@ Use `palbase palpay:describe` with any command below. The [CLI reference](/docs/
 Use [the checkout appearance example](/docs/palpay/overview) for colors, the public logo and brand visibility. Use the [purchase screen workflow](/docs/palpay/purchase-screens) for a local file, previews, revisions and publication. Connecting a store requires its own app identity and credentials. Use the official store or payment provider flow for buyer verification, onboarding and signed events. Keep those steps separate from project configuration.
 
 A connected Wallet is required for Wallet reports. Merchant onboarding, identity verification, store product approval and signed notifications depend on the selected provider. Keep test notifications on the dedicated sandbox endpoints.
+
+## Register a shop and check a payout
+
+This walkthrough uses a company selling its own goods through a connected Stripe sandbox account. For a marketplace seller, use the seller commands instead. The shop receives the charge in its connected account. Stripe arranges the payout to the shop's verified bank account. PalPay records the provider fee and the platform fee separately.
+
+Use the `palpay_demo` function and private directory from [Choose the project](#choose-the-project). Use a project member or organization identity with the required permissions. Set `COUNTRY` and `CURRENCY` to the business country and settlement currency. Read the application before requesting an account.
+
+```sh
+palpay_demo palpay:settings:get | jq -e --arg ref "$ENV_REF" '.sandbox == true and .environment == $ref'
+palpay_demo palpay:merchant:application --country "$COUNTRY" --currency "$CURRENCY" --out "$work/application.json"
+jq '.application | {state, missing, pending, revision}' "$work/application.json"
+```
+
+If the project already has an application, continue with it. If several platform connections qualify, an authorized operator can reserve the intended one with `palpay:connections:reserve-merchant`. For a new application, set `SITE` to the shop's website and `ACTIVITY` to a short description of the goods or services. Leave identity documents and bank details to the verification form.
+
+```sh
+jq -n --arg country "$COUNTRY" --arg currency "$CURRENCY" --arg site "$SITE" --arg activity "$ACTIVITY" \
+  '{country: $country, currency: $currency, business_type: "company", site: $site, activity: $activity, sales_model: "own_goods"}' > "$work/shop.json"
+palpay_demo palpay:merchant:apply --file "$work/shop.json" --idempotency-key "$APPLY_KEY" --dry-run
+```
+
+After reviewing the input, run the last command without `--dry-run`. If the CLI requires confirmation on a production environment, verify the project, environment and sandbox state again before adding `--yes` to that write. Use distinct, saved keys for the application, each new review and the connection. On a transport failure, retry the same operation with the same input and key.
+
+1. Run `palpay_demo palpay:merchant:sync --idempotency-key "$REVIEW_KEY" --out "$work/review.json"` to request the account and read its requirements.
+2. If the provider needs information, use `palpay_demo palpay:merchant:onboard --out "$work/verification.json"`. Let only the business representative open the private URL. Keep it out of logs. Request a new link if it expires.
+3. After the representative returns, call `palpay:merchant:sync` with a new review key. Read `palpay:merchant:application` into a new file. The return page alone cannot confirm the result.
+4. Once the provider has verified the application and enabled card payments, charges and payouts, the connection administrator can use `palpay:merchant:connect --file -` with the application’s `id` as `application_id` and its current `revision` on standard input and its own idempotency key. Review signed notifications and routes separately. Connecting the shop leaves existing routes unchanged.
+
+For a connected shop, set `PAYMENT_ID` to one of its PalPay payment IDs and `REPORT_DATE` to a Stripe automatic payout report day in UTC. Start with a fresh private directory for each check. A payout may be created on a later day than the charge.
+
+```sh
+statement=$(mktemp -d)
+palpay_demo palpay:merchant:application --out "$statement/shop.json"
+account=$(jq -er 'select(.sandbox) | .application | select(.state=="verified") | .connection_id | strings | select(length>0)' "$statement/shop.json")
+palpay_demo palpay:merchant:status --connection "$account" > "$statement/status.json"
+jq -e --arg id "$account" '.connections[] | select(.id==$id and .scope=="merchant") | {charges, payouts, signed_hooks}' "$statement/status.json"
+palpay_demo palpay:payments:get "$PAYMENT_ID" --out "$statement/sale.json"
+jq -e --arg id "$account" '.payment | .account_ref==$id and .provider=="stripe"' "$statement/sale.json"
+palpay_demo palpay:finance:statement "$PAYMENT_ID" --date "$REPORT_DATE" --verify --out "$statement/report.json"
+jq -e --arg day "$REPORT_DATE" --arg id "$PAYMENT_ID" '
+  select(.sandbox and .payment_id==$id and .report.date==$day)
+  | {charged: .receipt.charged, provider_fee: .proceeds.provider_fee,
+     service_fee: .proceeds.service_fee, net: .proceeds.net, payout: .report.status}
+' "$statement/report.json"
+```
+
+Amounts use the currency's minor units. For example, a sale of 2,500 cents with a provider fee of 63 cents and a platform fee of 5 cents leaves the shop 2,432 cents before refunds or disputes. Payout permission establishes account eligibility. Check the individual charge against the payout report before marking it paid out. Keep `unconfirmed` and `incomplete` reports open. Sandbox transactions never transfer real funds.
+
+## Follow a Stripe dispute
+
+Use the project and environment that issued the payment. Set `PAYMENT_ID` to the PalPay payment ID. Use a fresh `CHECK_KEY` for each new check and keep it for retries of that check.
+
+```sh
+palpay_demo palpay:disputes:sync "$PAYMENT_ID" --idempotency-key "$CHECK_KEY" --yes > "$work/cases.json"
+jq -r '.data[] | [.id, .state, .currency, .amount, .fee] | @tsv' "$work/cases.json"
+```
+
+A case may arrive after a successful payment. Choose its PalPay ID as `DISPUTE_ID`. Confirm that the payment, connected account, currency and amount match. Read the deadline and state before submitting evidence.
+
+```sh
+palpay_demo palpay:disputes:get "$DISPUTE_ID" > "$work/dispute.json"
+jq -e --arg p "$PAYMENT_ID" --arg c "$CONNECTION_ID" '
+  .dispute | .payment_id == $p and .account_ref == $c and .state == "needs_response"
+' "$work/dispute.json"
+```
+
+For a response, use `palpay:disputes:respond` with the case ID, an evidence file in the command's JSON format and its own idempotency key. The [connected account permission](/docs/palpay/overview#stripe-connect-permissions) must allow writing. A submission acknowledges the request. Sync again to learn the decision. Check the hold, chargeback and dispute fees separately in `palpay:finance:statement`.
+
+If a response is lost, retry with the same key. A recorded rejection can also replay after the permission changes. Before starting a new submission, confirm the provider rejected the first one, verify the permission on the original account and check that the same case still needs a response. If the outcome is uncertain, reconcile the case first.
 
 ## Check the same account on a second device
 
@@ -40389,10 +41507,10 @@ export function formatFailure(code: string | undefined): string {
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.59.1 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
+Add `https://github.com/palgroup/palbase-swift` (0.62.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.59.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.62.0")
 ```
 
 Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
@@ -40542,7 +41660,7 @@ Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optio
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.47.2"))
+    implementation(platform("studio.palbase:palbase-bom:0.50.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-payments")
     implementation("studio.palbase:palbase-payments-ui")

@@ -152,6 +152,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Users & Roles](https://palbase.studio/docs/auth/users)
 - [Blocking Hooks](https://palbase.studio/docs/auth/hooks)
 - [Audit Trail](https://palbase.studio/docs/auth/audit)
+- [External Sign-in](https://palbase.studio/docs/auth/external-sign-in)
 - [OpenID Provider](https://palbase.studio/docs/auth/openid-provider)
 
 ## Access

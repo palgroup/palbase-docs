@@ -127,6 +127,75 @@ Use [the checkout appearance example](https://palbase.studio/docs/palpay/overvie
 
 A connected Wallet is required for Wallet reports. Merchant onboarding, identity verification, store product approval and signed notifications depend on the selected provider. Keep test notifications on the dedicated sandbox endpoints.
 
+## Register a shop and check a payout
+
+This walkthrough uses a company selling its own goods through a connected Stripe sandbox account. For a marketplace seller, use the seller commands instead. The shop receives the charge in its connected account. Stripe arranges the payout to the shop's verified bank account. PalPay records the provider fee and the platform fee separately.
+
+Use the `palpay_demo` function and private directory from [Choose the project](#choose-the-project). Use a project member or organization identity with the required permissions. Set `COUNTRY` and `CURRENCY` to the business country and settlement currency. Read the application before requesting an account.
+
+```sh
+palpay_demo palpay:settings:get | jq -e --arg ref "$ENV_REF" '.sandbox == true and .environment == $ref'
+palpay_demo palpay:merchant:application --country "$COUNTRY" --currency "$CURRENCY" --out "$work/application.json"
+jq '.application | {state, missing, pending, revision}' "$work/application.json"
+```
+
+If the project already has an application, continue with it. If several platform connections qualify, an authorized operator can reserve the intended one with `palpay:connections:reserve-merchant`. For a new application, set `SITE` to the shop's website and `ACTIVITY` to a short description of the goods or services. Leave identity documents and bank details to the verification form.
+
+```sh
+jq -n --arg country "$COUNTRY" --arg currency "$CURRENCY" --arg site "$SITE" --arg activity "$ACTIVITY" \
+  '{country: $country, currency: $currency, business_type: "company", site: $site, activity: $activity, sales_model: "own_goods"}' > "$work/shop.json"
+palpay_demo palpay:merchant:apply --file "$work/shop.json" --idempotency-key "$APPLY_KEY" --dry-run
+```
+
+After reviewing the input, run the last command without `--dry-run`. If the CLI requires confirmation on a production environment, verify the project, environment and sandbox state again before adding `--yes` to that write. Use distinct, saved keys for the application, each new review and the connection. On a transport failure, retry the same operation with the same input and key.
+
+1. Run `palpay_demo palpay:merchant:sync --idempotency-key "$REVIEW_KEY" --out "$work/review.json"` to request the account and read its requirements.
+2. If the provider needs information, use `palpay_demo palpay:merchant:onboard --out "$work/verification.json"`. Let only the business representative open the private URL. Keep it out of logs. Request a new link if it expires.
+3. After the representative returns, call `palpay:merchant:sync` with a new review key. Read `palpay:merchant:application` into a new file. The return page alone cannot confirm the result.
+4. Once the provider has verified the application and enabled card payments, charges and payouts, the connection administrator can use `palpay:merchant:connect --file -` with the application’s `id` as `application_id` and its current `revision` on standard input and its own idempotency key. Review signed notifications and routes separately. Connecting the shop leaves existing routes unchanged.
+
+For a connected shop, set `PAYMENT_ID` to one of its PalPay payment IDs and `REPORT_DATE` to a Stripe automatic payout report day in UTC. Start with a fresh private directory for each check. A payout may be created on a later day than the charge.
+
+```sh
+statement=$(mktemp -d)
+palpay_demo palpay:merchant:application --out "$statement/shop.json"
+account=$(jq -er 'select(.sandbox) | .application | select(.state=="verified") | .connection_id | strings | select(length>0)' "$statement/shop.json")
+palpay_demo palpay:merchant:status --connection "$account" > "$statement/status.json"
+jq -e --arg id "$account" '.connections[] | select(.id==$id and .scope=="merchant") | {charges, payouts, signed_hooks}' "$statement/status.json"
+palpay_demo palpay:payments:get "$PAYMENT_ID" --out "$statement/sale.json"
+jq -e --arg id "$account" '.payment | .account_ref==$id and .provider=="stripe"' "$statement/sale.json"
+palpay_demo palpay:finance:statement "$PAYMENT_ID" --date "$REPORT_DATE" --verify --out "$statement/report.json"
+jq -e --arg day "$REPORT_DATE" --arg id "$PAYMENT_ID" '
+  select(.sandbox and .payment_id==$id and .report.date==$day)
+  | {charged: .receipt.charged, provider_fee: .proceeds.provider_fee,
+     service_fee: .proceeds.service_fee, net: .proceeds.net, payout: .report.status}
+' "$statement/report.json"
+```
+
+Amounts use the currency's minor units. For example, a sale of 2,500 cents with a provider fee of 63 cents and a platform fee of 5 cents leaves the shop 2,432 cents before refunds or disputes. Payout permission establishes account eligibility. Check the individual charge against the payout report before marking it paid out. Keep `unconfirmed` and `incomplete` reports open. Sandbox transactions never transfer real funds.
+
+## Follow a Stripe dispute
+
+Use the project and environment that issued the payment. Set `PAYMENT_ID` to the PalPay payment ID. Use a fresh `CHECK_KEY` for each new check and keep it for retries of that check.
+
+```sh
+palpay_demo palpay:disputes:sync "$PAYMENT_ID" --idempotency-key "$CHECK_KEY" --yes > "$work/cases.json"
+jq -r '.data[] | [.id, .state, .currency, .amount, .fee] | @tsv' "$work/cases.json"
+```
+
+A case may arrive after a successful payment. Choose its PalPay ID as `DISPUTE_ID`. Confirm that the payment, connected account, currency and amount match. Read the deadline and state before submitting evidence.
+
+```sh
+palpay_demo palpay:disputes:get "$DISPUTE_ID" > "$work/dispute.json"
+jq -e --arg p "$PAYMENT_ID" --arg c "$CONNECTION_ID" '
+  .dispute | .payment_id == $p and .account_ref == $c and .state == "needs_response"
+' "$work/dispute.json"
+```
+
+For a response, use `palpay:disputes:respond` with the case ID, an evidence file in the command's JSON format and its own idempotency key. The [connected account permission](https://palbase.studio/docs/palpay/overview#stripe-connect-permissions) must allow writing. A submission acknowledges the request. Sync again to learn the decision. Check the hold, chargeback and dispute fees separately in `palpay:finance:statement`.
+
+If a response is lost, retry with the same key. A recorded rejection can also replay after the permission changes. Before starting a new submission, confirm the provider rejected the first one, verify the permission on the original account and check that the same case still needs a response. If the outcome is uncertain, reconcile the case first.
+
 ## Check the same account on a second device
 
 Keep the signed-in app open and set `CUSTOMER_ID` to its PalPay customer ID. The customer and user IDs serve different purposes. For a signed-in buyer with a payment profile, set `USER_ID` to the buyer's Palbase user ID. Run `palpay_demo palpay:customers --q "$USER_ID"` and choose the entry whose `kind` is `user` and whose `reference` matches `USER_ID`. Keep the results private. This read-only example prints the account revision, the `pro` entitlement and the balance of `tokens`.

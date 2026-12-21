@@ -121,7 +121,7 @@ Open it in Studio under **PalPay → Settings → Real payments**. `live_availab
 
 ## Connect a Stripe key
 
-Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard open **Developers → API keys → Create secret key**, choose **Sharing with a third-party service** and then **Custom permissions**. Give the key each permission below and leave every other at None. A key without one of them still connects. Stripe then refuses the call that needs it when a buyer pays, a period renews or a dispute is answered. The purchase's history shows that work waiting with `reason: account_unavailable`.
+Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard open **Developers → API keys → Create secret key**, choose **Sharing with a third-party service** and then **Custom permissions**. Grant the permissions for the features you use and leave unrelated permissions at None. A key can connect even if a feature has insufficient access. Stripe then refuses the call that needs it when a buyer pays, a period renews or a dispute is answered. The purchase's history shows that work waiting with `reason: account_unavailable`.
 
 | Permission | Access | Stripe resource | What PalPay does with it |
 | --- | --- | --- | --- |
@@ -135,11 +135,42 @@ Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard op
 | `balance_read` | read | Balance | Read the fee and net of a payment. |
 | `dispute_write` | write | Payment Disputes | Read a payment's disputes and submit evidence. |
 | `subscription_write` | write | Subscriptions | Read, change and cancel a subscription. |
+| `tax_settings_read` | read | Tax Settings | Optional. Check whether Stripe Tax setup is pending after Stripe rejects an automatic-tax invoice. |
 | `invoice_write` | write | Invoices | Read a subscription's periods and issue, pay or void a company's invoice. |
 | `coupon_write` | write | Coupons | Make the coupon an offer's discount is. |
 | `billing_clock_write` | write | Test Clocks | Move a sandbox subscription through its periods (a test key alone). |
 
-A project that pays sellers their share also gives `connected_account_write`, `account_link_write` and `transfer_write`, and in the **In connected accounts** column `payout_read` and `balance_read`. With those two, PalPay reads each seller's bank payouts at Stripe and shows a share as paid to the seller's bank once the payout that carried it is paid (`bank_paid` in the seller's balance). Without them a transferred share stays `unconfirmed`. An iyzico marketplace needs nothing more: PalPay reads iyzico's report of completed seller payouts every six hours and shows a share as paid once a day's payout carried the item's whole seller amount. iyzico pays a seller on the marketplace's payout schedule after the item is approved, so until then the share stays `unconfirmed`. `billing_clock_write` is used by a test key alone, to move a sandbox subscription through its periods.
+### Recover a blocked invoice
+
+A denied invoice read or write puts the invoice in review and stops automatic retries. Look up the original invoice with `palbase palpay:companies:invoices <company-id> --json`. Match the reference before continuing.
+
+- For `invoice_read_permission_required` or `invoice_write_permission_required`, check the connection's Invoices access in the same Stripe account and mode.
+- For `invoice_tax_setup_required`, complete Stripe Tax setup for that account. PalPay reports this code only if Stripe confirms pending setup. Without Tax Settings read access a rejected draft can return `invoice_setup_refused` instead.
+
+After correcting the account, run `palbase palpay:invoices:sync <invoice-id> --idempotency-key <repair-id> --yes --json`. Check the resulting status and payment ID before requesting payment. A sync can finish issuing a draft. If the draft's retry window has expired, reconcile it with Stripe before issuing another invoice.
+
+### Stripe Connect permissions
+
+For a [direct charge](https://docs.stripe.com/connect/direct-charges), Stripe records the sale on the connected shop. Set each permission in the indicated column of the restricted key. Enable only the operations you use. A key can open a checkout yet lack access to the resulting refunds or disputes.
+
+| Stripe column | Permission | Access | Resource | Operation |
+|---|---|---|---|---|
+| In connected accounts | `checkout_session_write` | write | Checkout Sessions | Open and verify the shop's checkout. |
+| In connected accounts | `charge_write` | write | Charges and Refunds | Read the charge and its refunds, then issue a refund when requested. |
+| In connected accounts | `dispute_write` | write | Payment Disputes | Read a case and submit evidence. Read access alone only lets you inspect it. |
+| In connected accounts | `payment_intent_write` | write | PaymentIntents | Capture or cancel a held payment. |
+| In your account | `connected_account_write` | write | Accounts | Register a shop or seller and read its permissions. |
+| In your account | `account_link_write` | write | Account Links | Open hosted onboarding. |
+| In your account | `application_fee_write` | write | Application Fees | Verify a direct charge's platform fee and handle fee refunds. |
+| In your account | `transfer_write` | write | Transfers | Pay a marketplace seller and reverse a transfer on a refund. |
+| In connected accounts | `payout_read` | read | Payouts | Read the seller's payouts. |
+| In connected accounts | `balance_read` | read | Balance | Match a transfer to a payout through the seller's balance transactions. |
+
+The seller's balance shows `bank_paid` once the transfer matches a payout that Stripe reports as paid. Without a match, the transfer stays `unconfirmed`. For a dispute, [check the original payment and follow the case](https://palbase.studio/docs/palpay/cli#follow-a-stripe-dispute).
+
+An iyzico marketplace needs no additional permissions for payout reporting. PalPay checks iyzico's report every six hours. A seller's share stays `unconfirmed` until the report includes the item's full seller amount. The payout follows the marketplace's schedule after approval.
+
+### Wallets
 
 Stripe offers Apple Pay and Google Pay when the wallet is enabled under **Settings → Payment methods** in the Stripe account and the buyer's device and browser can pay with it; a wallet that is off there is offered nowhere. On Stripe's hosted page that is all it takes. When your web app shows the card form in its own page (`preferences.presentation` `embedded` or `custom`), link the connection with its `publishable_key` and register every domain that shows the form in the Stripe Dashboard under **Settings → Payment method domains**, in the sandbox too: without the registration Stripe offers no Apple Pay, Google Pay or Link there. A custom form shows the wallets' buttons above the card fields.
 

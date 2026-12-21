@@ -4,6 +4,8 @@
 
 Every environment is an OAuth 2.0 authorization server and OpenID Connect provider for its own users. Another app (a partner's site, a CLI, a TV app, a tool of your own) signs a person in with their account in your app, the way apps offer "Sign in with Google", and gets an access token and an ID token for them. You register each such app as an **OAuth client** of the environment. This is not how your own app signs its users in: that is [Web Auth](https://palbase.studio/docs/web/auth).
 
+To let your users sign in through an existing identity provider, follow [External sign-in](https://palbase.studio/docs/auth/external-sign-in).
+
 The provider's issuer is the project's address, and everything about it is in its discovery document:
 
 ```text

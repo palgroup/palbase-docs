@@ -142,6 +142,7 @@ The secret key's calls:
 | `GET /analytics/audiences`, `GET /analytics/audiences/{id}` | Each audience with its rule, how many are in it, when it was last worked out, and `state`: `ready`, or `pending` while a rule made or changed is worked out. |
 | `PATCH /analytics/audiences/{id}` | Changes its name, description or rule. A changed rule is worked out anew, and, like a new one, tells no one at once. |
 | `GET /analytics/audiences/{id}/members` | A page of its members: each one's person id, the user they signed in as, and the installs their events came from. |
+| `GET /analytics/audiences/{id}/changes` | How its size moved in the last `window_seconds` (7 days unless said): how many entered, how many left, and `net`, counted from the window's start or the rule's last change, whichever is later (`since`, `rule_changed`). |
 | `DELETE /analytics/audiences/{id}` | Deletes it and its members. |
 
 A rule is one to twenty conditions, every one of which holds (`match: "all"`, unless said) or at least one (`"any"`):
@@ -152,21 +153,27 @@ A rule is one to twenty conditions, every one of which holds (`match: "all"`, un
   "conditions": [
     { "type": "event", "event": "purchase", "did": false, "within": { "amount": 7, "unit": "days" } },
     { "type": "event", "event": "app_opened", "did": true, "at_least": 3, "within": { "amount": 30, "unit": "days" } },
-    { "type": "property", "key": "plan", "op": "neq", "value": "pro" },
+    { "type": "property", "key": "tier", "op": "not_in", "value": ["gold", "silver"] },
     { "type": "place", "field": "city", "op": "in", "value": ["Istanbul", "Kadıköy"] },
-    { "type": "platform", "op": "eq", "value": "ios" }
+    { "type": "platform", "op": "eq", "value": "ios" },
+    { "type": "plan", "op": "not_in", "value": ["pro/monthly", "pro/annual"] },
+    { "type": "language", "op": "eq", "value": "tr" },
+    { "type": "push", "value": true }
   ]
 }
 ```
 
 | Condition | Picks a person who… |
 |---|---|
-| `event` | did (`did: true`, `at_least` times, 1 unless said) or did not (`did: false`) an event in the last `within`: `amount` `minutes`, `hours` or `days`, a year at most. The event is an app's own or one of Palbase's (`billing.purchase.completed`, `notification.opened` …). |
-| `property` | has a property: `eq`, `neq`, `gt`, `gte`, `lt`, `lte` (numbers), `contains` (text, any case), `set`, `not_set`. |
-| `place` | was last in a `country`, `region` or `city`: `eq`, `neq`, or `in` a list of up to 50. |
-| `platform` | last sent from `ios`, `android`, `web` or `macos` (a Mac app): `eq`, `neq` or `in`. |
+| `event` | did (`did: true`) an event `at_least`, `at_most` or `exactly` so many times (at least once unless said; `at_most` counts the ones who never did it too), or did not (`did: false`), in the last `within`: `amount` `minutes`, `hours` or `days`, a year at most. The event is an app's own or one of Palbase's (`billing.purchase.completed`, `notification.opened` …). |
+| `property` | has a property: `eq`, `neq`, `in` or `not_in` a list of up to 50, `gt`, `gte`, `lt`, `lte` (numbers), `contains` (text, any case), `set`, `not_set`. |
+| `place` | was last in a `country`, `region` or `city`: `eq`, `neq`, or `in` or `not_in` a list of up to 50. |
+| `platform` | last sent from `ios`, `android`, `web` or `macos` (a Mac app): `eq`, `neq`, `in` or `not_in`. |
+| `plan` | holds a plan of the catalog by a live subscription (a trial, paid, in grace or being charged again), as billing knows it: `eq`, `neq`, `in` or `not_in` a plan as its product and its key (`pro/monthly`: a plan's key is its product's own). A person with two subscriptions holds both plans; a trial or a paid one past its end holds none, a paused one none. Billing keeps analytics in step every hour, so a plan bought before you made the audience counts too. A store's test purchases count (a tester's sandbox Pro is a plan), so an audience with a `plan` condition is never trusted: no journey gives on it. |
+| `language` | speaks a language, by what their app last said (the SDK sends `$locale` with each event: on iOS the language the app shows itself in, with the region; on Android the one the person set for the app, else the device's; on the web the browser's) or, for a signed-in person whose app said none, their newest push device's: `eq`, `neq`, `in` or `not_in` an ISO 639 code (`tr`, `en`). |
+| `push` | can be reached by push (`value: true`) as an audience's push goes: a device of a signed-in person's, or, for someone who never signed in, a device of an install of theirs no one is signed in on — registered, not removed, and its notifications not turned off as far as the SDK says. A VoIP token takes calls alone and counts for nothing here. `false` picks the ones none reaches. |
 
-`neq` holds for a person the value is not known of, as not `eq`. A user who is deleted leaves every audience and never comes back to one. Studio's **Analytics › Audiences** screen builds a rule a condition at a time, previews it, and lists each audience's people.
+`neq` and `not_in` hold for a person the value is not known of, as not `eq` and not `in`. A user who is deleted leaves every audience and never comes back to one. Studio's **Analytics › Audiences** screen builds a rule a condition at a time, previews it, and lists each audience's people.
 
 ## From the CLI
 

@@ -80,6 +80,8 @@ When a key is withdrawn, what was held of it is deleted, on the device too, and 
 | `identify(traits)` | Ties this device's anonymous events to the signed-in user, with their traits. It is done by itself at sign-in, with the next send. |
 | `flush()` | Sends what is held now, of the keys granted now. |
 
+Every event, screen and session start carries `$locale`, the language the person set for the app (Android 13's per-app language), else the device's; an event that names its own `$locale` keeps it. An audience's `language` condition reads it ([Audiences](https://palbase.studio/docs/web/analytics#audiences)).
+
 An event is sent as the signed-in user, or, with no one signed in, under an anonymous id the device keeps (`anon_…`). A session is the events with no more than 30 minutes between them. When the user signs out, the anonymous id goes, and the next person on the device is someone new.
 
 What is held goes together: 5 seconds after the first of it, as soon as 20 events, screens and timings are held, and when the app's screens are hidden. What is held when the app closes is kept on the device and sent at the next launch.
@@ -97,7 +99,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.47.2"
+    id("studio.palbase") version "0.50.0"
 }
 ```
 

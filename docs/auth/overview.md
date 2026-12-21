@@ -4,6 +4,8 @@
 
 Every environment has its own auth: its users, their sessions, the ways they may sign in, and the rules for all three. Nothing of it is shared with another environment, and nothing in it needs code of yours. This section is about setting it up and running it. Signing a person in from an app is [Web Auth](https://palbase.studio/docs/web/auth), and checking their token in a backend is [Authentication](https://palbase.studio/docs/backend/authentication).
 
+Already have a login service or corporate identity provider? [External sign-in](https://palbase.studio/docs/auth/external-sign-in) lets you keep it while Palbase handles account mapping and module access.
+
 ## Where it is configured
 
 Studio, the CLI and the Auth API read and update the same environment.

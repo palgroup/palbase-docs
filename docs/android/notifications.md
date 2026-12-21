@@ -50,6 +50,8 @@ class ShopApp : Application() {
 - **Signing out** (or session expiry) drops the device from the previous user and re-registers it for the anonymous install, so the next person on the phone never receives the previous user's notifications.
 - You can also call `pb.notify.register(fcmToken, locale)` manually when needed.
 
+Each registration says whether Android shows the app's notifications (`areNotificationsEnabled`): FCM hands a token whatever the person chose, and an audience's `push` condition counts a device that shows none as reached by no push.
+
 `pb.notify.deviceId` is how the project names this device: `android-` and the installation's id. `unregister()` forgets it for the signed-in user, and it receives nothing until it is registered again. `devices()` lists the user's devices.
 
 ## Showing a push and receipts

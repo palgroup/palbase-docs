@@ -59,7 +59,7 @@ func turnOnNotifications() async {
 
 | Method | What it does |
 |---|---|
-| `register(apnsToken:locale:)` | Records the APNs token, at every launch and whenever it changes, with the device's time zone and the app's version: a push for the person's own hour goes at that hour here, and their quiet hours are on this clock. |
+| `register(apnsToken:locale:)` | Records the APNs token, at every launch and whenever it changes, with the device's time zone and the app's version: a push for the person's own hour goes at that hour here, and their quiet hours are on this clock. It says too whether iOS shows the app's notifications (allowed, provisionally too): an audience's `push` condition counts a device that shows none as reached by no push. |
 | `requestPushAuthorization(options:)` | Shows the system's prompt (`.alert`, `.badge`, `.sound` by default) and, allowed, registers for remote notifications. The app's alone: an extension has no application to register. |
 | `didReceive(_:)` | Reports a push opened, dismissed (a category with `.customDismissAction`), or a button tapped. It returns at once. |
 | `report(_:) async` | The same, waited for: it returns once the report is sent, or kept for the next launch. |
