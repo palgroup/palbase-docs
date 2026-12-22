@@ -22,7 +22,7 @@ struct SignInView: View {
             SecureField("Password", text: $password).textContentType(.password)
             Button("Sign in") { Task { await signIn() } }
             Button("Sign in with a passkey") { Task { await passkey() } }
-            if let reason = pb.auth.state.sessionEndReason, reason == .userBanned {
+            if let reason = pb.auth.sessionEndReason, reason == .userBanned {
                 Text("This account is suspended.")
             }
             Text(problem)
@@ -53,9 +53,21 @@ struct SignInView: View {
 }
 ```
 
+## Effective permissions
+
+Read `pb.auth.permissions` to decide which controls to show. The SDK follows the signed-in user's current effective permissions. If two roles grant the same permission, removing one role can leave the permission in place.
+
+```swift
+let canEdit = pb.auth.permissions?.contains("orders.write") == true
+```
+
+A `nil` value means the current set is unknown or signed out. An empty collection means the user has no grants. Keep privileged actions disabled until the relevant grant is present. The backend authorizes each operation.
+
+Realtime checks the list against Auth on join and while the screen observes it. Changes normally arrive immediately. If a notification is lost, the server refreshes the list within one minute or closes that membership when Auth cannot confirm it. A server-confirmed session revocation clears the current login and its permissions. A network interruption alone preserves the login.
+
 ## Who is signed in
 
-`pb.auth.state` is an `@Observable` object on the main actor. A SwiftUI view that reads it is drawn again when it changes, with no listener to write:
+Read `pb.auth.user`, `isSignedIn`, `userId`, `session` and `sessionEndReason` on the main actor. SwiftUI follows the properties each view reads. A token refresh changes `session` and leaves an unchanged profile alone.
 
 <!-- given: struct SignInView: View { var body: some View { EmptyView() } } -->
 
@@ -65,7 +77,7 @@ import SwiftUI
 
 struct Root: View {
     var body: some View {
-        if let user = pb.auth.state.user {
+        if let user = pb.auth.user {
             Text("Hello \(user.email ?? user.id)")
         } else {
             SignInView()
@@ -93,7 +105,7 @@ Outside SwiftUI:
 | `getUser()` | Reads the profile fresh (`GET /auth/me`): `AuthAPI.MeProfile`, with `emailVerified`, `hasPassword`, `hasMfa`, `isAnonymous`, `providers` and `locale`. |
 | `refreshSession()` | Renews the session now. |
 | `changes` | An `AsyncStream<AuthEvent>` of every change: `.signedIn`, `.tokenRefreshed`, `.userUpdated`, `.signedOut`, `.sessionExpired`. |
-| `sessionEndReason()` | The same reason as `state.sessionEndReason`, read from any thread. |
+| `sessionEndReason()` | The same reason as `pb.auth.sessionEndReason`, read from any thread. |
 
 ```swift
 import Palbase
@@ -107,6 +119,51 @@ func followSession() async {
 ```
 
 When someone signs out, or someone else signs in, the realtime socket closes and every module forgets what it held for the last user: the next user's flags, inbox and purchases are read for them.
+
+## External sign-in
+
+Keep your existing login by setting up [external sign-in](https://palbase.studio/docs/auth/external-sign-in) for this environment. Use a signed-out Palbase client. Supply your own `requestCode` function that posts only the S256 challenge over your authenticated HTTPS connection and returns your server's single-use code. The server determines the source account. Never bundle a connection key or client secret in the app.
+
+<!-- given: nonisolated func requestCode(_ challenge: String) async throws -> String, func askForCode() async -> String?, func openHome(_ user: AuthAPI.User), func showPending(), func showUpdateRequired() -->
+
+```swift
+import Palbase
+
+let result = try await pb.auth.signInWithBackend(connectionID: "xcn_example") { challenge in
+    try await requestCode(challenge)
+}
+switch result {
+case .signedIn(let session):
+    openHome(session.user)
+case .approvalPending:
+    showPending()
+case .mfaRequired(let challenge):
+    let factor: ExternalSecondFactor.Factor = challenge.factors.contains(.totp) ? .totp : .sms
+    if factor == .sms { try await challenge.sendSmsCode() }
+    if let code = await askForCode() {
+        let session = try await challenge.verify(factor, code: code)
+        openHome(session.user)
+    } else {
+        await challenge.cancel()
+    }
+@unknown default:
+    showUpdateRequired()
+}
+```
+
+Keep protected screens closed for an unrecognized result. Ask the user to update the app.
+
+For an OpenID Connect provider, use this call in place of the backend call. Set up Associated Domains for the registered HTTPS universal link and serve the app association file on that host. The SDK opens the system authentication sheet and validates the return URL for this attempt. Use a dedicated callback path for each connection.
+
+```swift
+let result = try await pb.auth.signInWithOIDC(
+    connectionID: "xcn_workforce",
+    issuer: "https://id.example.com/acme",
+    redirectURI: "https://portal.example.com/ios/return"
+)
+```
+
+After approval, start a fresh sign-in. Keep MFA challenges in memory. For a test account, use the resulting `session.sessionID` in Studio's **Test connection**. Arrange source logout with the backend or provider and clear the local session in the app.
 
 ## Email and password
 
@@ -151,7 +208,7 @@ import Palbase
 
 func continueAsGuest() async throws {
     let guest = try await pb.auth.signInAnonymously()
-    print(guest.id, guest.isAnonymous) // a real user id, true
+    print(guest.isAnonymous) // true
 }
 ```
 
@@ -169,8 +226,8 @@ import Palbase
 func passkeyAccount() async throws {
     // A new account whose only credential is a passkey, then a sign-in with it.
     switch try await pb.auth.passkeys.signUp(email: "ada@example.com", displayName: "Ada") {
-    case .signedIn(let user): print("signed in", user.id)
-    case .confirmationRequired(let userId): print("confirm the address first", userId)
+    case .signedIn: print("signed in")
+    case .confirmationRequired: print("confirm the address first")
     @unknown default: break   // a result a later SDK adds
     }
 }
@@ -178,7 +235,7 @@ func passkeyAccount() async throws {
 func addPasskey() async throws {
     // For the signed-in user: the next sign-in is one tap.
     let credential = try await pb.auth.passkeys.register(name: "iPhone")
-    print(credential.id, credential.isPasskey)
+    print(credential.isPasskey)
 }
 ```
 
@@ -192,18 +249,16 @@ The user's passkeys are listed with `pb.auth.api.webauthnListCredentials()`, ren
 
 ## Sign in with Apple and Google
 
+Handle `.signedIn` and `.mfaRequired` separately. Keep the challenge token in memory only until the flow finishes or the person cancels. Do not print the result or pass it to analytics.
+
 ```swift
 import Palbase
 
-func apple() async {
+func apple() async throws -> Auth.SignInResult? {
     do {
-        if case .mfaRequired(let token, let factors) = try await pb.auth.signInWithApple() {
-            print("second factor needed", token, factors)
-        }
+        return try await pb.auth.signInWithApple()
     } catch let error where pb.auth.wasCancelled(error) {
-        // The sheet was dismissed.
-    } catch {
-        print(error)
+        return nil
     }
 }
 ```
@@ -316,12 +371,11 @@ import Palbase
 
 func devices() async throws {
     let list = try await pb.auth.sessions.list()
-    for s in list.sessions { print(s.id, s.current, s.userAgent ?? "", s.lastActivity) }
-    try await pb.auth.sessions.revokeAll() // signed out everywhere
+    print("device sessions", list.sessions.count)
 }
 ```
 
-`sessions.revoke(id:)` ends one of them.
+After confirmation, `sessions.revoke(id:)` ends the selected session and `sessions.revokeAll()` signs the user out everywhere.
 
 ## Signing out and deleting the account
 

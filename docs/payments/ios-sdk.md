@@ -4,12 +4,16 @@
 
 `PalbasePayments` and `PalbasePaymentsUI` bring provider-agnostic card checkout (Stripe and iyzico), 3D Secure (`ASWebAuthenticationSession` + `WKWebView`), saved cards, BIN installments and the billing portal to iOS 18+ and macOS 15+ apps. A customer's closed-loop wallets, with CoreImage QR spend tokens, are `PalbaseWallet`'s and `PalbaseWalletUI`'s; a customer's subscriptions are `pb.billing`'s ([Billing](https://palbase.studio/docs/ios/billing)).
 
+## Checkout state
+
+Handle `PaymentResult.authorized` separately in exhaustive switches. It means the intent requires capture. Only `.completed` represents a successful payment. A change of buyer clears the current checkout. After an uncertain confirmation, the sheet checks the intent before another attempt. See [Checkout recovery](https://palbase.studio/docs/payments/checkout).
+
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.62.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
+Add `https://github.com/palgroup/palbase-swift` (0.66.1 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.62.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.66.1")
 ```
 
 Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
@@ -48,6 +52,7 @@ struct CheckoutScreen: View {
             isPresented: $showCheckout
         ) { result in
             switch result {
+            case .authorized(let intent): status = "Awaiting capture \(intent.id)"
             case .completed(let intent): status = "Paid \(intent.id)"
             case .canceled: status = "Canceled"
             case .failed(_, _, _, let message): status = message
@@ -71,7 +76,9 @@ struct CheckoutScreen: View {
 | Billing portal | `portal(returnURL:channel:)` | Opens a self-service billing portal session. A customer's subscriptions are `pb.billing`'s (PalbaseBilling): `customerInfo().subscriptions`, `cancelSubscription(_:)`. |
 | Plugins | `register(_:)`, `unregisterPlugin(id:)` | Optional `PaymentMethodPlugin` extension slot for native wallets. |
 
-A customer's wallets are `pb.wallet` (PalbaseWallet): `state` (`@Observable` balances kept live over the customer's own `wallet:<ref>:<uid>` channel), `balances()`, `balance(_:)`, `topUp(_:)` (its payment intent presented with `pb.payments.present`), `createSpendToken(walletKey:maxAmount:currency:ttlSeconds:)`, `balancesUpdates` and `events`.
+Read `pb.wallet.balances`, `pb.wallet.isLoaded` or `pb.wallet.balance(for: "try")` inside a SwiftUI view. They share the current customer's wallet channel. While a new account loads, `isLoaded` is false and the balance list is empty. An empty list with `isLoaded` true means the customer has no wallets.
+
+Use `balances()` or `balance(_:)` to fetch the latest amounts. Present the payment intent from `topUp(_:)` with `pb.payments.present`. The module also provides `createSpendToken(walletKey:maxAmount:currency:ttlSeconds:)`, `balancesUpdates` and `events`.
 
 ```swift
 import Palbase
@@ -122,7 +129,7 @@ struct WalletHubView: View {
 
     var body: some View {
         VStack(spacing: 20) {
-            if let wallet = pb.wallet.state.balance(for: "try") {
+            if let wallet = pb.wallet.balance(for: "try") {
                 Text("Available: \(PaymentFormatting.format(minorUnits: wallet.available, currency: wallet.currency))")
             }
             SpendQRView(walletKey: "try", ttlSeconds: 60)

@@ -36,7 +36,7 @@ pb.auth.onAuthStateChange((event, session) => {
 });
 
 // The flags' values for whoever is signed in now, kept current as they change.
-if (pb.flags.bool("new_checkout", false)) console.log("the new checkout is on");
+if (pb.config.bool("new_checkout", false)) console.log("the new checkout is on");
 ```
 
 `signIn` puts the session in the client's store, and from then on every call that acts for the user carries the user's access token. The client refreshes that token before it lapses, once, however many calls ask at the same moment and however many tabs share the session.
@@ -48,7 +48,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.160.0"
+    "palbase": "^0.166.0"
   }
 }
 ```
@@ -96,7 +96,7 @@ What comes back:
 | Member | What it is |
 |---|---|
 | `pb.auth` | Sign-up, sign-in, the session, second factors, passkeys, magic links, phone codes, password and email flows. Every client operation of the auth contract is also there, typed, as `pb.auth.api`. See [Auth](https://palbase.studio/docs/web/auth). |
-| `pb.flags` | The project's flags and remote configuration, resolved for this app and whoever is signed in, kept current as they change. See [Flags](https://palbase.studio/docs/web/flags). |
+| `pb.config` | The project's flags and remote configuration, resolved for this app and whoever is signed in, kept current as they change. See [Remote Config](https://palbase.studio/docs/web/flags). |
 | `pb.analytics` | Events the app captures, page views, the person's properties, and the browser's own measures once started. See [Analytics](https://palbase.studio/docs/web/analytics). |
 | `pb.consent` | What the person allowed, key by key: their choices, kept in the browser and sent to the project. See [Consent](https://palbase.studio/docs/web/consent). |
 | `pb.notify` | This browser's pushes (`push`), the signed-in person's inbox (`inbox`) and the project's in-app campaigns (`inApp`). See [Notifications](https://palbase.studio/docs/web/notifications). |
@@ -104,7 +104,7 @@ What comes back:
 | `pb.calls` | The signed-in person's voice and video calls: made, rung, answered — one to one or in a group. See [Calls](https://palbase.studio/docs/web/calls). |
 | `pb.ai` | Guardrailed client AI (`pb.ai.templates`): run, stream, speech, and live voice against server-locked templates, decision templates among them. Where the project lets its apps, a signed-in person asks a model or a decision model directly too: `POST /ai/client/ask` and `POST /ai/client/decide`, with the publishable key and their session ([An app's direct calls](https://palbase.studio/docs/backend/ai#an-apps-direct-calls)). The person's own machines (`pb.ai.machines`): a key that enrols one, their list, and the list live ([Gateways](https://palbase.studio/docs/web/gateways#a-persons-own-machines)). |
 | `pb.support` | Open a support ticket (`open`), list the signed-in customer’s tickets (`tickets`), follow a thread (`ticket`) or check a notification against the current account (`fromNotification`). |
-| `pb.palpay` | Use `payments` to follow an order, `monetization` to buy a plan and `state` to observe access and credits. Build your own screens with [PalPay](https://palbase.studio/docs/palpay/overview). |
+| `pb.palpay` | Use `payments` to follow an order, `monetization` to buy a plan and `subscribe` to observe access and credits. Build your own screens with [PalPay](https://palbase.studio/docs/palpay/overview). |
 | `pb.payments` | Direct card checkout (`confirm`, `present`, `submitOtp`, `waitForIntent`), capabilities, Turkish BIN installments, saved cards, buyer-approved Pay with iyzico (`iyzicoSession`), billing profile and portal. See [Payments Web SDK](https://palbase.studio/docs/payments/web-sdk). |
 | `pb.wallet` | The customer's closed-loop wallets: `balances()`, `topUp()` (its payment presented with `pb.payments`), single-use QR spend tokens (`createSpendToken()`), and live balances (`onChange`) and events (`onEvent`) on their own channel. See [Wallets & QR](https://palbase.studio/docs/wallet/overview). |
 | `pb.commerce` | Storefront product discovery (`listProducts`, `getProduct`), guest & customer carts (`createCart`, `addItem`, `applyPromoCode`, `checkout`), customer orders & returns, and user-pinned Seller Portal (`pb.commerce.seller(storeId)`). See [Commerce](https://palbase.studio/docs/commerce/overview). |
@@ -184,7 +184,7 @@ A server is a different job. It acts for the project, not for one signed-in pers
 
 - [Auth](https://palbase.studio/docs/web/auth) — every sign-in flow, the session, passkeys and second factors
 - [Calling Your Backend](https://palbase.studio/docs/web/backend-calls) — your machine's routes, typed, with the user's access token
-- [Flags](https://palbase.studio/docs/web/flags) — the flags' values for this reader, kept current
+- [Remote Config](https://palbase.studio/docs/web/flags) — the flags' values for this reader, kept current
 - [Analytics](https://palbase.studio/docs/web/analytics) and [Consent](https://palbase.studio/docs/web/consent) — events, and what the person allowed
 - [Notifications](https://palbase.studio/docs/web/notifications) — web push, the inbox and in-app messages
 - [Error Handling](https://palbase.studio/docs/web/errors) — `PalbaseError`, retries and proof-of-work

@@ -54,7 +54,7 @@ Payloads and values are `JSONValue`: `.string`, `.number`, `.bool`, `.object`, `
 | `deleteOwn(_:)` | Removes one entry this membership wrote: every other entry is its writer's. |
 | `name` | The channel's name. |
 
-An entry's `life` is `.durable` (the default), which stays until it is removed, or `.ephemeral`, which is its writer's presence and goes when the writer's connection does. A member that joins is handed the whole state, and each change after it; one that missed a change asks for the whole state again by itself.
+An entry with `life: .durable` (the default) survives disconnects and expires 24 hours after its last write or refresh. Active channels can refresh entries. Keep permanent data in your application database. Use `.ephemeral` for presence that ends when the writer leaves. The SDK reads the current state on join and requests it again after a missed change.
 
 Names are `:`-separated segments, 255 bytes at most.
 
@@ -64,7 +64,7 @@ A channel name is a string the app chooses, so being signed in says nothing abou
 
 | Declared `kind` | Who joins |
 |---|---|
-| `owner` | The pattern's one `{name}` segment is the joining user: `user:{uid}` is joined by that user alone, who may do everything on it. |
+| `owner` | Only the user named by the pattern's one capture, such as `user:{uid}`. Publishing, reading state and writing state each require an explicit grant. |
 | `public` | Any signed-in user of the project, with the rights the declaration gives: `publish` (broadcast), `state_read`, `state_write`. |
 
 A refused join throws the server's reason: `unauthorized`, `forbidden`, `invalid_topic`, `rate_limited`, `too_many_channels`, `state_budget` or `unavailable`. Only `unavailable` is worth trying again. Some namespaces are the platform's, and no declaration can claim them: `flags:<ref>` and `flags:<ref>:<user>` carry [flag](https://palbase.studio/docs/ios/flags) changes, and the SDK joins them itself.
@@ -89,9 +89,17 @@ func payForCart(accepted: Commerce.Cart, key: String) async throws -> Commerce.C
 
 Only pass the snapshot the buyer confirmed. Create a UUID for that confirmation. Keep it and the snapshot for a retry if the response is lost. On `409 cart_changed`, show the new total and ask again before using a new key. See [store pickup and split payments](https://palbase.studio/docs/commerce/overview).
 
+## Reconnection and access changes
+
+The SDK retries a temporary interruption. A definitive access denial ends the affected membership, clears its cursor and stops automatic retries for that membership. After the backend restores access, join again. Signing out or changing accounts ends the previous user's handles.
+
+A channel receives only the broadcasts and state its [declaration](https://palbase.studio/docs/backend/channels#retention-and-replay) or gateway permits. Ask for a single starting cursor per topic. Conflicting replay options fail with `history_conflict`. If a retained cursor cannot be resumed, use the [gateway's gap callback](https://palbase.studio/docs/ios/gateways#durable-gateways) to refresh the underlying resource.
+
+Use each module's own state or listener for account data. For example, [Auth](https://palbase.studio/docs/ios/auth#effective-permissions) maintains permissions without any application subscription to a platform topic.
+
 ## The socket
 
-`pb.socket.status` is an `@Observable` on the main actor. A view that reads `state` is drawn again when it changes:
+Read `pb.socket.status` on the main actor. SwiftUI redraws the view when the connection changes.
 
 ```swift
 import Palbase
@@ -99,13 +107,13 @@ import SwiftUI
 
 struct ConnectionBadge: View {
     var body: some View {
-        let state = pb.socket.status.state
-        Label(state.rawValue, systemImage: state == .connected ? "bolt.fill" : "bolt.slash")
+        let status = pb.socket.status
+        Label(status.rawValue, systemImage: status == .connected ? "bolt.fill" : "bolt.slash")
     }
 }
 ```
 
-| `state` | What it means |
+| `status` | What it means |
 |---|---|
 | `idle` | Never opened: nothing has joined a channel yet. |
 | `connecting` | Being opened. |
@@ -113,11 +121,11 @@ struct ConnectionBadge: View {
 | `reconnecting` | A channel is wanted and the socket is not open — it dropped (the network went, a heartbeat went unanswered) or could not open — and it is opened again after a pause. Show this as offline. |
 | `disconnected` | Closed by the client: someone signed out or in, or no channel is wanted. |
 
-`status.since` is when it last changed, and `status.changes` is an `AsyncStream` of every change in order, where a view reading `state` is drawn with the newest only. `await pb.socket.reconnects` counts the times the socket opened again after it had been open: one drop and its return is one, however many attempts the return took, and an app begun offline whose socket opens at last has not reopened. Each one is `state` going from `reconnecting` to `connected`, the moment to read again what a channel that keeps no log missed.
+Use `pb.socket.statusSince` for the time of the last change. A view reads the latest status. To handle each transition in order, iterate over `pb.socket.statusChanges`. `await pb.socket.reconnects` counts the times the socket opened again after it had been open: one drop and its return is one, however many attempts the return took, and an app begun offline whose socket opens at last has not reopened. Each one is `status` going from `reconnecting` to `connected`, the moment to read again what a channel that keeps no log missed.
 
 The socket sends a heartbeat every 25 seconds. One that goes unanswered closes the socket, and a socket that drops is opened again after 0.5, 1, 2, 5, 10, then every 30 seconds, each pause jittered, with every channel still wanted joined again. A broadcast sent while the socket was down is not delivered; a channel's state comes back whole with the new join. When the session is refreshed, the new token goes to every joined channel without leaving it.
 
-The socket is one person's. When someone signs in, signs out, or the session ends, the client closes it, and every channel with it, and a channel forgets the state it held. Join again for the user who is there now, for example from `pb.auth.changes` or a SwiftUI `.task(id: pb.auth.state.userId)`.
+The socket is one person's. When someone signs in, signs out, or the session ends, the client closes it, and every channel with it, and a channel forgets the state it held. Join again for the user who is there now, for example from `pb.auth.changes` or a SwiftUI `.task(id: pb.auth.userId)`.
 
 ## Limits
 

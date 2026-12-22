@@ -46,7 +46,7 @@ export async function login(email: string, password: string): Promise<string> {
 | `op` | The operation that was refused (`Login`, `RefreshToken`, `WebauthnLoginFinish`, …). |
 | `cause` | The underlying error, for a call that failed before an answer. |
 
-Check it with `instanceof PalbaseError`. The modules' typed calls (`pb.auth.api`, `pb.flags.api`) throw the same class. A call to your own backend through `pb.<backend>` refuses with a `BackendError` instead: the same envelope's `code`, `status`, `requestId` and `retryAfter`, with a `kind` to switch on and the fields that failed. See [Calling Your Backend](https://palbase.studio/docs/web/backend-calls#what-comes-back).
+Check it with `instanceof PalbaseError`. The modules' typed calls (`pb.auth.api`, `pb.config.api`) throw the same class. A call to your own backend through `pb.<backend>` refuses with a `BackendError` instead: the same envelope's `code`, `status`, `requestId` and `retryAfter`, with a `kind` to switch on and the fields that failed. See [Calling Your Backend](https://palbase.studio/docs/web/backend-calls#what-comes-back).
 
 ## The envelope
 

@@ -1,8 +1,8 @@
 > The full documentation index: https://palbase.studio/llms.txt
 
-# Flags
+# Remote Config
 
-Every project has feature flags and remote configuration: typed values, targeted by conditions, given to single users, read by its apps and kept up to date in them as they change. Apps **read** flags with the publishable key ([Web Flags](https://palbase.studio/docs/web/flags)). Your backend **defines** them, gives users their own values, and reads what any user would see — with the secret key: `Palbase.flags` in a `palbase/backend` app, `createServer(…).flags` anywhere else.
+Every project has feature flags and remote configuration: typed values, targeted by conditions, given to single users, read by its apps and kept up to date in them as they change. Apps **read** flags with the publishable key ([Remote Config on the Web](https://palbase.studio/docs/web/flags)). Your backend **defines** them, gives users their own values, and reads what any user would see — with the secret key: `Palbase.config` in a `palbase/backend` app, `createServer(…).config` anywhere else.
 
 ## Quick example
 
@@ -14,12 +14,12 @@ import { Injectable, Palbase } from "palbase/backend";
 export class CheckoutService {
   /** Turns the new checkout on for one user — a beta tester, a support case. */
   async enableNewFlow(userId: string): Promise<void> {
-    await Palbase.flags.putUserValue({ path: { user_id: userId, key: "checkout.new_flow" }, body: { value: true } });
+    await Palbase.config.putUserValue({ path: { user_id: userId, key: "checkout.new_flow" }, body: { value: true } });
   }
 
   /** What that user's app reads for the flag now. */
   async newFlowFor(userId: string): Promise<boolean> {
-    const { data } = await Palbase.flags.getUserValues({ path: { user_id: userId } });
+    const { data } = await Palbase.config.getUserValues({ path: { user_id: userId } });
     return data.values["checkout.new_flow"] === true;
   }
 }
@@ -29,11 +29,12 @@ export class CheckoutService {
 
 For each flag, a reader gets, in order:
 
-1. **its own value**, if the user has one (`source: "override"`);
-2. else the value of the **first condition that matches**;
-3. else the flag's **default**.
+1. The signed-in user's **own value**, if set (`override`).
+2. The **assigned variant** if the reader participates in a running experiment (`experiment`).
+3. The value of the **first matching condition** (`system`).
+4. The flag's **default** (`system`).
 
-A reader with no signed-in user has no values of its own and no percentile, so only the conditions that need neither can match it.
+An anonymous reader has no user overrides or user percentile. A verified installation can still receive an experiment variant. Removing an override reveals the next applicable value, including an existing assignment.
 
 ## Defining a flag
 
@@ -46,7 +47,7 @@ import { Injectable, Palbase } from "palbase/backend";
 @Injectable()
 export class FlagsService {
   async onStart(): Promise<void> {
-    await Palbase.flags.putDefinition({
+    await Palbase.config.putDefinition({
       path: { key: "checkout.new_flow" },
       body: {
         value_type: "bool",
@@ -58,7 +59,7 @@ export class FlagsService {
         ],
       },
     });
-    await Palbase.flags.putDefinition({
+    await Palbase.config.putDefinition({
       path: { key: "home.theme" },
       body: { value_type: "string", value: "light", variants: ["light", "dark", "contrast"] },
     });
@@ -111,7 +112,26 @@ Operators: `==`, `!=`, `<`, `<=`, `>`, `>=`, `in ['ios', 'android']`, and for st
 | `deleteUserValue({ path: { user_id, key } })` | Removes one; the answer is what resolves for them now. |
 | `deleteUserValues({ path: { user_id } })` | Removes all of theirs; their flags resolve as anyone's again. |
 
-Each value is checked against the flag's type and choices. The user's apps are told at once, on the user's own channel (`flags:<ref>:<user_id>`); everyone's are told of a definition change on `flags:<ref>`. The web SDK side of that is in [Web Flags](https://palbase.studio/docs/web/flags).
+Each value is checked against the flag's type and choices. The user's apps are told at once, on the user's own channel (`flags:<ref>:<user_id>`); everyone's are told of a definition change on `flags:<ref>`. The web SDK side of that is in [Remote Config on the Web](https://palbase.studio/docs/web/flags).
+
+An override can be permanent or timed. For a timed change, first check `supports_override_expiry` on `GET /flags/system/{key}` in the target environment. Supply an absolute UTC `expires_at` alongside `value` in the request body. If the field is absent or false, stop before writing. Never retry a rejected write without its expiry. The two PUT operations and the batch POST accept options only in the JSON body. Unknown options and query parameters return `400 invalid_request`.
+
+### Safe changes from the CLI
+
+Pass `--revision 0` to `remote:set` to create a live key only when absent. For a later edit, use its `version` from `remote:get`. A conditional `remote:delete` also checks that removing the key would erase no active personal values. Projects with shared drafts use the draft review flow.
+
+For a personal value, use the revision of that user's override. Keep it as a string. The CLI checks the version against the preview, then sends its ETag so a later change also stops the write.
+
+```sh
+palbase remote:users:set "$USER_ID" checkout.new_flow true --revision 0 --ttl 30m
+palbase remote:preview checkout.new_flow --user "$USER_ID" --json
+```
+
+Inspect `values["checkout.new_flow"].override`. After reviewing the reason and deadline, pass its `version` to `palbase remote:users:unset "$USER_ID" checkout.new_flow --revision "$VERSION"`. A conflict leaves the other editor's value in place. Review it before trying again.
+
+For a translation, `palbase remote:content:get hero --locale tr --user "$USER_ID" --override` reads that exact user and language. It includes a `revision` even when the personal translation is absent. Use it on the next `remote:content:set` or `remote:content:unset` for that same user and language. Omit `--override` to preview the text the user sees, including language fallback.
+
+Use `palbase remote:content:history --limit 25 --json` for a page of edits, including drafts and personal overrides. Each row identifies an action, actor and revision. Pass the returned `next_cursor` unchanged to `--cursor`. For publication receipts alone, use `remote:content:releases`. A unique `--reason` on a write lets a deploy script look up its revision after a lost response.
 
 ## Reading as a user
 
@@ -123,7 +143,7 @@ import { Injectable, Palbase } from "palbase/backend";
 export class PreviewService {
   /** What an iOS 2.10 user would read — the conditions see this request's headers as the client's. */
   async asIosUser(userId: string): Promise<Record<string, unknown>> {
-    const { data } = await Palbase.flags.getUserValues({
+    const { data } = await Palbase.config.getUserValues({
       path: { user_id: userId },
       headers: { "X-Platform": "ios", "X-Palbase-Client-Version": "2.10.0" },
     });
@@ -157,9 +177,9 @@ Flags under `palbase.` are the platform's: their type is fixed and they are not 
 
 Apps' reads are counted by installation: `getCurrentInstallations()` answers the builds that read their flags in the last day, by platform and app version, and `getInstallationsDaily({ query: { days } })` the curve, kept 90 days.
 
-## The `Flags` service
+## The `RemoteConfig` service
 
-A backend reads flags with `Flags`, **for the request's user**: the signed-in caller a handler serves, or a gateway's member. Their own value comes first, then the flag's. `isEnabled` is a plain boolean — a flag that cannot be read is off, and why is logged — and the other reads answer `{ data, error, status }`. A context names another user (`{ userId }`), or nobody (`{ userId: null }`): the flag's own value.
+A backend reads values with `RemoteConfig`, **for the request's user**: the signed-in caller a handler serves, or a gateway's member. Their own value comes first, then the flag's. `isEnabled` is a plain boolean — a flag that cannot be read is off, and why is logged — and the other reads answer `{ data, error, status }`. A context names another user (`{ userId }`), or nobody (`{ userId: null }`): the flag's own value.
 
 | Call | What it answers |
 |---|---|
@@ -183,20 +203,41 @@ export {};
 
 ```ts
 // src/modules/checkout/checkout-flow.controller.ts
-import { Controller, Flags, Get } from "palbase/backend";
+import { Controller, RemoteConfig, Get } from "palbase/backend";
 
 @Controller("/checkout")
 export class CheckoutFlowController {
   @Get("/flow")
   async flow(): Promise<{ flow: "new" | "classic" }> {
-    return { flow: (await Flags.isEnabled("new_checkout")) ? "new" : "classic" };
+    return { flow: (await RemoteConfig.isEnabled("new_checkout")) ? "new" : "classic" };
   }
 }
 ```
 
+## Localized resources and shared experiments
+
+Use `Palbase.config.content` for the language catalogue, individual translations, personal overrides, release review and publication. Use `Palbase.config.experiments` for shared trials. The same groups are on `createServer(…).config` and `cloud.project(ref).config`. These management calls require a trusted server or authorized access token.
+
+```ts
+// src/modules/checkout/config-review.ts
+import { Palbase } from "palbase/backend";
+
+export async function reviewConfiguration() {
+  const languages = await Palbase.config.content.getLanguages();
+  const trials = await Palbase.config.experiments.listSharedExperiments({ query: { limit: 10 } });
+  return { locales: languages.data.locales, trials: trials.data.experiments };
+}
+```
+
+Review target revisions before starting a shared experiment. Only a participating app can report actual visibility. A server can submit a verified outcome with `recordExperimentOutcome`. [Manage trials and translations from the CLI](https://palbase.studio/docs/cli/remote-config).
+
+## Upgrading a backend
+
+Replace `Palbase.flags` with `Palbase.config` and the request-scoped `Flags` import with `RemoteConfig`. In tests, use `withServices({ RemoteConfig: service }, run)`. The deprecated names refer to the same objects. The deprecated names are supported through 2027-03-20. The first breaking release on or after 2027-03-21 will remove them. Rerun `palbase types:pull` for the generated key declarations.
+
 ## Related
 
-- [Web Flags](https://palbase.studio/docs/web/flags) — reading flags in the browser, and their live updates
+- [Remote Config on the Web](https://palbase.studio/docs/web/flags) — reading flags in the browser, and their live updates
 - [Realtime](https://palbase.studio/docs/backend/realtime) — the socket the updates travel on
 - [Server SDK Overview](https://palbase.studio/docs/server/overview) — calls, refusals and retries
 - [Test Users](https://palbase.studio/docs/backend/test-users) — users to give values to while you try a flag

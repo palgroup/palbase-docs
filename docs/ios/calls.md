@@ -9,10 +9,10 @@
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.62.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.66.1")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.62.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.66.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -205,6 +205,8 @@ The extension is the app's own target, set up once in Xcode:
 Without the app group, `setScreenShare(true)` is refused with `no_broadcast_extension`. On iOS 27 and newer the system's own picker shares from the app (ScreenCaptureKit), the extension's part all the same.
 
 ## A call at a place
+
+A place belongs to one login, including when the same person signs in again. Each signed-in session can stop watching independently. A stopped view ignores place events sent for other sessions. Recreate the view for the new login. Get the new handle from `pb.calls.place`. A refused place read or watch clears the displayed call and stops automatic renewal. Run `watch()` again after access changes. A view task that was watching returns when the login ends or access is refused.
 
 `pb.calls.place(_:)` is a place of the app — a channel (`channel:42`), a conversation of Palbase's messaging (`conversation:<id>`) — and the call going on there ([A call at a place](https://palbase.studio/docs/calls/overview#a-call-at-a-place)): a `CallPlace`, `@Observable`, one object for a place while the app holds it.
 

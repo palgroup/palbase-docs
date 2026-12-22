@@ -62,6 +62,18 @@ Read `commands` for each API operation, its role, method, path, input and retry 
 
 Give the job only the credentials for the role it uses. Never paste a customer token, callback payload, private checkout URL or provider key into an agent prompt. For `input: stdin`, use `--file -` and pipe the body from a trusted process. When `--out` is supported, choose an unused path outside the repository. Sensitive responses go into a private file. Ordinary output omits private fields.
 
+## Check the destination and handle timeouts
+
+Use `--dry-run` on a command that lists it in its help. The CLI checks local input and reports `sent: false`. Compare `target.project` and `target.environment` with the selectors you supplied. The CLI follows the directory choice from `palbase use` when it applies. Passing only `-P` leaves the environment unset. A missing selector appears as `null`.
+
+Offline previews always return `target.resolved: false`. A value of `true` for `target.token_bound` means the CLI detected an environment token. The server still has to verify the token, the destination and your permissions. Read `palpay:settings:get` with the same flags and confirm the environment reference and sandbox state before sending a change.
+
+You can preview a paywall template, a public asset upload, a StoreKit file or a local Xcode certificate registration this way. Template availability, catalog mappings and checks that require a project connection run when you execute the command.
+
+Each HTTP request has a 60 second timeout by default. Set `--request-timeout-ms` to change it. With `--json`, a timeout returns `error: "request_timeout"` and exit code 1. A write may already have reached the server. Look up the order or read the current revision before retrying. Keep the original input and idempotency key together. Invalid arguments return exit code 2.
+
+If two requests use the same key at once, the second can return `idempotency_key_in_use`. Wait the number of seconds in `retry_after`, then retry with the same key and unchanged input. A response of `idempotency_key_reused` means the input changed. Check the original order before creating a new one.
+
 ## Create one sandbox order
 
 Use a unique reference for the order. The example charges TRY 100.00 in minor units. Validate the request locally before sending it. Only pass `--yes` for an intended change.
@@ -72,7 +84,13 @@ jq -n --arg id "$order" '{
   order_ref: $id, amount: 10000, currency: "TRY",
   payer: {kind: "guest", reference: $id}
 }' > "$work/order.json"
-palpay_demo palpay:payments:create --file "$work/order.json" --idempotency-key "$order" --dry-run
+palpay_demo palpay:payments:create --file "$work/order.json" --idempotency-key "$order" --dry-run \
+  > "$work/preview.json"
+jq -e --arg project "$PROJECT_ID" --arg env "$ENV_REF" '
+  .valid == true and .sent == false and .target.resolved == false and
+  .target.project == $project and .target.environment == $env
+' "$work/preview.json"
+jq -e --arg env "$ENV_REF" '.sandbox == true and .environment == $env' "$work/settings.json"
 palpay_demo palpay:payments:create --file "$work/order.json" --idempotency-key "$order" --yes \
   --out "$work/created.json"
 payment=$(jq -er '.payment | select(.provider == "simulator") | .id' "$work/created.json")
@@ -159,6 +177,7 @@ For a connected shop, set `PAYMENT_ID` to one of its PalPay payment IDs and `REP
 ```sh
 statement=$(mktemp -d)
 palpay_demo palpay:merchant:application --out "$statement/shop.json"
+jq '.application | {payout_interval, payout_delay_days}' "$statement/shop.json"
 account=$(jq -er 'select(.sandbox) | .application | select(.state=="verified") | .connection_id | strings | select(length>0)' "$statement/shop.json")
 palpay_demo palpay:merchant:status --connection "$account" > "$statement/status.json"
 jq -e --arg id "$account" '.connections[] | select(.id==$id and .scope=="merchant") | {charges, payouts, signed_hooks}' "$statement/status.json"
@@ -168,11 +187,23 @@ palpay_demo palpay:finance:statement "$PAYMENT_ID" --date "$REPORT_DATE" --verif
 jq -e --arg day "$REPORT_DATE" --arg id "$PAYMENT_ID" '
   select(.sandbox and .payment_id==$id and .report.date==$day)
   | {charged: .receipt.charged, provider_fee: .proceeds.provider_fee,
-     service_fee: .proceeds.service_fee, net: .proceeds.net, payout: .report.status}
+     service_fee: .proceeds.service_fee, net: .proceeds.net,
+     charge_balance: .receipt.charge_balance, payout: .report.status}
 ' "$statement/report.json"
 ```
 
-Amounts use the currency's minor units. For example, a sale of 2,500 cents with a provider fee of 63 cents and a platform fee of 5 cents leaves the shop 2,432 cents before refunds or disputes. Payout permission establishes account eligibility. Check the individual charge against the payout report before marking it paid out. Keep `unconfirmed` and `incomplete` reports open. Sandbox transactions never transfer real funds.
+Amounts use the currency's minor units. For example, a sale of 2,500 cents with a provider fee of 63 cents and a platform fee of 5 cents leaves the shop 2,432 cents before refunds or disputes. Payout permission establishes account eligibility. Check the individual charge against the payout report before marking it paid out. Sandbox transactions never transfer real funds.
+
+Read the [payout schedule](https://docs.stripe.com/connect/manage-payout-schedule) from the last merchant sync. `payout_interval` is how often Stripe schedules payouts. `manual` means a payout requires a separate request. `payout_delay_days` is the settlement delay Stripe reported for the account. Stripe determines how to count the days. Leave missing values unknown.
+
+When Stripe reports the [balance transaction](https://docs.stripe.com/api/balance_transactions/object), `charge_balance` shows the original charge's gross amount, total fee and net amount in its **settlement currency**. The fee already includes any service fee charged to the shop. In the example above it is 68 cents. Check the currency before comparing amounts. Later refunds affect `proceeds` separately. `available_on` and `status` describe availability in the connected account's Stripe balance. Only a matched payout identifies which transfer included the charge.
+
+Keep both open results under review.
+
+- `unconfirmed` means no eligible automatic payout could be matched to this charge for that UTC date. Check later report dates. A manual payout cannot establish an individual sale’s inclusion.
+- `incomplete` means some of the report could not be checked. For example, Stripe may still be preparing the [payout breakdown](https://docs.stripe.com/api/payouts/object#payout_object-reconciliation_status). Repeat the same read for that date. Do not create another payment or payout.
+
+For a matched payout, the status describes the provider’s report. Recheck it if the bank later returns funds. Confirm final receipt against the shop’s bank statement.
 
 ## Follow a Stripe dispute
 

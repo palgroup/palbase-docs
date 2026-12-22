@@ -44,7 +44,7 @@ room.leave()
 | `set(key, value, life)` | Writes one entry, and returns once the server took it; a refusal is thrown. The state changes when the server says so (its next change), for every member alike. |
 | `deleteOwn(key)` | Removes an entry this membership wrote, as `set` does. Every other member's entry stays theirs. |
 
-A channel's state is a keyed map that outlives the connections reading it. A `Life.DURABLE` entry (the default) stays until it is removed. A `Life.EPHEMERAL` one is its writer's presence, gone when the writer leaves:
+Channel state is a keyed map. A `Life.DURABLE` entry (the default) survives disconnects and expires 24 hours after its last write or refresh. Active channels can refresh entries. Keep permanent data in your application database. Use `Life.EPHEMERAL` for presence that ends when the writer leaves.
 
 <!-- given: room: RealtimeChannel -->
 
@@ -67,21 +67,14 @@ The state arrives whole as a snapshot when the channel is joined, then as change
 A channel name is a string a client chooses, so proving who you are says nothing about which channels are yours. The project **declares** its channels, and a channel that no declaration matches belongs to no one. A server declares them with `PUT /realtime/channels` and the secret key, or from a terminal:
 
 ```sh
+palbase realtime:channels:get --json > channels.json
+# Edit the channels array and keep the returned etag.
 palbase realtime:channels:set --file channels.json
-```
-
-```json
-{
-  "channels": [
-    { "pattern": "user:{uid}", "kind": "owner" },
-    { "pattern": "room:{id}", "kind": "public", "publish": true, "state_read": true, "state_write": true }
-  ]
-}
 ```
 
 | `kind` | Who joins |
 |---|---|
-| `owner` | The pattern's one `{name}` segment is the joining user: `user:{uid}` is joined by that user alone, who may do everything on it. |
+| `owner` | Only the user named by the pattern's one capture, such as `user:{uid}`. Publishing, reading state and writing state each require an explicit grant. |
 | `public` | Any signed-in user of the project, with the rights the declaration gives: `publish` (broadcast), `state_read`, `state_write`. |
 
 Patterns match in their order, and the first one decides. A declared channel is joined only by a signed-in user, whose access token goes with each join. See [Channels](https://palbase.studio/docs/backend/channels).
@@ -104,6 +97,14 @@ suspend fun payForCart(accepted: CommerceAPI.Cart, key: String) =
 ```
 
 Only pass the snapshot the buyer confirmed. Create a UUID for that confirmation. Keep it and the snapshot for a retry if the response is lost. On `409 cart_changed`, show the new total and ask again before using a new key. See [store pickup and split payments](https://palbase.studio/docs/commerce/overview).
+
+## Reconnection and access changes
+
+The SDK retries a temporary interruption. A definitive access denial ends the affected membership, clears its cursor and stops automatic retries for that membership. After the backend restores access, join again. Signing out or changing accounts ends the previous user's handles.
+
+A channel receives only the broadcasts and state its [declaration](https://palbase.studio/docs/backend/channels#retention-and-replay) or gateway permits. Ask for a single starting cursor per topic. Conflicting replay options fail with `history_conflict`. If a retained cursor cannot be resumed, use the [gateway's gap callback](https://palbase.studio/docs/android/gateways#durable-gateways) to refresh the underlying resource.
+
+Use each module's own state or listener for account data. For example, [Auth](https://palbase.studio/docs/android/auth#effective-permissions) maintains permissions without any application subscription to a platform topic.
 
 ## The socket
 
@@ -166,4 +167,4 @@ The project holds its clients to limits the platform sets and the project may lo
 - [Gateways](https://palbase.studio/docs/android/gateways): your backend's channels, typed, with messages and acks
 - [Channels](https://palbase.studio/docs/backend/channels): declaring who may join what
 - [Realtime in your backend](https://palbase.studio/docs/backend/realtime): broadcasting and writing state from a server
-- [Flags](https://palbase.studio/docs/android/flags): kept current over the same socket
+- [Remote Config](https://palbase.studio/docs/android/flags): kept current over the same socket

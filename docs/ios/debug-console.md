@@ -32,10 +32,10 @@ struct SettingsView: View {
 Turn it on for the user who reports the bug:
 
 ```sh
-palbase flags:users:set <user id> palbase.debug_console true
+palbase remote:users:set <user id> palbase.debug_console true
 ```
 
-It is the flag `palbase.debug_console`, given to that user as their own value ([Flags](https://palbase.studio/docs/ios/flags)). `pb.debug.isEnabled` is false until that value is known to be `true`: before the flags load, when their read fails, and for every other user. `pb.debug.view` shows nothing while it is false. Recording is not gated: what was recorded before the flag was turned on is there the moment it is.
+It is the flag `palbase.debug_console`, given to that user as their own value ([Remote Config](https://palbase.studio/docs/ios/flags)). `pb.debug.isEnabled` is false until that value is known to be `true`: before the flags load, when their read fails, and for every other user. `pb.debug.view` shows nothing while it is false. Recording is not gated: what was recorded before the flag was turned on is there the moment it is.
 
 ## What it records
 
@@ -122,6 +122,6 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 ## Related
 
-- [Flags](https://palbase.studio/docs/ios/flags): `palbase.debug_console`, a user's own value
+- [Remote Config](https://palbase.studio/docs/ios/flags): `palbase.debug_console`, a user's own value
 - [Logs](https://palbase.studio/docs/getting-started/logs): what the project records on its side, in Studio
-- [`flags:users:set`](https://palbase.studio/docs/cli/reference#palbase-flagsusersset)
+- [`remote:users:set`](https://palbase.studio/docs/cli/reference#palbase-remoteusersset)

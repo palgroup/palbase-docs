@@ -146,7 +146,7 @@ A pattern is `:`-separated segments, as a channel's name is. A segment written `
 | `room:{roomId}` | `room:42` | `room`, `room:42:chat` |
 | `game:{gameId}:team:{team}` | `game:7:team:red` | `game:7:team` |
 
-A pattern is 255 bytes at most, has no `/` and no control character, and names each `{param}` once. The namespaces `roles:`, `flags:`, `billing:`, `payments:`, `wallet:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `ai_machines:`, `ai:sessions` and `debug:` are the platform's. A pattern that breaks one of these rules is refused when its class is declared.
+A pattern is 255 bytes at most, has no `/` and no control character, and names each `{param}` once. The platform reserves exact topic names and prefixes. Read `reserved_topics` and `reserved_prefixes` from `GET /realtime/channels` before declaring a pattern. A pattern that breaks one of these rules is refused when its class is declared.
 
 When two of an app's patterns match one channel, the more specific one decides it: a named segment beats a `{param}`, from the left, so `lobby:staff` decides `lobby:staff` and `lobby:{id}` every other lobby. Two gateways of the same channels (`room:{roomId}` and `room:{id}`) are refused at boot. Two of the project's machines that declare the same channels have neither: the channel is refused until one of them gives it up.
 
@@ -158,17 +158,49 @@ Only a signed-in user joins a gateway. The access token the client's socket carr
 
 With `access: "owner"`, the pattern's one `{param}` must be the joining user's id: `inbox:{userId}` is joined by that user alone. With `access: "public"`, any signed-in user of the project joins. Either way no code of yours decides it.
 
-Otherwise its `@Authorize` method decides, at each join. It is given the user and the channel's parameters, and it runs as that user, in a transaction of its own: `Database` is theirs, and [row-level security](https://palbase.studio/docs/backend/row-level-security) holds. It answers a grant:
+For other gateways, `@Authorize` receives the signed-in user and the channel parameters. The backend checks the grant on join, on renewal and again before each `@Subscribe` command. The command and its authorization run in the same transaction under the same user, including [row-level security](https://palbase.studio/docs/backend/row-level-security). Keep authorization free of side effects.
 
 | Answer | Means |
 |---|---|
-| `true` | In, to hear and to send. |
-| `{ write: false }` | In, to hear. A message they send is refused (`forbidden`). |
-| `{ read: false }`, `false`, `null`, `undefined` | Not in. |
+| `true` | Read and send live events. No replay. |
+| `{ read: true }` | Listen only. No replay. |
+| `{ read: true, write: true, history: "retained" }` | Read the retained log, listen and send. |
+| `{ read: true, history: { since: membership.startedAt } }` | Listen and replay events from the start of this continuous membership. |
+| `{ read: false }`, `false`, `null`, `undefined` | Deny access. |
 
-Anything else lets no one in: `{}`, a row, a number, or `{ read: member?.canRead }` when there is no member (`undefined` is no answer). So does a method that throws. Each of these is in the app's log, without the value it answered. A refused join reaches the client as `unauthorized`; a join the app could not be asked about, as `unavailable`, which is worth trying again.
+An object must include a boolean `read`. Replace older `{ write: false }` decisions with `{ read: true }`. Omitted `write` defaults to false. Omitted `history` defaults to `"none"`. For a time-limited grant, set `expiresAt` to a future `Date`. Use a server-side `Date` for `since` and reset it when someone leaves and later rejoins. A client cursor cannot expand these rights. A malformed grant cannot admit a member.
 
-A grant holds until the user's token runs out, fifteen minutes at most — a minute for a gateway declared with `chat: true` — and then `@Authorize` is asked again. When a decision stops being true before that (a member taken off a team, a document unshared), say so: `POST /realtime/revalidate` with the secret key, naming the channel (`{ "topic": "board:42" }`) or a pattern's channels by some of their parameters (`{ "pattern": "board:{boardId}:user:{userId}", "params": { "userId": "usr_…" } }`), optionally one user's memberships alone (`"user"`). Every replica asks `@Authorize` again for those memberships at once, and a member it no longer lets in is told the channel closed; their rejoin is refused. A chat gateway needs none of this: the platform revalidates its channel itself when a member is taken out of the chat, and ends it when the chat is deleted. From the app, `Palbase.gateways.to(Gateway, params).revalidate()` asks it for the gateway's channel, or for its channels of the values given when some are left out (`{ user }` for one user's memberships alone, `{ end: true }` to end the channel). Asked from a route, a task or anything else that writes, it is sent once that work's writes are committed, as events are: realtime decides on what the work wrote, never on what was there before it (palbase 0.62).
+A gateway grant lasts at most 60 seconds and ends earlier if the credential or grant expires. Realtime checks open memberships after permission changes. An unavailable authorization service cannot extend a grant. Losing write permission leaves a reader connected. Losing read permission closes that membership.
+
+### Combine project and resource permissions
+
+A gateway can use the app's existing membership checks. If the app uses [Access](https://palbase.studio/docs/access/backend), check the channel's resource as the current user. For example, in a `product:{id}` gateway, a viewer can listen. Sending a command also requires both `code.write` on that product and the `products.release` permission in [Auth](https://palbase.studio/docs/backend/authentication).
+
+```ts
+// src/modules/products/product.gateway.ts
+import { Authorize, Database, Gateway, Palbase, type GatewayAuthorizeContext } from "palbase/backend";
+
+@Gateway("product:{id}")
+export class ProductGateway {
+  @Authorize()
+  async rights({ params, user }: GatewayAuthorizeContext) {
+    if (!params.id) return false;
+    const product = { type: "product" as const, id: params.id };
+    const read = await Database.$access.can("view", product);
+    const write =
+      read &&
+      (await Database.$access.can("code.write", product)) &&
+      (await Palbase.auth.hasPermission(user.id, "products.release"));
+    return { read, write };
+  }
+}
+```
+
+Use the product ID from the channel parameter for the operation. If commands have different requirements, check the additional permissions in each handler. Keep row policies in place for the affected records.
+
+For changes to project data, call `Palbase.gateways.to(Gateway, params).revalidate({ user })` in the operation that changes membership. The request goes out after commit. Omit `user` to check every member of the selected channels. Omit some parameters to match multiple channels. The platform revalidates chat membership when a member leaves.
+
+On a single fully specified topic, use `revalidate({ disconnect: true })` to drop current memberships and keep the log. Use `revalidate({ end: true })` only when you intend to delete the log. Neither action changes the underlying access policy. See [the HTTP contract](https://palbase.studio/docs/backend/realtime#revalidate).
 
 ## Events
 
@@ -191,7 +223,7 @@ export class RoomNotices {
 ```
 
 - **After the writes.** An event emitted in a route, a service it calls, a cron, a task, an `@On` or a gateway's own method is sent once that work's database writes are committed, and never when they roll back (it threw). Whoever hears that something changed and reads it again finds the change there. What the work left running after it returned is sent as it is emitted. (palbase 0.61; before, an event was sent as it was emitted.)
-- **In order.** Events to one channel are sent in the order they were emitted. Those emitted while one is on its way go together in the next send.
+- **In order.** Events to one channel are sent in the order they were emitted. The SDK takes a snapshot of the payload when you call `emit`. It groups queued events into requests of at most 100 events and 1 MiB of encoded JSON. A single event that exceeds the request limit is skipped and logged.
 - **Never thrown.** `emit` returns at once and does not fail the method. An event the gateway does not declare, or a payload that is not JSON, is not sent, and the app's log says so. So is an event that could not be sent.
 - **At most once,** unless the gateway is [durable](#durable-gateways): a member that was not on the channel when an event was sent does not get it later.
 
@@ -210,8 +242,8 @@ What a member's `send` is answered:
 | Returns a value | The value, as JSON carries it. Past 64 KiB, `reply_too_large`. |
 | Returns nothing | `ok`, with no ack. |
 | Throws `new GatewayRefusal("muted")` | The refusal, with your reason: `muted`. What the method wrote is rolled back. |
-| Throws anything else | `handler_failed`. The error is in the app's log, never in the member's answer. |
-| Returns an ack its `reply` refuses | `handler_failed`, and the log says why. |
+| Throws anything else | `handler_failed`. The log identifies the method and gateway pattern. The exception and channel parameters stay private. |
+| Returns an ack its `reply` refuses | `handler_failed`. The log includes the number of validation issues and omits the reply. |
 
 A `GatewayRefusal`'s reason is a word your app acts on: `not_your_turn`, `too_many_messages`, `muted`. It is 256 bytes at most. A message the gateway does not declare is refused with its name.
 
@@ -268,7 +300,9 @@ A moment whose method throws is told again 1, 5 and 15 seconds later. A join or 
 
 ## Durable gateways
 
-A durable gateway keeps what it sends: every event is kept and numbered as it is sent, for a day (`durable: true`) or for `{ keepSeconds }`, a week at most. A member that comes back, a phone that walked out of range or a socket that dropped, is sent everything after the last event it had, in order and once. A member that joins is sent what the gateway keeps first, unless it asks for only what comes next ([Web Gateways](https://palbase.studio/docs/web/gateways#durable-gateways)).
+A durable gateway stores numbered broadcasts for a day with `durable: true`, or for a chosen period of up to one week with `{ keepSeconds }`. A static `access: "owner"` or `access: "public"` gateway with durability enabled includes retained history for eligible readers. For a gateway with `@Authorize`, grant replay explicitly as shown [above](#who-may-join).
+
+When the next event after a client's cursor is missing, the server signals `history_gap` with `reason: "resync_required"` and the current `log_seq`. The client should fetch the authoritative view again. Events sent during a disconnection may be outside retention or the reader's grant. See [Web Gateways](https://palbase.studio/docs/web/gateways#durable-gateways).
 
 ```ts
 // src/modules/orders/order-updates.gateway.ts

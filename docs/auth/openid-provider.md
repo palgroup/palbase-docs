@@ -304,19 +304,9 @@ export async function customTokenFor(userId: string): Promise<string> {
 // src/exchange.ts
 import { pb } from "./lib/palbase";
 
-type Challenge = { mfa_required: true; mfa_token: string; factors: string[] };
-
-function isChallenge(value: unknown): value is Challenge {
-  return typeof value === "object" && value !== null &&
-    "mfa_required" in value && value.mfa_required === true &&
-    "mfa_token" in value && typeof value.mfa_token === "string" &&
-    "factors" in value && Array.isArray(value.factors) &&
-    value.factors.every((factor) => typeof factor === "string");
-}
-
 export async function signInWith(customToken: string) {
   const { data } = await pb.auth.api.exchangeCustomToken({ body: { custom_token: customToken } });
-  if (isChallenge(data)) return data;
+  if ("mfa_required" in data) return data;
   if (!data.access_token || !data.refresh_token) throw new Error("Incomplete sign-in");
   await pb.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token, expires_in: data.expires_in });
   return { userId: data.user.id };

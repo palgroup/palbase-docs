@@ -1,8 +1,8 @@
 > The full documentation index: https://palbase.studio/llms.txt
 
-# Flags
+# Remote Config
 
-`pb.flags` (the `PalbaseFlags` product) holds the project's feature flags and remote configuration as this app's reader sees them: every flag's value resolved by the project for the app's platform, version and language and for whoever is signed in, kept current as the flags change. A read takes no network: it answers from the values held, which are kept on the device between launches, and brings them up to date behind your code. Flags are defined in Studio's flags screens or by a server, never from the app ([Flags in your backend](https://palbase.studio/docs/backend/flags)).
+`pb.config` (the `PalbaseFlags` product) holds the project's feature flags and remote configuration as this app's reader sees them: every flag's value resolved by the project for the app's platform, version and language and for whoever is signed in, kept current as the flags change. A read takes no network: it answers from the values held, which are kept on the device between launches, and brings them up to date behind your code. Flags are defined in Studio's flags screens or by a server, never from the app ([Remote Config in your backend](https://palbase.studio/docs/backend/flags)).
 
 ## Quick example
 
@@ -14,11 +14,11 @@ import SwiftUI
 struct Checkout: View {
     var body: some View {
         // Drawn again when one of these flags changes: in Studio, the user's own value, another user signing in.
-        let flags = pb.flags.state
+        let config = pb.config
         VStack {
-            Text(flags.string("banner_text", default: "Welcome"))
-            if flags.bool("new_checkout", default: false) {
-                Text("Up to \(flags.int("cart_limit", default: 20)) items")
+            Text(config.string("banner_text", default: "Welcome"))
+            if config.bool("new_checkout", default: false) {
+                Text("Up to \(config.int("cart_limit", default: 20)) items")
             }
         }
     }
@@ -27,9 +27,43 @@ struct Checkout: View {
 
 The module starts on first use: the values held on the device are read at once, the latest are fetched for whoever is signed in, and the flags' change channels are joined on the project's socket.
 
+## Defaults and startup
+
+Include `palbase/remote.defaults.json` in the app bundle. A file named `remote.defaults.json` at the bundle root works too. Use [the CLI](https://palbase.studio/docs/cli/remote-config#bundle-public-defaults) to select safe public values. Without a current response, reads use valid data for this account, then the bundled default, then the getter's fallback. Keep the splash screen in a `next_launch` group if a download must wait until the next launch. Leave critical keys live.
+
+```swift
+func requiresUpdate() async -> Bool {
+    let key = "palbase.force_update"
+    let check = await pb.config.waitFor([key], timeout: .milliseconds(800), maxAge: .seconds(300))
+    let decision = check.bool(key)
+    return (decision.isConfirmed || decision.isValidCachedDecision) && decision.value == true
+}
+```
+
+This allows a cached decision verified within five minutes. Omit `maxAge` for fresh confirmation only. A timeout or cancellation ends this wait and lets the shared request finish. Read the live value in the view to pick up a later update.
+
+## Localized text and images
+
+```swift
+struct HomeHeading: View {
+    var body: some View {
+        VStack {
+            Text(verbatim: pb.config.content.text("home.title", default: "Home"))
+            pb.config.content.image("home.hero")?.image
+        }
+    }
+}
+```
+
+Read values in the view body so SwiftUI observes them. Bind a local string catalog entry or image in the defaults file for the first offline launch. The SDK uses the current account and preferred languages. For an explicit translation, call `try await pb.config.content.refresh(locale: "tr")` and read `pb.config.content.text("home.title", locale: "tr")`. A timed personal translation expires even offline. While the SDK refreshes, `text` tries the local string catalog, then your `default`, then the key. The next successful refresh supplies the translation selected for the current account.
+
+The SDK retains the eight most recently used explicit languages alongside the app language. Pending requests and values observed in SwiftUI stay available. To display a comparison in several languages, read each translation from the view body as it appears.
+
+When upgrading, keep `import PalbaseFlags` and apply the rename from the deprecated `pb.flags` to `pb.config`. Both properties use the same client. The deprecated names are supported through 2027-03-20. The first breaking release on or after 2027-03-21 will remove them.
+
 ## Reading values
 
-The same reads are on `pb.flags.state`, an `@Observable` on the main actor for SwiftUI, and on `pb.flags` itself, from any thread:
+Read directly from `pb.config`. SwiftUI tracks the values the view uses.
 
 | Member | What it answers |
 |---|---|
@@ -41,15 +75,14 @@ The same reads are on `pb.flags.state`, an `@Observable` on the main actor for S
 | `value(_:)` | A flag's value as `JSONValue`, or `nil` when there is none. |
 | `all` | Every flag's value by key. |
 
-A view that reads one flag from `state` is drawn again when that flag's value changes, and only then; a view that reads `all` is drawn again on any change. Every read answers at once. Before the first fetch has answered, the app reads the values it held at its last launch, or the default on its first. Give every read a default the app works with.
+A view that reads one flag by key is drawn again when that flag's value changes, and only then; a view that reads `all` is drawn again on any change. Every read answers at once. Before the first fetch has answered, the app reads the values it held at its last launch, or the default on its first. Give every read a default the app works with.
 
-On `pb.flags`:
+On `pb.config`:
 
 | Member | What it does |
 |---|---|
-| `source(_:)` | Where a value came from: `system` (the flag's), `override` (the user's own) or `experiment` (an experiment's variant). |
+| `source(_:)` | `bundled` for a value packaged with the app, `system` for a server default or matching condition, `override` for the user’s own value, and `experiment` for an assigned variant. Returns `nil` when the key is absent. |
 | `version` | The version the values are current as of. |
-| `holds(reader:)` | Whether the values held are this user's (`nil`: no one signed in). |
 | `onChange(_:)` | Calls the listener with the keys whose values changed. Returns what stops it. |
 | `changes` | The same, as an `AsyncStream<Set<String>>`. |
 | `refresh()` | Brings the values up to date now, and returns when they are. It throws a `PalbaseError` when the read fails. |
@@ -62,12 +95,12 @@ struct Theme: Decodable { let accent: String }
 
 func applyFlags() async {
     // Wait for current values before a first screen that depends on them.
-    try? await pb.flags.refresh()
-    let theme = pb.flags.decode("theme", as: Theme.self)
-    print(theme?.accent ?? "default accent", pb.flags.source("theme") ?? "none")
+    try? await pb.config.refresh()
+    let theme = pb.config.decode("theme", as: Theme.self)
+    print(theme?.accent ?? "default accent", pb.config.source("theme") ?? "none")
 
-    for await keys in pb.flags.changes where keys.contains("maintenance") {
-        print("maintenance is now", pb.flags.bool("maintenance", default: false))
+    for await keys in pb.config.changes where keys.contains("maintenance") {
+        print("maintenance is now", pb.config.bool("maintenance", default: false))
     }
 }
 ```
@@ -80,7 +113,7 @@ The values are one reader's: the signed-in user's, or with no one signed in, thi
 
 Every read is resolved by the project for its reader, in this order:
 
-1. **The user's own value**, when a signed-in user has one. A server gives users their values with the secret key ([Flags in your backend](https://palbase.studio/docs/backend/flags#users-own-values)), and so does [`palbase flags:users:set`](https://palbase.studio/docs/cli/reference#palbase-flagsusersset).
+1. **The user's own value**, when a signed-in user has one. A server gives users their values with the secret key ([Remote Config in your backend](https://palbase.studio/docs/backend/flags#users-own-values)), and so does [`palbase remote:users:set`](https://palbase.studio/docs/cli/reference#palbase-remoteusersset).
 2. **The variant of an experiment** running on the flag, when the reader is one of its people.
 3. **The flag's first condition that matches.** Conditions read what the app says about itself, the share of users a percentile picks, the country of the address the request came from, the server's clock, and the analytics audiences the reader is in, when they allowed personalization ([Consent](https://palbase.studio/docs/ios/consent)).
 4. **The flag's default.**
@@ -98,7 +131,7 @@ What the app says about itself, with every read:
 
 ## Experiments
 
-A value an experiment gave says so: `source(_:)` is `experiment`. When the app reads such a flag by its key (`bool`, `string`, `number`, `int`, `decode` or `value`, on `pb.flags` or `state`), the SDK records the analytics event `$flag_exposure` with `{ flag, experiment, variant }`, once per analytics session for each flag and experiment, through `pb.analytics` while the person allows analytics. That event is what an experiment's results count, so the app links `PalbaseAnalytics` and has used `pb.analytics` once. `all` records none: read a flag in an experiment by its key where the person sees it.
+A value an experiment gave says so: `source(_:)` is `experiment`. When the app reads such a flag by its key (`bool`, `string`, `number`, `int`, `decode` or `value`, on `pb.config`), the SDK records the analytics event `$flag_exposure` with `{ flag, experiment, variant }`, once per analytics session for each flag and experiment, through `pb.analytics` while the person allows analytics. That event is what an experiment's results count, so the app links `PalbaseAnalytics` and has used `pb.analytics` once. `all` records none: read a flag in an experiment by its key where the person sees it.
 
 ## Keeping up to date
 
@@ -117,7 +150,7 @@ The flag `palbase.debug_console`, given to one user as their own value, opens th
 
 ## Related
 
-- [Flags in your backend](https://palbase.studio/docs/backend/flags): defining flags and giving users their own values
+- [Remote Config in your backend](https://palbase.studio/docs/backend/flags): defining flags and giving users their own values
 - [Analytics](https://palbase.studio/docs/ios/analytics): `$flag_exposure`, and the audiences conditions read
 - [Realtime](https://palbase.studio/docs/ios/realtime): the socket the change notices travel on
-- [Web Flags](https://palbase.studio/docs/web/flags): the same flags in a browser
+- [Remote Config on the Web](https://palbase.studio/docs/web/flags): the same flags in a browser

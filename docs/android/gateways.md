@@ -54,6 +54,8 @@ fun Room(roomId: String) {
 | `on { event -> }` | Listens to every event the gateway declares, as its sealed type. Returns a `GatewayRegistration`. |
 | `off(registration)` | Stops one listener. |
 | `send(message)` | Sends one message and waits for the backend to take it. It returns the ack, typed as the message says, or throws `PBGatewayError`. |
+| `onClosed { }` | Clear the view when access or the session ends. A late listener runs immediately. Network drops and explicit `leave()` calls stay silent. |
+| `onHistoryGap { gap -> }` | Reload an authorized snapshot when the server cannot resume the event history. |
 | `leave()` | Drops the handle's listeners and lets go of the channel. |
 | `topic` | The channel: `room:42`. |
 | `seq` | A durable gateway's number of the last event its channel was sent; `null` on one that keeps nothing. |
@@ -80,13 +82,17 @@ A join that is refused throws `PBGatewayError` too: `unauthorized` when the back
 
 ## Durable gateways
 
-A [durable gateway](https://palbase.studio/docs/backend/gateways#durable-gateways) keeps what it sends. A handle that joins one is sent what it keeps first, in order, then what comes after. `join(gateway, history = false)` asks for only what comes after the join. The channel's first handle decides: a second handle of the same channel gets the events from where it joins.
+A [durable gateway](https://palbase.studio/docs/backend/gateways#durable-gateways) can replay events within the period your backend authorizes. Use `history = false` to receive only new events on the initial join. The server can limit replay to the current membership or disable it completely.
 
-When the socket drops, the channel is joined again after `seq`: the handle is sent what it missed, in order, and nothing twice.
+Handles for one topic share a membership when they request the same history. Later handles start at the shared position. A conflicting request fails with `history_conflict`. Release all handles before changing this option.
+
+After a disconnection the SDK resumes from the last position. If the next retained event is missing, `handle.onHistoryGap` reports `resync_required` and the new `logSeq`, which can be zero after deletion. Read the current resource through its authorized API before trusting the view again. The handle also reports a gap received during the join. Call the returned unsubscribe function to stop observing.
+
+A definitive access denial ends this membership. Request a fresh handle once the backend grants access again.
 
 ## When the connection drops
 
-The socket reconnects by itself ([Realtime](https://palbase.studio/docs/android/realtime#the-socket)), and every gateway that was joined is joined again with it. An event that a gateway that is not durable sent while the socket was down is not delivered.
+[Realtime](https://palbase.studio/docs/android/realtime#reconnection-and-access-changes) reconnects automatically after a network interruption. While disconnected, a send fails and a new join waits for the socket. Refresh application state after a gap or when the channel has no retained history.
 
 When the socket closes for good, every handle on it ends: its listeners are dropped, and `send` throws `not joined`. That happens on a sign-out, or when another user signs in. Join again, as the user who is there now.
 
@@ -132,7 +138,7 @@ What the user does in the chat (a message, a yes or a no, stop) is the gateway's
 
 ### The chat's past
 
-The channel keeps a day of the chat. `chat.loadOlder(pb, chatId)` reads the page before what the state holds (`GET /ai/chats/{id}/parts`) and folds it in front, each part once: what the state holds is not folded again. `limit` reads that many of the chat's events (1 to 1000, 300 by default); `turns` (1 to 20) reads back to where that many more of the chat's turns open instead — `chat.loadOlder(pb, chatId, turns = 1)` as the chat opens makes its last turn whole, however many thousand parts it holds, read page after page when it is longer than one. Not both. It reads with the member's own session, which the project allows its app's users with its AI settings' `clients` (`Palbase.ai.settings.put`, [AI](https://palbase.studio/docs/backend/ai#chats)). It returns whether there is more before it, and `chat.hasOlder` says the same without reading.
+The channel keeps a day of chat events by default. The gateway grants replay separately. The chat API checks access when you request older parts. `chat.loadOlder(pb, chatId)` reads the page before what the state holds (`GET /ai/chats/{id}/parts`) and folds it in front, each part once: what the state holds is not folded again. `limit` reads that many of the chat's events (1 to 1000, 300 by default); `turns` (1 to 20) reads back to where that many more of the chat's turns open instead — `chat.loadOlder(pb, chatId, turns = 1)` as the chat opens makes its last turn whole, however many thousand parts it holds, read page after page when it is longer than one. Not both. It reads with the member's own session, which the project allows its app's users with its AI settings' `clients` (`Palbase.ai.settings.put`, [AI](https://palbase.studio/docs/backend/ai#chats)). It returns whether there is more before it, and `chat.hasOlder` says the same without reading.
 
 <!-- given: support: ChatGatewayHandle<SupportGatewayEvent, SupportGatewaySend>, chatId: String, fun enoughShown(): Boolean -->
 

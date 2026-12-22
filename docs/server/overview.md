@@ -4,6 +4,8 @@
 
 `palbase/server` is Palbase for servers: one client, made with the project's **secret key**, that reaches every module's server calls — auth's user management, storage, notify, secrets, flags, analytics, realtime's broadcast and channel declaration, and machines. Use it from anything that runs on a server you control: a Next.js route handler, a worker, a script, a backend that is not a Palbase machine. A `palbase/backend` app does not construct one: its `Palbase` is this same client, built from the machine's environment (see [Backend SDK Overview](https://palbase.studio/docs/backend/overview)).
 
+Keeping your existing login service? Use [external sign-in](https://palbase.studio/docs/auth/external-sign-in) with `createExternalBackend` to issue single-use codes and forward logout. Give that service the environment URL, publishable key, connection ID and connection key. It needs no project secret.
+
 ## Quick example
 
 ```ts
@@ -21,7 +23,7 @@ const { data } = await palbase.storage.listBuckets();
 console.log(data.buckets.map((b) => b.name));
 
 // Give one user their own value of a flag; their apps are told at once.
-await palbase.flags.putUserValue({ path: { user_id: "usr_123", key: "checkout.new_flow" }, body: { value: true } });
+await palbase.config.putUserValue({ path: { user_id: "usr_123", key: "checkout.new_flow" }, body: { value: true } });
 ```
 
 ## The secret key
@@ -61,7 +63,7 @@ It answers a `PalbaseServer`:
 | `billing` | catalog, paywalls, offers, coupons, customers, their subscriptions and entitlements ([Billing](https://palbase.studio/docs/billing/overview)) | billing |
 | `commerce` | storefronts, products, carts, orders, returns and promotions ([Commerce](https://palbase.studio/docs/commerce/overview)) | commerce |
 | `fields` | field-level encryption and blind-index lookups ([Field Encryption](https://palbase.studio/docs/backend/encryption)) | secrets |
-| `flags` | definitions, users' values, publishing ([Flags](https://palbase.studio/docs/backend/flags)) | flags |
+| `config` | definitions, personal values, `config.content` and `config.experiments` ([Remote Config](https://palbase.studio/docs/backend/flags)) | flags, content, experiments |
 | `journeys` | lifecycle journeys, simulation, publishing and stats ([Journeys](https://palbase.studio/docs/backend/journeys)) | journeys |
 | `machines` | machines, builds, logs, databases and sites ([Machines](https://palbase.studio/docs/machines/overview)) | machines |
 | `messaging` | conversations, messages, moderation reports and settings ([Messaging](https://palbase.studio/docs/messaging/overview)) | messaging |
@@ -77,7 +79,7 @@ It answers a `PalbaseServer`:
 | `transport` | the one transport every call goes through | — |
 | `url` | the environment's base URL | — |
 
-Each module's methods are generated from its contract, one per operation, named by its operation id in camelCase: `PUT /storage/buckets/{bucket}` is `storage.putBucket`, `GET /admin/users` is `auth.adminListUsers`. The module pages say what each module does: [Storage](https://palbase.studio/docs/backend/storage), [Secrets](https://palbase.studio/docs/backend/secrets), [Flags](https://palbase.studio/docs/backend/flags), [Notifications](https://palbase.studio/docs/backend/notifications), [Realtime](https://palbase.studio/docs/backend/realtime), [Channels](https://palbase.studio/docs/backend/channels), [Test Users](https://palbase.studio/docs/backend/test-users), and [Machines](https://palbase.studio/docs/machines/overview) for machines and databases.
+Each module's methods are generated from its contract, one per operation, named by its operation id in camelCase: `PUT /storage/buckets/{bucket}` is `storage.putBucket`, `GET /admin/users` is `auth.adminListUsers`. The module pages say what each module does: [Storage](https://palbase.studio/docs/backend/storage), [Secrets](https://palbase.studio/docs/backend/secrets), [Remote Config](https://palbase.studio/docs/backend/flags), [Notifications](https://palbase.studio/docs/backend/notifications), [Realtime](https://palbase.studio/docs/backend/realtime), [Channels](https://palbase.studio/docs/backend/channels), [Test Users](https://palbase.studio/docs/backend/test-users), and [Machines](https://palbase.studio/docs/machines/overview) for machines and databases.
 
 ## The shape of a call
 
@@ -194,5 +196,5 @@ A `palbase/backend` app reaches the same client as `Palbase`, imported, never co
 
 - [Webhooks](https://palbase.studio/docs/server/webhooks) — the project's events delivered to your server, and `verifyWebhook`
 - [Backend SDK Overview](https://palbase.studio/docs/backend/overview) — `Palbase`, `Database` and `Log` inside a machine
-- [Storage](https://palbase.studio/docs/backend/storage) · [Notifications](https://palbase.studio/docs/backend/notifications) · [Flags](https://palbase.studio/docs/backend/flags) · [Secrets](https://palbase.studio/docs/backend/secrets) — the modules, from a server
+- [Storage](https://palbase.studio/docs/backend/storage) · [Notifications](https://palbase.studio/docs/backend/notifications) · [Remote Config](https://palbase.studio/docs/backend/flags) · [Secrets](https://palbase.studio/docs/backend/secrets) — the modules, from a server
 - [Web SDK Overview](https://palbase.studio/docs/web/overview) — the publishable-key client for apps

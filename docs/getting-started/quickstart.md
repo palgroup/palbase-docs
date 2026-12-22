@@ -31,7 +31,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.160.0",
+    "palbase": "^0.166.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -159,7 +159,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.160.0"
+    "palbase": "^0.166.0"
   }
 }
 ```
@@ -376,7 +376,7 @@ What the backend writes is on its machine page under **Logs**, and `Log` from `p
 
 - **A database.** **Cloud › Databases › New database**, then give it to the machine with **Run migrations** on. Declare the table in `src/db/public.ts`, pass it to `PalbaseFactory.create(AppModule, { db: { schemas: [schema] } })`, and the next push migrates it before the new version serves: [Databases](https://palbase.studio/docs/machines/databases), [Database](https://palbase.studio/docs/backend/database), [Schema](https://palbase.studio/docs/backend/schema).
 - **Who sees what.** Row-level security in the schema keeps each user's rows theirs, whatever a route forgets: [Row-Level Security](https://palbase.studio/docs/backend/row-level-security).
-- **The other modules** from the backend — files, email, flags, realtime — are `Palbase.storage`, `Palbase.notify`, `Palbase.flags`, `Palbase.realtime`: [Storage](https://palbase.studio/docs/backend/storage), [Notifications](https://palbase.studio/docs/backend/notifications).
+- **The other modules** from the backend — files, email, flags, realtime — are `Palbase.storage`, `Palbase.notify`, `Palbase.config`, `Palbase.realtime`: [Storage](https://palbase.studio/docs/backend/storage), [Notifications](https://palbase.studio/docs/backend/notifications).
 - **More environments.** A staging environment is another environment of the project, with machines built from another branch.
 
 ## Related

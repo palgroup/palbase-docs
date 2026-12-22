@@ -177,6 +177,8 @@ export const pb = createClient({ url: settings.url, publishableKey: settings.pub
 | `on(handler)` | Listens to every event the gateway declares, as a union to `switch` over. |
 | `off(subscription)` | Stops one listener, as calling it does. |
 | `send(message, payload)` | Sends one message and waits for the backend to take it: its ack, or a `GatewayError`. |
+| `onClosed(handler)` | Clear the view when access or the session ends. A late listener runs immediately. Network drops and explicit `leave()` calls stay silent. |
+| `onHistoryGap(handler)` | Reload an authorized snapshot when the server cannot resume the event history. |
 | `leave()` | Drops the handle's listeners and lets go of the channel. |
 | `topic` | The channel: `room:42`. |
 | `seq` | A durable gateway's number of the last event the handle was sent. |
@@ -232,7 +234,7 @@ A message goes to the backend alone, never to the other members. They hear what 
 
 ## Durable gateways
 
-A [durable gateway](https://palbase.studio/docs/backend/gateways#durable-gateways) keeps what it sends. A handle that joins one is sent what it keeps first, in order, then what comes after. `{ history: false }` asks for only what comes after the join:
+A [durable gateway](https://palbase.studio/docs/backend/gateways#durable-gateways) can replay events within the period your backend authorizes. Use `{ history: false }` to receive only new events on the initial join. The server can limit replay to the current membership or disable it completely.
 
 ```ts
 // src/orders.ts
@@ -246,11 +248,15 @@ export async function watchOrders(userId: string, onStatus: (orderId: string, st
 }
 ```
 
-The channel's first handle decides: a second handle of the same channel gets the events from where it joins. `handle.seq` is the number of the last event the handle was sent. When the socket drops, the channel is joined again after that number: the handle is sent what it missed, in order, and nothing twice.
+Handles for one topic share a membership when they request the same history. Later handles start at the shared position. A conflicting request fails with `history_conflict`. Release all handles before changing this option.
+
+After a disconnection the SDK resumes from the last position. If the next retained event is missing, `handle.onHistoryGap` reports `resync_required` and the new `logSeq`, which can be zero after deletion. Read the current resource through its authorized API before trusting the view again. The handle also reports a gap received during the join. Call the returned unsubscribe function to stop observing.
+
+A definitive access denial ends this membership. Request a fresh handle once the backend grants access again.
 
 ## When the connection drops
 
-The socket reconnects by itself ([Realtime](https://palbase.studio/docs/web/realtime#when-the-connection-drops)), and every gateway that was joined is joined again with it. Meanwhile a `send` answers `not joined`, and `pb.socket.status` is `reconnecting`: show that as offline. A `join` asked while the socket cannot open waits for it, with no error. An event a gateway that is not durable sent while the socket was down is not delivered.
+[Realtime](https://palbase.studio/docs/web/realtime#reconnection-and-access-changes) reconnects automatically after a network interruption. While disconnected, a send fails and a new join waits for the socket. Refresh application state after a gap or when the channel has no retained history.
 
 When the socket closes for good (a sign-out, or another user's sign-in) every handle on it ends: its listeners are dropped, and `send` answers `not joined`. Join again, as the user who is there now.
 
@@ -263,7 +269,7 @@ A gateway declared with `chat: true` carries a chat of the project's agents, whi
 | `state` | The chat now. The same object until something changes. |
 | `subscribe(listener)` | Told each time the state changes, at most once a microtask. Returns the unsubscribe. |
 | `for await (const state of handle.chat)` | The state now, then each change, until the gateway is left. |
-| `hasOlder`, `loadOlder({ limit?, turns? })` | The channel keeps a day of the chat. `loadOlder` reads the page before what the state holds, with the member's own session, and folds it in front: what the state holds is not folded again. It resolves with `hasOlder`, `false` once a page reaches the chat's start. `limit` reads that many of the chat's events (1 to 1000, 300 by default). `turns` (1 to 20) reads back to where that many more of the chat's turns open instead: `loadOlder({ turns: 1 })` as the chat opens makes its last turn whole, however many thousand parts it holds, and each `loadOlder({ turns: 1 })` after it reads the turn before. A turn longer than one page takes is read page by page, each folded in as it comes. Not both. |
+| `hasOlder`, `loadOlder({ limit?, turns? })` | The channel keeps a day of chat events by default. The gateway grants replay separately. The chat API checks access when you request older parts. `loadOlder` reads the page before what the state holds, with the member's own session, and folds it in front: what the state holds is not folded again. It resolves with `hasOlder`, `false` once a page reaches the chat's start. `limit` reads that many of the chat's events (1 to 1000, 300 by default). `turns` (1 to 20) reads back to where that many more of the chat's turns open instead: `loadOlder({ turns: 1 })` as the chat opens makes its last turn whole, however many thousand parts it holds, and each `loadOlder({ turns: 1 })` after it reads the turn before. A turn longer than one page takes is read page by page, each folded in as it comes. Not both. |
 
 What `state` holds:
 

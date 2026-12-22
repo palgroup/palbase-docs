@@ -142,6 +142,6 @@ The prompt's words are the app's `NSUserTrackingUsageDescription`. Palbase never
 ## Related
 
 - [Consent](https://palbase.studio/docs/ios/consent): the keys analytics collects behind
-- [Flags](https://palbase.studio/docs/ios/flags#experiments): `$flag_exposure`, what an experiment's results count
+- [Remote Config](https://palbase.studio/docs/ios/flags#experiments): `$flag_exposure`, what an experiment's results count
 - [Web Analytics](https://palbase.studio/docs/web/analytics): the same events from a browser
 - [Debug Console](https://palbase.studio/docs/ios/debug-console): what the SDK records on the device, apart from analytics

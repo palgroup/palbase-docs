@@ -18,7 +18,7 @@ struct Settings: View {
     var body: some View {
         List {
             // Drawn again when it changes: a purchase in any store, a renewal or its end, a refund.
-            if pb.billing.state.isEntitled("pro") {
+            if pb.billing.isEntitled("pro") {
                 Text("Pro is on")
             } else {
                 Button("Go Pro") { showPaywall = true }
@@ -52,7 +52,7 @@ struct ShopApp: App {
 
 | Member | What it does |
 |---|---|
-| `state` | An `@Observable` on the main actor: `state.customerInfo`, and `state.isEntitled(_:)`. Read once, it keeps listening while the app runs. |
+| `customerInfo` | Read the latest customer information on the main actor. SwiftUI observes this property and `isEntitled(_:at:)`. The first read starts listening for changes. |
 | `customerInfo()` | Reads it now. Throws `session_changed` when the signed-in user changed while it was read. |
 | `isEntitled(_:at:)` | Whether the customer has the entitlement now, from what was last read: active and, unless it is for life, ending after now. `CustomerInfo.isEntitled(_:at:)` is the same rule, the one `palbase/server`'s `isEntitled` reads on a backend. |
 | `latest` | What listeners were last told, without a call. |

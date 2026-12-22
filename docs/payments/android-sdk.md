@@ -4,6 +4,10 @@
 
 `studio.palbase:palbase-payments` and `studio.palbase:palbase-payments-ui` bring provider-agnostic card checkout (Stripe and iyzico), 3D Secure (Custom Tabs + `WebView` cookie/`JavascriptInterface` bridge), saved cards, BIN installments and the billing portal to Android (`minSdk` 26, Kotlin 2.2+). A customer's closed-loop wallets, with pure-Kotlin ISO/IEC 18004 QR spend tokens, are `studio.palbase:palbase-wallet`'s and `palbase-wallet-ui`'s; a customer's subscriptions are `pb.billing`'s ([Billing](https://palbase.studio/docs/android/billing)).
 
+## Checkout state
+
+Include `PaymentResult.Authorized` in exhaustive `when` expressions. It means the intent requires capture. Only `PaymentResult.Succeeded` represents a successful payment. A change of buyer clears the current checkout. After an uncertain confirmation, the sheet reads status before another attempt. See [Checkout recovery](https://palbase.studio/docs/payments/checkout).
+
 ## Install
 
 Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optional drop-in PCI-DSS SAQ-A Jetpack Compose screens; `palbase-wallet` and `palbase-wallet-ui` when the app shows the customer's wallets:
@@ -11,7 +15,7 @@ Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optio
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.50.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.54.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-payments")
     implementation("studio.palbase:palbase-payments-ui")
@@ -45,7 +49,9 @@ class CheckoutActivity : ComponentActivity() {
 | Billing portal | `billingPortal(returnUrl, channel)` | Opens a self-service billing portal URL. A customer's subscriptions are `pb.billing`'s (palbase-billing): `customerInfo().subscriptions`, `cancelSubscription(id)`. |
 | Plugins | `registerPlugin(plugin)`, `unregisterPlugin(id)`, `availablePlugins(context)` | Optional `PaymentMethodPlugin` extension slot for native wallets. |
 
-A customer's wallets are `pb.wallet` (`palbase-wallet`): `state` (a `StateFlow<WalletState>` kept live over the customer's own `wallet:<ref>:<uid>` channel), `balances()`, `balance(walletKey)`, `topUp(...)` (its payment intent presented with `pb.payments.present`), `createSpendToken(walletKey, maxAmount, currency, ttlSeconds)` and `events`.
+Collect `pb.wallet.balances` and `pb.wallet.isLoaded` in Compose. The list and the loading flag share the current customer's wallet channel. An empty list with `isLoaded` true means the customer has no wallets. On account change the SDK clears both values before it loads the new balance.
+
+Call `balances()` or `balance(walletKey)` to fetch the latest amounts. Present the payment intent from `topUp(...)` with `pb.payments.present`. The module also provides `createSpendToken(walletKey, maxAmount, currency, ttlSeconds)`, `updates` and `events`.
 
 ```kotlin
 import studio.palbase.payments.PaymentResult
@@ -108,16 +114,17 @@ import studio.palbase.wallet.wallet
 @Composable
 fun PaymentsScreen(intentId: String) {
     val sheet = rememberPaymentSheet(pb, appearance = PaymentAppearance.Default)
-    val walletState by pb.wallet.state.collectAsState()
+    val balances by pb.wallet.balances.collectAsState()
     var status by remember { mutableStateOf("") }
 
     Column {
-        walletState.balance("try")?.let { b ->
+        balances.firstOrNull { it.walletKey == "try" }?.let { b ->
             Text("Balance: ${formatMinorAmount(b.available, b.currency)}")
         }
         Button(onClick = {
             sheet.present(intentId) { result ->
                 status = when (result) {
+                    is PaymentResult.Authorized -> "Awaiting capture ${result.intent.id}"
                     is PaymentResult.Succeeded -> "Paid ${result.intent.id}"
                     PaymentResult.Canceled -> "Canceled"
                     is PaymentResult.Failed -> result.message
@@ -131,6 +138,7 @@ fun PaymentsScreen(intentId: String) {
         SavedCardsView(client = pb)
         WalletTopUpSheet(client = pb, walletKey = "try", currency = "TRY") { result ->
             status = when (result) {
+                is PaymentResult.Authorized -> "Awaiting capture ${result.intent.id}"
                 is PaymentResult.Succeeded -> "Topped up ${result.intent.id}"
                 PaymentResult.Canceled -> "Top-up canceled"
                 is PaymentResult.Failed -> result.message

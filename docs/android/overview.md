@@ -2,9 +2,9 @@
 
 # Android SDK
 
-The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, billing, payments, wallet) is an artifact of its own that hangs off the same client, as `pb.flags`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
+The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, billing, payments, wallet) is an artifact of its own that hangs off the same client, as `pb.config`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.50.0**.
+The version on this page is **0.54.0**.
 
 ## Requirements
 
@@ -49,7 +49,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.50.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.54.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -59,7 +59,7 @@ dependencies {
 | Artifact | What it is | In the app |
 |---|---|---|
 | `palbase` | The address and key, the transport, the session, the realtime socket, consent, auth, the debug console's recording | `PalbaseClient`, `pb.auth`, `pb.socket`, `pb.consent`, `pb.debug` |
-| `palbase-flags` | The project's flags, kept current | `pb.flags` ([Flags](https://palbase.studio/docs/android/flags)) |
+| `palbase-flags` | The project's flags, kept current | `pb.config` ([Remote Config](https://palbase.studio/docs/android/flags)) |
 | `palbase-analytics` | Events, screens, timings and diagnostics, each behind its consent key | `pb.analytics` ([Analytics](https://palbase.studio/docs/android/analytics)) |
 | `palbase-realtime` | Channels: broadcasts and a shared state | `pb.realtime` ([Realtime](https://palbase.studio/docs/android/realtime)) |
 | `palbase-notify` | This device's push token, preferences and topics, the inbox, in-app messages, and `PalbaseMessagingService` | `pb.notify` ([Notifications](https://palbase.studio/docs/android/notifications)) |
@@ -85,7 +85,7 @@ dependencies {
 
 WebRTC comes only with `palbase-voice` and `palbase-calls`, Play Billing only with `palbase-billing` or `palbase-palpay` and Compose only with `palbase-debug` and the `-ui` modules, so an app that takes none of them carries none of them.
 
-Each module is an extension property on the client, imported from the module's package: `import studio.palbase.flags.flags`, `import studio.palbase.notify.notify`, `import studio.palbase.storage.storage`, `import studio.palbase.realtime.realtime`, `import studio.palbase.billing.billing`, `import studio.palbase.payments.payments`, `import studio.palbase.messaging.messaging`, `import studio.palbase.calls.calls`, `import studio.palbase.analytics.analytics`.
+Each module is an extension property on the client, imported from the module's package: `import studio.palbase.flags.config`, `import studio.palbase.notify.notify`, `import studio.palbase.storage.storage`, `import studio.palbase.realtime.realtime`, `import studio.palbase.billing.billing`, `import studio.palbase.payments.payments`, `import studio.palbase.messaging.messaging`, `import studio.palbase.calls.calls`, `import studio.palbase.analytics.analytics`.
 
 ## Registering the app
 
@@ -239,16 +239,18 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.50.0` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
+Requests also carry `X-Palbase-SDK: android/0.54.0` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
 
 ### Observable state
 
-What an app shows is collected from the SDK's `StateFlow`s. A composable that collects one with `collectAsState()` is drawn again when it changes, so no listener is needed:
+In Compose, use `collectAsState()` to redraw a composable when a value changes.
+
+If your app collected `pb.auth.state`, collect `pb.auth.session` instead. For Wallet, collect `pb.wallet.balances` and `pb.wallet.isLoaded` or use `pb.wallet.updates` for the full snapshot. For PalPay, collect `pb.palpay.snapshot` or a specific value such as `pb.palpay.access("pro")`.
 
 | State | What it holds |
 |---|---|
-| `pb.auth.isSignedIn`, `pb.auth.userId`, `pb.auth.user`, `pb.auth.state` | Who is signed in, and their session ([Auth](https://palbase.studio/docs/android/auth#who-is-signed-in)) |
-| `pb.flags.values` | Every flag's value ([Flags](https://palbase.studio/docs/android/flags)) |
+| `pb.auth.isSignedIn`, `pb.auth.userId`, `pb.auth.user`, `pb.auth.session` | Who is signed in, and their session ([Auth](https://palbase.studio/docs/android/auth#who-is-signed-in)) |
+| `pb.config.values` | Every flag's value ([Remote Config](https://palbase.studio/docs/android/flags)) |
 | `pb.socket.status` | The realtime socket's connection ([Realtime](https://palbase.studio/docs/android/realtime#the-socket)) |
 | `pb.debug.isEnabled` | Whether the debug console is on for this user — with `palbase-debug`, whose extension it is ([Debug Console](https://palbase.studio/docs/android/debug-console)) |
 
@@ -296,7 +298,7 @@ Your backend's refusals are a typed error of their own: [Calling Your Backend](h
 - [Realtime](https://palbase.studio/docs/android/realtime): the project's channels, broadcasts and a shared state
 - [Messaging](https://palbase.studio/docs/android/messaging): direct and group conversations kept on the device and live
 - [Calls](https://palbase.studio/docs/android/calls): voice and video calls rung over the lock screen
-- [Flags](https://palbase.studio/docs/android/flags): flags read without waiting, kept current
+- [Remote Config](https://palbase.studio/docs/android/flags): flags read without waiting, kept current
 - [Analytics](https://palbase.studio/docs/android/analytics): events, screens, timings and diagnostics behind consent
 - [Notifications](https://palbase.studio/docs/android/notifications): FCM push, automatic delivery and open reporting, inbox, in-app messages, preferences and topics
 - [Storage](https://palbase.studio/docs/android/storage): files through signed URLs, and public buckets

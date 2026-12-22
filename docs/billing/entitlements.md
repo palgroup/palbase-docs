@@ -90,7 +90,7 @@ A subscription's `state` is `trial`, `active` or `grace` while it gives access, 
 | Platform | |
 |---|---|
 | Web | `pb.billing.onCustomerInfo((info) => …)`; `info.entitlements["pro"]?.active`. |
-| iOS | `pb.billing.isEntitled("pro")`; in SwiftUI, `pb.billing.state.isEntitled("pro")` draws the view again when it changes. |
+| iOS | Read `pb.billing.isEntitled("pro")` on the main actor. SwiftUI redraws the view when customer information changes. |
 | Android | `pb.billing.isEntitled("pro")`; `pb.billing.customerInfoUpdates`, a `Flow`. |
 
 The app's answer decides what the app shows. What a purchase opens on your server — content, an API, a download — is checked on the server: the app's word is the app's.

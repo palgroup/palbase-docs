@@ -2,7 +2,7 @@
 
 # Authentication
 
-Every route needs a signed-in user unless something says otherwise. A caller proves who they are with the access token the project's auth gave them, sent as `Authorization: Bearer <token>`. The app checks that token itself, against the project's signing keys, before the handler runs. The handler receives the user as a parameter: `@User()` where one is required, `@OptionalUser()` where anyone may call. Signing up, signing in and keeping a session are the client's job ([Web Auth](https://palbase.studio/docs/web/auth)). A backend only ever sees the token.
+Routes require a signed-in user by default. A caller presents the project's access token as `Authorization: Bearer <token>`. For a device-bound session, the SDK sends `Authorization: DPoP <token>` and a `DPoP` proof for the request. The backend verifies the token and checks that the session is still active. A handler receives the user through `@User()` on a protected route or `@OptionalUser()` on a public one. The [client](https://palbase.studio/docs/web/auth) handles sign-up, sign-in and renewal.
 
 ## Quick example
 
@@ -91,7 +91,7 @@ Combine requirements in a single auth object. Every condition must pass. The app
 | The request | On a route that needs a user | On a route that does not |
 |---|---|---|
 | no `Authorization` header | `401 unauthorized` | handled, user `null` |
-| `Authorization` that is not `Bearer <token>` | `401 invalid_token` | handled, user `null` |
+| an unsupported or malformed `Authorization` header | `401 invalid_token` | handled, user `null` |
 | a token that does not verify | `401 invalid_token`, `data.reason` says why | handled, user `null` |
 | a valid token | handled, `@User()` is the user | handled, `@OptionalUser()` is the user |
 | a valid token below the route's `aal` | `401 insufficient_user_authentication` | — |
@@ -122,7 +122,7 @@ export class ApprovalsController {
 }
 ```
 
-`data.reason` on an `invalid_token` refusal is one of `malformed`, `algorithm`, `unknown_key`, `signature`, `issuer`, `audience`, `project`, `expired`, `not_yet_valid`, `not_a_user`, `bound`, `not_a_session` or `session_ended`. A client that gets `expired` refreshes its session and calls again. `palbase/web` does that by itself for the project's modules. See [Calling Your Backend](https://palbase.studio/docs/web/backend-calls).
+On `401 invalid_token`, check `data.reason` when present. `bound`, `not_bound` and `proof` indicate a device proof or binding problem. `session_ended` means the session has ended. Other reasons include `malformed`, `algorithm`, `unknown_key`, `signature`, `issuer`, `audience`, `project`, `expired`, `not_yet_valid`, `not_a_user`, `not_a_session` and `unknown_token`. A client that gets `expired` refreshes its session and calls again. `palbase/web` does that by itself for the project's modules. See [Calling Your Backend](https://palbase.studio/docs/web/backend-calls).
 
 ```ts
 // src/modules/payments/transfers.controller.ts
@@ -155,16 +155,67 @@ A sign-in with a password and a second factor carries both (`["pwd", "otp"]`); a
 
 ## How the token is verified
 
-A machine's address takes requests without an API key, and nothing in front of the app has looked at the token. The token's own signature is the only thing that says who the caller is, so the app checks all of it:
+A Palbase backend verifies the access token and its session before it invokes a handler that requires a user.
 
-- it is a JWS of three parts, signed `ES256` or `PS256` with a `kid`. `none`, HMAC and every other algorithm are refused before any key is looked at;
-- the `kid` is a key of the project's key set, `https://<ref>.palbase.studio/.well-known/jwks.json`, and the signature verifies with it. The key set is kept as long as its answer says (an hour at most), and read again when an unknown `kid` arrives, at most every 30 seconds;
-- `iss` is the project's address, `aud` names it, and `project_id` is the project's id;
-- `exp` is ahead and `nbf` (when present) behind, within a minute of clock skew. `auth_time` is present: it is a user's token, not a client's;
-- it is not bound to a key the caller must prove (`cnf`, DPoP);
-- it belongs to a session (`session_id`), and that **session still stands**. The app asks the project (`GET /auth/user` with the token) at most every 15 seconds per session. A user who signs out, whose session is revoked or who is banned loses their tokens within that time, not at their expiry.
+- The token is a three-part JWS with a key ID (`kid`). The default access profile accepts `ES256` and `PS256`. The verifier checks the signature against the project's published keys. It reads the standard key set at `https://<ref>.palbase.studio/.well-known/jwks.json`. Projects configured for `ML-DSA-44` use a separate key set for those signatures.
+- The issuer (`iss`) matches the configured project origin or an explicitly allowed issuer for the same environment. The audience (`aud`) includes that issuer and `project_id` matches the target environment's `PALBASE_PROJECT_ID`.
+- The verifier checks the expiry (`exp`) and any start time (`nbf`) with one minute of clock tolerance. A user's token includes `auth_time` and identifies a session (`session_id`).
+- A token bound to a device key (`cnf.jkt`) requires the DPoP scheme and a valid proof for this request. The verifier rejects a bound token sent as a bearer and an unbound token sent with the DPoP scheme.
+- The session must still be active. The backend asks the project's edge through `sessionStanding` from `palbase/server`. This check lets the backend learn of a sign-out, revocation or ban before the access token expires.
 
-When the key set cannot be read and none is held, or a session's standing cannot be asked, the answer is `503 auth_unavailable`, not a `401`: the token may be fine. A key set the app already holds is used for up to ten more minutes past its age while it cannot be read again.
+The verifier caches the session answer for **one second** by default. Concurrent checks of the same session share a request. If the service becomes unavailable, the verifier may reuse its last answer for up to **15 seconds from the original check**. An explicit session rejection results in `401 invalid_token` with `data.reason` set to `session_ended`. Without a usable answer, a route requiring a user returns `503 auth_unavailable`.
+
+The public keys have a separate cache. The verifier keeps them for the advertised lifetime up to one hour. An unknown key ID can trigger another fetch, limited to once every 30 seconds. If a refresh fails, the verifier can use previously fetched keys for up to ten minutes past their lifetime.
+
+### Checking a session before a sensitive action
+
+If you run your own server, you can require a current session check for an operation such as exporting personal data. This example uses the default signing profiles and disables both reuse of a completed session check and fallback to an earlier answer during an outage. It leaves the key cache in place.
+
+```ts
+// src/session-for-action.ts
+import {
+  AuthUnavailable,
+  TokenError,
+  TokenVerifier,
+  sessionStanding,
+} from "palbase/server"
+
+export function sessionForAction(url: string, projectId: string, secretKey: string) {
+  const verifier = new TokenVerifier({
+    issuer: url,
+    projectId,
+    standing: sessionStanding({ url, secretKey }),
+    standingTtlMs: 0,
+    standingStaleMs: 0,
+  })
+
+  return async (request: Request) => {
+    try {
+      const user = await verifier.verifyRequest(request)
+      if (!user) return { status: 401 } as const
+      return { status: 200, userId: user.id } as const
+    } catch (error) {
+      if (error instanceof TokenError) return { status: 401 } as const
+      if (error instanceof AuthUnavailable) return { status: 503 } as const
+      throw error
+    }
+  }
+}
+```
+
+Create the checker once per environment. Read all three values from trusted server configuration.
+
+| Argument | Where to get it |
+| --- | --- |
+| `url` | `PALBASE_URL` for the target environment |
+| `projectId` | `PALBASE_PROJECT_ID`, the environment's `platform_id`. The parent Studio project ID will fail verification. |
+| `secretKey` | `PALBASE_SECRET_KEY` for this environment. Keep this secret on your server. |
+
+[Machines](https://palbase.studio/docs/backend/overview) provide these values at runtime. For local development, select the target environment before running [`palbase env:pull`](https://palbase.studio/docs/cli/overview). Keep the resulting file out of source control. Never derive the trusted configuration from a request or a token.
+
+Use the environment's configured signing profiles and allowed issuers if they differ from the defaults. Pass the original request with its public URL, method and authentication headers. Use this checker as the authentication step for the route so a device proof is consumed only once.
+
+Proceed only on `200`, then check the user's permission for the action and the resource. On `401`, refuse the request. On `503`, keep the action blocked and let the client retry later. For [external sign-in](https://palbase.studio/docs/auth/external-sign-in), the source must still deliver the logout to Palbase. Even a fresh check cannot detect a logout the source has yet to report.
 
 ## Injecting the user
 

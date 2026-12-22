@@ -29,7 +29,7 @@ fun Settings() {
 Turn it on for one user:
 
 ```sh
-palbase flags:users:set <user-id> palbase.debug_console true
+palbase remote:users:set <user-id> palbase.debug_console true
 ```
 
 ## What is recorded
@@ -71,7 +71,7 @@ http.newCall(Request.Builder().url("https://api.example.com/v1/feed").build()).e
 
 `PalbaseConsole(pb.debug)` draws nothing unless the project has turned the console on for the signed-in user: the flag `palbase.debug_console`, given to that user as their own value. It is decided by the project, never by the build. `pb.debug.isEnabled` is the same answer (`import studio.palbase.debug.ui.isEnabled`), and `pb.debug.enabled` follows it as it changes. Gate your own way in on it: a row in a settings screen, a long press. It is `false` until it is shown to be true: before the flags load, when they cannot be read, and when nobody turned it on.
 
-Turning it off again is `palbase flags:users:unset <user-id> palbase.debug_console`. The flag reaches the device on the user's own flags channel, so the console opens or shuts without a relaunch ([Flags](https://palbase.studio/docs/android/flags#keeping-up-to-date)).
+Turning it off again is `palbase remote:users:unset <user-id> palbase.debug_console`. The flag reaches the device on the user's own flags channel, so the console opens or shuts without a relaunch ([Remote Config](https://palbase.studio/docs/android/flags#keeping-up-to-date)).
 
 ## The screens
 
@@ -117,6 +117,6 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 ## Related
 
-- [Flags](https://palbase.studio/docs/android/flags): the per-user value that opens the console
+- [Remote Config](https://palbase.studio/docs/android/flags): the per-user value that opens the console
 - [Analytics](https://palbase.studio/docs/android/analytics#diagnostics): the diagnostics a project collects, with consent
 - [Logs](https://palbase.studio/docs/getting-started/logs): the environment's own record of every request

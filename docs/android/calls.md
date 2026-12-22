@@ -9,7 +9,7 @@
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.50.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.54.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // the FCM token, and the service a ring arrives through
     implementation("studio.palbase:palbase-calls")      // pb.calls
@@ -181,6 +181,8 @@ Button(onClick = {
 While it shares, the capture runs in LiveKit's foreground service of type `mediaProjection`, with a notification the person may stop it from. The screen goes through the media server as the camera does, and its data is the call's ([What it costs](https://palbase.studio/docs/calls/overview#what-it-costs)). Its refusals: `screen_permission_required` (no yes passed), `not_in_call`, `screen_share_failed`.
 
 ## A call at a place
+
+A place belongs to one login, including when the same person signs in again. Each signed-in session can stop watching independently. A stopped view ignores place events sent for other sessions. Scope the composable to the signed-in session. Get the new handle from `pb.calls.place`. A refused place read or watch clears the displayed call and stops automatic renewal. Use `refresh()` after access changes. If `call` still has collectors, a successful read resumes observation. An explicit `watch()` can also start it again.
 
 `pb.calls.place(name)` is a place of the app — a channel (`channel:42`), a conversation of Palbase's messaging (`conversation:<id>`) — and the call going on there ([A call at a place](https://palbase.studio/docs/calls/overview#a-call-at-a-place)). Its `call` is a `StateFlow` of that call (`null` for none): while the app collects it, the place is watched — told as a call starts there, changes and ends, on the person's calls channel, the watch renewed — and the watch stops a few seconds after the last collector goes. `error` is the last refusal of reading or watching it: `not_allowed` where the project's rule does not let this person into the place.
 

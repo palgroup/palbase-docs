@@ -8,31 +8,36 @@ A channel's name is a string a client chooses. Proving who you are says nothing 
 
 ## Quick example
 
-```ts
-// src/modules/realtime/channels.service.ts
-import { Injectable, Palbase } from "palbase/backend";
+Read the current declaration before editing it. This server-side example adds a read-only inbox pattern and preserves the other rules and their order. Supply the project URL and secret key from trusted server configuration. Keep both fixed for the entire operation.
 
-@Injectable()
-export class ChannelsService {
-  // Declared at boot, from code: the declaration is what this code says.
-  async onStart(): Promise<void> {
-    await Palbase.realtime.putChannels({
-      body: {
-        channels: [
-          // A user's own inbox: only they may join, and they may do everything on it.
-          { pattern: "inbox:{uid}", kind: "owner" },
-          // A board any signed-in user may watch and edit.
-          { pattern: "board:{id}", kind: "public", publish: true, state_read: true, state_write: true },
-          // A lobby anyone signed in may listen to, where only the server speaks.
-          { pattern: "lobby", kind: "public" },
-        ],
-      },
-    });
-  }
+```ts
+import { createServer } from "palbase/server";
+
+export async function addInbox(url: string, secretKey: string) {
+  const server = createServer({ url, secretKey });
+  const current = await server.realtime.getChannels();
+  const version = current.headers.get("etag");
+  if (!version) throw new Error("Missing channel declaration version");
+  const rules = current.data.channels;
+  if (rules.some(rule => rule.pattern === "inbox:{uid}")) return;
+  const response = await fetch(new URL("/realtime/channels", url), {
+    method: "PUT",
+    redirect: "error",
+    headers: { apikey: secretKey, "Content-Type": "application/json", "If-Match": version },
+    body: JSON.stringify({
+      channels: [
+        ...rules,
+        { pattern: "inbox:{uid}", kind: "owner", publish: false, state_read: false, state_write: false },
+      ],
+    }),
+  });
+  if (!response.ok) throw new Error("Channel update failed (" + response.status + ")");
 }
 ```
 
-`PUT /realtime/channels` replaces the whole declaration, in its order; `GET /realtime/channels` reads it back. Studio's **Realtime › Channels** screen edits the same list.
+With a server SDK that supports conditional updates, pass `headers: { "If-Match": version }` and the same `body` object to `server.realtime.putChannels`.
+
+Studio's **Realtime › Channels** editor uses the same ordered declaration. `PUT /realtime/channels` replaces the whole list. Send the strong `ETag` from `GET /realtime/channels` as `If-Match`, including its quotes. A missing version returns `428`. On `412`, reload and review the latest rules before applying your edit again. If an editor cannot represent a field, update the editor before saving.
 
 ## Patterns
 
@@ -50,47 +55,43 @@ The segment counts must be equal — so `user:{uid}` never swallows `user:42:sec
 
 | Kind | Who may join | What they may do |
 |---|---|---|
-| `owner` | The signed-in user the pattern's **one** `{name}` names, and no one else. | Everything: listen, publish, read and write the state. |
-| `public` | Any signed-in user of the project. | Listen; and what the rule grants — `publish` (broadcast on it), `state_read` (receive its state), `state_write` (write its state). |
+| `owner` | Only the signed-in user named by the pattern’s single `{name}` capture. | Listen. Grant `publish`, `state_read` and `state_write` independently. |
+| `public` | Any signed-in user of this project. | Listen. The same three optional rights apply. |
 
 An `owner` pattern has exactly one capture: `inbox:{uid}` is the user `uid`'s, so `inbox:usr_123` is joined by `usr_123` alone. Both kinds need a **signed-in user**: the access token each join carries is who the user is, and a client with no one signed in joins none of the project's declared channels.
 
 Your backend is never refused: what it publishes and writes with the secret key ([Realtime](https://palbase.studio/docs/backend/realtime)) reaches every subscriber of the channel, whatever the declaration lets clients do there.
 
+### Retention and replay
+
+For both kinds, omitted write and state permissions default to false. The migration makes existing owner grants explicit. Read the server's declaration before applying an older configuration file.
+
+Use `durable: true` to store broadcasts for 86,400 seconds. Set `log_keep_seconds` from 1 to 604,800 to choose the retention period. Storage and replay are separate choices. With `history: "none"` (the default) a subscriber receives new events only. Grant `history: "retained"` on a durable rule to allow replay of its retained events. Use a [gateway](https://palbase.studio/docs/backend/gateways#who-may-join) to limit replay to a particular membership.
+
+Removing a durable rule, disabling retention or reducing its period requires an explicit review. The server returns `409` unless the write includes `confirm_retention_loss: true`. Rule changes govern future access. To delete a specific channel's log, use the separate end action in [Realtime](https://palbase.studio/docs/backend/realtime#revalidate).
+
 ## First match wins
 
 The declaration is matched in order, and the **first** pattern that matches a channel decides it — including deciding no:
 
-```ts
-// src/modules/realtime/rooms.service.ts
-import { Injectable, Palbase } from "palbase/backend";
+This excerpt shows the order of two entries in `channels`.
 
-@Injectable()
-export class RoomsService {
-  async onStart(): Promise<void> {
-    await Palbase.realtime.putChannels({
-      body: {
-        channels: [
-          // The announcements room: everyone listens, nobody but the server speaks.
-          { pattern: "room:announcements", kind: "public" },
-          // Every other room: everyone may talk.
-          { pattern: "room:{name}", kind: "public", publish: true },
-        ],
-      },
-    });
-  }
-}
+```json
+[
+  { "pattern": "room:announcements", "kind": "public" },
+  { "pattern": "room:{name}", "kind": "public", "publish": true }
+]
 ```
 
 Put the narrow patterns before the wide ones: written the other way round, `room:{name}` would match `room:announcements` first and let everyone publish there. A channel an `owner` pattern matches for a different user is refused there and then — it does not fall through to a later pattern.
 
 ## The platform's channels
 
-These namespaces are the platform's and cannot be declared: `roles:`, `flags:`, `billing:`, `payments:`, `wallet:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `support:`, `ai_machines:`, `ai:sessions` (with every name under it) and `debug:`. A pattern in one is refused when it is declared, and a declaration a project made before a namespace became the platform's decides nothing there. Of them, clients join:
+Use `reserved_prefixes` and `reserved_topics` from `GET /realtime/channels` to validate declarations. Both lists come from the server that enforces them. For example, the platform manages `support:`, `commerce_catalog:`, `palpay:checkout:`, `palpay:customer:` and `palpay:offers:`. Some of the channels the SDKs use are listed below.
 
 | Channel | Who | What it carries |
 |---|---|---|
-| `flags:<ref>` | Any client of the project, signed in or not. | The notice that the project's flags changed ([Flags](https://palbase.studio/docs/backend/flags)). |
+| `flags:<ref>` | Any client of the project, signed in or not. | The notice that the project's flags changed ([Remote Config](https://palbase.studio/docs/backend/flags)). |
 | `flags:<ref>:<user_id>` | That user. | The notice that their own values changed. |
 | `roles:<ref>:<user_id>` | That user. | Their permission set. |
 | `ai:sessions:<user_id>` | That user. | Which of their chats changed (`session.changed.v1`; read that chat again), for a live sidebar. |
@@ -101,9 +102,8 @@ One more channel is the platform's to decide only where the project declared not
 
 ## When it changes
 
-- **Open sockets are decided again within a heartbeat** of a new declaration: a client whose channel is no longer theirs is put off it.
-- **A decision is trusted for at most 15 minutes**, or until the user's token expires if that is sooner: a revoked user, or one whose token is no longer valid, is noticed within that time.
-- **A refused join** answers the client with its reason — `unauthorized` when the declaration says no, `unavailable` when it could not be read just then (worth retrying; `unauthorized` is final).
+- The server checks open memberships again when the declaration changes. A project rule or gateway decision lasts at most 60 seconds. A token, session or explicit expiry can end it earlier.
+- A definitive denial ends the affected membership. Request a new join after access is restored. The client can retry a temporary failure. A failed check never extends the previous deadline.
 
 ## Limits
 
@@ -113,16 +113,16 @@ The declaration holds **100 patterns** at most. What the project's clients may u
 
 ```sh
 palbase realtime:channels:get --json > channels.json   # the declaration, as the document to edit
-palbase realtime:channels:set --file channels.json     # replace it; open sockets are decided again within a heartbeat
+palbase realtime:channels:set --file channels.json
 palbase realtime:limits:set max_connections=500
 palbase realtime:broadcast room:42 message '{"text":"hello"}'
 ```
 
-Each entry of the file is a channel: `{"pattern": "room:{id}", "kind": "public", "publish": true, "state_read": true, "state_write": false}`, or `{"pattern": "user:{uid}", "kind": "owner"}`. See the [CLI reference](https://palbase.studio/docs/cli/reference#realtime).
+Keep the exported `etag` and edit the `channels` array in place. To approve a reviewed reduction in retention, add `--confirm-retention-loss` to the set command. See the [CLI reference](https://palbase.studio/docs/cli/reference#realtime).
 
 ## Related
 
 - [Realtime](https://palbase.studio/docs/backend/realtime) — broadcasting and writing state from your backend
 - [Web Realtime](https://palbase.studio/docs/web/realtime) — joining a channel in the browser
-- [Flags](https://palbase.studio/docs/backend/flags) — what `flags:<ref>` carries
+- [Remote Config](https://palbase.studio/docs/backend/flags) — what `flags:<ref>` carries
 - [Authentication](https://palbase.studio/docs/backend/authentication) — the user a join's token names

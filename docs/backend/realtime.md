@@ -44,7 +44,7 @@ export async function watch(userId: string, onStatus: (change: unknown) => void)
 
 ## Broadcast
 
-`POST /realtime/broadcast` publishes 1 to 100 events in one call, each `{ topic, event, payload }`:
+`POST /realtime/broadcast` accepts 1 to 100 events per call. The complete JSON body, including the `messages` array and its field names, must fit in 1 MiB.
 
 | Field | What it is |
 |---|---|
@@ -54,15 +54,27 @@ export async function watch(userId: string, onStatus: (change: unknown) => void)
 
 It answers `202` with how many were published. A broadcast reaches every connected subscriber on the channel except the client that sent it — and the server is not a subscriber, so a server broadcast reaches them all.
 
-**A broadcast is delivered at most once.** A client that was not on the channel at that moment — offline, reconnecting, not joined yet — does not get it later, and nothing is kept. That makes a broadcast a *nudge*: "order 42 changed, look again". What a client must not miss belongs in your database, or in the channel's state.
+A `429 log_budget` rejects the indicated event. A `503` can mean the server lost its acknowledgement. For example, if the response identifies `messages[2]`, the first two writes succeeded, the third may have succeeded and the rest were skipped. Check the outcome before sending more events. Replaying the whole batch can deliver duplicates.
+
+A plain broadcast reaches connected subscribers. Use it to signal that a screen should read the latest value again. A [durable channel](https://palbase.studio/docs/backend/channels#retention-and-replay) can also replay retained events when the subscriber's grant permits it. A successful publish response does not prove that a particular device received the event.
 
 ## Revalidate
 
-`POST /realtime/revalidate` re-evaluates channel access immediately and disconnects members who are no longer authorized. It names one channel (`topic`), or every channel of a pattern whose named parameters have the values given (`pattern` and `params`), and optionally one user's memberships alone (`user`). With a `topic` and no `user`, `end: true` ends the channel instead: every member is dropped without being asked, and what a durable channel kept is forgotten. It answers `202`. A dropped member's client is told the channel closed, and its rejoin is decided on the merits. Without it, a decision holds until the user's token runs out, fifteen minutes at most.
+Call `POST /realtime/revalidate` with server credentials. A normal recheck accepts one `topic`, or `pattern` plus `params`. Add `user` to narrow a recheck to one member. Commit the policy change first.
+
+| Action | Request body | Effect |
+| --- | --- | --- |
+| Recheck | `{"topic":"board:42","user":"usr_1"}` | Apply the current policy to that member. |
+| Disconnect | `{"topic":"board:42","disconnect":true}` | Close current memberships and keep retained events. |
+| End and erase | `{"topic":"board:42","end":true,"confirm_end":"board:42"}` | Close current memberships and delete the retained log. |
+
+Disconnect and end target one topic and all its current members. Each requires the full topic and excludes `user`, patterns and the other action. A member who still has access may join again. An end does not delete application records. Confirm the environment and topic before erasing history.
 
 ## Shared state
 
-Each channel has a keyed state that outlives any one connection. Your backend writes it with `POST /realtime/state`, 1 to 100 operations a call:
+Shared state is a temporary view of the channel. Keep the authoritative data in your application database. State and the [event log](https://palbase.studio/docs/backend/channels#retention-and-replay) have separate lifetimes.
+
+`POST /realtime/state` accepts 1 to 100 operations per call. On a `503`, the indicated operation may have taken effect. Earlier writes remain applied. Check the current state before writing again.
 
 ```ts
 // src/modules/boards/board-state.service.ts
@@ -80,7 +92,8 @@ export class BoardState {
 }
 ```
 
-- **Durable.** Entries the server writes stay until they are removed. A subscriber that joins gets the whole state (a `state_snapshot` frame), then what changed as it changes (`state_diff`); a client that lost the thread asks for it all again (`state_resync`).
+- **Durable entries** survive disconnects and expire 24 hours after their last write or refresh. The server can refresh entries on active channels. An explicit deletion takes effect sooner.
+- **Synchronization** starts with the current state. An empty join clears any previous local values. The SDK applies each `state_diff` only to its expected revision. If the revision differs it requests a fresh `state_snapshot` with `state_resync`.
 - **Small.** A value is any JSON, 16 KiB at most, and each channel has a budget: a write past it is refused with `422`, and the operations before it in the call stay applied.
 - **Read by subscribers with state access.** Who has it is the declaration's `state_read` (and who may write from the client, `state_write`) — see [Channels](https://palbase.studio/docs/backend/channels).
 
@@ -92,13 +105,17 @@ Clients may also write **ephemeral** entries — their own presence — which ar
 
 ## The socket, from the client's side
 
-The socket is `GET /realtime/v1/websocket` at the project's address — Phoenix Channels v2 frames, one socket per client for every channel it is on. The publishable key opens it; a client says who it is with the access token each join carries, so the user's rights on a channel are decided per join and again when the declaration changes. The web SDK speaks it for you (`pb.socket`): it opens on the first join, sends a heartbeat every 25 s, reconnects with growing pauses, and joins its channels again after a drop; `pb.socket.status` says whether it is connected, and a join asked while it cannot open waits for it.
+Each client opens one socket at `GET /realtime/v1/websocket` on the project's host. It uses Phoenix Channels v2 frames. The publishable key opens the socket. The access token on each join identifies the user. The server checks channel rights on join, on renewal and when access changes.
+
+The Web SDK opens `pb.socket` on the first join. It sends a heartbeat every 25 seconds, backs off between reconnects and rejoins its channels after a drop. Read `pb.socket.status` for connection state. A join waits while the socket cannot open.
+
+If you restrict browser origins, a new socket must pass the latest policy published by the registry. After an origin is removed, existing sockets from that page close with code `1008` and reason `origin_not_allowed` on the next incoming frame or delivery once the change reaches the Realtime replica. A native client can connect without a browser origin. Always enforce access through the session and channel rules.
 
 Your backend never subscribes: `palbase/server` has no socket. What a client sends that the server must act on is a call to one of your backend's routes.
 
 ## Channel names
 
-A channel is `:`-separated segments: `orders:<user_id>`, `board:7f3a`, `game:42:chat`, 255 bytes at most. The namespaces `roles:`, `flags:`, `billing:`, `payments:`, `wallet:`, `payment_intent:`, `consents:`, `messaging:`, `calls:`, `support:`, `ai_machines:`, `ai:sessions` and `debug:` are the platform's — flags' live updates travel on `flags:<ref>` and `flags:<ref>:<user_id>`, a user's permission set on `roles:<ref>:<user_id>`. A channel the declaration does not match belongs to no one, and no client may join it.
+Channel names have colon-separated segments and a limit of 255 bytes. Examples include `orders:<user_id>` and `game:42:chat`. Use the [server's reserved names](https://palbase.studio/docs/backend/channels#the-platforms-channels) when validating declarations. The server exposes both prefix and exact matches.
 
 ## The `Realtime` service
 
@@ -122,4 +139,4 @@ export class ProjectSignal {
 - [Channels](https://palbase.studio/docs/backend/channels) — who may join, publish and write state
 - [Web Realtime](https://palbase.studio/docs/web/realtime) — joining and listening in the browser
 - [Server SDK Overview](https://palbase.studio/docs/server/overview) — calls, refusals and retries
-- [Flags](https://palbase.studio/docs/backend/flags) — the live updates that ride the same socket
+- [Remote Config](https://palbase.studio/docs/backend/flags) — the live updates that ride the same socket

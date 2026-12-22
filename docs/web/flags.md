@@ -1,8 +1,8 @@
 > The full documentation index: https://palbase.studio/llms.txt
 
-# Flags
+# Remote Config
 
-`pb.flags` holds the project's feature flags and remote configuration as this browser's reader sees them: every flag's value resolved by the project for this app and whoever is signed in, kept current as the flags change. A read takes no network: the client answers from the values it holds, which it keeps in the browser between visits, and brings them up to date behind your code. Flags are defined in Studio's flags screens or by a server, never from the browser (see [Flags in your backend](https://palbase.studio/docs/backend/flags)).
+`pb.config` holds the project's feature flags and remote configuration as this browser's reader sees them: every flag's value resolved by the project for this app and whoever is signed in, kept current as the flags change. A read takes no network: the client answers from the values it holds, which it keeps in the browser between visits, and brings them up to date behind your code. Flags are defined in Studio's flags screens or by a server, never from the browser (see [Remote Config in your backend](https://palbase.studio/docs/backend/flags)).
 
 ## Quick example
 
@@ -23,24 +23,69 @@ export const pb = createClient({
 import { pb } from "./lib/palbase";
 
 // The values the client holds now: last visit's for this reader, or the fallback before the first read.
-const newCheckout = pb.flags.bool("new_checkout", false);
-const banner = pb.flags.string("banner_text", "");
-const limit = pb.flags.number("cart_limit", 20);
-const theme = pb.flags.json<{ accent: string }>("theme", { accent: "#2f6feb" });
+const newCheckout = pb.config.bool("new_checkout", false);
+const banner = pb.config.string("banner_text", "");
+const limit = pb.config.number("cart_limit", 20);
+const theme = pb.config.json<{ accent: string }>("theme", { accent: "#2f6feb" });
 console.log(newCheckout, banner, limit, theme.accent);
 
 // Told the keys whose values changed: a change in Studio, a sign-in, a sign-out.
-const stop = pb.flags.onChange((keys) => {
-  if (keys.includes("new_checkout")) console.log("the checkout is now", pb.flags.bool("new_checkout", false));
+const stop = pb.config.onChange((keys) => {
+  if (keys.includes("new_checkout")) console.log("the checkout is now", pb.config.bool("new_checkout", false));
 });
 
 // Wait for the values to be current before the first render, when that matters more than speed.
-await pb.flags.refresh();
-console.log(pb.flags.all());
+await pb.config.refresh();
+console.log(pb.config.all());
 stop();
 ```
 
 The client starts on first use: the first read, listener or `refresh()` reads the values for whoever is signed in and joins the flags' change channels. The read goes from the browser straight to the project's address, which answers a page on any site. See [Overview](https://palbase.studio/docs/web/overview#calling-the-project-from-a-browser).
+
+## Defaults and a bounded startup check
+
+Pass the imported `palbase/remote.defaults.json` object as `configDefaults` when calling `createClient`. For example, use `{ schema: 1, config: { "downloads.limit": 20 } }`. The client starts with the last valid data for this account, then the bundled default, then the fallback passed to the getter. `source(key)` reports `bundled` for an app default. See the [CLI guide](https://palbase.studio/docs/cli/remote-config#bundle-public-defaults).
+
+Give only critical decisions a deadline. This check allows 800 ms for a current answer or a cached decision verified within the last five minutes. Without `maxAgeMs` the check requires fresh confirmation.
+
+```ts
+// src/startup.ts
+import { pb } from "./lib/palbase";
+
+export async function requiresUpdate() {
+  const key = "palbase.force_update";
+  const check = await pb.config.waitFor([key], { timeoutMs: 800, maxAgeMs: 300_000 });
+  const decision = check.bool(key);
+  return (decision.isConfirmed || decision.isValidCachedDecision) && decision.value === true;
+}
+```
+
+A timeout ends this wait. The shared refresh can still finish. Use `pb.config.watch(key, callback)` to get the current value immediately and subsequent changes. Keep watching critical decisions after startup. Recheck after reconnecting if the result needs a fresh confirmation. A confirmed missing key has no value. Never authorize a protected action from a client setting.
+
+## Localized text and images
+
+```ts
+// src/home.ts
+import { pb } from "./lib/palbase";
+
+export function bindTitle(element: HTMLElement) {
+  return pb.config.content.watchText("home.title", text => {
+    element.textContent = text;
+  }, { fallback: "Home" });
+}
+```
+
+Call the returned function on unmount. `watchImage` and `watchMetadata` follow the same pattern. A timed personal translation expires even offline. Until the next successful refresh, `text` tries the local `resources.text` resolver, then `fallback`, then the key. The SDK follows the active account and language. To show a second language without changing the first, await `pb.config.content.refresh({ locale: "tr" })` and use `pb.config.content.text("home.title", { locale: "tr" })`.
+
+The app language has its own cache. The SDK also retains the eight most recently used explicit languages. Active listeners and pending `refresh()` calls keep their entries while in use. When showing several languages at once, subscribe to each visible value and release its listener on unmount.
+
+For React, bind `createUseConfig(pb)` and `createUseContent(pb)` from `palbase/web/react` once. Use the returned `useConfig(key, fallback)`, `useText` and `useImage` hooks inside components. Server rendering and initial hydration use the supplied fallbacks.
+
+For a splash screen that must stay unchanged during startup, place its keys in a `next_launch` group in your defaults file. Only a complete group becomes active at the next launch. Use `activeVersion(key)` for the visible version. Keep critical keys such as `palbase.force_update` live.
+
+## Migrating from flags
+
+Replace `pb.flags` with `pb.config`. The old property is deprecated and uses the same client. The deprecated names are supported through 2027-03-20. The first breaking release on or after 2027-03-21 will remove them. A backend named `config` needs a different local name. Run `palbase apps:sync --as config=appConfig` and use `pb.appConfig` for its calls. For command changes see [Remote Config in the CLI](https://palbase.studio/docs/cli/remote-config#migrate-existing-scripts).
 
 ## Reading values
 
@@ -52,7 +97,7 @@ The client starts on first use: the first read, listener or `refresh()` reads th
 | `json<T>(key, fallback)` | An object flag's value as your type, or `fallback`. The shape is not checked. |
 | `value(key)` | A flag's value, any JSON, or `undefined` when there is none yet. |
 | `all()` | Every flag's value by key. |
-| `source(key)` | Where a value came from: `system` (the flag's), `override` (the user's own), or `experiment` (an experiment's variant). |
+| `source(key)` | `bundled` for a value packaged with the app, `system` for a server default or matching condition, `override` for the user’s own value, and `experiment` for an assigned variant. Returns `undefined` when the key is absent. |
 | `version` | The version the values are current as of. |
 | `onChange(listener)` | Calls `listener(keys)` with the keys whose values changed. Returns the unsubscribe. |
 | `refresh()` | Brings the values up to date now. It resolves when they are. |
@@ -61,13 +106,15 @@ Every read answers at once, from what the client holds. Before the first read ha
 
 ## A signed-in user's values
 
-The values are one reader's: the signed-in user's, or, with no one signed in, this browser's. When someone signs in or out, the values held go (and a listener is told their keys), the new reader's are read, and the listener is told again. One reader's values are never read out to another, even for the moment the new ones take to arrive. A signed-in user's values follow the order below: their own values first, then their experiment's variant, then the flag's conditions.
+When a user signs in or out, the SDK drops the previous reader's values and notifies listeners. It notifies them again when the next reader's values arrive. While offline, only the matching reader can use a cached snapshot.
+
+A blank access or refresh token, or a token subject that conflicts with the stored user ID, makes the SDK start signed out. `await pb.auth.currentSession()` returns `null` and the previous user's private values stay unavailable. Supply local defaults for the first screen so it can open in that state.
 
 ## What a value is resolved from
 
 Every read is resolved by the project for its reader, in this order:
 
-1. **The user's own value**, when a signed-in user has one. A server gives users their values with the secret key (see [Flags in your backend](https://palbase.studio/docs/backend/flags#users-own-values)).
+1. **The user's own value**, when a signed-in user has one. A server gives users their values with the secret key (see [Remote Config in your backend](https://palbase.studio/docs/backend/flags#users-own-values)).
 2. **The variant of an experiment** running on the flag, when the reader is one of its people.
 3. **The flag's first condition that matches.** Conditions read what the client says about itself, the share of users a percentile picks (signed-in users only), the country of the address the request came from, the server's clock, and the analytics audiences the reader is in when they allowed personalization ([Consent](https://palbase.studio/docs/web/consent)).
 4. **The flag's default.**
@@ -90,6 +137,8 @@ A value is any JSON the flag's type allows: a boolean, a number, a string (one o
 
 A value an experiment gave says so: `source(key)` is `experiment`. When the app reads such a flag by its key (`bool`, `string`, `number`, `json` or `value`), the client records the analytics event `$flag_exposure` with `{ flag, experiment, variant }`, once per analytics session for each flag and experiment, and only while the person allows analytics. That event is what an experiment's results count. `all()` records none, so read a flag in an experiment by its key where the person sees it.
 
+Setting `analytics: false` turns off automatic browser measurements. Reading an experiment flag by key still records an exposure when the person has granted analytics consent. With consent denied or undecided, the value stays available and no exposure is sent.
+
 ## Keeping up to date
 
 The client keeps the values current by itself. The project announces every change on two realtime channels, which the client joins on the project's socket:
@@ -105,7 +154,7 @@ Every read a client makes — `GET /flags`, a snapshot or a delta, a `304` among
 
 ## The calls under it
 
-Every client call of the flags module is also on `pb.flags.api`, typed, through the client's session:
+Every client call of the flags module is also on `pb.config.api`, typed, through the client's session:
 
 | Call | Method | What it answers |
 |---|---|---|
@@ -113,7 +162,7 @@ Every client call of the flags module is also on `pb.flags.api`, typed, through 
 | `GET /flags/delta?since=<sync_version>` | `api.getDelta({ query: { since } })` | `{ ops: [{ op: "put" \| "delete", key, value?, source, experiment?, version }], sync_version }`, `304` when nothing changed, `410` when a snapshot is needed. |
 | `GET /flags` | `api.getValues()` | Every flag's value for this reader, alone. |
 
-An app that reads flags with `pb.flags` makes none of them itself.
+`pb.config` handles these calls automatically. If you use `pb.config.api` directly, keep each snapshot with its `sync_version` and `ETag` for that environment and reader. Send the matching ETag as `If-None-Match` on a delta. Two environments or users can have the same version and different values. On `410 resync_required`, replace the old values with a fresh snapshot.
 
 ## Errors
 
@@ -127,7 +176,7 @@ A read never throws: it answers the fallback. `refresh()` rejects with a `Palbas
 
 ## Related
 
-- [Flags in your backend](https://palbase.studio/docs/backend/flags) — defining flags and giving users their own values
+- [Remote Config in your backend](https://palbase.studio/docs/backend/flags) — defining flags and giving users their own values
 - [Realtime](https://palbase.studio/docs/web/realtime) — the socket the change notices travel on
 - [Consent](https://palbase.studio/docs/web/consent) — personalization, which audience conditions need
 - [Overview](https://palbase.studio/docs/web/overview) — the client's options, `appVersion` and `language`

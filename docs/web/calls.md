@@ -182,6 +182,8 @@ A shared screen goes through the media server as the camera does: its data is th
 
 ## A call at a place
 
+A place belongs to one login, including when the same person signs in again. Each signed-in session can stop watching independently. A stopped view ignores place events sent for other sessions. Release subscriptions when the signed-in view closes. Get the new handle from `pb.calls.place`. A refused place read or watch clears the displayed call and stops automatic renewal. Call `watch()` again after access changes. The current `state.error` describes the refusal.
+
 `pb.calls.place(name)` is a place of the app — a channel (`channel:42`), a conversation of Palbase's messaging (`conversation:<id>`) — and the call going on there ([A call at a place](https://palbase.studio/docs/calls/overview#a-call-at-a-place)). Its `state` is `place`, `call` (the call going on there, `null` for none), `watching`, and `error` — the last refusal of reading or watching it: a `PalbaseError` `not_allowed` (403) where the project's rule does not let this person into the place.
 
 | On the place | What it does |

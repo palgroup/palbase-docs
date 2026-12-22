@@ -32,6 +32,7 @@ Every page is named below. What each one covers is in its section's index — th
 
 - [CLI: what each page covers](https://palbase.studio/llms/cli.txt)
 - [Overview](https://palbase.studio/docs/cli/overview)
+- [Remote Config](https://palbase.studio/docs/cli/remote-config)
 - [Reference](https://palbase.studio/docs/cli/reference)
 
 ## Backend SDK
@@ -53,7 +54,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Direct Uploads](https://palbase.studio/docs/backend/direct-uploads)
 - [Workspaces](https://palbase.studio/docs/backend/workspaces)
 - [Secrets](https://palbase.studio/docs/backend/secrets)
-- [Flags](https://palbase.studio/docs/backend/flags)
+- [Remote Config](https://palbase.studio/docs/backend/flags)
 - [Notifications](https://palbase.studio/docs/backend/notifications)
 - [Journeys](https://palbase.studio/docs/backend/journeys)
 - [Realtime](https://palbase.studio/docs/backend/realtime)
@@ -79,7 +80,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Calling Your Backend](https://palbase.studio/docs/web/backend-calls)
 - [Error Handling](https://palbase.studio/docs/web/errors)
 - [Uploads](https://palbase.studio/docs/web/uploads)
-- [Flags](https://palbase.studio/docs/web/flags)
+- [Remote Config](https://palbase.studio/docs/web/flags)
 - [Realtime](https://palbase.studio/docs/web/realtime)
 - [Messaging](https://palbase.studio/docs/web/messaging)
 - [Support](https://palbase.studio/docs/web/support)
@@ -102,7 +103,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Messaging](https://palbase.studio/docs/ios/messaging)
 - [Support](https://palbase.studio/docs/ios/support)
 - [Calls](https://palbase.studio/docs/ios/calls)
-- [Flags](https://palbase.studio/docs/ios/flags)
+- [Remote Config](https://palbase.studio/docs/ios/flags)
 - [Analytics](https://palbase.studio/docs/ios/analytics)
 - [Consent](https://palbase.studio/docs/ios/consent)
 - [Notifications](https://palbase.studio/docs/ios/notifications)
@@ -123,7 +124,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Messaging](https://palbase.studio/docs/android/messaging)
 - [Support](https://palbase.studio/docs/android/support)
 - [Calls](https://palbase.studio/docs/android/calls)
-- [Flags](https://palbase.studio/docs/android/flags)
+- [Remote Config](https://palbase.studio/docs/android/flags)
 - [Analytics](https://palbase.studio/docs/android/analytics)
 - [Notifications](https://palbase.studio/docs/android/notifications)
 - [Storage](https://palbase.studio/docs/android/storage)

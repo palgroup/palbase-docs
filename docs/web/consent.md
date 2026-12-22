@@ -123,6 +123,6 @@ The project's server can only refuse, never grant: `POST /admin/consents/refuse`
 ## Related
 
 - [Analytics](https://palbase.studio/docs/web/analytics) — what the `analytics` and `performance` keys hold back
-- [Flags](https://palbase.studio/docs/web/flags) — audience conditions, which need `personalization`
+- [Remote Config](https://palbase.studio/docs/web/flags) — audience conditions, which need `personalization`
 - [Notifications](https://palbase.studio/docs/web/notifications) — in-app campaigns and the marketing keys
 - [Notifications in your backend](https://palbase.studio/docs/backend/notifications) — sends the marketing keys skip

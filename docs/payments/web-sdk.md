@@ -78,7 +78,9 @@ export function initPaymentsViews(opts: {
   const sheet = mountPaymentSheet(opts.checkoutEl, pb.payments, {
     intent: opts.intent,
     appearance,
-    onSuccess: (settled) => console.log("Paid:", settled.id),
+    onSuccess: (intent) => {
+      if (intent.status === "succeeded") console.log("Paid", intent.id);
+    },
   });
 
   const topUp = mountWalletTopUpSheet(opts.topUpEl, pb, {
@@ -115,6 +117,12 @@ export function openCheckoutModal(intent: { id: string; client_secret?: string }
   return openPaymentSheet(pb.payments, { intent, appearance });
 }
 ```
+
+## Checkout state
+
+Use a payment sheet with separate authorization and capture results. Register `onAuthorized` to show “Awaiting capture” for `requires_capture`. Only `onSuccess` with `succeeded` indicates a completed payment. If confirmation may have reached the provider, the sheet offers a status check before retry. To customize its label, set `checkStatusButton` with the other labels.
+
+For a custom view, call `pb.payments.waitForIntent(intentId, { clientSecret, signal })`. A change of buyer stops the wait. Discard the old intent and any entered OTP. [Checkout recovery](https://palbase.studio/docs/payments/checkout) explains why each notification triggers a new authorized read.
 
 ## Canonical decline messages
 

@@ -145,7 +145,7 @@ export function showWorkshop(host: HTMLElement, sales: PalPay, reference: string
   const screen = mountPalPayScreen(host, sales, "workshop", {
     locale: "en",
     async preparePurchase(plan) {
-      if (sales.state.access("pro") !== "inactive" || plan.requires_contact) return null;
+      if (sales.access("pro") !== "inactive" || plan.requires_contact) return null;
       return { reference };
     },
     onResult({ purchase, redirect_url }) {

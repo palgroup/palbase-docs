@@ -144,7 +144,7 @@ The environment can ban idle accounts by itself: `inactive_user_days` in the [au
 
 Studio's **Auth › Sessions** lists the environment's live sessions: whose, the device and browser, the address, the authentication level, when each started and was last used. One can be revoked there. From a server, `GET /admin/sessions` (with `user_id` for one user's) and `DELETE /admin/sessions/{id}`.
 
-Revoking a session deletes its refresh tokens, so it is never renewed. An access token it already issued is valid until it expires, but a `palbase/backend` app stops taking it within 15 seconds ([How the token is verified](https://palbase.studio/docs/backend/authentication#how-the-token-is-verified)). Backends hear `session.ended`.
+Revoking a session prevents renewal. Its access token can still carry a valid signature, so `palbase/backend` also [checks whether the session is active](https://palbase.studio/docs/backend/authentication#how-the-token-is-verified). The default verifier caches that answer for one second. During an outage it can use the last answer for up to 15 seconds from the original check. For sensitive actions on your own server, [require a fresh check](https://palbase.studio/docs/backend/authentication#checking-a-session-before-a-sensitive-action). Backends hear `session.ended`.
 
 ## Deleting a user
 

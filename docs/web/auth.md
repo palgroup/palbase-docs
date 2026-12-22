@@ -4,6 +4,8 @@
 
 `pb.auth` signs a person in and keeps them signed in. Every flow that ends in tokens puts them in the client's session and tells your app, and every call that acts for the user carries the access token from then on. The flows an app writes most are methods here: email and password, second factors, passkeys, magic links, phone codes, password and email changes, the user's sessions. Every other client operation of the auth module is reachable typed as `pb.auth.api`.
 
+If your customers already log in elsewhere, use [external sign-in](https://palbase.studio/docs/auth/external-sign-in). `pb.auth.signInWithBackend` and `pb.auth.signInWithOIDC` return a signed-in session, a second factor challenge or a pending approval. Start with a signed-out client.
+
 ## Quick example
 
 ```ts
@@ -19,7 +21,7 @@ import { pb } from "./lib/palbase";
 
 // Create the account. When the project signs new users in at once, the session starts too.
 const created = await pb.auth.signUp({ email: "ada@example.com", password: "correct-horse-battery-staple" });
-console.log("account", created.user.id, created.access_token ? "signed in" : "confirm your email first");
+console.log(created.access_token ? "signed in" : "confirm your email first");
 
 // Sign in. A second factor, when the account has one, comes back as mfaRequired.
 const result = await pb.auth.signIn("ada@example.com", "correct-horse-battery-staple");
@@ -29,10 +31,18 @@ if (result.mfaRequired) {
 }
 
 const me = await pb.auth.getUser();
-console.log(me.id, me.email_verified, me.has_mfa);
+console.log(me.email_verified ? "address verified" : "verification pending");
 ```
 
 The client is built with the project's address as `url`: the browser calls auth there directly, so auth's limits count each user's own address. See [Overview](https://palbase.studio/docs/web/overview#calling-the-project-from-a-browser).
+
+## Effective permissions
+
+Use `const stop = pb.auth.onPermissionsChange(listener)` to follow the signed-in user's effective permissions. The listener receives a read-only array of names or `null`. For example, enable Save only when `permissions?.includes("orders.write") === true`. Call `stop()` when the screen closes. If two roles grant the same permission, removing one role can leave the permission in place.
+
+A `null` value means the current set is unknown or signed out. An empty collection means the user has no grants. Keep privileged actions disabled until the relevant grant is present. The backend authorizes each operation.
+
+Realtime checks the list against Auth on join and while the screen observes it. Changes normally arrive immediately. If a notification is lost, the server refreshes the list within one minute or closes that membership when Auth cannot confirm it. A server-confirmed session revocation clears the current login and its permissions. A network interruption alone preserves the login.
 
 ## The session
 
@@ -42,7 +52,7 @@ import { pb } from "./lib/palbase";
 
 const session = await pb.auth.currentSession();
 if (session) {
-  console.log(session.userId, new Date(session.expiresAt));
+  console.log("session expires", new Date(session.expiresAt));
 }
 ```
 
@@ -117,22 +127,25 @@ A sign-in that needs a second factor answers `mfaRequired: { mfaToken, factors }
 | `mfa.recovery(mfaToken, code)` | Completes it with a recovery code instead. |
 | `mfa.sendSmsCode(mfaToken)` / `mfa.sendEmailCode(mfaToken)` | Sends the sign-in code; then `challenge(mfaToken, "sms" \| "email", code)`. |
 
-Enrolling, for the signed-in user:
+Show setup details and recovery codes only to the signed-in person, in a private view excluded from analytics and session recording. Generate the QR code on the device. Clear the view when enrollment ends. Never send these values to logs or third-party QR services.
 
 ```ts
 // src/mfa.ts
 import { pb } from "./lib/palbase";
 
-// TOTP: the secret for the authenticator app, a QR code, and the recovery codes, shown once.
-const totp = await pb.auth.mfa.enrollTotp();
-console.log(totp.otpUrl, totp.recoveryCodes);
-await pb.auth.mfa.verifyTotp("123456"); // the first code the app shows confirms it
+// The app supplies a view that shows the setup once and asks for the first code.
+export async function enrollAuthenticator(
+  showOnce: (otpUrl: string, recoveryCodes: readonly string[]) => Promise<string>,
+) {
+  const totp = await pb.auth.mfa.enrollTotp();
+  const code = await showOnce(totp.otpUrl, totp.recoveryCodes);
+  await pb.auth.mfa.verifyTotp(code);
+  return pb.auth.mfa.factors();
+}
 
-const factors = await pb.auth.mfa.factors();
-console.log(factors);
-
-// Removing a factor asks for the account's password.
-await pb.auth.mfa.removeFactor("fac_01", "correct-horse-battery-staple");
+export async function removeFactor(factorId: string, currentPassword: string) {
+  await pb.auth.mfa.removeFactor(factorId, currentPassword);
+}
 ```
 
 `enrollSms(phone)` and `verifySms(code)` enroll a phone, `enrollEmail()` the account's address, and `regenerateRecoveryCodes()` replaces the recovery codes.
@@ -177,7 +190,8 @@ await pb.auth.signOut();
 const again = await pb.auth.passkey.signIn();
 console.log(user.id === again.id);
 
-console.log(await pb.auth.passkey.list());
+const passkeys = await pb.auth.passkey.list();
+console.log("registered passkeys", passkeys.credentials.length);
 ```
 
 The ceremony runs through `navigator.credentials`, or the `webauthn` you give `createClient`. Outside a browser with neither, a passkey method throws once the ceremony's first call has answered.
@@ -199,7 +213,7 @@ const token = new URLSearchParams(window.location.search).get("token");
 if (token) {
   const result = await pb.auth.magicLink.verify(token);
   if (result.mfaRequired) console.log("a second factor is needed");
-  else console.log("signed in", result.user.id);
+  else console.log("signed in");
 }
 ```
 
@@ -212,7 +226,7 @@ import { pb } from "./lib/palbase";
 await pb.auth.phone.sendCode("+905551234567");
 const result = await pb.auth.phone.verifyCode("+905551234567", "482913");
 if (result.mfaRequired) console.log("a second factor is needed");
-else console.log("signed in", result.user.id);
+else console.log("signed in");
 ```
 
 Phone sign-in must be enabled for the project (`provider_not_enabled` otherwise). A code is texted through the project's own SMS provider, or its verification service when the phone settings say so (`PUT /admin/providers/phone/settings`) — with neither, through Palbase's shared verification channel. The answer is the same whether or not the number has an account, and sending is limited per number and per address.
@@ -307,9 +321,17 @@ if (!me.has_password) await pb.auth.password.set({ new_password: "a-first-long-p
 // src/devices.ts
 import { pb } from "./lib/palbase";
 
-console.log(await pb.auth.sessions.list());
-await pb.auth.sessions.revoke("ses_01"); // one of them
-await pb.auth.sessions.revokeAll(); // signed out everywhere
+export async function devices() {
+  const { sessions } = await pb.auth.sessions.list();
+  return sessions;
+}
+
+// Call only after the user confirms the selected device.
+export async function endSession(sessionId: string) {
+  await pb.auth.sessions.revoke(sessionId);
+}
+
+// To sign out everywhere after confirmation, call pb.auth.sessions.revokeAll().
 ```
 
 ## Listening for changes
@@ -318,9 +340,9 @@ await pb.auth.sessions.revokeAll(); // signed out everywhere
 // src/listen.ts
 import { pb } from "./lib/palbase";
 
-const stop = pb.auth.onAuthStateChange((event, session) => {
+const stop = pb.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT" || event === "SESSION_EXPIRED") window.location.assign("/login");
-  if (event === "SIGNED_IN") console.log("hello", session?.userId);
+  if (event === "SIGNED_IN") console.log("signed in");
 });
 // later: stop();
 void stop;

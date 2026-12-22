@@ -81,10 +81,12 @@ export async function checkoutOrder(intent: { id: string; client_secret?: string
   });
 
   if (!settled) return; // dismissed by customer
-  if (settled.status === "succeeded" || settled.status === "requires_capture") {
-    console.log("Payment settled:", settled.id, settled.status);
-  } else {
-    console.warn("Payment declined:", settled.decline_code);
+  if (settled.status === "succeeded") {
+    console.log("Paid", settled.id);
+  } else if (settled.status === "requires_capture") {
+    console.log("Authorized, awaiting capture", settled.id);
+  } else if (settled.status === "failed") {
+    console.warn("Payment failed", settled.decline_code);
   }
 }
 ```
@@ -102,7 +104,9 @@ When building a custom checkout UI with `pb.payments.confirm()` and `pb.payments
 | `embed` | Sanitized 3DS or embedded checkout HTML (`html`). | Mounts a sandboxed iframe via `mountEmbedFrame()` and listens for the callback bridge `postMessage`. |
 | `otp` | Bank or vault OTP challenge (`challenge_id`, `masked_phone`). | Calls `onOtp` and submits via `pb.payments.submitOtp()`. |
 
-`pb.payments.waitForIntent(intentId)` joins the Realtime channel `payment_intent:<ref>:<intentId>` and listens for `palbase.payments` callback bridge messages — resolving as soon as the authoritative webhook or callback settles with **zero polling**.
+Realtime messages signal a change. The SDK reads the intent using the current customer's credentials or the checkout's client secret. It checks at the start, when the channel joins or rejoins, and when a relevant notification arrives. It reserves time for a final read before timing out. A checkout can recover a payment that completed while the device was offline, even if no notification arrives.
+
+Treat `requires_capture` as an authorization. Only `succeeded` means the payment succeeded. If a confirmation response is lost, check status before allowing another attempt. Ending the wait, closing a sheet or switching accounts does not imply that the provider canceled a charge. Keep fulfillment on the backend and verify the final intent there.
 
 ## Related
 

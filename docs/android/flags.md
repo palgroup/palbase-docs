@@ -1,34 +1,71 @@
 > The full documentation index: https://palbase.studio/llms.txt
 
-# Flags
+# Remote Config
 
-`pb.flags` (`studio.palbase:palbase-flags`) is the project's flags as this reader sees them: each value resolved by the project for the app's platform, version and language, the signed-in user and their own values. It is read without waiting, because the values the app last had are kept on the device and are what it starts with. It is kept current: a change made in Studio reaches the app over the project's socket within moments, with no call of yours.
+`pb.config` (`studio.palbase:palbase-flags`) is the project's flags as this reader sees them: each value resolved by the project for the app's platform, version and language, the signed-in user and their own values. It is read without waiting, because the values the app last had are kept on the device and are what it starts with. It is kept current: a change made in Studio reaches the app over the project's socket within moments, with no call of yours.
 
 ## Quick example
 
 <!-- given: fun showNewCheckout() -->
 
 ```kotlin
-import studio.palbase.flags.flags
+import studio.palbase.flags.config
 
 // Read now, with a default for a flag the app does not have (yet).
-if (pb.flags.bool("checkout.new_flow", default = false)) showNewCheckout()
-val greeting = pb.flags.string("home.greeting", default = "Hello")
-val limit = pb.flags.int("cart.max_items", default = 20)
+if (pb.config.bool("checkout.new_flow", default = false)) showNewCheckout()
+val greeting = pb.config.string("home.greeting", default = "Hello")
+val limit = pb.config.int("cart.max_items", default = 20)
 ```
 
 In Compose, collect the values, and the screen is drawn again when one changes:
 
 ```kotlin
-import kotlinx.serialization.json.JsonPrimitive
+import androidx.compose.runtime.remember
 
 @Composable
 fun Greeting() {
-    val flags by pb.flags.values.collectAsState()
-    val text = (flags["home.greeting"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: "Hello"
+    val title = remember(pb) { pb.config.observeString("home.greeting", "Hello") }
+    val text by title.collectAsState()
     Text(text)
 }
 ```
+
+## Defaults and startup
+
+Place the [public defaults file](https://palbase.studio/docs/cli/remote-config#bundle-public-defaults) in `src/main/assets/palbase/remote.defaults.json`. The client reads valid data for this account first, then bundled values, then the getter's fallback. A `next_launch` group lets a complete splash screen wait until the next launch. Leave critical decisions live.
+
+```kotlin
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+suspend fun requiresUpdate(): Boolean {
+    val key = "palbase.force_update"
+    val check = pb.config.waitFor(listOf(key), 800.milliseconds, 300.seconds)
+    val decision = check.bool(key)
+    return (decision.isConfirmed || decision.isValidCachedDecision) && decision.value == true
+}
+```
+
+This allows a cached decision verified within five minutes. Omit the last argument to require fresh confirmation. The shared request can complete after a timeout. Keep collecting `pb.config.observeBool("palbase.force_update", false)` to see subsequent changes.
+
+## Localized text and images
+
+```kotlin
+@Composable
+fun HomeHeading() {
+    val title = remember(pb) { pb.config.content.observeText("home.title", default = "Home") }
+    val label by title.collectAsState()
+    Text(label)
+}
+```
+
+Use `observeImage` for a localized image and `observeMetadata` for changes such as a renewed expiry. The SDK uses the current account and preferred languages. For one explicit translation call `pb.config.content.refresh(locale = "tr")` in a coroutine, then use `pb.config.content.text("home.title", locale = "tr")`. Map bundled defaults to local strings and drawables for the first offline launch.
+
+A timed personal translation stops being visible at its deadline, even offline. Until the next successful refresh, `text` tries the local string or plural, then your `default`, then the key. Supply a readable default for each visible label.
+
+The app language stays available separately. The SDK keeps eight recently used explicit languages in memory. Active collectors and pending requests keep their own entries. Collect the flow for as long as the screen displays the translation.
+
+When upgrading, import `studio.palbase.flags.config` and replace the deprecated `pb.flags` with `pb.config`. Both properties use the same client. The deprecated names are supported through 2027-03-20. The first breaking release on or after 2027-03-21 will remove them.
 
 ## Reading values
 
@@ -39,7 +76,7 @@ fun Greeting() {
 | `value(key)` | The value as JSON (`JsonElement`), or `null`. |
 | `all` | Every flag's value by key. |
 | `values` | The same, as a `StateFlow<Map<String, JsonElement>>`. |
-| `source(key)` | Where the value came from, as the project says: `override` for the user's own value. |
+| `source(key)` | `bundled` for a value packaged with the app, `system` for a server default or matching condition, `override` for the user’s own value, and `experiment` for an assigned variant. Returns `null` when the key is absent. |
 | `version` | The version the values are current as of. |
 
 ```kotlin
@@ -48,7 +85,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Banner(val title: String, val color: String)
 
-val banner: Banner? = pb.flags.decode<Banner>("home.banner")   // null: no such flag, or not a Banner
+val banner: Banner? = pb.config.decode<Banner>("home.banner")   // null: no such flag, or not a Banner
 ```
 
 A value is any JSON the flag's type allows: a boolean, a number, a string or an object.
@@ -69,15 +106,18 @@ What the client says about itself, with every read:
 | `X-OS-Version` | The device's Android version (`Build.VERSION.RELEASE`) |
 | `X-Palbase-Client-Version` | The app's `versionName` |
 | `Accept-Language` | The user's languages ([Languages](https://palbase.studio/docs/android/overview#languages)) |
-| `X-Palbase-Installation` | `pb.installation.id`, with each snapshot: the install a percentage places, counted toward which versions of your app are in use |
+| `X-Palbase-Installation` | `pb.installation.id` on both snapshots and deltas |
+| `X-Palbase-Installation-Secret` | Proof of the installation for experiments and audience conditions when no one is signed in |
 
 The country a condition reads is that of the address the request came from: the device's own, because the app calls the project directly.
 
-At this version the Android SDK records no `$flag_exposure` analytics event when it reads a value an experiment gave.
+When an experiment supplies the value, reading the flag by key (for example, `pb.config.bool("checkout.new_flow", false)`) reports `$flag_exposure` with `flag`, `experiment` and `variant`. The app must have initialized [Analytics](https://palbase.studio/docs/android/analytics) by using `pb.analytics`, and the person must allow analytics. Analytics records at most one exposure per flag and experiment in each session.
+
+Fetching a snapshot or a delta and reading `all`, `values` or `source(key)` record no exposure. Read the flag by key where the person sees the result. The value is available even when analytics is off.
 
 ## Keeping up to date
 
-The flags start being kept current the first time `pb.flags` is used: the latest values are read, and the client joins the project's two flags channels on its socket.
+The flags start being kept current the first time `pb.config` is used: the latest values are read, and the client joins the project's two flags channels on its socket.
 
 | Channel | Who joins | What it says |
 |---|---|---|
@@ -86,28 +126,28 @@ The flags start being kept current the first time `pb.flags` is used: the latest
 
 Told of a newer version, the client asks for what changed since the one it holds (`GET /flags/delta`). When the delta can no longer bring its values up to date, the project answers `410`, and the client reads a whole snapshot instead (`GET /flags/snapshot`, sent with the `ETag` of what it holds, answered `304` when nothing changed). A sign-in or a sign-out reads the values again for whoever is signed in now.
 
-To hear which flags changed:
+Register `onChange` for future value changes. Read the current value directly when setting up your screen. Renewing an expiry without changing the value leaves the value listener quiet. Keep callbacks short and call the returned function when the screen closes.
 
 ```kotlin
-val stop = pb.flags.onChange { keys -> println("changed: $keys") }
-// or, in a coroutine: pb.flags.changes.collect { keys -> … }
+val stop = pb.config.onChange { keys -> println("changed: $keys") }
+// or, in a coroutine: pb.config.changes.collect { keys -> … }
 ```
 
-`pb.flags.refresh()` brings the values up to date now: what changed since the version held, or a snapshot. It throws `PalbaseError` when the project could not be read, and the values held stay as they are.
+`pb.config.refresh()` brings the values up to date now: what changed since the version held, or a snapshot. It throws `PalbaseError` when the project could not be read, and the values held stay as they are.
 
 ## Turning a flag on for one user
 
 A user's own value wins over the flag's conditions: give one from a server ([Users' own values](https://palbase.studio/docs/backend/flags#users-own-values)) or from a terminal, and it reaches their device on their channel:
 
 ```sh
-palbase flags:users:set <user-id> checkout.new_flow true
-palbase flags:users:get <user-id>
+palbase remote:users:set <user-id> checkout.new_flow true
+palbase remote:users:get <user-id>
 ```
 
 The debug console is opened for one user the same way ([Debug Console](https://palbase.studio/docs/android/debug-console)).
 
 ## Related
 
-- [Flags in your backend](https://palbase.studio/docs/backend/flags): defining flags, conditions and users' own values
+- [Remote Config in your backend](https://palbase.studio/docs/backend/flags): defining flags, conditions and users' own values
 - [Realtime](https://palbase.studio/docs/android/realtime): the socket the changes come over
 - [Overview](https://palbase.studio/docs/android/overview): the client and its observable state

@@ -65,7 +65,7 @@ export class RoomsService {
 | `leave()` | Leaves the channel and forgets it: a later `channel(name)` is a new one. |
 | `on(event, listener)` | Listens to one event. Returns the unsubscribe. A listener that throws does not take the socket down. |
 | `push(event, payload)` | Sends one event on the joined channel and resolves with what became of it, `{ status, response }`: `ok`, `error` with the server's `reason`, or `timeout` (`no reply`) when nothing answered in ten seconds. It never rejects. On a channel that is not joined it sends nothing and resolves `error`, `not joined`. |
-| `onClosed(listener)` | Told when what was joined ends for good: a sign-out, or another user's sign-in. Not a drop, after which the channel is joined again. Returns the unsubscribe. |
+| `onClosed(listener)` | Runs when access or the session ends. A temporary network drop keeps the listener for the next connection. |
 | `state` | `closed`, `joining`, `joined` or `refused`. |
 | `refusal` | Why the server refused the last join, when it did. |
 
@@ -77,7 +77,7 @@ The events a channel delivers:
 | `state_snapshot` | `{ seq, entries }`: the channel's whole state, on join. Each entry is `{ v, life }`. |
 | `state_diff` | `{ from_seq, seq, set, del }`: what changed since `from_seq`. A client holding exactly `from_seq` applies it. |
 
-State is a keyed map per channel that outlives the connections reading it. A server writes it with `Palbase.realtime.writeState`, and a channel declared with `state_read` hands it to its subscribers. A `durable` entry stays until it is removed. An `ephemeral` one is its writer's presence, gone when the writer leaves.
+State is a keyed map per channel. A server writes it with `Palbase.realtime.writeState`. Subscribers need `state_read`. A `durable` entry survives disconnects and expires 24 hours after its last write or refresh. Active channels can refresh entries. Keep permanent data in your application database. Use `ephemeral` for presence that ends when the writer leaves.
 
 Names are `:`-separated segments, 255 bytes at most. On the wire each carries a `realtime:` prefix, and the client adds it for you.
 
@@ -87,7 +87,7 @@ A channel name is a string a client chooses, so proving who you are says nothing
 
 | Declared `kind` | Who joins |
 |---|---|
-| `owner` | The pattern's one `{name}` segment is the joining user: `user:{uid}` is joined by that user alone, who may do everything on it. |
+| `owner` | Only the user named by the pattern's one capture, such as `user:{uid}`. Publishing, reading state and writing state each require an explicit grant. |
 | `public` | Any signed-in user of the project, with the rights the declaration gives: `publish`, `state_read`, `state_write`. |
 
 Patterns match in their order, the first one deciding. A declared channel is joined only by a signed-in user, whose access token travels in each join. See [Channels](https://palbase.studio/docs/backend/channels).
@@ -96,7 +96,7 @@ Some namespaces are the platform's, and no declaration can claim them:
 
 | Channel | Who joins | What it carries |
 |---|---|---|
-| `flags:<ref>` | Anyone, signed in or not | The project's flags changed. See [Flags](https://palbase.studio/docs/web/flags). |
+| `flags:<ref>` | Anyone, signed in or not | The project's flags changed. See [Remote Config](https://palbase.studio/docs/web/flags). |
 | `flags:<ref>:<user_id>` | That user | Their own flag values changed. |
 | `roles:<ref>:<user_id>` | That user | Their permissions, as state. |
 
@@ -119,6 +119,14 @@ export async function sayTyping(roomId: string): Promise<void> {
 ```
 
 A broadcast the server took is not answered, so its `push` resolves `timeout` after ten seconds: do not hold the page on it. The channel's state is the server's to write. What a client must not be able to say, publish from your backend, which decides what reaches a channel.
+
+## Reconnection and access changes
+
+The SDK retries a temporary interruption. A definitive access denial ends the affected membership, clears its cursor and stops automatic retries for that membership. After the backend restores access, join again. Signing out or changing accounts ends the previous user's handles.
+
+A channel receives only the broadcasts and state its [declaration](https://palbase.studio/docs/backend/channels#retention-and-replay) or gateway permits. Ask for a single starting cursor per topic. Conflicting replay options fail with `history_conflict`. If a retained cursor cannot be resumed, use the [gateway's gap callback](https://palbase.studio/docs/web/gateways#durable-gateways) to refresh the underlying resource.
+
+Use each module's own state or listener for account data. For example, [Auth](https://palbase.studio/docs/web/auth#effective-permissions) maintains permissions without any application subscription to a platform topic.
 
 ## One socket, one user
 
@@ -199,6 +207,6 @@ The project holds its clients to limits the platform sets and the project may lo
 - [Gateways](https://palbase.studio/docs/web/gateways) — your backend's channels, typed, with messages and acks
 - [Channels](https://palbase.studio/docs/backend/channels) — declaring who may join what
 - [Realtime in your backend](https://palbase.studio/docs/backend/realtime) — broadcasting and writing state
-- [Flags](https://palbase.studio/docs/web/flags) — the change notices on `flags:<ref>`
+- [Remote Config](https://palbase.studio/docs/web/flags) — the change notices on `flags:<ref>`
 - [Auth](https://palbase.studio/docs/web/auth) — the session the socket belongs to
 - [Overview](https://palbase.studio/docs/web/overview) — the client, and calling the project from a browser

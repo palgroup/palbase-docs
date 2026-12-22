@@ -20,7 +20,7 @@ println(if (created.accessToken != null) "signed in" else "confirm your email fi
 
 // Sign in. A second factor, when the account has one, comes back as MfaRequired.
 when (val result = pb.auth.signIn("ada@example.com", "correct-horse-battery-staple")) {
-    is Auth.SignInResult.SignedIn -> println("signed in as ${result.user.id}")
+    is Auth.SignInResult.SignedIn -> println("signed in")
     is Auth.SignInResult.MfaRequired -> {
         val code = askForCode() // the code from the authenticator app
         pb.auth.mfa.challenge(result.mfaToken, AuthAPI.MFAChallengeRequest.Type.TOTP, code)
@@ -29,6 +29,53 @@ when (val result = pb.auth.signIn("ada@example.com", "correct-horse-battery-stap
 ```
 
 `AuthAPI` (package `studio.palbase`) holds the auth module's request and answer types, generated from its contract.
+
+## External sign-in
+
+Set up [external sign-in](https://palbase.studio/docs/auth/external-sign-in) in your environment. Start with a signed-out Palbase client. Your app's `requestCode` posts the S256 challenge to your existing authenticated HTTPS route and returns the one-use code. Your server selects the source account from its verified login. Keep connection keys and client secrets on the server.
+
+<!-- given: suspend fun requestCode(challenge: String): String, suspend fun askForCode(): String?, fun openHome(user: AuthAPI.User), fun showPending() -->
+
+```kotlin
+import studio.palbase.ExternalSecondFactor
+import studio.palbase.ExternalSignInResult
+
+val result = pb.auth.signInWithBackend(
+    connectionId = "xcn_example",
+    requestCode = ::requestCode
+)
+when (result) {
+    is ExternalSignInResult.SignedIn -> openHome(result.user)
+    ExternalSignInResult.ApprovalPending -> showPending()
+    is ExternalSignInResult.MfaRequired -> {
+        val challenge = result.challenge
+        val factor = if (ExternalSecondFactor.Factor.TOTP in challenge.factors) {
+            ExternalSecondFactor.Factor.TOTP
+        } else {
+            challenge.sendSmsCode()
+            ExternalSecondFactor.Factor.SMS
+        }
+        val code = askForCode()
+        if (code == null) challenge.cancel()
+        else openHome(challenge.verify(factor, code).user)
+    }
+}
+```
+
+For an OpenID Connect provider, use this call in place of the backend call. Open the supplied URL in a Custom Tab or system browser. Configure a verified HTTPS App Link with Digital Asset Links for the exact registered path. Return the full incoming URL from that link to the attempt that opened it.
+
+<!-- given: suspend fun openBrowserAndAwaitAppLink(url: String): String -->
+
+```kotlin
+val result = pb.auth.signInWithOIDC(
+    connectionId = "xcn_workforce",
+    issuer = "https://id.example.com/acme",
+    redirectURI = "https://portal.example.com/android/return",
+    authorize = ::openBrowserAndAwaitAppLink
+)
+```
+
+With separate launch and return handlers, keep the value from `pb.auth.startOIDC` in memory, open its `authorizationURL`, then call `complete(callbackURL)` once or `cancel()` on dismissal. Restart after process loss or approval. For a test account use the signed-in result's `sessionId` in Studio's **Test connection**. Deliver source logout from the backend or provider and clear the local session in your app.
 
 ## Email and password
 
@@ -155,8 +202,8 @@ A sheet the user dismisses throws `passkey_cancelled` (`pb.auth.wasCancelled(e)`
 pb.auth.magicLink.send("ada@example.com")
 
 // The token from the link the email carried:
-when (val result = pb.auth.magicLink.verify(token)) {
-    is Auth.SignInResult.SignedIn -> println("signed in as ${result.user.id}")
+when (pb.auth.magicLink.verify(token)) {
+    is Auth.SignInResult.SignedIn -> println("signed in")
     is Auth.SignInResult.MfaRequired -> println("a second factor is needed")
 }
 ```
@@ -167,8 +214,8 @@ when (val result = pb.auth.magicLink.verify(token)) {
 
 ```kotlin
 pb.auth.phone.sendCode("+905551234567")
-when (val result = pb.auth.phone.verifyCode("+905551234567", "482913")) {
-    is Auth.SignInResult.SignedIn -> println("signed in as ${result.user.id}")
+when (pb.auth.phone.verifyCode("+905551234567", "482913")) {
+    is Auth.SignInResult.SignedIn -> println("signed in")
     is Auth.SignInResult.MfaRequired -> println("a second factor is needed")
 }
 ```
@@ -191,6 +238,32 @@ if (!pb.auth.getUser().hasPassword) {
 }
 ```
 
+## Effective permissions
+
+Read `pb.auth.permissions` to decide which controls to show. The SDK follows the signed-in user's current effective permissions. If two roles grant the same permission, removing one role can leave the permission in place.
+
+In Compose, use the Lifecycle integration to collect permissions while the screen is active.
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
+}
+```
+
+```kotlin
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+// Inside a composable
+val permissions by pb.auth.permissions.collectAsStateWithLifecycle()
+val canEdit = permissions?.contains("orders.write") == true
+```
+
+A `null` value means the current set is unknown or signed out. An empty collection means the user has no grants. Keep privileged actions disabled until the relevant grant is present. The backend authorizes each operation.
+
+Realtime checks the list against Auth on join and while the screen observes it. Changes normally arrive immediately. If a notification is lost, the server refreshes the list within one minute or closes that membership when Auth cannot confirm it. A server-confirmed session revocation clears the current login and its permissions. A network interruption alone preserves the login.
+
 ## Who is signed in
 
 The session is observable. Each of these is a `StateFlow`, so a composable that collects one is drawn again when it changes: a sign-in, a sign-out, a session auth ended (the user deleted, suspended, signed out everywhere), another process of the app signing out.
@@ -200,7 +273,7 @@ The session is observable. Each of these is a `StateFlow`, so a composable that 
 | `isSignedIn` | Whether someone is signed in. It does not change when the token is refreshed. |
 | `userId` | The signed-in user's id; `null` when no one is. |
 | `user` | The signed-in user as auth last answered (`AuthAPI.User`: `id`, `email`, `emailVerified`, `isAnonymous`, `roles`, `metadata`). |
-| `state` | The `Session` itself: `accessToken`, `refreshToken`, `expiresAt` (epoch milliseconds), `userId`, `user`. It changes with every refresh. |
+| `session` | The `Session` itself: `accessToken`, `refreshToken`, `expiresAt` (epoch milliseconds), `userId`, `user`. It changes with every refresh. |
 | `sessionEndReason` | Why the last session ended without the app signing out: `EXPIRED`, `REVOKED`, `USER_DELETED` or `USER_BANNED`. Set before the change is told, and `null` again once someone signs in or the app signs out. |
 
 <!-- given: @Composable fun Home(), @Composable fun SignIn(notice: String?) -->

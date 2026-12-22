@@ -6,7 +6,7 @@ Add `PalbasePalPay` to the app target from the same [Palbase package](https://pa
 
 ## Show the signed-in customer's access
 
-Read `state` inside the SwiftUI view. Observation tracks the values the view uses. A purchase on another device, a renewal or a refund changes them after the server confirms it. The example catalog uses `pro` for access and `tokens` for usage credits.
+Read `client.palpay` inside the SwiftUI view. Observation tracks the values the view uses. A purchase on another device, a renewal or a refund changes them after the server confirms it. The example catalog uses `pro` for access and `tokens` for usage credits.
 
 ```swift
 import Palbase
@@ -18,8 +18,8 @@ struct Membership: View {
     let client: PalbaseClient
 
     var body: some View {
-        let state = client.palpay.state
-        switch state.access("pro") {
+        let pay = client.palpay
+        switch pay.access("pro") {
         case .loading:
             ProgressView()
         case .signedOut:
@@ -27,7 +27,7 @@ struct Membership: View {
         case .unavailable:
             Text("We couldn't check your membership")
         case .inactive:
-            if let customer = state.value {
+            if let customer = pay.customer {
                 let waiting = customer.subscriptions.contains { subscription in
                     subscription.offer.product == "pro" &&
                         (subscription.state == .pending || subscription.state == .review)
@@ -45,7 +45,7 @@ struct Membership: View {
             }
         case .active:
             Text("Pro is active")
-            if let credits = state.credits("tokens") {
+            if let credits = pay.credits("tokens") {
                 Text("Credits remaining  \(credits.balance)")
             }
         @unknown default:
@@ -127,7 +127,7 @@ struct Workshop: View {
 
 The screen uses the SwiftUI locale to choose its language. Use the same language tag for placement targeting. StoreKit supplies the displayed price and currency.
 
-Start `resumePurchases()` at app launch as described above. A visible screen follows new publications, reads the matching products and introductory terms from StoreKit, and reports the displayed edition. Provide your terms and privacy URLs when the design includes those links. Handle `.pending` by waiting for a verified update. The restore action checks the buyer's purchases. Observe `client.palpay.state` for access after a purchase, a restoration or a refund. For a custom interface, read `client.palpay.monetization.placement` directly.
+Start `resumePurchases()` at app launch as described above. A visible screen follows new publications, reads the matching products and introductory terms from StoreKit, and reports the displayed edition. Provide your terms and privacy URLs when the design includes those links. Handle `.pending` by waiting for a verified update. The restore action checks the buyer's purchases. Observe `client.palpay` for access after a purchase, a restoration or a refund. For a custom interface, read `client.palpay.monetization.placement` directly.
 
 Keep observing access while the screen is open. Dismiss it when the customer gains access, including after a purchase on another device. Closing a refund request leaves access unchanged. Use the verified customer state to decide when to show a refund or remove the benefit.
 
@@ -166,3 +166,5 @@ func order(_ checkout: PalPayCheckout, client: PalbaseClient) throws -> PalPayPa
 ```
 
 Read `model.value`, `model.error` and `model.isLoading`. Only the buyer's confirmation calls `try await client.palpay.payments.start(checkout)`. Returning to the app resumes the same order. Follow the [order flow](https://palbase.studio/docs/palpay/overview) to confirm the final outcome. Never put a checkout token or a signed App Store transaction in a return URL or in analytics.
+
+Read `model.value?.mode` to label the order in SwiftUI. Use “Simulation” for `.simulator` and “Provider test” for `.providerTest`. Show a live payment label only for `.live`. Leave missing and unfamiliar values unclassified. Use the order status to decide whether the buyer has paid.

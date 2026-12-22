@@ -13,9 +13,9 @@ import studio.palbase.palpay.palpay
 
 class Membership(private val client: PalbaseClient) {
     private val pay = client.palpay
-    val customer = pay.state.snapshot
-    val access = pay.state.access("pro")
-    val tokens = pay.state.credits("tokens")
+    val customer = pay.snapshot
+    val access = pay.access("pro")
+    val tokens = pay.credits("tokens")
     val menu = pay.monetization.offerings("upgrade", currency = "EUR", locale = "en")
 
     fun order(checkout: PalPayCheckout) = pay.payments.observe(checkout)
@@ -24,6 +24,8 @@ class Membership(private val client: PalbaseClient) {
 ```
 
 `customer`, `menu` and the result of `order` are `StateFlow` instances. Collect them while the screen is visible. In Compose, use `collectAsStateWithLifecycle` from the lifecycle Compose library. `access` and `tokens` are derived flows. Use `PalPayAccess.LOADING` and `null` as their initial values. Observe a checkout when the order opens. Call `confirm` on an explicit tap and resume the same order after a return from the bank.
+
+Keep the flow returned by `order(checkout)` and read `data?.mode` from each snapshot. Label `SIMULATOR` as “Simulation” and `PROVIDER_TEST` as “Provider test”. Show a live payment label only for `LIVE`. Leave missing and unfamiliar values unclassified. Use the order status to decide whether the buyer has paid.
 
 Show a sales prompt only for `INACTIVE` and no pending order for the membership. In `customer.value.data?.purchases` check for `PENDING` or `REVIEW` on offers whose `entitlements` include the requested access. A pending credit pack should leave the membership state unchanged. `LOADING`, `SIGNED_OUT` and `UNAVAILABLE` each need a separate screen state. The customer feed reflects purchases on other devices and clears previous data on sign-out. Recheck access on the server before fulfilling a protected request.
 
@@ -107,7 +109,7 @@ fun Workshop(client: PalbaseClient, dismiss: () -> Unit) {
 
 The screen uses the app’s current Compose configuration to choose its language. Use the same language tag for placement targeting. The store supplies the displayed price and currency.
 
-Call `resumePurchases()` on startup as described above. The screen follows new publications while visible. It uses the device's Google Play products, handles eligible offers and reports the displayed edition. Provide your terms and privacy URLs when the design includes those links. Use the restore action to check existing purchases. For a pending result, wait for the server to verify the transaction. Collect `client.palpay.state.snapshot` for access. To render your own screen, collect `client.palpay.monetization.placement` directly.
+Call `resumePurchases()` on startup as described above. The screen follows new publications while visible. It uses the device's Google Play products, handles eligible offers and reports the displayed edition. Provide your terms and privacy URLs when the design includes those links. Use the restore action to check existing purchases. For a pending result, wait for the server to verify the transaction. Collect `client.palpay.snapshot` for access. To render your own screen, collect `client.palpay.monetization.placement` directly.
 
 Keep collecting access in the screen’s parent. When a purchase on another device activates the membership, dismiss the purchase screen and show the new access and balances. Wait for a new action from the buyer before presenting the screen again after expiry.
 

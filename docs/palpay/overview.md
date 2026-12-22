@@ -8,7 +8,7 @@ PalPay handles orders and subscriptions through your existing Palbase client. Bu
 | --- | --- |
 | `pb.palpay.payments` | Follow an order, start checkout on a tap and show the server's payment result. |
 | `pb.palpay.monetization` | Fetch plans for a placement, redeem an offer, purchase a digital product or manage a subscription. |
-| `pb.palpay.state` | Read the signed-in customer's grants, invoices, credits, quotas, coupons and payment profile. |
+| `pb.palpay` | Read the signed-in customer's grants, invoices, credits, quotas, coupons and payment profile. |
 
 The examples use the `pro` entitlement, `tokens` credits and a placement called `upgrade`. Use the identifiers in your own catalog. See [iOS](https://palbase.studio/docs/ios/palpay) and [Android](https://palbase.studio/docs/android/palpay) for native store purchases.
 
@@ -66,6 +66,7 @@ export function watchOrder(
 When the app restarts, have the server return the existing checkout to the same buyer. Keep the order associated with that buyer on your server. Both `payments.start` and `payments.confirm` confirm the order. Choose one for each tap. A redirect is a separate action in your interface.
 
 - Show a loading state until the first result arrives. Treat a read error as an unknown result. Keep the order reference for recovery.
+- Label test orders using the checkout response. The `mode` field is `simulator` for a built-in simulation, `provider_test` for a provider sandbox and `live` for a real payment. It follows the original order through retries and refunds. Older servers can omit this field. Leave the mode unknown in that case. Use the payment status to decide whether the charge succeeded.
 - Show the buyer the next step from the verified `next_action`. For an HTTPS redirect, let the buyer continue to the hosted page. A return to the shop only resumes the order. Never accept a payment status from the return URL.
 - `authorized` reserves funds. `paid` confirms capture. Your backend can read the payment with `merchant.payments.get(id)`. Check the project, order reference, currency and amount before fulfilling once.
 - A refund has its own reference and idempotency key. Make it from the server with `merchant.payments.refund(id, { reference, amount }, { idempotencyKey })`. Follow the result to completion. The order's `refunded` field tracks principal. For installments, `installment_returned` tracks the financing charge returned separately.
@@ -183,7 +184,9 @@ Every connection has a `webhook_url` (`palbase palpay:connections:get <id>`). Se
 
 ## Show membership on another device
 
-Use a signed-in client for the customer's shared state. Subscribe when the view opens and call the returned function when it closes.
+When upgrading the web SDK from 0.165.0 or earlier, replace `pb.palpay.state` with `pb.palpay` for customer reads and subscriptions. For example, call `pb.palpay.access("pro")` to check access. The payment and monetization APIs keep their existing paths.
+
+Subscribe to `pb.palpay` when a view opens and call the returned function when it closes. With React, pass `pb.palpay.subscribe` and `pb.palpay.getSnapshot` to `useSyncExternalStore`. Both functions keep the same identity across account changes.
 
 ```ts
 import { createClient, type PalPayAccess } from "palbase/web";
@@ -192,13 +195,13 @@ export function watchMember(
   pb: ReturnType<typeof createClient>,
   render: (access: PalPayAccess, waiting: boolean, tokens?: number) => void,
 ) {
-  const { state } = pb.palpay;
-  return state.subscribe((snapshot) => {
+  const pay = pb.palpay;
+  return pay.subscribe((snapshot) => {
     const waiting = snapshot.status === "ready" && snapshot.data.subscriptions.some(
       ({ offer, state }) =>
         offer.product === "pro" && (state === "pending" || state === "review" || state === "past_due"),
     );
-    render(state.access("pro"), waiting, state.credits("tokens")?.balance);
+    render(pay.access("pro"), waiting, pay.credits("tokens")?.balance);
   });
 }
 ```

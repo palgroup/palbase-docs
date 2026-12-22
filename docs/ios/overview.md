@@ -18,7 +18,7 @@ nonisolated let pb = PalbaseClient(.environment)
 struct RootView: View {
     var body: some View {
         // Drawn again on every sign-in and sign-out.
-        if let user = pb.auth.state.user {
+        if let user = pb.auth.user {
             Text("Signed in as \(user.email ?? user.id)")
         } else {
             Button("Sign in") {
@@ -36,7 +36,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.62.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.66.1")
 ```
 
 | Product | What it is |
@@ -128,13 +128,13 @@ import Palbase
 nonisolated let pb = PalbaseClient(.environment)
 ```
 
-Make one client for the app and keep it: every module hangs off it (`pb.auth`, `pb.flags`, `pb.notify`, …), made once on first use and sharing its transport and its socket. A module's property exists once its product is imported: `pb.flags` needs `import PalbaseFlags`. `PalbaseClient` is `Sendable`, and `nonisolated` keeps the global off the main actor in an app whose default isolation is the main actor (a new Xcode 26 project's): code that runs elsewhere — a notification delegate's `nonisolated` method, a background task — reaches it too.
+Make one client for the app and keep it: every module hangs off it (`pb.auth`, `pb.config`, `pb.notify`, …), made once on first use and sharing its transport and its socket. A module's property exists once its product is imported: `pb.config` needs `import PalbaseFlags`. `PalbaseClient` is `Sendable`, and `nonisolated` keeps the global off the main actor in an app whose default isolation is the main actor (a new Xcode 26 project's): code that runs elsewhere — a notification delegate's `nonisolated` method, a background task — reaches it too.
 
 | Member | What it is |
 |---|---|
 | `pb.auth` | Sign-in, the session and the user: [Auth](https://palbase.studio/docs/ios/auth). |
 | `pb.consent` | What the person allowed, key by key: [Consent](https://palbase.studio/docs/ios/consent). |
-| `pb.socket` | The project's one realtime socket, opened the first time a channel is joined. `pb.socket.status.state` is observable: `idle`, `connecting`, `connected`, `reconnecting`, `disconnected`. |
+| `pb.socket` | The project's one realtime socket, opened the first time a channel is joined. `pb.socket.status` is observable: `idle`, `connecting`, `connected`, `reconnecting`, `disconnected`. |
 | `pb.installation` | This install of the app: `id`, which push, consent and analytics name it by. |
 | `pb.debug` | The [debug console](https://palbase.studio/docs/ios/debug-console)'s recording. |
 | `pb.configuration` | The configuration it was made with: `url`, `publishableKey`, `environmentInfo` (`ref`, `slug`, `name`, `production`), `backends`. |
@@ -178,6 +178,12 @@ The SDK reads which build it is from the app's signing while it runs, so nothing
 
 A Mac build made with code signing turned off (`CODE_SIGNING_ALLOWED=NO`) carries no signature to read and counts as a build that ships. Sign it to run locally instead (`CODE_SIGN_IDENTITY=-`).
 
+### Updating SwiftUI views
+
+If your app used `pb.auth.state.user`, read `pb.auth.user` in the view. SwiftUI tracks each property you read. The same change applies to `pb.auth.permissions`, `pb.wallet.balances`, `pb.billing.customerInfo` and Remote Config values.
+
+Use `pb.palpay.customer` for the customer previously available as `pb.palpay.state.value`. For a single entitlement, read `pb.palpay.access("pro")`. Read the connection status from `pb.socket.status`. A channel still has its own `channel.state`.
+
 ## The session
 
 The session is kept in the keychain, readable after the device's first unlock and never moved to another device, in the group the app shares with its extensions: a widget or a notification service extension reads the same signed-in user. The access token is renewed ahead of its end while the app is in the foreground, and a call refused for a dead token is renewed once and sent again, only for the user whose session sent it.
@@ -191,20 +197,22 @@ An app that keeps several accounts signed in at once in the same project uses `P
 ```swift
 import Palbase
 
-let accounts = PalbaseAccounts(.environment)
+let store = PalbaseAccounts(.environment)
 
 // Each account has its own PalbaseClient, session, and generated backend client.
-let work = accounts.client(for: "work")
+let work = store.client(for: "work")
 _ = try await work.auth.signIn(email: "ada@work.example", password: "correct-horse-battery-staple")
-try accounts.select("work")
+try store.select("work")
 
-// On the next launch, accounts.activeClient() restores "work" from the keychain.
-if let active = accounts.activeClient() {
+// On the next launch, store.activeClient() restores "work" from the keychain.
+if let active = store.activeClient() {
     _ = await active.currentSession()
 }
 ```
 
-Keep an account's client for as long as the app uses anything of it, its modules too (`pb.flags`, `pb.realtime`, and the rest): a module does not keep its client. Let it go when the account goes: a client the app no longer holds is done. Its session is renewed no more, on its timer or for a call, and its realtime socket closes; what the app still holds of it goes on with the token it has while auth accepts it, and says `client_gone` after. A session is one client's at a time: auth gives a new refresh token at every renewal and takes an old one sent again for a stolen one, which ends the session on every device. Never give the same tokens to two clients that are both alive; to move a session to another client, let the first one go, then adopt the session there (`adoptSession`, below).
+In an account switcher, read `store.accounts` for the list and `store.activeAccountId` for the selection. SwiftUI tracks each property separately. Selecting a different account updates the selection even when the list stays the same.
+
+Keep an account's client for as long as the app uses anything of it, its modules too (`pb.config`, `pb.realtime`, and the rest): a module does not keep its client. Let it go when the account goes: a client the app no longer holds is done. Its session is renewed no more, on its timer or for a call, and its realtime socket closes; what the app still holds of it goes on with the token it has while auth accepts it, and says `client_gone` after. A session is one client's at a time: auth gives a new refresh token at every renewal and takes an old one sent again for a stolen one, which ends the session on every device. Never give the same tokens to two clients that are both alive; to move a session to another client, let the first one go, then adopt the session there (`adoptSession`, below).
 
 An app migrating sessions it previously kept in its own store hands them over offline with `accounts.adoptSession(account:accessToken:refreshToken:expiresAt:select:)` (or `pb.auth.adoptSession(accessToken:refreshToken:expiresAt:)`). Adoption reads `sub` and `exp` from the access token without a network call, never overwrites credentials the SDK has already rotated, and throws `keychain_unavailable` if the keychain is locked so the app keeps its legacy copy until persistence succeeds. To move a single-account default `"session"` item into an account slot, call `accounts.adoptDefaultKeychainSession(account:select:)`: it deletes the legacy item only after the new account slot is written.
 

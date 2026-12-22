@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.160.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.166.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-910 commands in 43 groups.
+956 commands in 45 groups.
 
 ## Global flags
 
@@ -237,7 +237,7 @@ palbase env:tokens:revoke <id|self>
 
 ### `palbase types:pull`
 
-Write the environment's secret, flag and bucket names into palbase/palbase-env.d.ts as types: Secrets.get, Flags and Storage.buckets take them and no other
+Write the environment's secret, flag and bucket names into palbase/palbase-env.d.ts as types: Secrets.get, RemoteConfig and Storage.buckets take them and no other
 
 ```sh
 palbase types:pull [--file <path>]
@@ -1341,11 +1341,515 @@ palbase storage:url <bucket:path> [--expires <seconds>]
       --expires <seconds>  how long it works (default 3600, at most 604800)
 ```
 
+## `remote`
+
+### `palbase remote:list`
+
+The environment's flags as they are live: type, default, targeting (and the draft's state when it publishes)
+
+```sh
+palbase remote:list
+```
+
+### `palbase remote:set`
+
+Define a flag or change its default and targeting (into the draft when the environment publishes)
+
+```sh
+palbase remote:set <key> <value> [--type bool|number|string|object] [--condition "<expression> => <value>"…] [--description <text>] [--revision <version>]
+```
+
+The value is read as the flag's type: true/false, a number, text, or a JSON object; a new flag's type is the value's unless --type says it.
+--condition replaces the targeting (first match wins, 8 at most); --clear-conditions takes it away; without either it stays.
+An environment that publishes takes the change into its shared draft (palbase remote:publish makes it live); one that does not, live at once.
+
+```text
+      --revision <version>  require the live version from remote:get, or 0 to create only when absent
+      --type <type>         bool, number, string or object
+      --condition <rule>    "<expression> => <value>" (repeat it, in order)
+      --clear-conditions    take its targeting away
+      --variants <list>     a string flag's allowed values, comma-separated
+      --description <text>  what the flag is for
+```
+
+### `palbase remote:delete`
+
+Delete a flag, with every user's own value of it (from the draft when the environment publishes)
+
+```sh
+palbase remote:delete <key> [--revision <version>]
+```
+
+```text
+      --revision <version>  require the live version from remote:get and refuse to remove active user values
+```
+
+### `palbase remote:publish`
+
+Show the flags draft's changes against the live version, then publish it as the next version
+
+```sh
+palbase remote:publish [-m <note>]
+```
+
+```text
+  -m, --note <note>  why: kept with the version
+```
+
+### `palbase remote:versions`
+
+The published versions of the flags, newest first, and which one is live
+
+```sh
+palbase remote:versions [--limit <n>] [--cursor <cursor>]
+```
+
+```text
+      --limit <n>        how many (default 20)
+      --cursor <cursor>  next_cursor of the preceding page
+```
+
+### `palbase remote:rollback`
+
+Make an earlier version of the flags live again (published as the next version)
+
+```sh
+palbase remote:rollback <version> [-m <note>]
+```
+
+```text
+  -m, --note <note>  why (default: rollback to <version>)
+```
+
+### `palbase remote:publishing:enable`
+
+Turn publishing on for the environment's flags: changes go into a shared draft, live once published — for good
+
+```sh
+palbase remote:publishing:enable
+```
+
+What is live now becomes version 1. From then on remote:set and remote:delete change the draft, remote:publish makes it live as the next version, and remote:rollback brings an earlier one back. It cannot be turned off.
+
+### `palbase remote:users:get`
+
+Show all values as resolved for one user
+
+```sh
+palbase remote:users:get <user-id>
+```
+
+### `palbase remote:users:set`
+
+Override a key for one verified user, optionally for a limited time
+
+```sh
+palbase remote:users:set <user-id> <key> <value> [--ttl 2h] [--reason <text>] [--revision <version>]
+```
+
+```text
+      --revision <version>  require the override.version from remote:preview for this key, or 0 to create only when absent
+      --ttl <span>          duration in s, m, h or d, for example 30m or 2h
+      --reason <text>       record why this user gets this value
+```
+
+### `palbase remote:users:unset`
+
+Remove one personal value, or all personal values for this user if the key is omitted
+
+```sh
+palbase remote:users:unset <user-id> [key [--revision <version>]]
+```
+
+```text
+      --revision <version>  require the override.version from remote:preview for this key
+```
+
+### `palbase remote:content:languages`
+
+List languages, add translations or choose the default language
+
+```sh
+palbase remote:content:languages
+```
+
+```text
+      --add <tags>     comma-separated languages to add
+      --default <tag>  project default language
+```
+
+### `palbase remote:content:get`
+
+Read the effective translation, a draft or a personal override
+
+```sh
+palbase remote:content:get <key> --locale <tag> [--user <id> [--override]] [--explain | --draft]
+```
+
+```text
+      --locale <tag>           language tag, for example tr or en-US
+      --user <id>              only this verified account, effective immediately
+      --override               with --user, read the stored personal value and its revision without language fallback
+      --explain                show selected locale, source, rule, expiry and result without the override
+      --draft                  show the published translation and the draft for this language
+      --platform <platform>    preview for this platform
+      --app-version <version>  preview for this app version
+```
+
+### `palbase remote:content:set`
+
+Draft a translation, publish just this language and key, or set a personal value
+
+```sh
+palbase remote:content:set <key> [text] --locale <tag> [--publish | --user <id> [--ttl 2h]]
+```
+
+```text
+      --locale <tag>    language tag, for example tr or en-US
+      --user <id>       only this verified account, effective immediately
+      --publish         publish only this change after validation
+  -m, --reason <text>   record a reason in the change history
+      --revision <n>    require this revision, mandatory when editing an existing draft
+      --file <path>     read JSON from a file or - for stdin
+      --asset <path>    image reference JSON file, including a digest and dimensions
+      --ttl <span>      duration for this user, such as 30m, 2h or 1d
+      --section <name>  package section for a new key
+      --group <name>    display together in one language
+      --from <release>  copy the specified release into this draft
+```
+
+### `palbase remote:content:unset`
+
+Draft or publish removal of a translation, discard a draft, or remove one override
+
+```sh
+palbase remote:content:unset <key> --locale <tag> [--user <id> | --publish | --discard --revision <n>]
+```
+
+```text
+      --locale <tag>   language tag, for example tr or en-US
+      --user <id>      only this verified account, effective immediately
+      --publish        publish only this change after validation
+  -m, --reason <text>  record a reason in the change history
+      --revision <n>   require this revision, mandatory when editing an existing draft
+      --discard        discard a draft and keep the published translation
+```
+
+### `palbase remote:content:import`
+
+Validate or stage JSON, Xcode or Android translations without deleting omitted keys
+
+```sh
+palbase remote:content:import --locale <tag> --file <path> [--dry-run | --publish]
+```
+
+```text
+      --file <path>      JSON file or -, .xcstrings catalog or Android strings.xml
+      --defaults <path>  map native names with remote.defaults.json
+      --locale <tag>     language tag, for example tr or en-US
+      --dry-run          validate and show changes without saving
+      --publish          publish only this change after validation
+  -m, --reason <text>    record a reason in the change history
+```
+
+### `palbase remote:content:export`
+
+Export a published language as importable JSON without personal data
+
+```sh
+palbase remote:content:export --locale <tag> [--prefix <prefix>] --json
+```
+
+```text
+      --locale <tag>     language tag, for example tr or en-US
+      --prefix <prefix>  only keys starting with this prefix
+```
+
+### `palbase remote:content:missing`
+
+Show keys with no published translation, including drafts
+
+```sh
+palbase remote:content:missing --locale <tag>
+```
+
+```text
+      --locale <tag>  language tag, for example tr or en-US
+```
+
+### `palbase remote:content:review`
+
+Review open drafts or a selection before publishing
+
+```sh
+palbase remote:content:review [--locale <tag>] [--key <key>] [--reason <text>] --json
+```
+
+```text
+      --locale <tag>   language tag, for example tr or en-US
+  -m, --reason <text>  record a reason in the change history
+      --key <key>      review just this key
+```
+
+### `palbase remote:content:publish`
+
+Publish exactly the revisions in a saved JSON review
+
+```sh
+palbase remote:content:publish --review <path>
+```
+
+```text
+      --review <path>  read JSON from a file or - for stdin
+```
+
+### `palbase remote:content:rollback`
+
+Revalidate a previous release and restore it as a new one
+
+```sh
+palbase remote:content:rollback <release> [--dry-run] [--reason <text>]
+```
+
+```text
+      --dry-run        validate and show changes without saving
+  -m, --reason <text>  record a reason in the change history
+```
+
+### `palbase remote:content:releases`
+
+List publication receipts, newest first
+
+```sh
+palbase remote:content:releases
+```
+
+```text
+      --limit <n>        entries per page
+      --cursor <cursor>  next_cursor of the preceding page
+```
+
+### `palbase remote:content:history`
+
+List translation, publication and personal changes with their author and revision
+
+```sh
+palbase remote:content:history
+```
+
+```text
+      --limit <n>        entries per page
+      --cursor <cursor>  next_cursor of the preceding page
+```
+
+### `palbase remote:content:types`
+
+Generate typed text and image accessors for this project
+
+```sh
+palbase remote:content:types --language ts|swift|kotlin --file <path>
+```
+
+```text
+      --language <language>  ts, swift or kotlin
+      --defaults <path>      validate resource types and group membership against the app bindings
+      --file <path>          generated source file
+      --package <name>       optional Kotlin package name
+```
+
+### `palbase remote:experiments:catalog`
+
+Browse existing tests by their original service and ID without changing assignments
+
+```sh
+palbase remote:experiments:catalog
+```
+
+```text
+      --source <service>  one owner: flags, billing or palpay
+      --cursor <token>    next_cursor for the selected owner
+```
+
+### `palbase remote:experiments:list`
+
+List shared experiments in this environment
+
+```sh
+palbase remote:experiments:list
+```
+
+```text
+      --cursor <token>  next_cursor from the previous page
+      --limit <number>  experiments per page, 1 to 100 (default 20)
+```
+
+### `palbase remote:experiments:validate`
+
+Check the audience and candidates with each owner without reserving anything
+
+```sh
+palbase remote:experiments:validate
+```
+
+```text
+      --file <path>  experiment definition in JSON or - for stdin
+```
+
+### `palbase remote:experiments:start`
+
+Reserve every target and activate one revision
+
+```sh
+palbase remote:experiments:start
+```
+
+```text
+      --file <path>        experiment definition in JSON or - for stdin
+      --request-id <uuid>  keep the same ID when retrying this start
+```
+
+### `palbase remote:experiments:get`
+
+Read the definition and lifecycle of one shared experiment
+
+```sh
+palbase remote:experiments:get <key-or-id>
+```
+
+### `palbase remote:experiments:results`
+
+Show unique assignments, actual views, conversion and measurement quality
+
+```sh
+palbase remote:experiments:results <key-or-id>
+```
+
+### `palbase remote:experiments:stop`
+
+Stop new assignments and keep existing conversion windows open
+
+```sh
+palbase remote:experiments:stop <key-or-id>
+```
+
+### `palbase remote:experiments:cancel`
+
+Cancel a preparation or run and close its measurement windows
+
+```sh
+palbase remote:experiments:cancel <key-or-id>
+```
+
+### `palbase remote:defaults:pull`
+
+Refresh only the public defaults selected for your application
+
+```sh
+palbase remote:defaults:pull
+```
+
+Start with --key downloads.limit --key splash.enabled. Later runs reuse the file’s keys and preserve its activation groups and resource names.
+Only approve keys whose general values are safe to ship. System switches start off even if a live campaign is running.
+
+```text
+      --file <path>  defaults file (default palbase/remote.defaults.json)
+      --key <name>   add a public parameter to the defaults file (repeatable)
+```
+
+### `palbase remote:defaults:check`
+
+Validate bundled defaults, launch groups and local files offline
+
+```sh
+palbase remote:defaults:check
+```
+
+```text
+      --file <path>            defaults file (default palbase/remote.defaults.json)
+      --require <name[:type]>  require a key and optionally its bool, number, string, object, text or image type
+      --resources <path>       platform file map for content (default remote.resources.json beside defaults)
+```
+
+### `palbase remote:get`
+
+Inspect a live parameter or a Palbase-managed system key
+
+```sh
+palbase remote:get <key>
+```
+
+### `palbase remote:preview`
+
+Resolve live or draft values for one reader, optionally showing the rules and the result without an override
+
+```sh
+palbase remote:preview [key] (--user <id> | --installation <id>) [--draft] [--explain]
+```
+
+```text
+      --user <id>            a user of this environment
+      --installation <id>    an anonymous installation
+      --platform <value>     client platform, e.g. ios, android, web
+      --app-version <value>  client app version
+      --os-version <value>   client OS version
+      --locale <value>       language tag, for example tr-TR
+      --country <value>      two-letter country code
+      --at <value>           simulate an RFC 3339 instant
+      --draft                evaluate the shared draft
+      --explain              show the ordered rule trace and decision metadata
+```
+
+### `palbase remote:batch`
+
+Review and atomically set personal values from a JSON file or stdin
+
+```sh
+palbase remote:batch [--file <path>] [--dry-run]
+```
+
+Example input: {"operations":[{"user_id":"usr_42","values":{"palbase.debug_console":true}}],"reason":"Support"}
+An optional expires_at applies to the whole batch. For repeated keys on one user, the last value wins.
+
+```text
+      --file <path>  JSON file, or - for stdin
+      --dry-run      show the impact without writing
+```
+
+### `palbase remote:history`
+
+List changes to definitions and personal values with their author and revision
+
+```sh
+palbase remote:history
+```
+
+```text
+      --user <id>        only this user
+      --key <key>        only this parameter
+      --limit <n>        entries per page
+      --cursor <cursor>  next_cursor of the preceding page
+```
+
+### `palbase remote:users:list`
+
+List active personal values, most recent first
+
+```sh
+palbase remote:users:list
+```
+
+```text
+      --user <id>        only this user
+      --key <key>        only this parameter
+      --limit <n>        entries per page
+      --cursor <cursor>  next_cursor of the preceding page
+```
+
 ## `flags`
 
 ### `palbase flags:list`
 
-The environment's flags as they are live: type, default, targeting (and the draft's state when it publishes)
+Deprecated. Use remote:list instead.
 
 ```sh
 palbase flags:list
@@ -1353,17 +1857,18 @@ palbase flags:list
 
 ### `palbase flags:set`
 
-Define a flag or change its default and targeting (into the draft when the environment publishes)
+Deprecated. Use remote:set instead.
 
 ```sh
-palbase flags:set <key> <value> [--type bool|number|string|object] [--condition "<expression> => <value>"…] [--description <text>]
+palbase flags:set <key> <value> [--type bool|number|string|object] [--condition "<expression> => <value>"…] [--description <text>] [--revision <version>]
 ```
 
 The value is read as the flag's type: true/false, a number, text, or a JSON object; a new flag's type is the value's unless --type says it.
 --condition replaces the targeting (first match wins, 8 at most); --clear-conditions takes it away; without either it stays.
-An environment that publishes takes the change into its shared draft (palbase flags:publish makes it live); one that does not, live at once.
+An environment that publishes takes the change into its shared draft (palbase remote:publish makes it live); one that does not, live at once.
 
 ```text
+      --revision <version>  require the live version from remote:get, or 0 to create only when absent
       --type <type>         bool, number, string or object
       --condition <rule>    "<expression> => <value>" (repeat it, in order)
       --clear-conditions    take its targeting away
@@ -1373,15 +1878,19 @@ An environment that publishes takes the change into its shared draft (palbase fl
 
 ### `palbase flags:delete`
 
-Delete a flag, with every user's own value of it (from the draft when the environment publishes)
+Deprecated. Use remote:delete instead.
 
 ```sh
-palbase flags:delete <key>
+palbase flags:delete <key> [--revision <version>]
+```
+
+```text
+      --revision <version>  require the live version from remote:get and refuse to remove active user values
 ```
 
 ### `palbase flags:publish`
 
-Show the flags draft's changes against the live version, then publish it as the next version
+Deprecated. Use remote:publish instead.
 
 ```sh
 palbase flags:publish [-m <note>]
@@ -1393,19 +1902,20 @@ palbase flags:publish [-m <note>]
 
 ### `palbase flags:versions`
 
-The published versions of the flags, newest first, and which one is live
+Deprecated. Use remote:versions instead.
 
 ```sh
-palbase flags:versions [--limit <n>]
+palbase flags:versions [--limit <n>] [--cursor <cursor>]
 ```
 
 ```text
-      --limit <n>  how many (default 20)
+      --limit <n>        how many (default 20)
+      --cursor <cursor>  next_cursor of the preceding page
 ```
 
 ### `palbase flags:rollback`
 
-Make an earlier version of the flags live again (published as the next version)
+Deprecated. Use remote:rollback instead.
 
 ```sh
 palbase flags:rollback <version> [-m <note>]
@@ -1417,17 +1927,17 @@ palbase flags:rollback <version> [-m <note>]
 
 ### `palbase flags:publishing:enable`
 
-Turn publishing on for the environment's flags: changes go into a shared draft, live once published — for good
+Deprecated. Use remote:publishing:enable instead.
 
 ```sh
 palbase flags:publishing:enable
 ```
 
-What is live now becomes version 1. From then on flags:set and flags:delete change the draft, flags:publish makes it live as the next version, and flags:rollback brings an earlier one back. It cannot be turned off.
+What is live now becomes version 1. From then on remote:set and remote:delete change the draft, remote:publish makes it live as the next version, and remote:rollback brings an earlier one back. It cannot be turned off.
 
 ### `palbase flags:users:get`
 
-Every flag as one user gets it now — their own values, the targeting, the defaults — as their client reads them
+Deprecated. Use remote:users:get instead.
 
 ```sh
 palbase flags:users:get <user-id>
@@ -1435,18 +1945,28 @@ palbase flags:users:get <user-id>
 
 ### `palbase flags:users:set`
 
-Give a user a flag's value of their own, whatever its default and targeting say
+Deprecated. Use remote:users:set instead.
 
 ```sh
-palbase flags:users:set <user-id> <key> <value>
+palbase flags:users:set <user-id> <key> <value> [--ttl 2h] [--reason <text>] [--revision <version>]
+```
+
+```text
+      --revision <version>  require the override.version from remote:preview for this key, or 0 to create only when absent
+      --ttl <span>          duration in s, m, h or d, for example 30m or 2h
+      --reason <text>       record why this user gets this value
 ```
 
 ### `palbase flags:users:unset`
 
-Take a user's own value of a flag away, or every one with no key: the flag decides for them again
+Deprecated. Use remote:users:unset instead.
 
 ```sh
-palbase flags:users:unset <user-id> [key]
+palbase flags:users:unset <user-id> [key [--revision <version>]]
+```
+
+```text
+      --revision <version>  require the override.version from remote:preview for this key
 ```
 
 ## `notify`
@@ -1671,17 +2191,19 @@ palbase realtime:channels:get
 
 ### `palbase realtime:channels:set`
 
-Replace the channel declaration with a JSON file or stdin ({"channels": […]} or the list)
+Apply an edited, versioned realtime channel declaration from a JSON file or stdin
 
 ```sh
-palbase realtime:channels:set [--file <path>]
+palbase realtime:channels:set [--file <path>] [--confirm-retention-loss]
 ```
 
 Each channel: {"pattern": "room:{id}", "kind": "public", "publish": true, "state_read": true, "state_write": false}, or {"pattern": "user:{uid}", "kind": "owner"}.
-realtime:channels:get --json gives the document to edit. Open sockets are decided again within a heartbeat.
+Edit the channels array from realtime:channels:get --json. Keep its etag. Rules are matched in order.
+Set durable to true for 24 hours or supply log_keep_seconds (1 to 604800). Set history to retained to grant replay.
 
 ```text
-      --file <path>  the declaration (default: stdin)
+      --file <path>             the declaration (default: stdin)
+      --confirm-retention-loss  allow removing realtime channels or shortening retention
 ```
 
 ### `palbase realtime:limits:get`
@@ -2099,7 +2621,7 @@ Use palbase palpay:schema config:diff --json for the --map schema and examples. 
 Make one environment's module settings equal to another's (secrets excepted: their names are said)
 
 ```sh
-palbase config:copy --from <env> --to <env> [--only <modules>]
+palbase config:copy --from <env> --to <env> [--only <modules>] [--confirm-retention-loss]
 ```
 
 It shows the differences, asks before changing a production environment (-y confirms), changes the target, and compares again.
@@ -2113,6 +2635,7 @@ PalPay requires --only palpay, the preview from config:diff --out, and an idempo
       --from <env>               the environment compared from (slug or ref)
       --to <env>                 the environment compared to (slug or ref)
       --only <modules>           choose among auth,storage,flags,notify,realtime,analytics,messaging,calls (the default), or use --only palpay for a reviewed publication
+      --confirm-retention-loss   allow removing realtime channels or shortening retention
       --file <path | ->          the reviewed PalPay preview file or stdin
       --idempotency-key <value>  a distinct key for each PalPay publication
 ```
@@ -5572,10 +6095,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:catalog:decide --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:catalog:get`
@@ -5591,9 +6115,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:catalog:get --json
 
 ```text
-      --dry-run             Check the inputs offline without sending a request or writing an output file
-      --out <new file>      Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --revision <integer>  Published revision number.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --revision <integer>       Published revision number.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:catalog:proposal`
@@ -5609,8 +6134,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:catalog:proposal --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:catalog:propose`
@@ -5626,10 +6152,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:catalog:propose --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:catalog:publish`
@@ -5645,10 +6172,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:catalog:publish --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:catalog:revisions`
@@ -5664,9 +6192,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:catalog:revisions --json
 
 ```text
-      --dry-run           Check the inputs offline without sending a request or writing an output file
-      --out <new file>    Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --before <integer>  Return only older revisions.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --before <integer>         Return only older revisions.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:catalog:validate`
@@ -5682,9 +6211,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:catalog:validate --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:checkout:cancel`
@@ -5700,9 +6230,10 @@ Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACC
 palbase palpay:describe palpay:checkout:cancel --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <->        Read the private JSON request from standard input only
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                 Read the private JSON request from standard input only
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:checkout:form`
@@ -5718,9 +6249,10 @@ Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACC
 palbase palpay:describe palpay:checkout:form --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <->        Read the private JSON request from standard input only
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                 Read the private JSON request from standard input only
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:checkout:installments`
@@ -5736,9 +6268,10 @@ Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACC
 palbase palpay:describe palpay:checkout:installments --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <->        Read the private JSON request from standard input only
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                 Read the private JSON request from standard input only
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:checkout:read`
@@ -5754,9 +6287,10 @@ Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACC
 palbase palpay:describe palpay:checkout:read --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <->        Read the private JSON request from standard input only
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                 Read the private JSON request from standard input only
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:checkout:start`
@@ -5772,9 +6306,10 @@ Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACC
 palbase palpay:describe palpay:checkout:start --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <->        Read the private JSON request from standard input only
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                 Read the private JSON request from standard input only
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:companies:invoices`
@@ -5791,10 +6326,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:companies:invoices --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>  Number of records to return.
-      --cursor <string>  Opaque next_cursor from the previous page.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:companies:invoices:issue`
@@ -5811,10 +6347,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:companies:invoices:issue --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:companies:methods`
@@ -5831,8 +6368,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:companies:methods --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:companies:methods:add`
@@ -5849,10 +6387,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:companies:methods:add --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:companies:methods:default`
@@ -5869,8 +6408,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:companies:methods:default --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:companies:methods:remove`
@@ -5887,8 +6427,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:companies:methods:remove --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:companies:portal`
@@ -5905,9 +6446,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:companies:portal --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:companies:profile:clear`
@@ -5924,9 +6466,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:companies:profile:clear --json
 
 ```text
-      --dry-run            Check the inputs offline without sending a request or writing an output file
-      --out <new file>     Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --revision <string>  Required. Current profile revision.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --revision <string>        Required. Current profile revision.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:companies:profile:get`
@@ -5943,8 +6486,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:companies:profile:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:companies:profile:set`
@@ -5961,9 +6505,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:companies:profile:set --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:configuration:get`
@@ -5980,8 +6525,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:configuration:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:configuration:preview`
@@ -5998,9 +6544,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:configuration:preview --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:configuration:publish`
@@ -6017,10 +6564,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:configuration:publish --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:connections`
@@ -6036,8 +6584,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:connections --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:connections:archive`
@@ -6054,9 +6603,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:connections:archive --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:connections:check`
@@ -6073,8 +6623,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:connections:check --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:connections:check-iyzico-pwi-sandbox`
@@ -6091,9 +6642,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:connections:check-iyzico-pwi-sandbox --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:connections:get`
@@ -6109,8 +6661,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:connections:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:connections:grant`
@@ -6127,9 +6680,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:connections:grant --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:connections:iyzico-pwi`
@@ -6146,8 +6700,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:connections:iyzico-pwi --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:connections:iyzico-pwi:set`
@@ -6164,10 +6719,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:connections:iyzico-pwi:set --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:connections:link`
@@ -6184,10 +6740,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:connections:link --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:connections:operations`
@@ -6203,10 +6760,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:connections:operations --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>  Number of records to return.
-      --cursor <string>  Opaque next_cursor from the previous page.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:connections:reserve-merchant`
@@ -6223,10 +6781,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:connections:reserve-merchant --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:coupons`
@@ -6242,10 +6801,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:coupons --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>  Number of records to return.
-      --cursor <string>  Opaque next_cursor from the previous page.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:coupons:codes`
@@ -6261,10 +6821,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:coupons:codes --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>  Number of records to return.
-      --cursor <string>  Opaque next_cursor from the previous page.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:coupons:create`
@@ -6280,10 +6841,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:coupons:create --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:coupons:get`
@@ -6299,8 +6861,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:coupons:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:coupons:revoke`
@@ -6316,9 +6879,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:coupons:revoke --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers`
@@ -6334,11 +6898,12 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>  Number of records to return.
-      --cursor <string>  Opaque next_cursor from the previous page.
-      --q <string>       Exact reference or identifier.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --q <string>               Exact reference or identifier.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:access:grant`
@@ -6354,10 +6919,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:access:grant --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:access:revoke`
@@ -6373,9 +6939,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:access:revoke --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:coupons:issue`
@@ -6391,10 +6958,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:coupons:issue --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:credits`
@@ -6410,11 +6978,12 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:credits --json
 
 ```text
-      --dry-run            Check the inputs offline without sending a request or writing an output file
-      --out <new file>     Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>    Number of records to return.
-      --cursor <string>    Opaque next_cursor from the previous page.
-      --currency <string>  Credit currency.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --currency <string>        Credit currency.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:credits:forgive`
@@ -6430,10 +6999,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:credits:forgive --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:credits:grant`
@@ -6449,10 +7019,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:credits:grant --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:get`
@@ -6468,10 +7039,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:get --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>  Number of records to return.
-      --cursor <string>  Opaque next_cursor from the previous page.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:invoices`
@@ -6488,10 +7060,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:customers:invoices --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>  Number of records to return.
-      --cursor <string>  Opaque next_cursor from the previous page.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:invoices:issue`
@@ -6508,10 +7081,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:customers:invoices:issue --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:limits:clear`
@@ -6527,9 +7101,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:limits:clear --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:limits:grant`
@@ -6545,10 +7120,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:limits:grant --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:limits:set`
@@ -6564,10 +7140,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:limits:set --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:methods`
@@ -6583,8 +7160,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:methods --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:methods:add`
@@ -6601,10 +7179,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:customers:methods:add --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:methods:default`
@@ -6621,8 +7200,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:customers:methods:default --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:methods:remove`
@@ -6638,9 +7218,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:methods:remove --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:portal`
@@ -6657,9 +7238,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:customers:portal --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:profile:clear`
@@ -6676,9 +7258,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:customers:profile:clear --json
 
 ```text
-      --dry-run            Check the inputs offline without sending a request or writing an output file
-      --out <new file>     Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --revision <string>  Required. Current profile revision.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --revision <string>        Required. Current profile revision.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:profile:get`
@@ -6695,8 +7278,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:customers:profile:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:profile:set`
@@ -6713,9 +7297,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:customers:profile:set --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:retire`
@@ -6732,9 +7317,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:customers:retire --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:spend`
@@ -6750,10 +7336,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:spend --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:spend:commit`
@@ -6769,10 +7356,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:spend:commit --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:spend:extend`
@@ -6788,10 +7376,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:spend:extend --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:spend:hold`
@@ -6807,10 +7396,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:spend:hold --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:spend:release`
@@ -6826,9 +7416,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:spend:release --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:spend:reverse`
@@ -6844,10 +7435,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:spend:reverse --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:state`
@@ -6863,8 +7455,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:state --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:disputes`
@@ -6880,11 +7473,12 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:disputes --json
 
 ```text
-      --dry-run              Check the inputs offline without sending a request or writing an output file
-      --out <new file>       Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>      Number of records to return.
-      --cursor <string>      Opaque next_cursor from the previous page.
-      --payment-id <string>  Only this payment.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --payment-id <string>      Only this payment.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:disputes:get`
@@ -6900,8 +7494,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:disputes:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:disputes:record`
@@ -6917,10 +7512,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:disputes:record --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:disputes:report-sale`
@@ -6937,10 +7533,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:disputes:report-sale --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:disputes:respond`
@@ -6956,10 +7553,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:disputes:respond --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:disputes:sync`
@@ -6975,9 +7573,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:disputes:sync --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:experiments`
@@ -6993,10 +7592,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:experiments --json
 
 ```text
-      --dry-run             Check the inputs offline without sending a request or writing an output file
-      --out <new file>      Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --placement <string>  Placement key.
-      --before <string>     Exclusive last id of the previous page.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --placement <string>       Placement key.
+      --before <string>          Exclusive last id of the previous page.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:experiments:get`
@@ -7012,8 +7612,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:experiments:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:experiments:results`
@@ -7029,9 +7630,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:experiments:results --json
 
 ```text
-      --dry-run                Check the inputs offline without sending a request or writing an output file
-      --out <new file>         Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --window-days <integer>  Days after first exposure. Between one and ninety. Defaults to seven.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --window-days <integer>    Days after first exposure. Between one and ninety. Defaults to seven.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:experiments:start`
@@ -7047,10 +7649,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:experiments:start --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:experiments:stop`
@@ -7066,9 +7669,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:experiments:stop --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:experiments:winner`
@@ -7084,10 +7688,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:experiments:winner --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:compare`
@@ -7103,10 +7708,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:compare --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:comparisons`
@@ -7122,11 +7728,12 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:comparisons --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>  Number of records to return.
-      --cursor <string>  Opaque next_cursor from the previous page.
-      --discrepancies    Only lines with a difference.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --discrepancies            Only lines with a difference.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:ledger`
@@ -7142,15 +7749,16 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:ledger --json
 
 ```text
-      --dry-run               Check the inputs offline without sending a request or writing an output file
-      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>       Number of records to return.
-      --cursor <string>       Opaque next_cursor from the previous page.
-      --from <string>         Inclusive posting time.
-      --until <string>        Exclusive posting time.
-      --currency <string>     Transaction currency.
-      --payment-id <string>   One payment and all its movements.
-      --account-ref <string>  Original account.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --from <string>            Inclusive posting time.
+      --until <string>           Exclusive posting time.
+      --currency <string>        Transaction currency.
+      --payment-id <string>      One payment and all its movements.
+      --account-ref <string>     Original account.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:ledger:audit`
@@ -7166,8 +7774,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:ledger:audit --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:ledger:export`
@@ -7183,13 +7792,14 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:ledger:export --json
 
 ```text
-      --dry-run               Check the inputs offline without sending a request or writing an output file
-      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --from <string>         Inclusive posting time.
-      --until <string>        Exclusive posting time.
-      --currency <string>     Transaction currency.
-      --payment-id <string>   One payment and all its movements.
-      --account-ref <string>  Original account.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --from <string>            Inclusive posting time.
+      --until <string>           Exclusive posting time.
+      --currency <string>        Transaction currency.
+      --payment-id <string>      One payment and all its movements.
+      --account-ref <string>     Original account.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:statement`
@@ -7200,15 +7810,16 @@ Read the proceeds and check a provider payout for one sale
 palbase palpay:finance:statement <id>
 ```
 
-Read a captured payment in its original account. Omit both options for a local calculation. Set verify to true to compare the card charge, fee and each refund with the original provider. This does not prove collection of seller debts or service fees. Supply a report date to ask Stripe or iyzico for the matching sale. A Stripe report uses the automatic payout creation day in UTC. An iyzico report uses the settlement day in Istanbul. A provider report cannot confirm that a seller, a separate business or a bank customer received funds. Simulator payouts are reported separately. The request never sends money or changes a route.
+Read a captured payment in its original account. Omit both options for a local calculation. Set verify to true to compare the card charge, fee and each refund with the original provider. A verified Stripe receipt can show the original charge balance and availability as of this check. Later refunds and bank payouts are separate entries. Consult service_fee_evidence for confirmation of an application fee. Supply a report date to ask Stripe or iyzico for the matching sale. A Stripe report uses the automatic payout creation day in UTC. An iyzico report uses the settlement day in Istanbul. A provider report cannot confirm that a seller, a separate business or a bank customer received funds. Simulator payouts are reported separately. The request never sends money or changes a route.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:statement --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --date <string>   Report date for a card payment, YYYY-MM-DD. The date must lie between payment creation and today in the report time zone.
-      --verify          Compare a Stripe or iyzico card receipt with the ledger. No payout report is requested unless a date is also supplied.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --date <string>            Report date for a card payment, YYYY-MM-DD. The date must lie between payment creation and today in the report time zone.
+      --verify                   Compare a Stripe or iyzico card receipt with the ledger. No payout report is requested unless a date is also supplied.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:summary`
@@ -7224,10 +7835,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:summary --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --from <string>   Inclusive start.
-      --until <string>  Exclusive end.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --from <string>            Inclusive start.
+      --until <string>           Exclusive end.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:usage:audit`
@@ -7243,8 +7855,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:usage:audit --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:wallet`
@@ -7260,15 +7873,16 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:wallet --json
 
 ```text
-      --dry-run               Check the inputs offline without sending a request or writing an output file
-      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>       Number of records to return.
-      --cursor <string>       Opaque next_cursor from the previous page.
-      --from <string>         Inclusive start of the period.
-      --until <string>        Exclusive end of the period.
-      --wallet-key <string>   One wallet.
-      --customer-id <string>  Customer on either side of a transfer.
-      --kind <string>         Exact transaction kind.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --from <string>            Inclusive start of the period.
+      --until <string>           Exclusive end of the period.
+      --wallet-key <string>      One wallet.
+      --customer-id <string>     Customer on either side of a transfer.
+      --kind <string>            Exact transaction kind.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:wallet:audit`
@@ -7284,10 +7898,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:wallet:audit --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --from <string>   Inclusive start of the period.
-      --until <string>  Exclusive end of the period.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --from <string>            Inclusive start of the period.
+      --until <string>           Exclusive end of the period.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:wallet:export`
@@ -7303,13 +7918,14 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:wallet:export --json
 
 ```text
-      --dry-run               Check the inputs offline without sending a request or writing an output file
-      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --from <string>         Inclusive start of the period.
-      --until <string>        Exclusive end of the period.
-      --wallet-key <string>   One wallet.
-      --customer-id <string>  Customer on either side of a transfer.
-      --kind <string>         Exact transaction kind.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --from <string>            Inclusive start of the period.
+      --until <string>           Exclusive end of the period.
+      --wallet-key <string>      One wallet.
+      --customer-id <string>     Customer on either side of a transfer.
+      --kind <string>            Exact transaction kind.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:invoices:get`
@@ -7326,8 +7942,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:invoices:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:invoices:pay`
@@ -7344,10 +7961,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:invoices:pay --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:invoices:send`
@@ -7364,9 +7982,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:invoices:send --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:invoices:sync`
@@ -7383,9 +8002,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:invoices:sync --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:invoices:void`
@@ -7402,9 +8022,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:invoices:void --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:invoices:write-off`
@@ -7421,9 +8042,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:invoices:write-off --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:links:issue`
@@ -7440,10 +8062,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:links:issue --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:links:policy:get`
@@ -7459,8 +8082,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:links:policy:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:links:policy:set`
@@ -7477,10 +8101,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:links:policy:set --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:links:revoke`
@@ -7497,9 +8122,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:links:revoke --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:live`
@@ -7516,10 +8142,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:live --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:live:preview`
@@ -7536,8 +8163,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:live:preview --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:coupons:redeem`
@@ -7553,10 +8181,11 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:coupons:redeem --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:guest:claim`
@@ -7572,8 +8201,9 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:guest:claim --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:guest:link`
@@ -7589,9 +8219,10 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:guest:link --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <->        Read the private JSON request from standard input only
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                 Read the private JSON request from standard input only
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:invoices`
@@ -7607,10 +8238,11 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:invoices --json
 
 ```text
-      --dry-run               Check the inputs offline without sending a request or writing an output file
-      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --before <string>       Read entries created before this time.
-      --purchase-id <string>  Filter by purchase.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --before <string>          Read entries created before this time.
+      --purchase-id <string>     Filter by purchase.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:iyzico-session`
@@ -7626,10 +8258,11 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:iyzico-session --json
 
 ```text
-      --dry-run              Check the inputs offline without sending a request or writing an output file
-      --out <new file>       Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --purpose <string>     Required. purpose
-      --payment-id <string>  payment_id
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --purpose <string>         Required. purpose
+      --payment-id <string>      payment_id
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:iyzico-sessions`
@@ -7645,8 +8278,9 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:iyzico-sessions --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:iyzico-sessions:unlink`
@@ -7662,8 +8296,9 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:iyzico-sessions:unlink --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:methods`
@@ -7679,8 +8314,9 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:methods --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:methods:add`
@@ -7696,10 +8332,11 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:methods:add --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:methods:default`
@@ -7715,8 +8352,9 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:methods:default --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:methods:remove`
@@ -7732,8 +8370,9 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:methods:remove --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:offers`
@@ -7749,8 +8388,9 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:offers --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:offers:claim`
@@ -7766,9 +8406,10 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:offers:claim --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:offers:purchase`
@@ -7784,10 +8425,11 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:offers:purchase --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:offers:view`
@@ -7803,10 +8445,11 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:offers:view --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:portal`
@@ -7822,9 +8465,10 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:portal --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:profile:clear`
@@ -7840,9 +8484,10 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:profile:clear --json
 
 ```text
-      --dry-run            Check the inputs offline without sending a request or writing an output file
-      --out <new file>     Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --revision <string>  Required. Current profile revision.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --revision <string>        Required. Current profile revision.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:profile:get`
@@ -7858,8 +8503,9 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:profile:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:profile:set`
@@ -7875,9 +8521,10 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:profile:set --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:purchases:get`
@@ -7893,8 +8540,9 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:purchases:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:redemptions:checkout`
@@ -7910,8 +8558,9 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:redemptions:checkout --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:redemptions:preview`
@@ -7927,9 +8576,10 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:redemptions:preview --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <->        Read the private JSON request from standard input only
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                 Read the private JSON request from standard input only
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:redemptions:purchase`
@@ -7945,9 +8595,10 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:redemptions:purchase --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <->        Read the private JSON request from standard input only
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                 Read the private JSON request from standard input only
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:refund-preference`
@@ -7963,10 +8614,11 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:refund-preference --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:spend`
@@ -7982,10 +8634,11 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:spend --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:state`
@@ -8001,8 +8654,9 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:state --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:stores:prepare`
@@ -8018,9 +8672,10 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:stores:prepare --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:stores:report`
@@ -8036,9 +8691,10 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:stores:report --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <->        Read the private JSON request from standard input only
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                 Read the private JSON request from standard input only
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:me:subscriptions:manage`
@@ -8054,10 +8710,11 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:me:subscriptions:manage --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:merchant:application`
@@ -8074,10 +8731,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:merchant:application --json
 
 ```text
-      --dry-run            Check the inputs offline without sending a request or writing an output file
-      --out <new file>     Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --country <string>   Business country. Supply currency with it.
-      --currency <string>  Settlement currency. Supply country with it.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --country <string>         Business country. Supply currency with it.
+      --currency <string>        Settlement currency. Supply country with it.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:merchant:apply`
@@ -8094,10 +8752,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:merchant:apply --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:merchant:connect`
@@ -8114,10 +8773,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:merchant:connect --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:merchant:onboard`
@@ -8134,8 +8794,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:merchant:onboard --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:merchant:sync`
@@ -8152,9 +8813,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:merchant:sync --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:monetization:settings:get`
@@ -8170,8 +8832,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:monetization:settings:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:monetization:settings:set`
@@ -8187,10 +8850,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:monetization:settings:set --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:offerings`
@@ -8206,12 +8870,13 @@ Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACC
 palbase palpay:describe palpay:offerings --json
 
 ```text
-      --dry-run             Check the inputs offline without sending a request or writing an output file
-      --out <new file>      Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --placement <string>  Required. Where the plans are shown.
-      --currency <string>   Exact selling currency.
-      --locale <string>     Preferred language.
-      --channel <string>    Storefront.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --placement <string>       Required. Where the plans are shown.
+      --currency <string>        Exact selling currency.
+      --locale <string>          Preferred language.
+      --channel <string>         Storefront.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:offers:rules`
@@ -8227,8 +8892,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:offers:rules --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:offers:rules:set`
@@ -8244,10 +8910,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:offers:rules:set --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:offers:stats`
@@ -8263,8 +8930,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:offers:stats --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:payments`
@@ -8280,12 +8948,13 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:payments --json
 
 ```text
-      --dry-run             Check the inputs offline without sending a request or writing an output file
-      --out <new file>      Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>     Number of records to return.
-      --cursor <string>     Opaque next_cursor from the previous page.
-      --payer-id <string>   Filter by customer id.
-      --order-ref <string>  Exact order reference.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --payer-id <string>        Filter by customer id.
+      --order-ref <string>       Exact order reference.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:payments:cancel`
@@ -8301,9 +8970,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:payments:cancel --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:payments:capture`
@@ -8319,9 +8989,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:payments:capture --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:payments:create`
@@ -8338,10 +9009,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:payments:create --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:payments:get`
@@ -8357,8 +9029,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:payments:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:payments:recheck`
@@ -8374,9 +9047,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:payments:recheck --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:payments:refund`
@@ -8392,10 +9066,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:payments:refund --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls`
@@ -8411,8 +9086,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:assets`
@@ -8428,8 +9104,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:assets --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:assets:delete`
@@ -8445,9 +9122,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:assets:delete --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:assets:register`
@@ -8463,10 +9141,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:assets:register --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:create`
@@ -8482,10 +9161,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:create --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:delete`
@@ -8501,11 +9181,12 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:delete --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --revision <n>              Require the revision you read. Use 0 to create.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:edit`
@@ -8521,10 +9202,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:edit --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:get`
@@ -8540,9 +9222,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:get --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <value>      Write the editable definition to a new file and its schema under palbase/
-      --version <value>  Read a published version instead of the draft
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <value>              Write the editable definition to a new file and its schema under palbase/
+      --version <value>          Read a published version instead of the draft
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:publish`
@@ -8558,11 +9241,12 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:publish --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --revision <n>              Require the revision you read. Use 0 to create.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:sample`
@@ -8578,8 +9262,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:sample --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:templates`
@@ -8595,8 +9280,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:templates --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:validate`
@@ -8612,9 +9298,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:validate --json
 
 ```text
-      --file <file | ->  Read a local paywall definition. Use - for stdin.
-      --publish          Check all publication rules including assets and packages
-      --dry-run          Check the file locally without contacting the project
+      --file <file | ->          Read a local paywall definition. Use - for stdin.
+      --publish                  Check all publication rules including assets and packages
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:versions`
@@ -8630,9 +9317,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:versions --json
 
 ```text
-      --dry-run           Check the inputs offline without sending a request or writing an output file
-      --out <new file>    Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --before <integer>  Exclusive version number.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --before <integer>         Exclusive version number.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:versions:get`
@@ -8648,8 +9336,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:paywalls:versions:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:view`
@@ -8665,10 +9354,11 @@ Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACC
 palbase palpay:describe palpay:paywalls:view --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:placements`
@@ -8684,8 +9374,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:placements --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:placements:attributes`
@@ -8701,8 +9392,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:placements:attributes --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:placements:delete`
@@ -8718,11 +9410,12 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:placements:delete --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --revision <n>              Require the revision you read. Use 0 to create.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:placements:get`
@@ -8738,8 +9431,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:placements:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:placements:preview`
@@ -8755,9 +9449,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:placements:preview --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:placements:resolve`
@@ -8773,9 +9468,10 @@ Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACC
 palbase palpay:describe palpay:placements:resolve --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:placements:results`
@@ -8791,9 +9487,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:placements:results --json
 
 ```text
-      --dry-run                Check the inputs offline without sending a request or writing an output file
-      --out <new file>         Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --window-days <integer>  Days after first exposure. Between one and ninety. Defaults to seven.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --window-days <integer>    Days after first exposure. Between one and ninety. Defaults to seven.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:placements:rules:put`
@@ -8809,10 +9506,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:placements:rules:put --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:placements:set`
@@ -8828,12 +9526,13 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:placements:set --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --revision <n>              Require the revision you read. Use 0 to create.
       --paywall <value>           Use this published paywall by name or id
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:purchases`
@@ -8849,10 +9548,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:purchases --json
 
 ```text
-      --dry-run               Check the inputs offline without sending a request or writing an output file
-      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --before <string>       Read entries created before this time.
-      --customer-id <string>  Filter by customer.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --before <string>          Read entries created before this time.
+      --customer-id <string>     Filter by customer.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:purchases:get`
@@ -8868,8 +9568,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:purchases:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:risk`
@@ -8885,12 +9586,13 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:risk --json
 
 ```text
-      --dry-run              Check the inputs offline without sending a request or writing an output file
-      --out <new file>       Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>      Number of records to return.
-      --cursor <string>      Opaque next_cursor from the previous page.
-      --state <string>       Filter the current state.
-      --payment-id <string>  Restrict to one sale.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --state <string>           Filter the current state.
+      --payment-id <string>      Restrict to one sale.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:risk:decide`
@@ -8907,10 +9609,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:risk:decide --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:risk:get`
@@ -8926,8 +9629,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:risk:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:routes`
@@ -8943,8 +9647,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:routes --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:routes:replace`
@@ -8961,10 +9666,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:routes:replace --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:routes:set`
@@ -8981,10 +9687,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:routes:set --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sandbox:dispute`
@@ -9000,10 +9707,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:sandbox:dispute --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sandbox:payment`
@@ -9019,10 +9727,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:sandbox:payment --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sandbox:payout`
@@ -9038,10 +9747,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:sandbox:payout --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sandbox:seller-payout`
@@ -9057,10 +9767,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:sandbox:seller-payout --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sandbox:seller-verification`
@@ -9076,10 +9787,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:sandbox:seller-verification --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sandbox:subscription`
@@ -9095,10 +9807,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:sandbox:subscription --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sellers`
@@ -9114,11 +9827,12 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:sellers --json
 
 ```text
-      --dry-run             Check the inputs offline without sending a request or writing an output file
-      --out <new file>      Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>     Number of records to return.
-      --cursor <string>     Opaque next_cursor from the previous page.
-      --reference <string>  Exact reference.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --reference <string>       Exact reference.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sellers:account`
@@ -9134,8 +9848,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:sellers:account --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sellers:enroll`
@@ -9152,10 +9867,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:sellers:enroll --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sellers:enroll-store`
@@ -9172,9 +9888,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:sellers:enroll-store --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <->        Read the private JSON request from standard input only
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <->                 Read the private JSON request from standard input only
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sellers:get`
@@ -9190,8 +9907,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:sellers:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sellers:ledger`
@@ -9207,10 +9925,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:sellers:ledger --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --limit <integer>  Number of records to return.
-      --cursor <string>  Opaque next_cursor from the previous page.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sellers:onboard`
@@ -9227,9 +9946,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:sellers:onboard --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:sellers:sync`
@@ -9245,9 +9965,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:sellers:sync --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:settings:get`
@@ -9263,8 +9984,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:settings:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:settings:set`
@@ -9280,10 +10002,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:settings:set --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:splits:decide`
@@ -9299,10 +10022,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:splits:decide --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:splits:release-order`
@@ -9318,10 +10042,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:splits:release-order --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. A stable key for this store order and seller share.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:stores`
@@ -9337,8 +10062,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:stores --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:stores:check`
@@ -9355,9 +10081,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:stores:check --json
 
 ```text
-      --dry-run           Check the inputs offline without sending a request or writing an output file
-      --out <new file>    Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --channel <string>  Required. App platform.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --channel <string>         Required. App platform.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:stores:connect`
@@ -9374,10 +10101,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:stores:connect --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:stores:disconnect`
@@ -9394,10 +10122,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:stores:disconnect --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:stores:grant`
@@ -9414,9 +10143,10 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:stores:grant --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:stores:test-notification`
@@ -9433,10 +10163,11 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe palpay:stores:test-notification --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:subscriptions:charts`
@@ -9452,8 +10183,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:subscriptions:charts --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:subscriptions:charts:get`
@@ -9469,18 +10201,19 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:subscriptions:charts:get --json
 
 ```text
-      --dry-run                Check the inputs offline without sending a request or writing an output file
-      --out <new file>         Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --csv                    Write the report as CSV with --out
-      --from <string>          The first day, YYYY-MM-DD: 30 days, 12 weeks or 12 months before `to` unless said.
-      --to <string>            The last day, YYYY-MM-DD, included: today unless said (a later day is today).
-      --resolution <string>    The periods: day, week (ISO, Monday to Sunday) or month; day unless said.
-      --segment <string>       Split the chart by a dimension (a segmentable chart's).
-      --filter <value>         Keep what has, for each dimension named, one of the values given: one dimension:value a parameter, repeated for more (filter=store:app_store&filter=country:TR&filter=country:DE), at most 20; the value is everything after the first colon (commas and colons are the value's). A segmentable chart's. Repeat for more values.
-      --currency <string>      The currency to report money in, for this answer: one the European Central Bank publishes a reference rate for. The project's reporting currency (settings) unless said.
-      --revenue-type <string>  What of the money a monetary chart counts: gross (what customers paid), net_of_taxes, or proceeds (net of taxes and the store's commission); gross unless said. What the ledger does not state is estimated, and the answer says so (estimated).
-      --window-days <integer>  The conversion charts' conversion timeframe and the lifetime charts' customer lifetime, in days from a customer's first day (0: that day); to now unless said.
-      --cohort <string>        The cohort explorer's cohorts: new_customers (by their first day; unless said) or new_paying_customers (by their first payment).
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --csv                      Write the report as CSV with --out
+      --from <string>            The first day, YYYY-MM-DD: 30 days, 12 weeks or 12 months before `to` unless said.
+      --to <string>              The last day, YYYY-MM-DD, included: today unless said (a later day is today).
+      --resolution <string>      The periods: day, week (ISO, Monday to Sunday) or month; day unless said.
+      --segment <string>         Split the chart by a dimension (a segmentable chart's).
+      --filter <value>           Keep what has, for each dimension named, one of the values given: one dimension:value a parameter, repeated for more (filter=store:app_store&filter=country:TR&filter=country:DE), at most 20; the value is everything after the first colon (commas and colons are the value's). A segmentable chart's. Repeat for more values.
+      --currency <string>        The currency to report money in, for this answer: one the European Central Bank publishes a reference rate for. The project's reporting currency (settings) unless said.
+      --revenue-type <string>    What of the money a monetary chart counts: gross (what customers paid), net_of_taxes, or proceeds (net of taxes and the store's commission); gross unless said. What the ledger does not state is estimated, and the answer says so (estimated).
+      --window-days <integer>    The conversion charts' conversion timeframe and the lifetime charts' customer lifetime, in days from a customer's first day (0: that day); to now unless said.
+      --cohort <string>          The cohort explorer's cohorts: new_customers (by their first day; unless said) or new_paying_customers (by their first payment).
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:subscriptions:invoices`
@@ -9496,11 +10229,12 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:subscriptions:invoices --json
 
 ```text
-      --dry-run               Check the inputs offline without sending a request or writing an output file
-      --out <new file>        Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --before <string>       Read entries created before this time.
-      --customer-id <string>  Filter by customer.
-      --purchase-id <string>  Filter by purchase.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --before <string>          Read entries created before this time.
+      --customer-id <string>     Filter by customer.
+      --purchase-id <string>     Filter by purchase.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:subscriptions:manage`
@@ -9516,10 +10250,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:subscriptions:manage --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:subscriptions:overview`
@@ -9535,10 +10270,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:subscriptions:overview --json
 
 ```text
-      --dry-run                Check the inputs offline without sending a request or writing an output file
-      --out <new file>         Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --revenue-type <string>  What of the money a monetary chart counts: gross (what customers paid), net_of_taxes, or proceeds (net of taxes and the store's commission); gross unless said. What the ledger does not state is estimated, and the answer says so (estimated).
-      --currency <string>      The currency to report money in, for this answer: one the European Central Bank publishes a reference rate for. The project's reporting currency (settings) unless said.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --revenue-type <string>    What of the money a monetary chart counts: gross (what customers paid), net_of_taxes, or proceeds (net of taxes and the store's commission); gross unless said. What the ledger does not state is estimated, and the answer says so (estimated).
+      --currency <string>        The currency to report money in, for this answer: one the European Central Bank publishes a reference rate for. The project's reporting currency (settings) unless said.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:wallet:top-up`
@@ -9554,10 +10290,11 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe palpay:wallet:top-up --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:web:logo`
@@ -9573,8 +10310,9 @@ This public read sends no app or project credentials to PalPay.
 palbase palpay:describe palpay:web:logo --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:web:readiness`
@@ -9590,8 +10328,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:web:readiness --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:put`
@@ -9603,11 +10342,12 @@ palbase palpay:paywalls:put <name or id> --file <file> --revision <n> --idempote
 ```
 
 ```text
-      --revision <n>           Require the revision you read. Use 0 to create.
-      --file <file | ->        Read a local paywall definition. Use - for stdin.
-      --idempotency-key <key>  Required. Reuse the key and original input when retrying a change.
-      --dry-run                Check the file locally without contacting the project
-      --publish                Check publication rules, save the draft and publish the returned revision
+      --revision <n>             Require the revision you read. Use 0 to create.
+      --file <file | ->          Read a local paywall definition. Use - for stdin.
+      --idempotency-key <key>    Required. Reuse the key and original input when retrying a change.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --publish                  Check publication rules, save the draft and publish the returned revision
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:placements:rules:get`
@@ -9619,7 +10359,8 @@ palbase palpay:placements:rules:get <placement> [--out <file>]
 ```
 
 ```text
-      --out <new file>  Write the editable JSON to a new file
+      --out <new file>           Write the editable JSON to a new file
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:guide`
@@ -9659,9 +10400,11 @@ A template's pictures are uploaded to the project's public bucket paywall-assets
 Nothing is saved to the environment but those assets: the file is edited, checked and looked at (palpay:paywalls:validate, :preview, :check), then saved with palpay:paywalls:put `<name>` --file `<file>` --revision 0 --idempotency-key `<save-key>`.
 
 ```text
-      --template <key>     the template, as palpay:paywalls:templates lists them
-      --package <from=to>  a template's package and the catalog's that stands for it (repeat it, or a comma list)
-      --out <file>         where under palbase/ (default: palbase/palpay/paywalls/<name>.json)
+      --template <key>           the template, as palpay:paywalls:templates lists them
+      --dry-run                  Check the local selection without fetching the template, uploading assets or writing a file
+      --package <from=to>        a template's package and the catalog's that stands for it (repeat it, or a comma list)
+      --out <file>               where under palbase/ (default: palbase/palpay/paywalls/<name>.json)
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:preview`
@@ -9692,6 +10435,7 @@ It needs Chrome, Chromium, Edge or Brave (PALBASE_BROWSER names another; PALBASE
       --all                      every platform × appearance × text size, into one folder
       --out <file>               the PNG under palbase/ (default: palbase/palpay/paywalls/.preview/<name>-<platform>-<appearance>.png); with --all, the folder
       --html <file>              write the page alone, as HTML under palbase/, to open in a browser
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:check`
@@ -9720,6 +10464,7 @@ It exits 0 when nothing is wrong, 1 when something is (and on a refusal: --json 
       --platform <platform>      ios, android, web or macos alone (default: all four)
       --appearance <appearance>  light or dark alone (default: both)
       --text-size <size>         default or largest alone (default: both)
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:paywalls:assets:upload`
@@ -9731,7 +10476,9 @@ palbase palpay:paywalls:assets:upload <file> [--kind image|video|font|html]
 ```
 
 ```text
-      --kind <value>  Check the expected kind of the file
+      --kind <value>             Check the expected kind of the file
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:storekit`
@@ -9748,11 +10495,13 @@ Add the file in Xcode and select it under Edit Scheme → Run → Options → St
 To verify Xcode purchases on a local Palbase server, export the public certificate from Xcode and use palpay:storekit:certificate. A hosted project requires Apple sandbox transactions.
 
 ```text
-      --app <app>          Palbase app slug or ID. Defaults to the only matching app in this checkout or project.
-      --out <path>         Default: palbase/environments/<env>/palpay/<app>.storekit
-      --storefront <code>  Three-letter Apple storefront, e.g. TUR, DEU or USA. Defaults to the file or catalog currency.
-      --revision <n>       Read this published catalog revision. Defaults to the current revision.
-      --check              Compare without writing. Inspect matches, differences, notes and revision in JSON.
+      --app <app>                Palbase app slug or ID. Defaults to the only matching app in this checkout or project.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <path>               Default: palbase/environments/<env>/palpay/<app>.storekit
+      --storefront <code>        Three-letter Apple storefront, e.g. TUR, DEU or USA. Defaults to the file or catalog currency.
+      --revision <n>             Read this published catalog revision. Defaults to the current revision.
+      --check                    Compare without writing. Inspect matches, differences, notes and revision in JSON.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:storekit:certificate`
@@ -9767,9 +10516,11 @@ Only for palbase.localhost. Select the .storekit file in Xcode, then Editor → 
 Use the iOS store revision from palpay:stores or 0 for the first connection. Repeat the original key and input after an interrupted response.
 
 ```text
-      --app <app>              Palbase app slug or ID. Defaults to the only matching app in this checkout or project.
-      --revision <n>           Require the revision you read. Use 0 to create.
-      --idempotency-key <key>  Required. Reuse the key and original input when retrying a change.
+      --app <app>                Palbase app slug or ID. Defaults to the only matching app in this checkout or project.
+      --revision <n>             Require the revision you read. Use 0 to create.
+      --idempotency-key <key>    Required. Reuse the key and original input when retrying a change.
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:stores:doctor`
@@ -9785,8 +10536,9 @@ Checks only this project and the selected virtual device. Does not verify an App
 Use palpay:stores:check to test connected store credentials. Use palpay:storekit to generate the local iOS test catalog.
 
 ```text
-      --app <app>        Palbase app slug or ID. Defaults to the only matching app in this checkout or project.
-      --device <device>  Inspect one booted simulator with xcrun or emulator with adb. Omit to skip local checks.
+      --app <app>                Palbase app slug or ID. Defaults to the only matching app in this checkout or project.
+      --device <device>          Inspect one booted simulator with xcrun or emulator with adb. Omit to skip local checks.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:merchant:status`
@@ -9803,8 +10555,9 @@ A platform account cannot confirm the permissions of a store or seller. Unknown 
 A payout permission does not confirm a bank payment. Seller balances are the last recorded values. See palpay:sellers:ledger for individual entries.
 
 ```text
-      --connection <id>  Probe only this active connection. The report still lists all routes.
-      --seller <id>      Include one marketplace seller and its recorded balances in minor units.
+      --connection <id>          Probe only this active connection. The report still lists all routes.
+      --seller <id>              Include one marketplace seller and its recorded balances in minor units.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ## `wallet`
@@ -9822,10 +10575,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe wallet:charge --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
       --idempotency-key <string>  Required. Unique client-supplied idempotency key (1-255 chars) ensuring safe retries without duplicate charges, refunds, or ledger movements.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:credit`
@@ -9841,10 +10595,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe wallet:credit --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Unique client-supplied idempotency key (1-255 chars) ensuring safe retries without duplicate charges, refunds, or ledger movements.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:customers:freeze`
@@ -9860,9 +10615,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe wallet:customers:freeze --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:customers:get`
@@ -9878,8 +10634,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe wallet:customers:get --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:holds:commit`
@@ -9895,9 +10652,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe wallet:holds:commit --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:holds:create`
@@ -9913,10 +10671,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe wallet:holds:create --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
       --idempotency-key <string>  Required. Unique client-supplied idempotency key (1-255 chars) ensuring safe retries without duplicate charges, refunds, or ledger movements.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:holds:extend`
@@ -9933,9 +10692,10 @@ In production, use an account or organization identity.
 palbase palpay:describe wallet:holds:extend --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:holds:release`
@@ -9951,8 +10711,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe wallet:holds:release --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:holds:retake`
@@ -9969,9 +10730,10 @@ In production, use an account or organization identity.
 palbase palpay:describe wallet:holds:retake --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:me`
@@ -9987,8 +10749,9 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe wallet:me --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:me:spend-token`
@@ -10004,9 +10767,10 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe wallet:me:spend-token --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:me:top-up`
@@ -10022,10 +10786,11 @@ Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in cust
 palbase palpay:describe wallet:me:top-up --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
       --idempotency-key <string>  Required. Unique client-supplied idempotency key (1-255 chars), the user's own: a top-up sent again under it is the payment the first made. One whose answer was lost (503 payment_outcome_unknown, which names the payment as intent_id) is asked of its provider again, and its card is never charged twice.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:pending:void`
@@ -10041,9 +10806,10 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe wallet:pending:void --json
 
 ```text
-      --dry-run          Check the inputs offline without sending a request or writing an output file
-      --out <new file>   Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->  Read the JSON request from a file or standard input
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:test-balances:close`
@@ -10060,8 +10826,9 @@ This operation requires an account or organization identity. An environment toke
 palbase palpay:describe wallet:test-balances:close --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:transfer`
@@ -10077,10 +10844,11 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe wallet:transfer --json
 
 ```text
-      --dry-run                   Check the inputs offline without sending a request or writing an output file
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Unique client-supplied idempotency key (1-255 chars) ensuring safe retries without duplicate charges, refunds, or ledger movements.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:wallets`
@@ -10096,8 +10864,9 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe wallet:wallets --json
 
 ```text
-      --dry-run         Check the inputs offline without sending a request or writing an output file
-      --out <new file>  Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase wallet:wallets:put`
@@ -10113,17 +10882,18 @@ Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe wallet:wallets:put --json
 
 ```text
-      --dry-run             Check the inputs offline without sending a request or writing an output file
-      --out <new file>      Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->     Read the JSON request from a file or standard input
-      --key <key>           stable lowercase wallet key (e.g. try, usd, store_credit)
-      --name <name>         human-readable wallet display name
-      --currency <ISO>      3-letter ISO 4217 currency code (e.g. TRY, USD)
-      --kind <fiat|points>  wallet kind (default: fiat)
-      --min <minor units>   minimum top-up, in minor units of the currency: digits only, 15000 = 150.00 TRY (default: 100)
-      --max <minor units>   maximum top-up, in minor units of the currency: digits only, 15000 = 150.00 TRY (default: 5000000)
-      --expires-days <n>    optional default lot expiry in days
-      --inactive            create or mark the wallet inactive
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --key <key>                stable lowercase wallet key (e.g. try, usd, store_credit)
+      --name <name>              human-readable wallet display name
+      --currency <ISO>           3-letter ISO 4217 currency code (e.g. TRY, USD)
+      --kind <fiat|points>       wallet kind (default: fiat)
+      --min <minor units>        minimum top-up, in minor units of the currency: digits only, 15000 = 150.00 TRY (default: 100)
+      --max <minor units>        maximum top-up, in minor units of the currency: digits only, 15000 = 150.00 TRY (default: 5000000)
+      --expires-days <n>         optional default lot expiry in days
+      --inactive                 create or mark the wallet inactive
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ## `commerce`
@@ -11742,6 +12512,138 @@ Unlink a GitHub account from the environment; its repositories are no longer bui
 
 ```sh
 palbase github:disconnect <account|installation-id>
+```
+
+## `pipelines`
+
+### `palbase pipelines:plan`
+
+Review a pinned build and its execution policy
+
+```sh
+palbase pipelines:plan [commit-sha] [--definition <recipe>] [--package <path>] [--cache <mode>]
+```
+
+Supply --definition and a full SHA to inspect a proposed repository connection. Without these flags, read the approved plan.
+A connection change increments the revision. Read the current plan again before starting a run.
+
+```text
+      --definition <value>  review go, node-dist, node-build or palbase.yml from a full commit SHA
+      --package <value>     Go main package relative to the registered root (default .)
+      --cache <value>       for an approved cache experiment, use seed, packages, compiler or combined (default clean)
+```
+
+### `palbase pipelines:run`
+
+Start the exact reviewed build
+
+```sh
+palbase pipelines:run <commit-sha> --digest <sha256> [--cache <mode>] --revision <revision> [--key <uuid>]
+```
+
+A change uses the revision you reviewed. A stale revision requires you to review the workspace again.
+After a lost response repeat the same arguments, including --key. A different request needs a new key.
+
+```text
+      --revision <value>  the workspace revision just reviewed with pipelines:plan or pipelines:runs
+      --key <uuid>        reuse this request key after an interrupted response (otherwise generated)
+      --cache <value>     for an approved cache experiment, use seed, packages, compiler or combined (default clean)
+      --digest <value>    the plan digest returned by pipelines:plan
+```
+
+### `palbase pipelines:runs`
+
+List the project’s pipeline runs and remaining daily allowance
+
+```sh
+palbase pipelines:runs [--cursor <cursor>]
+```
+
+```text
+      --cursor <value>  continue from next_cursor in the previous answer
+```
+
+### `palbase pipelines:logs`
+
+Read a run’s logs in attempt and sequence order
+
+```sh
+palbase pipelines:logs <run-id> [--follow]
+```
+
+With --follow and --json, one document is printed when the run finishes.
+
+```text
+      --follow  wait for a terminal result, including replacement attempts
+```
+
+### `palbase pipelines:cancel`
+
+Cancel the open pipeline run
+
+```sh
+palbase pipelines:cancel <run-id> --revision <revision> [--key <uuid>]
+```
+
+A change uses the revision you reviewed. A stale revision requires you to review the workspace again.
+After a lost response repeat the same arguments, including --key. A different request needs a new key.
+
+```text
+      --revision <value>  the workspace revision just reviewed with pipelines:plan or pipelines:runs
+      --key <uuid>        reuse this request key after an interrupted response (otherwise generated)
+```
+
+### `palbase pipelines:retry`
+
+Retry a finished run at the same commit
+
+```sh
+palbase pipelines:retry <run-id> --revision <revision> [--key <uuid>]
+```
+
+A change uses the revision you reviewed. A stale revision requires you to review the workspace again.
+After a lost response repeat the same arguments, including --key. A different request needs a new key.
+
+```text
+      --revision <value>  the workspace revision just reviewed with pipelines:plan or pipelines:runs
+      --key <uuid>        reuse this request key after an interrupted response (otherwise generated)
+```
+
+### `palbase pipelines:connect`
+
+Approve the reviewed repository instructions and push policy
+
+```sh
+palbase pipelines:connect <commit-sha> --definition <recipe> [--package <path>] --digest <sha256> --policy <sha256> --revision <revision> [--key <uuid>]
+```
+
+Only the registered repository and branch are eligible. A connection does not grant deployment rights.
+After a lost response repeat the exact request with the same --key. Use a new key for any other change.
+
+```text
+      --policy <value>      reviewed connection policy digest
+      --revision <value>    the workspace revision just reviewed with pipelines:plan or pipelines:runs
+      --key <uuid>          reuse this request key after an interrupted response (otherwise generated)
+      --definition <value>  review go, node-dist, node-build or palbase.yml from a full commit SHA
+      --package <value>     Go main package relative to the registered root (default .)
+      --digest <value>      reviewed plan digest
+```
+
+### `palbase pipelines:disconnect`
+
+Revoke the connection and cancel its unfinished builds
+
+```sh
+palbase pipelines:disconnect --policy <sha256> --revision <revision> [--key <uuid>]
+```
+
+Only the registered repository and branch are eligible. A connection does not grant deployment rights.
+After a lost response repeat the exact request with the same --key. Use a new key for any other change.
+
+```text
+      --policy <value>    reviewed connection policy digest
+      --revision <value>  the workspace revision just reviewed with pipelines:plan or pipelines:runs
+      --key <uuid>        reuse this request key after an interrupted response (otherwise generated)
 ```
 
 ## `machines`

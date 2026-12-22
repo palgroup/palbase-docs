@@ -62,6 +62,8 @@ An event the generated code does not know, from a backend that moved ahead of th
 | `on(_:)` | Listens to every event the gateway declares, as its `Event` enum. Returns a token. |
 | `off(_:)` | Stops the listener the token names. |
 | `send(_:)` | Sends one message and waits for the backend to take it: returns its `Reply`, or throws `PBGatewayError`. |
+| `onClosed(_:)` | Clear the view when access or the session ends. A late listener runs immediately. Network drops and explicit `leave()` calls stay silent. |
+| `onHistoryGap(_:)` | Reload an authorized snapshot when the server cannot resume the event history. |
 | `leave()` | Drops the handle's listeners and lets go of the channel. |
 | `topic` | The channel: `room:42`. |
 | `seq` | A durable gateway's number of the last event the handle was sent; `nil` on one that keeps nothing. |
@@ -91,9 +93,13 @@ A message goes to the backend alone, never to the other members. They hear what 
 
 ## Durable gateways
 
-A [durable gateway](https://palbase.studio/docs/backend/gateways#durable-gateways) keeps what it sends. A handle that joins one is sent what it keeps first, in order, then what comes after; `join(_:history: false)` asks for only what comes after the join. The channel's first handle decides: a second handle of the same channel gets the events from where it joins.
+A [durable gateway](https://palbase.studio/docs/backend/gateways#durable-gateways) can replay events within the period your backend authorizes. Use `history: false` to receive only new events on the initial join. The server can limit replay to the current membership or disable it completely.
 
-When the socket drops, it is opened again by itself and every gateway joined again; a durable one after its `seq`, so the handle is sent what it missed, in order, and nothing twice. Meanwhile `send` throws `not joined`. When the socket closes for good (a sign-out, another user's sign-in) every handle on it ends: its listeners are dropped, and `send` throws `not joined`. Join again as the user who is there now.
+Handles for one topic share a membership when they request the same history. Later handles start at the shared position. A conflicting request fails with `history_conflict`. Release all handles before changing this option.
+
+After a disconnection the SDK resumes from the last position. If the next retained event is missing, `handle.onHistoryGap` reports `resync_required` and the new `logSeq`, which can be zero after deletion. Read the current resource through its authorized API before trusting the view again. The handle also reports a gap received during the join. Use `await handle.off(token)` with the returned listener token to stop observing.
+
+A definitive access denial ends this membership. Request a fresh handle once the backend grants access again.
 
 ## Chat gateways
 
@@ -144,7 +150,7 @@ struct SupportChat: View {
 | `state` | The chat now: the same value until something changes. |
 | `onChange(_:)` | Told each time the state changes; a burst of parts is one change. Returns what stops it. |
 | `updates` | An `AsyncStream` of the state now, then each change (the newest, for a reader that falls behind), until the gateway is left. |
-| `hasOlder`, `loadOlder(_:chatId:limit:turns:)` | The channel keeps a day of the chat. `loadOlder(pb, chatId:)` reads the page before what the state holds, with the member's own session (the project's AI settings let its users' sessions reach their chats: `clients`), and folds it in front: what the state holds is not folded again. It returns whether there is more, `false` once a page reached the chat's start or the gateway was left. `limit` reads that many of the chat's events (1 to 1000, 300 by default); `turns` (1 to 20) reads back to where that many more of the chat's turns open instead — `turns: 1` as the chat opens makes its last turn whole, however many thousand parts it holds, read page after page when it is longer than one. Not both. `loadOlder(limit:turns:load:)` reads the page through your backend instead: `load` is given a `PBChat.PartsQuery` (`before`, `cursor`, `limit`, `turns`) and returns a `PBChat.PartsPage(parts:nextCursor:turns:)`, its `turns` as palbase/ai's `chats.parts` says it. |
+| `hasOlder`, `loadOlder(_:chatId:limit:turns:)` | The channel keeps a day of chat events by default. The gateway grants replay separately. The chat API checks access when you request older parts. `loadOlder(pb, chatId:)` reads the page before what the state holds, with the member's own session (the project's AI settings let its users' sessions reach their chats: `clients`), and folds it in front: what the state holds is not folded again. It returns whether there is more, `false` once a page reached the chat's start or the gateway was left. `limit` reads that many of the chat's events (1 to 1000, 300 by default); `turns` (1 to 20) reads back to where that many more of the chat's turns open instead — `turns: 1` as the chat opens makes its last turn whole, however many thousand parts it holds, read page after page when it is longer than one. Not both. `loadOlder(limit:turns:load:)` reads the page through your backend instead: `load` is given a `PBChat.PartsQuery` (`before`, `cursor`, `limit`, `turns`) and returns a `PBChat.PartsPage(parts:nextCursor:turns:)`, its `turns` as palbase/ai's `chats.parts` says it. |
 
 What `state` holds:
 

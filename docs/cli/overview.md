@@ -27,10 +27,23 @@ palbase status                 # who you are there, its machines and databases
 The choice is kept on this computer, not in the repository, so two checkouts of the same project can each act on their own environment. Commands run in that directory, or one under it, act on it. `-P <project>` and `-E <env>` choose for a single command instead:
 
 ```sh
-palbase flags:list -P shop -E staging
+palbase remote:list -P shop -E staging
 ```
 
 A change to a production environment asks for confirmation; `--yes` gives it in a script. `--non-interactive` makes a command refuse anything that would ask, and `--json` prints the answer as JSON for a program to read. These are the [global flags](https://palbase.studio/docs/cli/reference#global-flags) every command takes.
+
+## Inspect remote configuration
+
+To check which values the app receives, run `palbase remote:list` in the selected environment. It shows each live flag's type, default and targeting rules. When publishing is enabled, it also shows whether a draft exists.
+
+These commands read the flags and shared experiments in staging without changing your directory's selection.
+
+```sh
+palbase remote:list -P shop -E staging --json --non-interactive
+palbase remote:experiments:list -P shop -E staging --json --non-interactive
+```
+
+See [Remote Config](https://palbase.studio/docs/cli/remote-config) to change a value, preview one account or publish translations.
 
 ## Projects, environments and keys
 
@@ -59,6 +72,17 @@ The backend needs the environment's address and a key to run. Two commands give 
 ```sh
 palbase test --users alice,bob --base-url http://localhost:8080 -- bun test ./tests
 ```
+
+## Reviewing a build in Pipelines
+
+Pipelines is in private preview. If your project is enrolled, select its environment and inspect the approved build before starting a run.
+
+```sh
+palbase pipelines:plan
+palbase pipelines:runs
+```
+
+Check the commit, build steps and resource limits in the plan. Use `palbase pipelines:logs <run-id> --follow` to follow a run from the list. If the repository connection changes, read the plan again to get the new revision.
 
 ## In CI
 
@@ -116,7 +140,8 @@ If the command prints a case number, save it. Palbase emails you when the relate
 | [`apps`](https://palbase.studio/docs/cli/reference#apps) | The apps that call the project, and the settings and backend clients written into their repositories ([Client Apps](https://palbase.studio/docs/apps/overview)) |
 | [`auth`](https://palbase.studio/docs/cli/reference#auth) | Sign-in providers, settings, roles, hooks, users, the audit trail ([Auth](https://palbase.studio/docs/auth/overview)) |
 | [`access`](https://palbase.studio/docs/cli/reference#access) | Relationship-based access control schemas, grants, checks and offline tests ([Access](https://palbase.studio/docs/access/overview)) |
-| [`storage`](https://palbase.studio/docs/cli/reference#storage), [`flags`](https://palbase.studio/docs/cli/reference#flags), [`notify`](https://palbase.studio/docs/cli/reference#notify), [`realtime`](https://palbase.studio/docs/cli/reference#realtime), [`analytics`](https://palbase.studio/docs/cli/reference#analytics), [`secrets`](https://palbase.studio/docs/cli/reference#secrets), [`webhooks`](https://palbase.studio/docs/cli/reference#webhooks) | Each core module's settings and data |
+| [`remote`](https://palbase.studio/docs/cli/reference#remote) | Feature flags, targeted values, localized content and shared experiments |
+| [`storage`](https://palbase.studio/docs/cli/reference#storage), [`notify`](https://palbase.studio/docs/cli/reference#notify), [`realtime`](https://palbase.studio/docs/cli/reference#realtime), [`analytics`](https://palbase.studio/docs/cli/reference#analytics), [`secrets`](https://palbase.studio/docs/cli/reference#secrets), [`webhooks`](https://palbase.studio/docs/cli/reference#webhooks) | Each core module's settings and data |
 | [`messaging`](https://palbase.studio/docs/cli/reference#messaging), [`calls`](https://palbase.studio/docs/cli/reference#calls) | Conversations, moderation reports, messaging settings, voice/video calls and hooks ([Messaging](https://palbase.studio/docs/messaging/overview), [Calls](https://palbase.studio/docs/calls/overview)) |
 | [`fields`](https://palbase.studio/docs/cli/reference#fields), [`transit`](https://palbase.studio/docs/cli/reference#transit) | Field-encryption key management and request transit encryption keys ([Field Encryption](https://palbase.studio/docs/backend/encryption), [Request Encryption](https://palbase.studio/docs/backend/request-encryption)) |
 | [`workspaces`](https://palbase.studio/docs/cli/reference#workspaces) | Synchronized workspaces, BYOS S3 configuration, sync tokens and S3 keys ([Workspaces](https://palbase.studio/docs/backend/workspaces)) |

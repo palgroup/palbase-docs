@@ -115,7 +115,7 @@ A handler or a service reaches three things by import. Nothing is injected for t
 
 | Import | What it is | Docs |
 |---|---|---|
-| `Palbase` | The project's modules, called with the app's secret key: `Palbase.auth`, `Palbase.storage`, `Palbase.notify`, `Palbase.secrets`, `Palbase.flags`, `Palbase.analytics`, `Palbase.realtime`, `Palbase.machines`. It is the `palbase/server` client, made for you, with two more: `Palbase.ai`, the project's models, agents and chats, and `Palbase.gateways`, the app's gateways. | [Server SDK](https://palbase.studio/docs/server/overview), [AI](https://palbase.studio/docs/backend/ai), [Gateways](https://palbase.studio/docs/backend/gateways) |
+| `Palbase` | The project's modules, called with the app's secret key: `Palbase.auth`, `Palbase.storage`, `Palbase.notify`, `Palbase.secrets`, `Palbase.config`, `Palbase.analytics`, `Palbase.realtime`, `Palbase.machines`. It is the `palbase/server` client, made for you, with two more: `Palbase.ai`, the project's models, agents and chats, and `Palbase.gateways`, the app's gateways. | [Server SDK](https://palbase.studio/docs/server/overview), [AI](https://palbase.studio/docs/backend/ai), [Gateways](https://palbase.studio/docs/backend/gateways) |
 | `Database` | The request's own transaction against the app's Postgres: `Database.public.<table>`, `$query`, `$transaction`, `$atomic`, `$asService()`. Committed when the handler returns, rolled back when it throws. | [Database](https://palbase.studio/docs/backend/database) |
 | `Log` | Structured logging: one JSON line per call, carrying the request's id. | [Logging](#logging) |
 
@@ -129,7 +129,7 @@ The bootstrap takes the root module (or an array of them) and the backend's own 
 
 | Setting | Default | What it does |
 |---|---|---|
-| `palbase` | from the environment | `{ url, projectId, secretKey, webhookSecret }`: the project this backend belongs to. Each value is read from `PALBASE_URL`, `PALBASE_PROJECT_ID`, `PALBASE_SECRET_KEY` and `PALBASE_WEBHOOK_SECRET` unless given here. |
+| `palbase` | from the environment | `{ url, projectId, secretKey, webhookSecret }`: the project this backend belongs to. Values default to `PALBASE_URL`, `PALBASE_PROJECT_ID`, `PALBASE_SECRET_KEY` and `PALBASE_WEBHOOK_SECRET`. For [token verification](https://palbase.studio/docs/backend/authentication#how-the-token-is-verified), `projectId` is the environment's `platform_id`. The parent Studio project has a separate ID. |
 | `auth` | `true` | Every route's auth unless its controller or the route says otherwise. See [Authentication](https://palbase.studio/docs/backend/authentication). |
 | `rateLimit` | `{ max: 300, window: 60 }` | Every route's limit per caller, unless the route says otherwise. `false` for none. |
 | `bodyLimit` | 1 MiB | Bytes a request body may be. A larger one is `413 payload_too_large`. |
@@ -242,7 +242,7 @@ The framework logs its own lines the same way, prefixed `[palbase]`: the routes 
 | Default auth, `@User`, `@OptionalUser`, verified email | [Authentication](https://palbase.studio/docs/backend/authentication) |
 | The answer, the envelope, the error classes | [Responses & Errors](https://palbase.studio/docs/backend/errors) |
 | Postgres, declared in TypeScript | [Database](https://palbase.studio/docs/backend/database) · [Schema](https://palbase.studio/docs/backend/schema) · [Row-Level Security](https://palbase.studio/docs/backend/row-level-security) · [Schema changes](https://palbase.studio/docs/backend/migrations) |
-| The project's modules from your backend | [Storage](https://palbase.studio/docs/backend/storage) · [Secrets](https://palbase.studio/docs/backend/secrets) · [Flags](https://palbase.studio/docs/backend/flags) · [Notifications](https://palbase.studio/docs/backend/notifications) · [Realtime](https://palbase.studio/docs/backend/realtime) |
+| The project's modules from your backend | [Storage](https://palbase.studio/docs/backend/storage) · [Secrets](https://palbase.studio/docs/backend/secrets) · [Remote Config](https://palbase.studio/docs/backend/flags) · [Notifications](https://palbase.studio/docs/backend/notifications) · [Realtime](https://palbase.studio/docs/backend/realtime) |
 | Realtime channels of your app, and chats of the project's agents | [Gateways](https://palbase.studio/docs/backend/gateways) · [AI](https://palbase.studio/docs/backend/ai) |
 | The platform's events | [Event Hooks](https://palbase.studio/docs/backend/hooks) |
 | Tests | [Test Users](https://palbase.studio/docs/backend/test-users) · [Testing](https://palbase.studio/docs/backend/testing) |
