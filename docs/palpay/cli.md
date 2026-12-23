@@ -74,6 +74,8 @@ Each HTTP request has a 60 second timeout by default. Set `--request-timeout-ms`
 
 If two requests use the same key at once, the second can return `idempotency_key_in_use`. Wait the number of seconds in `retry_after`, then retry with the same key and unchanged input. A response of `idempotency_key_reused` means the input changed. Check the original order before creating a new one.
 
+A request can be refused before a payment provider was asked, for example because a seller is not approved yet or a field is wrong. Remove the cause, then send it again with the same key. Once a provider has refused, its answer stays with the key for a day. Use a new key after you change the account at the provider.
+
 ## Create one sandbox order
 
 Use a unique reference for the order. The example charges TRY 100.00 in minor units. Validate the request locally before sending it. Only pass `--yes` for an intended change.
@@ -114,6 +116,73 @@ palpay_demo palpay:finance:ledger:export --payment-id "$payment" --out "$work/en
 
 Check the refunded state and the ledger. A closed browser window or a redirect alone cannot establish settlement. Delete temporary private files once you have finished processing the results.
 
+## Try a membership in the simulator
+
+Publish the `workshop` screen from [purchase screens](https://palbase.studio/docs/palpay/purchase-screens) first and set `APP_SLUG` to your registered web app. This creates a test buyer and starts the monthly plan, as your app does when the buyer confirms. The `member` helper gives the buyer's token to the buyer's own commands only.
+
+```sh
+palpay_demo apps:sdkconfig "$APP_SLUG" > "$work/app.json"
+palpay_demo auth:test-users:create --count 1 --token --yes > "$work/member.json"
+member() {
+  (
+    PALBASE_PUBLISHABLE_KEY=$(jq -er '.publishable_key' "$work/app.json")
+    PALBASE_USER_ACCESS_TOKEN=$(jq -er '.users[0].access_token' "$work/member.json")
+    export PALBASE_PUBLISHABLE_KEY PALBASE_USER_ACCESS_TOKEN
+    palpay_demo "$@"
+  )
+}
+join="member-$(uuidgen)"
+jq -n '{channel:"web", max_schema:2, locale:"en"}' |
+  member palpay:placements:resolve workshop --file - --yes --out "$work/offer.json"
+jq --arg ref "$join" '.offering.plans[] | select(.product == "pro" and .plan == "month") |
+  {product, plan, placement, currency, channel, quote, quantity: 1, reference: $ref}
+' "$work/offer.json" > "$work/join.json"
+member palpay:me:offers:purchase --file "$work/join.json" --idempotency-key "$join" --yes \
+  --out "$work/joined.json"
+purchase=$(jq -er '.purchase | select(.mode == "simulator") | .id' "$work/joined.json")
+```
+
+The purchase stays `pending` and unlocks nothing until its first payment. Confirm it, check the buyer's access, then renew it once. Each event names the version it was made on, so the helper reads the purchase first.
+
+```sh
+simulate() {
+  version=$(palpay_demo palpay:purchases:get "$purchase" | jq -er '.purchase.version')
+  jq -n --arg ref "$join-$1" --argjson version "$version" --arg action "$1" \
+    '{event_ref: $ref, version: $version, action: $action}' |
+    palpay_demo palpay:sandbox:subscription "$purchase" --file - --idempotency-key "$join-$1" --yes
+}
+simulate confirm
+member palpay:me:state | jq -e 'any(.grants[]; .entitlement == "pro" and .active)'
+simulate advance
+palpay_demo palpay:subscriptions:invoices --purchase-id "$purchase" > "$work/invoices.json"
+jq -e '[.data[] | select(.state == "paid")] | length == 2' "$work/invoices.json"
+```
+
+The `simulations` list in `palpay:purchases:get` names the actions the membership takes now. `fail` declines a renewal: the membership turns `past_due` and the access closes. From there `recover` collects the payment and `expire` ends the membership.
+
+Refund the newest invoice in full and check that the access closed.
+
+```sh
+jq -er '.data | max_by(.starts_at)' "$work/invoices.json" > "$work/newest.json"
+jq --arg ref "$join-return" '{reference: $ref, amount}' "$work/newest.json" |
+  palpay_demo palpay:payments:refund "$(jq -er '.payment_id' "$work/newest.json")" --file - \
+    --idempotency-key "$join-return" --yes
+member palpay:me:state | jq -e 'all(.grants[]; .entitlement != "pro" or (.active | not))'
+```
+
+## Read the reports
+
+The summary adds up what was charged, refunded and kept, by currency. The audit compares every payment with the journal: a difference or a pending cost needs a look before you rely on the totals.
+
+```sh
+palpay_demo palpay:finance:summary
+palpay_demo palpay:finance:ledger:audit > "$work/audit.json"
+jq -e 'all(.data[]; .differences == 0 and .pending_costs == 0)' "$work/audit.json"
+palpay_demo palpay:subscriptions:overview
+```
+
+The overview counts the memberships whose paid period covers today. `advance` moves a membership's dates into the future and leaves today where it is. If you then refund the later period, the first one is still paid and counts until it ends, though the access is closed. To see a refund lower the count at once, refund a membership you have not advanced.
+
 ## Handle retries and errors
 
 Keep a write's key, target, caller and exact input file until its outcome is known. Reordering JSON fields can change the request fingerprint. After a lost response, repeat the same command with the original input and key. If the command uses `--out`, select a fresh path. For a different operation, use a new key.
@@ -139,6 +208,7 @@ Use `palbase palpay:describe` with any command below. The [CLI reference](https:
 | Manage access and credits | `palpay:customers:access:grant`, `palpay:customers:credits:grant`, `palpay:customers:limits:set`, `palpay:customers:spend:hold`, `palpay:finance:usage:audit` |
 | Publish and compare screens | `palpay:paywalls:validate`, `palpay:paywalls:publish`, `palpay:placements:set`, `palpay:experiments:results`, `palpay:placements:results` |
 | Configure a store | `palpay:stores:grant`, `palpay:stores:connect`, `palpay:stores:check`, `palpay:stores:test-notification`, `palpay:stores:disconnect` |
+| Reconcile a Google Play refund | `palpay:subscriptions:invoices`, `palpay:stores:recheck-invoice` |
 | Check store delivery | `palpay:me:stores:prepare`, `palpay:me:stores:report`, `palpay:purchases:get` |
 
 Use [the checkout appearance example](https://palbase.studio/docs/palpay/overview) for colors, the public logo and brand visibility. Use the [purchase screen workflow](https://palbase.studio/docs/palpay/purchase-screens) for a local file, previews, revisions and publication. Connecting a store requires its own app identity and credentials. Use the official store or payment provider flow for buyer verification, onboarding and signed events. Keep those steps separate from project configuration.
@@ -365,3 +435,25 @@ Publish the matching products and plans. Open the placement in the [Swift](https
 For diagnostics, inspect `palpay:me:stores:prepare` and `palpay:me:stores:report` with `palpay:describe`. They require the buyer's signed-in session. Pipe a genuine proof for that buyer via `--file -`. Treat `pending` as unresolved. Check `palpay:me:state` for access and `palpay:purchases` for the project record. Restore in the app, then verify that the same account still has a single purchase. A refund should update access without another purchase or a client-side grant.
 
 To retire a test connection, check the identifier again. Use `palpay:stores:disconnect` with the channel and latest revision. If the stored revision no longer matches, the disconnect can return `not_found`. Read `palpay:stores` again and verify the app identifier, connection status and revision before deciding whether to proceed. Do not automatically retry against a newer binding.
+
+## Check a Google Play refund
+
+If Play Console shows a refund missing from the customer’s PalPay history, look up the **invoice for the affected period**. A renewal has its own invoice. For a one-time product, choose the matching purchase and check its currency and total. Use the same project and environment as the app.
+
+```sh
+palpay_demo palpay:subscriptions:invoices --purchase-id "$PURCHASE_ID" |
+  jq '.data[] | {id, starts_at, ends_at, currency, amount, refunded, chargebacks, state}'
+```
+
+Set `INVOICE_ID` to the matching ID and `CHECK_KEY` to a unique key for this check. This operation reads the original Google order and applies confirmed refunds or chargebacks to the customer’s balance and access. It never requests a refund from Google.
+
+```sh
+palpay_demo palpay:stores:recheck-invoice "$INVOICE_ID" \
+  --idempotency-key "$CHECK_KEY" --yes |
+  jq '{checked_at, order_state, invoice: (.invoice |
+    {id, currency, amount, refunded, chargebacks, state, store_refunds})}'
+```
+
+`amount`, `refunded` and `chargebacks` use the currency’s minor unit. `refunded` counts completed refunds. Chargebacks appear separately in `chargebacks`, which is absent when zero. Compare the individual events in `store_refunds` by their `occurred_at` times. For a €5.99 purchase, two partial refunds of €1.20 and €0.60 give `amount: 599` and `refunded: 180`. The remaining amount is €4.19.
+
+If the order is `pending_refund`, check again later with a new key. Reuse the same key after a lost response. On your server, `pb.palpay.monetization.stores.recheckInvoice(invoiceId, { idempotencyKey })` returns the same result. Never give the app your server key.

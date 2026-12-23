@@ -195,6 +195,20 @@ func ping() async throws -> Bool {
 
 `palbase apps:sync --backend ../server` generates the client from a backend checkout on this computer, before any machine serves its routes: its `palbase/backend` app writes its contract and exits, and nothing is connected to. `pb.palbe(url:)` is a client of a backend at an address of its own, such as `http://localhost:8080` in the simulator, for its untyped calls and its gateways. The address must be `https`; a build you run from Xcode may also use `http` to this machine, and a build that ships may not ([An address on this machine](https://palbase.studio/docs/ios/overview#an-address-on-this-machine)).
 
+### A pull request's preview
+
+A backend's pull request runs on a machine of its own, its preview, and Palbase keeps previews to the project's members. A build you run can call the preview in place of the backend it was built with: name it in the app's launch environment (Xcode's scheme, or `SIMCTL_CHILD_` before the variable's name with `simctl launch`). The build stays the same, and so does its code.
+
+| Variable | Value |
+| --- | --- |
+| `PALBASE_BACKEND_PREVIEWS` | A JSON list with an entry for each backend: `backend` is the address the build names, `url` the preview's address, `pass` the token of a share link of the machine's previews. |
+
+```json
+[{"backend":"https://api-k27j2o1h6md6.app.palbase.studio","url":"https://api-pr12-k27j2o1h6md6.app.palbase.studio","pass":"<token>"}]
+```
+
+Every call `pb.<name>` makes goes to the preview with the pass. Sign-in, storage and the project's other services stay where they are. The preview must be a machine of the app's own environment, or each call fails and says so. Quit and opened again from the home screen, the app goes on with the preview until its pass ends or the preview closes, and calls the backend it was built with from then on. A build that ships never reads the variable. The pass opens the machine's previews to whoever holds it, so give it to a run and never write it in code.
+
 ## Related
 
 - [Overview](https://palbase.studio/docs/ios/overview): setting up the app, `apps:sync` and the build

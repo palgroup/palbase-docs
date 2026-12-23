@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.166.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.174.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-956 commands in 45 groups.
+980 commands in 45 groups.
 
 ## Global flags
 
@@ -240,14 +240,20 @@ palbase env:tokens:revoke <id|self>
 Write the environment's secret, flag and bucket names into palbase/palbase-env.d.ts as types: Secrets.get, RemoteConfig and Storage.buckets take them and no other
 
 ```sh
-palbase types:pull [--file <path>]
+palbase types:pull [--file <path>] | --include content --target typescript|swift|kotlin [--from <schema.json>] [--check]
 ```
 
 The names of the environment's secrets (both production and development sets), leaving out platform- and process-owned variables (`PALBASE_*`, `NODE_*`, `PG*` …), every flag, and each bucket with its renditions (`Storage.buckets.<name>.getPublicUrl(path`, { variant })) — never a value.
 Only the block between the palbase:stack markers is written; the rest of the file stays as it is. Run it again when a name is added or taken away.
+With --include content it writes types for the entries of a content schema instead: from the file --from names, without a network, or from the environment's active schema.
 
 ```text
-      --file <path>  the file (default palbase/palbase-env.d.ts)
+      --file <path>        the file (default palbase/palbase-env.d.ts, or palbase/content/types.ts, ContentTypes.swift or ContentTypes.kt with --include content)
+      --include <content>  generate types for content entries
+      --from <path>        with --include content: read this schema file instead of the environment
+      --target <language>  with --include content: typescript, swift or kotlin
+      --package <name>     with --target kotlin: the package (default studio.palbase.content)
+      --check              with --include content: fail when the file is out of date, write nothing
 ```
 
 ## `orgs`
@@ -1305,7 +1311,7 @@ palbase storage:ls <bucket>[:prefix]
 Copy files between this computer and a bucket: a file, or a folder whole with -r
 
 ```sh
-palbase storage:cp <from> <to> [-r] [--owner <user id>]
+palbase storage:cp <from> <to> [-r] [--owner <user id>] [--idempotency-key <key>]
 ```
 
 bucket:path names an object of the environment; anything else is a path on this computer.
@@ -1313,8 +1319,9 @@ Up: a file to bucket:path (a path ending in / keeps the file name); with -r, a f
 Down: bucket:path to a file; with -r, every object under bucket:prefix into a folder.
 
 ```text
-  -r, --recursive        a folder (up) or a prefix (down), whole
-      --owner <user id>  the user uploaded objects belong to (deleted with them)
+  -r, --recursive              a folder (up) or a prefix (down), whole
+      --idempotency-key <key>  reuse one key across runs for a single upload of the same file
+      --owner <user id>        the user uploaded objects belong to (deleted with them)
 ```
 
 ### `palbase storage:rm`
@@ -1340,6 +1347,17 @@ palbase storage:url <bucket:path> [--expires <seconds>]
 ```text
       --expires <seconds>  how long it works (default 3600, at most 604800)
 ```
+
+### `palbase storage:uploads:get`
+
+Check an upload decision and its current source reference
+
+```sh
+palbase storage:uploads:get <upload-id>
+```
+
+Use the upload ID from @UploadedObject() or X-Upload-Id. A completed result is kept for 24 hours.
+Only an accepted, current file has a reference. A missing result leaves the decision unknown.
 
 ## `remote`
 
@@ -1591,6 +1609,18 @@ palbase remote:content:review [--locale <tag>] [--key <key>] [--reason <text>] -
       --key <key>      review just this key
 ```
 
+### `palbase remote:content:prepare`
+
+Save an immutable experiment candidate and keep the current release live
+
+```sh
+palbase remote:content:prepare --review <path>
+```
+
+```text
+      --review <path>  read JSON from a file or - for stdin
+```
+
 ### `palbase remote:content:publish`
 
 Publish exactly the revisions in a saved JSON review
@@ -1657,6 +1687,245 @@ palbase remote:content:types --language ts|swift|kotlin --file <path>
       --package <name>       optional Kotlin package name
 ```
 
+### `palbase remote:content:init`
+
+Create a content schema with blog posts and help articles
+
+```sh
+palbase remote:content:init [--locales tr,en]
+```
+
+The file belongs in your repository. An existing file is never replaced.
+
+```text
+      --file <path>     the schema file (default palbase/content/schema.json)
+      --locales <tags>  languages, the default one first (default en)
+```
+
+### `palbase remote:content:schema:check`
+
+Validate the content schema file offline
+
+```sh
+palbase remote:content:schema:check
+```
+
+```text
+      --file <path>  the schema file (default palbase/content/schema.json)
+```
+
+### `palbase remote:content:schema:diff`
+
+Compare the file with the environment's active schema
+
+```sh
+palbase remote:content:schema:diff
+```
+
+safe changes apply as they are. review changes leave some drafts incomplete and are confirmed once more. blocked changes would break published content.
+
+```text
+      --file <path>  the schema file (default palbase/content/schema.json)
+```
+
+### `palbase remote:content:schema:apply`
+
+Apply the schema file to the environment
+
+```sh
+palbase remote:content:schema:apply --if-version <n> [--reason <text>]
+```
+
+--if-version is the version schema:diff showed, 0 for the first schema. A schema applied by someone else meanwhile is never overwritten.
+Applying the same file again changes nothing.
+
+```text
+      --file <path>     the schema file (default palbase/content/schema.json)
+      --if-version <n>  the active version you compared with
+  -m, --reason <text>   record a reason in the change history
+```
+
+### `palbase remote:content:schema:pull`
+
+Save the environment's active schema to a new file
+
+```sh
+palbase remote:content:schema:pull --out <path>
+```
+
+```text
+      --out <path>  the file to create
+```
+
+### `palbase remote:content:entries:create`
+
+Save a new entry as a draft in one language
+
+```sh
+palbase remote:content:entries:create <collection> --locale <tag> --file <path>
+```
+
+```text
+      --locale <tag>           language tag, for example tr or en-US
+      --file <path>            read JSON from a file or - for stdin
+  -m, --reason <text>          record a reason in the change history
+      --idempotency-key <key>  repeat an earlier attempt safely: the same key and input take effect once
+```
+
+### `palbase remote:content:entries:update`
+
+Change a draft or add a translation without touching what is published
+
+```sh
+palbase remote:content:entries:update <collection> <id> --locale <tag> --file <path> --if-revision <n>
+```
+
+Only the fields in the file change. null clears one. An edit based on an older revision is refused and names the fields others changed.
+
+```text
+      --locale <tag>           language tag, for example tr or en-US
+      --file <path>            read JSON from a file or - for stdin
+      --if-revision <n>        the revision you edited
+  -m, --reason <text>          record a reason in the change history
+      --idempotency-key <key>  repeat an earlier attempt safely: the same key and input take effect once
+```
+
+### `palbase remote:content:entries:get`
+
+Read the draft and the published content of an entry in one language
+
+```sh
+palbase remote:content:entries:get <collection> <id> --locale <tag>
+```
+
+```text
+      --locale <tag>  language tag, for example tr or en-US
+```
+
+### `palbase remote:content:entries:list`
+
+List entries, most recently edited first
+
+```sh
+palbase remote:content:entries:list <collection> [--locale <tag>] [--status draft|changed|published|archived]
+```
+
+```text
+      --locale <tag>     language tag, for example tr or en-US
+      --status <status>  draft, changed or published in --locale, or archived
+      --limit <n>        entries per page
+      --cursor <cursor>  next_cursor of the preceding page
+```
+
+### `palbase remote:content:entries:preview`
+
+Show a draft as readers would receive it, with what is missing
+
+```sh
+palbase remote:content:entries:preview <collection> <id> --locale <tag> --revision <n>
+```
+
+```text
+      --locale <tag>  language tag, for example tr or en-US
+      --revision <n>  the draft revision
+```
+
+### `palbase remote:content:entries:review`
+
+Review a publication: changed fields, affected languages and what prevents it
+
+```sh
+palbase remote:content:entries:review <collection> <id> --locale <tags> --revision <n>
+```
+
+```text
+      --locale <tags>         language, or several separated by commas
+      --revision <n>          the draft revision to publish
+      --shared-locale <tags>  published languages that also take the changed shared fields
+```
+
+### `palbase remote:content:entries:publish`
+
+Publish the reviewed revision in the selected languages
+
+```sh
+palbase remote:content:entries:publish <collection> <id> --locale <tags> --revision <n> --review <id>
+```
+
+Other languages stay as they are. An edit after the review makes it stale.
+
+```text
+      --locale <tags>          language, or several separated by commas
+      --review <id>            the review to carry out
+      --dry-run                show the review and change nothing
+  -m, --reason <text>          record a reason in the change history
+      --idempotency-key <key>  repeat an earlier attempt safely: the same key and input take effect once
+      --revision <n>           the draft revision to publish
+      --shared-locale <tags>   published languages that also take the changed shared fields
+```
+
+### `palbase remote:content:entries:unpublish`
+
+Remove languages from publication, keeping drafts and history
+
+```sh
+palbase remote:content:entries:unpublish <collection> <id> --locale <tags> [--dry-run]
+```
+
+```text
+      --locale <tags>          language, or several separated by commas
+      --review <id>            the review to carry out
+      --dry-run                show the review and change nothing
+  -m, --reason <text>          record a reason in the change history
+      --idempotency-key <key>  repeat an earlier attempt safely: the same key and input take effect once
+```
+
+### `palbase remote:content:entries:restore`
+
+Publish the content of an earlier release again in the selected languages
+
+```sh
+palbase remote:content:entries:restore <collection> <id> --locale <tags> --release <n> [--dry-run]
+```
+
+Drafts, other languages and other entries do not change.
+
+```text
+      --locale <tags>          language, or several separated by commas
+      --review <id>            the review to carry out
+      --dry-run                show the review and change nothing
+  -m, --reason <text>          record a reason in the change history
+      --idempotency-key <key>  repeat an earlier attempt safely: the same key and input take effect once
+      --release <n>            a restorable release from entries:history
+```
+
+### `palbase remote:content:entries:history`
+
+List the releases of an entry in one language, newest first
+
+```sh
+palbase remote:content:entries:history <collection> <id> --locale <tag>
+```
+
+```text
+      --locale <tag>     language tag, for example tr or en-US
+      --limit <n>        entries per page
+      --cursor <cursor>  next_cursor of the preceding page
+```
+
+### `palbase remote:content:entries:archive`
+
+Archive an unpublished entry, or bring it back with --undo
+
+```sh
+palbase remote:content:entries:archive <collection> <id> [--undo]
+```
+
+```text
+      --undo           bring the entry back
+  -m, --reason <text>  record a reason in the change history
+```
+
 ### `palbase remote:experiments:catalog`
 
 Browse existing tests by their original service and ID without changing assignments
@@ -1692,7 +1961,8 @@ palbase remote:experiments:validate
 ```
 
 ```text
-      --file <path>  experiment definition in JSON or - for stdin
+      --file <path>      experiment definition in JSON or - for stdin
+      --defaults <path>  check app activation groups (default palbase/remote.defaults.json when present)
 ```
 
 ### `palbase remote:experiments:start`
@@ -1705,6 +1975,7 @@ palbase remote:experiments:start
 
 ```text
       --file <path>        experiment definition in JSON or - for stdin
+      --defaults <path>    check app activation groups (default palbase/remote.defaults.json when present)
       --request-id <uuid>  keep the same ID when retrying this start
 ```
 
@@ -1724,9 +1995,24 @@ Show unique assignments, actual views, conversion and measurement quality
 palbase remote:experiments:results <key-or-id>
 ```
 
+### `palbase remote:experiments:winner`
+
+Review or publish one variant across all targets, preserving the original audience by default
+
+```sh
+palbase remote:experiments:winner <key-or-id> --variant <key> [--dry-run] [--everyone] [--request-id <uuid>]
+```
+
+```text
+      --variant <key>      variant to publish
+      --dry-run            show changes, audience and rollback without publishing
+      --everyone           explicitly expand the audience to all eligible signed-in users
+      --request-id <uuid>  reuse the operation ID to resume an interrupted publication
+```
+
 ### `palbase remote:experiments:stop`
 
-Stop new assignments and keep existing conversion windows open
+Stop the experiment or withdraw its winner, preserving open conversions
 
 ```sh
 palbase remote:experiments:stop <key-or-id>
@@ -8240,8 +8526,9 @@ palbase palpay:describe palpay:me:invoices --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --before <string>          Read entries created before this time.
       --purchase-id <string>     Filter by purchase.
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -9550,8 +9837,9 @@ palbase palpay:describe palpay:purchases --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --before <string>          Read entries created before this time.
       --customer-id <string>     Filter by customer.
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -10149,6 +10437,25 @@ palbase palpay:describe palpay:stores:grant --json
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
+### `palbase palpay:stores:recheck-invoice`
+
+Check a Google Play invoice against its order
+
+```sh
+palbase palpay:stores:recheck-invoice <id> --idempotency-key <string>
+```
+
+Read the existing order from Google Play and reconcile confirmed refunds and chargebacks on this invoice, including older periods. This never requests a refund or issues a new entitlement. Use a new idempotency key for a fresh check.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:stores:recheck-invoice --json
+
+```text
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
+```
+
 ### `palbase palpay:stores:test-notification`
 
 Request or check an Apple test
@@ -10231,9 +10538,10 @@ palbase palpay:describe palpay:subscriptions:invoices --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --before <string>          Read entries created before this time.
       --customer-id <string>     Filter by customer.
       --purchase-id <string>     Filter by purchase.
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -12644,6 +12952,70 @@ After a lost response repeat the exact request with the same --key. Use a new ke
       --policy <value>    reviewed connection policy digest
       --revision <value>  the workspace revision just reviewed with pipelines:plan or pipelines:runs
       --key <uuid>        reuse this request key after an interrupted response (otherwise generated)
+```
+
+### `palbase pipelines:site-preview`
+
+Approve or withdraw one pull request preview for an existing static build
+
+```sh
+palbase pipelines:site-preview <run-id> --site <uuid> --pr <number> --manifest <sha256> --revision <revision> [--withdraw] [--key <uuid>]
+```
+
+Sites checks the pull request and the exact commit independently. A receipt confirms permission only.
+Use the same arguments and --key after an interrupted response.
+
+```text
+      --site <value>      the site ID from pipelines:runs
+      --pr <value>        open pull request number in the approved repository
+      --manifest <value>  the artifact manifest digest from pipelines:logs
+      --withdraw          withdraw the current permission for this exact run, site, manifest and pull request
+      --revision <value>  the workspace revision just reviewed with pipelines:plan or pipelines:runs
+      --key <uuid>        reuse this request key after an interrupted response (otherwise generated)
+```
+
+### `palbase pipelines:image`
+
+Build a machine’s image from the commit a run tested
+
+```sh
+palbase pipelines:image <run-id> --machine <name> [--cancel]
+```
+
+The machine keeps serving its current version until pipelines:release applies the image.
+Repeating the command follows the build already under way instead of starting another.
+
+```text
+      --machine <value>  the machine of the run’s target environment the image is for
+      --cancel           cancel the image build that is under way
+```
+
+### `palbase pipelines:image-log`
+
+Read the log of a run’s image build
+
+```sh
+palbase pipelines:image-log <run-id> --machine <name>
+```
+
+```text
+      --machine <value>  the machine of the run’s target environment the image is for
+```
+
+### `palbase pipelines:release`
+
+Release a run’s built image to its machine
+
+```sh
+palbase pipelines:release <run-id> --machine <name> [--prepare]
+```
+
+The image is copied by its digest and nothing is built again. The machine checks its health before it takes traffic.
+A machine changed since the image was ordered refuses it. Build another image for it.
+
+```text
+      --machine <value>  the machine of the run’s target environment the image is for
+      --prepare          copy the image where the machine runs it and stop before it takes traffic
 ```
 
 ## `machines`

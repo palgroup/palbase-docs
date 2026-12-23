@@ -229,7 +229,23 @@ export async function reviewConfiguration() {
 }
 ```
 
-Review target revisions before starting a shared experiment. Only a participating app can report actual visibility. A server can submit a verified outcome with `recordExperimentOutcome`. [Manage trials and translations from the CLI](https://palbase.studio/docs/cli/remote-config).
+For a localized offer, review only the intended drafts and call `Palbase.config.content.createContentCandidate` with the reviewed proposal, candidate fingerprint and a stable idempotency key. It returns a private release ID. Copy the exact `targets["plus.cta"]` object into the resource variant. The live release stays current.
+
+Use the immutable trial ID when previewing a winner. Keep the management key on the server.
+
+```ts
+// src/modules/checkout/preview-winner.ts
+import { Palbase } from "palbase/backend";
+
+export async function previewWinner(id: string, variant: string) {
+  const preview = await Palbase.config.experiments.publishSharedExperimentWinner({
+    path: { id }, body: { variant, dry_run: true },
+  });
+  return preview.data.changes;
+}
+```
+
+Review the changes and scope. For publication send `dry_run: false` with an `Idempotency-Key` header. A retry must use the original key and body. Review target revisions before starting a shared experiment. Only a participating app can report actual visibility. A server can submit a verified outcome with `recordExperimentOutcome`. [Manage trials and translations from the CLI](https://palbase.studio/docs/cli/remote-config).
 
 ## Upgrading a backend
 

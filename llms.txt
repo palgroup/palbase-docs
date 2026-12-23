@@ -33,6 +33,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [CLI: what each page covers](https://palbase.studio/llms/cli.txt)
 - [Overview](https://palbase.studio/docs/cli/overview)
 - [Remote Config](https://palbase.studio/docs/cli/remote-config)
+- [Content collections](https://palbase.studio/docs/cli/content-collections)
 - [Reference](https://palbase.studio/docs/cli/reference)
 
 ## Backend SDK

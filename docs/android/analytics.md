@@ -99,7 +99,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.54.0"
+    id("studio.palbase") version "0.58.0"
 }
 ```
 

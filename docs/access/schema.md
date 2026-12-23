@@ -55,7 +55,7 @@ The table whose rows are the type's objects. With it:
 - **a row that is deleted takes its relationships**, a key that is updated carries them to the new id — row by row, before any user-defined `AFTER` triggers on the table (triggers whose names sort ahead of Access's internal trigger order are refused when applying the schema; rename them or run them `BEFORE` the change) — and a table that is truncated leaves none, each recorded in history as a database change. A newly inserted row starts with no relationships, even if its id existed previously;
 - the type's relations can be read from the row's columns (below), and its permissions can guard the rows ([in a backend](https://palbase.studio/docs/access/backend#a-policy-names-a-permission), or with [`rows`](#rows)).
 
-The object's id is the table's primary key. A table whose primary key is several columns, or that has none, names one column that identifies a row: `table invoices key number`. The key is text, a uuid or an integer, and it identifies a row **by itself, at every moment**: `NOT NULL`, and unique alone — the primary key, or a unique constraint or index of that column and no other — by a check that is not `DEFERRABLE`. A schema other than `public` is written before the name.
+The object's id is the table's primary key. A table whose primary key is several columns, or that has none, names one column that identifies a row: `table invoices key number`. The key is text, a uuid or an integer, and it identifies a row **by itself, at every moment**: `NOT NULL`, and unique alone — the primary key, or a unique constraint or index of that column and no other — by a check that is not `DEFERRABLE`. A text key has a deterministic collation, as every column has unless you gave it another: an id is one exact text, and a collation that takes `acme` and `ACME` for the same one is refused. Where two spellings may not both exist, add a unique index on `lower(id)`. A schema other than `public` is written before the name.
 
 A type is given its table once. Giving a type a table later, or another table, while relationships of it are kept is refused: the ids they name are not that table's rows.
 
@@ -99,7 +99,7 @@ A relationship is kept for good, or [until a moment](https://palbase.studio/docs
 
 The relationship is the row's own column: the product's company is whatever `company_id` says, now. There is nothing to give, take or keep in step — change the column and the relationship has changed. One relation a line, one kind of subject.
 
-The column holds a user's id (`: user from …` — text, a uuid or an integer) or the key of another type's object (`: company from …` — the same type as that table's key). The relationship is there when the column is not null **and** the `where` holds.
+The column holds a user's id (`: user from …` — text, a uuid or an integer) or the key of another type's object (`: company from …` — the same type as that table's key). A text column's collation is deterministic, as a key's. The relationship is there when the column is not null **and** the `where` holds.
 
 `where` says when the column counts:
 

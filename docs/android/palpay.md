@@ -75,11 +75,34 @@ class PlayOrders(client: PalbaseClient) {
 
 A plan change that Google Play applies at the renewal returns `Scheduled`: the current plan keeps its access until then, and the purchase's `nextPlan` names the coming one. Pass the current activity only on a buyer action. Keep one reference for the attempt across retries. Disable the button while `activityState.value.isPresenting` is true. Show a retry or restore action for a delivery error. A pending payment alone never grants access. The server verifies a completed purchase and records the grant before acknowledging or consuming it.
 
+Collect `sales.pendingPurchases` to show the checkouts of this sign-in that still wait for Google Play or PalPay. Each one has its `reference`, `product` and `plan`. A checkout leaves the list when Play finishes or cancels it, so read access from `client.palpay.snapshot` and never from the list.
+
 The restore action checks owned purchases. Your server keeps the balance for consumable packs that Play has already consumed. A repeated report of the same purchase cannot issue a second credit.
 
 A Google account holds one subscription per product. On a device where it holds another customer's purchase, for example after a different sign-in, that purchase gives the signed-in customer nothing. Restore fails with `store_other_account` when none of the account's purchases is theirs. A purchase that Play refuses because the product is already owned fails with the same code. The published purchase screen shows its own message for this code.
 
 A customer who already has a plan of the product — bought on the web, in another of your apps, or the same plan — is refused before Google Play's sheet opens, with `already_subscribed`: Play changes only a subscription it sold in this app, and a second sale would charge twice for the same access. Nothing is charged. The plan is managed where it was bought. The published purchase screen shows its own message for this code.
+
+## List the customer's invoices
+
+`invoices` reads one page, newest first. Pass the page's `nextCursor` as `cursor` for the next one, until it is `null`. Add `purchaseId` to read a single subscription's invoices. An invoice's `mode` tells a live sale from a store test.
+
+```kotlin
+import studio.palbase.PalbaseClient
+import studio.palbase.palpay.PalPayAPI
+import studio.palbase.palpay.palpay
+
+suspend fun allInvoices(client: PalbaseClient): List<PalPayAPI.Invoice> {
+    val invoices = mutableListOf<PalPayAPI.Invoice>()
+    var cursor: String? = null
+    do {
+        val page = client.palpay.monetization.invoices(cursor = cursor, limit = 50)
+        invoices += page.data
+        cursor = page.nextCursor
+    } while (cursor != null)
+    return invoices
+}
+```
 
 ## Present a published purchase screen
 

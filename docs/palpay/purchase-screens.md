@@ -87,7 +87,12 @@ palpay_demo palpay:paywalls:check --file "$file" > "$work/check.json"
 jq -e '(.problems | length) == 0' "$work/check.json"
 ```
 
-The HTML preview uses the published web prices. The `--all` command also renders layouts for platforms without a plan. Those images use sample prices. Read the price source in the command output before comparing amounts.
+The HTML preview uses published web prices where available. The `--all` command also renders platforms without a plan. In the JSON output from `preview` and `check`, `sampled_prices` lists the packages shown with sample prices on each platform. `assets_left_out` identifies missing images. A preview can still be written when an image is unavailable. Fix its source and run `check` again before publishing.
+
+```sh
+jq '{sampled_prices, assets_left_out, problems, notes}' "$work/check.json"
+jq -e '(.assets_left_out | length) == 0 and (.problems | length) == 0' "$work/check.json"
+```
 
 Open the HTML file and inspect the PNG images. Check both themes, the largest text setting, different locales and any switch or tab state. For focused checks use `--platform android --appearance dark --text-size largest`. Inspect the JSON findings even if the command returns a nonzero status. Review the `notes` array too. If the checker cannot measure text contrast over a gradient or picture, inspect it in both themes. For content taller than the device, scroll in the HTML preview and confirm the plan can move above the purchase button. Resolve missing assets and any incorrect package mapping. Preview prices can be sampled from the catalog. A native purchase always needs the current price and eligibility from the store.
 

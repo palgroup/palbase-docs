@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.166.0",
+    "palbase": "^0.174.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.166.0"
+    "palbase": "^0.174.0"
   }
 }
 ```
@@ -1078,7 +1078,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.166.0"
+    "palbase": "^0.174.0"
   }
 }
 ```
@@ -1776,7 +1776,7 @@ palbase remote:list -P shop -E staging --json --non-interactive
 palbase remote:experiments:list -P shop -E staging --json --non-interactive
 ```
 
-See [Remote Config](/docs/cli/remote-config) to change a value, preview one account or publish translations.
+See [Remote Config](/docs/cli/remote-config) to change a value, preview one account or publish translations. [Content collections](/docs/cli/content-collections) cover blog posts, help articles and other entries.
 
 ## Projects, environments and keys
 
@@ -1958,13 +1958,180 @@ If a response is lost, check the history for the author, user, key, locale and r
 
 For a shared experiment, run `palbase remote:experiments:validate --file trial.json` before `palbase remote:experiments:start --file trial.json --request-id "$UUID"`. If the start response is lost, retry with the same file and UUID. Running trials reserve their targets against conflicting edits.
 
-Use `palbase remote:experiments:results "$TRIAL_ID"` to distinguish assignments, actual viewers and verified conversions. A zero-view report has no conversion rate. `palbase remote:experiments:stop "$TRIAL_ID"` keeps existing measurement windows open. `palbase remote:experiments:cancel "$TRIAL_ID"` closes them. Shared trials require a participating delivery integration. Starting one alone does not change an app's UI.
+Use `palbase remote:experiments:results "$TRIAL_ID"` to distinguish assignments, actual viewers and verified conversions. A zero-view report has no conversion rate. `palbase remote:experiments:stop "$TRIAL_ID"` keeps existing measurement windows open. `palbase remote:experiments:cancel "$TRIAL_ID"` closes them. The current [Web](/docs/web/flags), [Swift](/docs/ios/flags) and [Android](/docs/android/flags) readers handle shared Config and localized resource targets automatically.
+
+## Change a plan and its button together
+
+Start with a published `plans.default` string and a published `plus.cta` text. Keep every command in the same environment. Save a draft for each language you intend to change. Check the saved review before preparing the candidate.
+
+```sh
+palbase remote:get plans.default --json -E staging
+palbase remote:content:get plus.cta --locale en --draft --json -E staging
+palbase remote:content:set plus.cta "Go Plus" --locale en --revision "$REVISION" -E staging
+palbase remote:content:review --key plus.cta --json -E staging > review.json
+palbase remote:content:prepare --review review.json --json -E staging > candidate.json
+```
+
+For the edit, `REVISION` is the translation's current `revision`. Preparing a candidate leaves the public release and drafts intact. For a trial like `offer.json` below, replace the numbers and UUID with values from this environment.
+
+- The parameter's `expected_revision` is the definition's version.
+- For the control resource use the active release number and the highest published translation revision for the key across its languages. That revision is also the resource's `expected_revision`.
+- For B copy `targets["plus.cta"]` from `candidate.json`.
+
+```json
+{
+  "key": "plus_intro",
+  "unit": "user",
+  "variants": [{ "key": "a", "weight": 50 }, { "key": "b", "weight": 50 }],
+  "targets": [
+    { "type": "config", "key": "plans.default", "expected_revision": 8,
+      "values": { "a": "monthly", "b": "yearly" } },
+    { "type": "resource", "key": "plus.cta", "expected_revision": 11,
+      "values": {
+        "a": { "release": 17, "revision": 11 },
+        "b": { "release": "2bdf454f-89bd-4e93-b940-b828ec52c7fa", "revision": 12 }
+      } }
+  ],
+  "exposure": "plus_card_visible",
+  "goal": { "event": "plus_purchase_verified", "window_days": 7 }
+}
+```
+
+Supply a new UUID for each write and save it before sending the request. With bundled defaults, pass the app's file to both commands. The CLI checks key ownership and the activation group. An offer must be entirely Live or belong to one Next launch group.
+
+```sh
+palbase remote:experiments:validate --file offer.json --defaults palbase/remote.defaults.json -E staging
+palbase remote:experiments:start --file offer.json --defaults palbase/remote.defaults.json --request-id "$START_ID" -E staging
+palbase remote:experiments:results plus_intro -E staging
+palbase remote:experiments:winner plus_intro --variant b --dry-run -E staging
+```
+
+Show the card and call `pb.config.reportVisible` only after both elements are visible. A signed-in reader who has a personal exception sees that value and the control for the other target. A missing translation keeps the plan on control. A reader with no analytics consent can still receive the offer.
+
+Inspect the affected keys and scope before publishing. For a trial with an audience, the default keeps that audience. Add `--everyone` to both the preview and publication to expand to all eligible signed-in readers.
+
+```sh
+palbase remote:experiments:winner plus_intro --variant b --request-id "$PUBLICATION_ID" -E staging
+palbase remote:experiments:get plus_intro --json -E staging
+```
+
+When a request is interrupted, repeat the same publication with the same UUID. The policy takes effect after every target confirms. It stops new measurements and keeps the keys reserved. To withdraw it and release the keys, run `palbase remote:experiments:stop plus_intro -E staging`. Wait for `cleanup_pending` to clear before editing those keys.
 
 ## Migrate existing scripts
 
 Replace `palbase flags:list` with `palbase remote:list`. The same prefix change works for `set`, `delete`, `publishing:enable`, `publish`, `versions`, `rollback` and the `users:get`, `users:set` and `users:unset` commands. The old names are deprecated for a 90-day migration period. The deprecated names are supported through 2027-03-20. The first breaking release on or after 2027-03-21 will remove them. Their outputs still use the same JSON schema. New commands are available only under `remote:*`.
 
-See [Web](/docs/web/flags), [iOS](/docs/ios/flags), [Android](/docs/android/flags), [backend](/docs/backend/flags) or the [command reference](/docs/cli/reference#remote).
+See [Web](/docs/web/flags), [iOS](/docs/ios/flags), [Android](/docs/android/flags), [backend](/docs/backend/flags) or the [command reference](/docs/cli/reference#remote). For blog posts, help articles and other entries, see [Content collections](/docs/cli/content-collections).
+
+
+
+<!-- ===== cli/content-collections ===== -->
+
+# Content collections
+
+Use a content collection for a blog, a help centre or anything else you keep adding entries to. You describe the fields once in a file. Each entry then has its own draft, translations, publication and history. For a fixed set of titles, buttons and images, use [translations](/docs/cli/remote-config#publish-a-translation) instead.
+
+Collections are managed from the CLI and the project's management API. The app SDKs do not read published entries yet.
+
+Start in staging. Give scripts both `-P` and `-E` and use `--json --non-interactive`. Developers can save and review drafts. Applying a schema, publishing, unpublishing, restoring and archiving need an administrator.
+
+## Describe the content
+
+```sh
+palbase remote:content:init --locales en,tr
+palbase remote:content:schema:check
+palbase remote:content:schema:diff -E staging
+palbase remote:content:schema:apply --if-version 0 -E staging
+```
+
+`remote:content:init` writes `palbase/content/schema.json` with blog posts and help articles. Keep it in your repository and edit it to fit. The first language is the default one.
+
+```json
+{
+  "format": 1,
+  "defaultLocale": "en",
+  "locales": ["en", "tr"],
+  "collections": {
+    "posts": {
+      "label": "Posts",
+      "read": "public",
+      "fields": {
+        "title": { "type": "text", "localized": true, "required": true, "maxLength": 120 },
+        "slug": { "type": "slug", "localized": true, "required": true },
+        "body": { "type": "markdown", "localized": true, "required": true },
+        "cover": { "type": "image", "localized": true },
+        "featured": { "type": "boolean", "required": true }
+      }
+    }
+  }
+}
+```
+
+A field with `localized` has a value for each language. Every language shares the others. A required field can stay empty in a draft and is checked when you publish. `id`, `locale`, `revision`, `publishedAt` and `updatedAt` are on every entry already, so leave them out.
+
+`schema:diff` shows the active version, which you pass to `--if-version`. If a colleague applied another schema in the meantime, your file is refused and theirs stays. Applying the same file twice changes nothing.
+
+Each change has a level. `safe` applies as it is. `review` leaves some drafts incomplete and asks for confirmation. `blocked` would break published content and never applies. Fix the entries first and compare again. Removing a field hides its stored values. They return with the field.
+
+## Write a draft
+
+```sh
+palbase remote:content:entries:create posts --locale en --file post.en.json -E staging
+palbase remote:content:entries:update posts "$ENTRY_ID" --locale tr --file post.tr.json --if-revision 1 -E staging
+palbase remote:content:entries:preview posts "$ENTRY_ID" --locale tr --revision 2 -E staging
+```
+
+The file holds the fields to change, such as `{"title": "Read offline"}`. `null` clears one. Saving a draft never touches what is published.
+
+`--if-revision` is the revision you edited. When someone saved the entry after you opened it, your edit is refused with `revision_conflict` and names the fields that changed. Read the entry again, keep the text you want and save it on the new revision.
+
+## Review and publish
+
+```sh
+palbase remote:content:entries:review posts "$ENTRY_ID" --locale en --revision 2 --json -E staging
+palbase remote:content:entries:publish posts "$ENTRY_ID" --locale en --revision 2 --review "$REVIEW" -E staging
+```
+
+`REVIEW` is the `review` value of the first command. It covers exactly the languages and content you looked at. After an edit it is refused with `review_stale`. Here English goes live and the Turkish draft stays hidden.
+
+When `ready` is `false`, `issues` names each language and field that stops the publication.
+
+| Code | What to do |
+| --- | --- |
+| `validation_failed` | Fill in the required field or correct the value |
+| `slug_taken` | Choose another slug. A published entry of this collection uses it in this language |
+| `reference_unavailable` | Publish the related entry in this language first |
+| `asset_not_ready` | Upload the image to a public bucket again. It is missing or has changed since it was selected |
+| `shared_locale_required` | A shared field also changes in another published language. Name it with `--shared-locale` |
+
+If a response is lost, run the same `publish` command again. It takes effect once and returns the same release.
+
+## Take back a publication
+
+```sh
+palbase remote:content:entries:history posts "$ENTRY_ID" --locale en -E staging
+palbase remote:content:entries:restore posts "$ENTRY_ID" --locale en --release 4 --dry-run -E staging
+palbase remote:content:entries:restore posts "$ENTRY_ID" --locale en --release 4 -E staging
+palbase remote:content:entries:unpublish posts "$ENTRY_ID" --locale en -E staging
+```
+
+Restoring publishes an earlier release again in the languages you name. Drafts, other languages and other entries stay as they are. Fields shared between languages keep their published values while another language is live. The last 20 releases of a language can always be restored, and older ones for 90 days.
+
+If the response to `restore` or `unpublish` is lost, the error names a `--review`. Run the same command with it to get the original receipt.
+
+A published entry that others require cannot be unpublished. Once every language is unpublished, `entries:archive` takes the entry out of the lists. `entries:archive --undo` brings it back.
+
+## Generate types
+
+```sh
+palbase types:pull --include content --from palbase/content/schema.json --target typescript
+palbase types:pull --include content --from palbase/content/schema.json --target swift --file Sources/ContentTypes.swift
+palbase types:pull --include content --from palbase/content/schema.json --target kotlin --package com.example.content --file ContentTypes.kt
+```
+
+A misspelled field is then a compile error. With `--from` the command needs no network. Leave it out to use the environment's active schema. Add `--check` in CI to fail when the file is out of date.
+
+See [Remote Config](/docs/cli/remote-config) or the [command reference](/docs/cli/reference#remote).
 
 
 
@@ -1972,9 +2139,9 @@ See [Web](/docs/web/flags), [iOS](/docs/ios/flags), [Android](/docs/android/flag
 
 # CLI reference
 
-Every command of `palbase` 0.166.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.174.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-956 commands in 45 groups.
+980 commands in 45 groups.
 
 ## Global flags
 
@@ -2210,14 +2377,20 @@ palbase env:tokens:revoke <id|self>
 Write the environment's secret, flag and bucket names into palbase/palbase-env.d.ts as types: Secrets.get, RemoteConfig and Storage.buckets take them and no other
 
 ```sh
-palbase types:pull [--file <path>]
+palbase types:pull [--file <path>] | --include content --target typescript|swift|kotlin [--from <schema.json>] [--check]
 ```
 
 The names of the environment's secrets (both production and development sets), leaving out platform- and process-owned variables (`PALBASE_*`, `NODE_*`, `PG*` …), every flag, and each bucket with its renditions (`Storage.buckets.<name>.getPublicUrl(path`, { variant })) — never a value.
 Only the block between the palbase:stack markers is written; the rest of the file stays as it is. Run it again when a name is added or taken away.
+With --include content it writes types for the entries of a content schema instead: from the file --from names, without a network, or from the environment's active schema.
 
 ```text
-      --file <path>  the file (default palbase/palbase-env.d.ts)
+      --file <path>        the file (default palbase/palbase-env.d.ts, or palbase/content/types.ts, ContentTypes.swift or ContentTypes.kt with --include content)
+      --include <content>  generate types for content entries
+      --from <path>        with --include content: read this schema file instead of the environment
+      --target <language>  with --include content: typescript, swift or kotlin
+      --package <name>     with --target kotlin: the package (default studio.palbase.content)
+      --check              with --include content: fail when the file is out of date, write nothing
 ```
 
 ## `orgs`
@@ -3275,7 +3448,7 @@ palbase storage:ls <bucket>[:prefix]
 Copy files between this computer and a bucket: a file, or a folder whole with -r
 
 ```sh
-palbase storage:cp <from> <to> [-r] [--owner <user id>]
+palbase storage:cp <from> <to> [-r] [--owner <user id>] [--idempotency-key <key>]
 ```
 
 bucket:path names an object of the environment; anything else is a path on this computer.
@@ -3283,8 +3456,9 @@ Up: a file to bucket:path (a path ending in / keeps the file name); with -r, a f
 Down: bucket:path to a file; with -r, every object under bucket:prefix into a folder.
 
 ```text
-  -r, --recursive        a folder (up) or a prefix (down), whole
-      --owner <user id>  the user uploaded objects belong to (deleted with them)
+  -r, --recursive              a folder (up) or a prefix (down), whole
+      --idempotency-key <key>  reuse one key across runs for a single upload of the same file
+      --owner <user id>        the user uploaded objects belong to (deleted with them)
 ```
 
 ### `palbase storage:rm`
@@ -3310,6 +3484,17 @@ palbase storage:url <bucket:path> [--expires <seconds>]
 ```text
       --expires <seconds>  how long it works (default 3600, at most 604800)
 ```
+
+### `palbase storage:uploads:get`
+
+Check an upload decision and its current source reference
+
+```sh
+palbase storage:uploads:get <upload-id>
+```
+
+Use the upload ID from @UploadedObject() or X-Upload-Id. A completed result is kept for 24 hours.
+Only an accepted, current file has a reference. A missing result leaves the decision unknown.
 
 ## `remote`
 
@@ -3561,6 +3746,18 @@ palbase remote:content:review [--locale <tag>] [--key <key>] [--reason <text>] -
       --key <key>      review just this key
 ```
 
+### `palbase remote:content:prepare`
+
+Save an immutable experiment candidate and keep the current release live
+
+```sh
+palbase remote:content:prepare --review <path>
+```
+
+```text
+      --review <path>  read JSON from a file or - for stdin
+```
+
 ### `palbase remote:content:publish`
 
 Publish exactly the revisions in a saved JSON review
@@ -3627,6 +3824,245 @@ palbase remote:content:types --language ts|swift|kotlin --file <path>
       --package <name>       optional Kotlin package name
 ```
 
+### `palbase remote:content:init`
+
+Create a content schema with blog posts and help articles
+
+```sh
+palbase remote:content:init [--locales tr,en]
+```
+
+The file belongs in your repository. An existing file is never replaced.
+
+```text
+      --file <path>     the schema file (default palbase/content/schema.json)
+      --locales <tags>  languages, the default one first (default en)
+```
+
+### `palbase remote:content:schema:check`
+
+Validate the content schema file offline
+
+```sh
+palbase remote:content:schema:check
+```
+
+```text
+      --file <path>  the schema file (default palbase/content/schema.json)
+```
+
+### `palbase remote:content:schema:diff`
+
+Compare the file with the environment's active schema
+
+```sh
+palbase remote:content:schema:diff
+```
+
+safe changes apply as they are. review changes leave some drafts incomplete and are confirmed once more. blocked changes would break published content.
+
+```text
+      --file <path>  the schema file (default palbase/content/schema.json)
+```
+
+### `palbase remote:content:schema:apply`
+
+Apply the schema file to the environment
+
+```sh
+palbase remote:content:schema:apply --if-version <n> [--reason <text>]
+```
+
+--if-version is the version schema:diff showed, 0 for the first schema. A schema applied by someone else meanwhile is never overwritten.
+Applying the same file again changes nothing.
+
+```text
+      --file <path>     the schema file (default palbase/content/schema.json)
+      --if-version <n>  the active version you compared with
+  -m, --reason <text>   record a reason in the change history
+```
+
+### `palbase remote:content:schema:pull`
+
+Save the environment's active schema to a new file
+
+```sh
+palbase remote:content:schema:pull --out <path>
+```
+
+```text
+      --out <path>  the file to create
+```
+
+### `palbase remote:content:entries:create`
+
+Save a new entry as a draft in one language
+
+```sh
+palbase remote:content:entries:create <collection> --locale <tag> --file <path>
+```
+
+```text
+      --locale <tag>           language tag, for example tr or en-US
+      --file <path>            read JSON from a file or - for stdin
+  -m, --reason <text>          record a reason in the change history
+      --idempotency-key <key>  repeat an earlier attempt safely: the same key and input take effect once
+```
+
+### `palbase remote:content:entries:update`
+
+Change a draft or add a translation without touching what is published
+
+```sh
+palbase remote:content:entries:update <collection> <id> --locale <tag> --file <path> --if-revision <n>
+```
+
+Only the fields in the file change. null clears one. An edit based on an older revision is refused and names the fields others changed.
+
+```text
+      --locale <tag>           language tag, for example tr or en-US
+      --file <path>            read JSON from a file or - for stdin
+      --if-revision <n>        the revision you edited
+  -m, --reason <text>          record a reason in the change history
+      --idempotency-key <key>  repeat an earlier attempt safely: the same key and input take effect once
+```
+
+### `palbase remote:content:entries:get`
+
+Read the draft and the published content of an entry in one language
+
+```sh
+palbase remote:content:entries:get <collection> <id> --locale <tag>
+```
+
+```text
+      --locale <tag>  language tag, for example tr or en-US
+```
+
+### `palbase remote:content:entries:list`
+
+List entries, most recently edited first
+
+```sh
+palbase remote:content:entries:list <collection> [--locale <tag>] [--status draft|changed|published|archived]
+```
+
+```text
+      --locale <tag>     language tag, for example tr or en-US
+      --status <status>  draft, changed or published in --locale, or archived
+      --limit <n>        entries per page
+      --cursor <cursor>  next_cursor of the preceding page
+```
+
+### `palbase remote:content:entries:preview`
+
+Show a draft as readers would receive it, with what is missing
+
+```sh
+palbase remote:content:entries:preview <collection> <id> --locale <tag> --revision <n>
+```
+
+```text
+      --locale <tag>  language tag, for example tr or en-US
+      --revision <n>  the draft revision
+```
+
+### `palbase remote:content:entries:review`
+
+Review a publication: changed fields, affected languages and what prevents it
+
+```sh
+palbase remote:content:entries:review <collection> <id> --locale <tags> --revision <n>
+```
+
+```text
+      --locale <tags>         language, or several separated by commas
+      --revision <n>          the draft revision to publish
+      --shared-locale <tags>  published languages that also take the changed shared fields
+```
+
+### `palbase remote:content:entries:publish`
+
+Publish the reviewed revision in the selected languages
+
+```sh
+palbase remote:content:entries:publish <collection> <id> --locale <tags> --revision <n> --review <id>
+```
+
+Other languages stay as they are. An edit after the review makes it stale.
+
+```text
+      --locale <tags>          language, or several separated by commas
+      --review <id>            the review to carry out
+      --dry-run                show the review and change nothing
+  -m, --reason <text>          record a reason in the change history
+      --idempotency-key <key>  repeat an earlier attempt safely: the same key and input take effect once
+      --revision <n>           the draft revision to publish
+      --shared-locale <tags>   published languages that also take the changed shared fields
+```
+
+### `palbase remote:content:entries:unpublish`
+
+Remove languages from publication, keeping drafts and history
+
+```sh
+palbase remote:content:entries:unpublish <collection> <id> --locale <tags> [--dry-run]
+```
+
+```text
+      --locale <tags>          language, or several separated by commas
+      --review <id>            the review to carry out
+      --dry-run                show the review and change nothing
+  -m, --reason <text>          record a reason in the change history
+      --idempotency-key <key>  repeat an earlier attempt safely: the same key and input take effect once
+```
+
+### `palbase remote:content:entries:restore`
+
+Publish the content of an earlier release again in the selected languages
+
+```sh
+palbase remote:content:entries:restore <collection> <id> --locale <tags> --release <n> [--dry-run]
+```
+
+Drafts, other languages and other entries do not change.
+
+```text
+      --locale <tags>          language, or several separated by commas
+      --review <id>            the review to carry out
+      --dry-run                show the review and change nothing
+  -m, --reason <text>          record a reason in the change history
+      --idempotency-key <key>  repeat an earlier attempt safely: the same key and input take effect once
+      --release <n>            a restorable release from entries:history
+```
+
+### `palbase remote:content:entries:history`
+
+List the releases of an entry in one language, newest first
+
+```sh
+palbase remote:content:entries:history <collection> <id> --locale <tag>
+```
+
+```text
+      --locale <tag>     language tag, for example tr or en-US
+      --limit <n>        entries per page
+      --cursor <cursor>  next_cursor of the preceding page
+```
+
+### `palbase remote:content:entries:archive`
+
+Archive an unpublished entry, or bring it back with --undo
+
+```sh
+palbase remote:content:entries:archive <collection> <id> [--undo]
+```
+
+```text
+      --undo           bring the entry back
+  -m, --reason <text>  record a reason in the change history
+```
+
 ### `palbase remote:experiments:catalog`
 
 Browse existing tests by their original service and ID without changing assignments
@@ -3662,7 +4098,8 @@ palbase remote:experiments:validate
 ```
 
 ```text
-      --file <path>  experiment definition in JSON or - for stdin
+      --file <path>      experiment definition in JSON or - for stdin
+      --defaults <path>  check app activation groups (default palbase/remote.defaults.json when present)
 ```
 
 ### `palbase remote:experiments:start`
@@ -3675,6 +4112,7 @@ palbase remote:experiments:start
 
 ```text
       --file <path>        experiment definition in JSON or - for stdin
+      --defaults <path>    check app activation groups (default palbase/remote.defaults.json when present)
       --request-id <uuid>  keep the same ID when retrying this start
 ```
 
@@ -3694,9 +4132,24 @@ Show unique assignments, actual views, conversion and measurement quality
 palbase remote:experiments:results <key-or-id>
 ```
 
+### `palbase remote:experiments:winner`
+
+Review or publish one variant across all targets, preserving the original audience by default
+
+```sh
+palbase remote:experiments:winner <key-or-id> --variant <key> [--dry-run] [--everyone] [--request-id <uuid>]
+```
+
+```text
+      --variant <key>      variant to publish
+      --dry-run            show changes, audience and rollback without publishing
+      --everyone           explicitly expand the audience to all eligible signed-in users
+      --request-id <uuid>  reuse the operation ID to resume an interrupted publication
+```
+
 ### `palbase remote:experiments:stop`
 
-Stop new assignments and keep existing conversion windows open
+Stop the experiment or withdraw its winner, preserving open conversions
 
 ```sh
 palbase remote:experiments:stop <key-or-id>
@@ -10210,8 +10663,9 @@ palbase palpay:describe palpay:me:invoices --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --before <string>          Read entries created before this time.
       --purchase-id <string>     Filter by purchase.
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -11520,8 +11974,9 @@ palbase palpay:describe palpay:purchases --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --before <string>          Read entries created before this time.
       --customer-id <string>     Filter by customer.
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -12119,6 +12574,25 @@ palbase palpay:describe palpay:stores:grant --json
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
+### `palbase palpay:stores:recheck-invoice`
+
+Check a Google Play invoice against its order
+
+```sh
+palbase palpay:stores:recheck-invoice <id> --idempotency-key <string>
+```
+
+Read the existing order from Google Play and reconcile confirmed refunds and chargebacks on this invoice, including older periods. This never requests a refund or issues a new entitlement. Use a new idempotency key for a fresh check.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:stores:recheck-invoice --json
+
+```text
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
+```
+
 ### `palbase palpay:stores:test-notification`
 
 Request or check an Apple test
@@ -12201,9 +12675,10 @@ palbase palpay:describe palpay:subscriptions:invoices --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --before <string>          Read entries created before this time.
       --customer-id <string>     Filter by customer.
       --purchase-id <string>     Filter by purchase.
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -14614,6 +15089,70 @@ After a lost response repeat the exact request with the same --key. Use a new ke
       --policy <value>    reviewed connection policy digest
       --revision <value>  the workspace revision just reviewed with pipelines:plan or pipelines:runs
       --key <uuid>        reuse this request key after an interrupted response (otherwise generated)
+```
+
+### `palbase pipelines:site-preview`
+
+Approve or withdraw one pull request preview for an existing static build
+
+```sh
+palbase pipelines:site-preview <run-id> --site <uuid> --pr <number> --manifest <sha256> --revision <revision> [--withdraw] [--key <uuid>]
+```
+
+Sites checks the pull request and the exact commit independently. A receipt confirms permission only.
+Use the same arguments and --key after an interrupted response.
+
+```text
+      --site <value>      the site ID from pipelines:runs
+      --pr <value>        open pull request number in the approved repository
+      --manifest <value>  the artifact manifest digest from pipelines:logs
+      --withdraw          withdraw the current permission for this exact run, site, manifest and pull request
+      --revision <value>  the workspace revision just reviewed with pipelines:plan or pipelines:runs
+      --key <uuid>        reuse this request key after an interrupted response (otherwise generated)
+```
+
+### `palbase pipelines:image`
+
+Build a machine’s image from the commit a run tested
+
+```sh
+palbase pipelines:image <run-id> --machine <name> [--cancel]
+```
+
+The machine keeps serving its current version until pipelines:release applies the image.
+Repeating the command follows the build already under way instead of starting another.
+
+```text
+      --machine <value>  the machine of the run’s target environment the image is for
+      --cancel           cancel the image build that is under way
+```
+
+### `palbase pipelines:image-log`
+
+Read the log of a run’s image build
+
+```sh
+palbase pipelines:image-log <run-id> --machine <name>
+```
+
+```text
+      --machine <value>  the machine of the run’s target environment the image is for
+```
+
+### `palbase pipelines:release`
+
+Release a run’s built image to its machine
+
+```sh
+palbase pipelines:release <run-id> --machine <name> [--prepare]
+```
+
+The image is copied by its digest and nothing is built again. The machine checks its health before it takes traffic.
+A machine changed since the image was ordered refuses it. Build another image for it.
+
+```text
+      --machine <value>  the machine of the run’s target environment the image is for
+      --prepare          copy the image where the machine runs it and stop before it takes traffic
 ```
 
 ## `machines`
@@ -21187,7 +21726,23 @@ export async function reviewConfiguration() {
 }
 ```
 
-Review target revisions before starting a shared experiment. Only a participating app can report actual visibility. A server can submit a verified outcome with `recordExperimentOutcome`. [Manage trials and translations from the CLI](/docs/cli/remote-config).
+For a localized offer, review only the intended drafts and call `Palbase.config.content.createContentCandidate` with the reviewed proposal, candidate fingerprint and a stable idempotency key. It returns a private release ID. Copy the exact `targets["plus.cta"]` object into the resource variant. The live release stays current.
+
+Use the immutable trial ID when previewing a winner. Keep the management key on the server.
+
+```ts
+// src/modules/checkout/preview-winner.ts
+import { Palbase } from "palbase/backend";
+
+export async function previewWinner(id: string, variant: string) {
+  const preview = await Palbase.config.experiments.publishSharedExperimentWinner({
+    path: { id }, body: { variant, dry_run: true },
+  });
+  return preview.data.changes;
+}
+```
+
+Review the changes and scope. For publication send `dry_run: false` with an `Idempotency-Key` header. A retry must use the original key and body. Review target revisions before starting a shared experiment. Only a participating app can report actual visibility. A server can submit a verified outcome with `recordExperimentOutcome`. [Manage trials and translations from the CLI](/docs/cli/remote-config).
 
 ## Upgrading a backend
 
@@ -24972,7 +25527,7 @@ Each module's contract names what it emits. Among them:
 | `secret.changed` | secrets (its name, never its value) |
 | `notification.sent`, `notification.failed` | notify |
 | `machine.created`, `machine.updated`, `machine.deleted`, `machine.restarted` | machines |
-| `database.created`, `database.deleted`, `database.password_changed`, … | machines |
+| `database.created`, `database.deleted`, `database.password_changed`, `database.out_of_memory`, … | machines |
 
 Type `data` for the events you handle: `WebhookEvent<{ user_id: string }>`. The framework checks only the envelope (`id`, `type`, `project_id`, `created_at`, `data`).
 
@@ -26512,7 +27067,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.166.0"
+    "palbase": "^0.174.0"
   }
 }
 ```
@@ -27959,7 +28514,37 @@ A value is any JSON the flag's type allows: a boolean, a number, a string (one o
 
 ## Experiments
 
-A value an experiment gave says so: `source(key)` is `experiment`. When the app reads such a flag by its key (`bool`, `string`, `number`, `json` or `value`), the client records the analytics event `$flag_exposure` with `{ flag, experiment, variant }`, once per analytics session for each flag and experiment, and only while the person allows analytics. That event is what an experiment's results count. `all()` records none, so read a flag in an experiment by its key where the person sees it.
+### Shared trials
+
+A shared trial can change a plan and its localized button together. The app receives one selection through the normal readers. Draw both from the app language each time either key changes. A separate locale lookup returns a translation outside the offer.
+
+```ts
+// src/plus.ts
+import { pb } from "./lib/palbase";
+
+export function observeOffer(draw: (plan: string, button: string) => void) {
+  const render = () => draw(
+    pb.config.string("plans.default", "monthly"),
+    pb.config.content.text("plus.cta", { fallback: "Continue" }),
+  );
+  const stopPlan = pb.config.watch("plans.default", render);
+  const stopLabel = pb.config.content.watchText("plus.cta", render);
+  render();
+  return () => { stopPlan(); stopLabel(); };
+}
+
+export function offerDidAppear(eventId: string) {
+  return pb.config.reportVisible("plus_card_visible", { target: "resource:plus.cta", eventId });
+}
+```
+
+Generate one UUID per presentation. Report only after the whole card is on screen and keep the same UUID for a retry. A download, a read or a view of a previous offer during refresh contributes zero viewers. The method returns `false` when the view is ineligible, already counted for that event ID, or no longer current.
+
+To keep the entire offer fixed during launch, put both keys in a single `next_launch` group. The first launch uses the last complete card or bundled defaults. A new selection can appear at the next launch after a complete download. The SDK checks it again before accepting visibility. A Live startup check for a separate key such as `palbase.force_update` can finish while the button is downloading. [Prepare and publish an offer](/docs/cli/remote-config).
+
+### Existing single-flag experiments
+
+For a single-flag experiment, `source(key)` is `experiment`. When the app reads such a flag by its key (`bool`, `string`, `number`, `json` or `value`), the client records the analytics event `$flag_exposure` with `{ flag, experiment, variant }`, once per analytics session for each flag and experiment, and only while the person allows analytics. That event is what an experiment's results count. `all()` records none, so read a flag in an experiment by its key where the person sees it.
 
 Setting `analytics: false` turns off automatic browser measurements. Reading an experiment flag by key still records an exposure when the person has granted analytics consent. With consent denied or undecided, the value stays available and no exposure is sent.
 
@@ -30575,7 +31160,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.66.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.71.0")
 ```
 
 | Product | What it is |
@@ -31479,6 +32064,20 @@ func ping() async throws -> Bool {
 
 `palbase apps:sync --backend ../server` generates the client from a backend checkout on this computer, before any machine serves its routes: its `palbase/backend` app writes its contract and exits, and nothing is connected to. `pb.palbe(url:)` is a client of a backend at an address of its own, such as `http://localhost:8080` in the simulator, for its untyped calls and its gateways. The address must be `https`; a build you run from Xcode may also use `http` to this machine, and a build that ships may not ([An address on this machine](/docs/ios/overview#an-address-on-this-machine)).
 
+### A pull request's preview
+
+A backend's pull request runs on a machine of its own, its preview, and Palbase keeps previews to the project's members. A build you run can call the preview in place of the backend it was built with: name it in the app's launch environment (Xcode's scheme, or `SIMCTL_CHILD_` before the variable's name with `simctl launch`). The build stays the same, and so does its code.
+
+| Variable | Value |
+| --- | --- |
+| `PALBASE_BACKEND_PREVIEWS` | A JSON list with an entry for each backend: `backend` is the address the build names, `url` the preview's address, `pass` the token of a share link of the machine's previews. |
+
+```json
+[{"backend":"https://api-k27j2o1h6md6.app.palbase.studio","url":"https://api-pr12-k27j2o1h6md6.app.palbase.studio","pass":"<token>"}]
+```
+
+Every call `pb.<name>` makes goes to the preview with the pass. Sign-in, storage and the project's other services stay where they are. The preview must be a machine of the app's own environment, or each call fails and says so. Quit and opened again from the home screen, the app goes on with the preview until its pass ends or the preview closes, and calls the backend it was built with from then on. A build that ships never reads the variable. The pass opens the machine's previews to whoever holds it, so give it to a run and never write it in code.
+
 ## Related
 
 - [Overview](/docs/ios/overview): setting up the app, `apps:sync` and the build
@@ -32017,7 +32616,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.66.1 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.71.0 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -32380,10 +32979,10 @@ Use the call's screen sharing control only after an explicit choice. For optiona
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.66.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.71.0")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.66.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.71.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -32758,7 +33357,37 @@ What the app says about itself, with every read:
 
 ## Experiments
 
-A value an experiment gave says so: `source(_:)` is `experiment`. When the app reads such a flag by its key (`bool`, `string`, `number`, `int`, `decode` or `value`, on `pb.config`), the SDK records the analytics event `$flag_exposure` with `{ flag, experiment, variant }`, once per analytics session for each flag and experiment, through `pb.analytics` while the person allows analytics. That event is what an experiment's results count, so the app links `PalbaseAnalytics` and has used `pb.analytics` once. `all` records none: read a flag in an experiment by its key where the person sees it.
+### Shared trials
+
+A shared trial can change a plan and its localized button together. The app receives one selection through the normal readers. Draw both from the app language each time either key changes. A separate locale lookup returns a translation outside the offer.
+
+SwiftUI observes both reads in `body`. Keep the presentation ID with the view that draws this pair.
+
+```swift
+import Foundation
+import Palbase
+import PalbaseFlags
+
+func plusOffer(_ pb: PalbaseClient) -> (plan: String, label: String) {
+    let plan = pb.config.string("plans.default", default: "monthly")
+    let label = pb.config.content.text("plus.cta", default: "Continue")
+    return (plan, label)
+}
+
+func offerDidAppear(_ pb: PalbaseClient, eventID: UUID) async throws -> Bool {
+    try await pb.config.reportVisible(
+        "plus_card_visible", target: "resource:plus.cta", eventID: eventID
+    )
+}
+```
+
+Generate one UUID per presentation. Report only after the whole card is on screen and keep the same UUID for a retry. A download, a read or a view of a previous offer during refresh contributes zero viewers. The method returns `false` when the view is ineligible, already counted for that event ID, or no longer current.
+
+To keep the entire offer fixed during launch, put both keys in a single `next_launch` group. The first launch uses the last complete card or bundled defaults. A new selection can appear at the next launch after a complete download. The SDK checks it again before accepting visibility. A Live startup check for a separate key such as `palbase.force_update` can finish while the button is downloading. [Prepare and publish an offer](/docs/cli/remote-config).
+
+### Existing single-flag experiments
+
+For a single-flag experiment, `source(_:)` is `experiment`. When the app reads such a flag by its key (`bool`, `string`, `number`, `int`, `decode` or `value`, on `pb.config`), the SDK records the analytics event `$flag_exposure` with `{ flag, experiment, variant }`, once per analytics session for each flag and experiment, through `pb.analytics` while the person allows analytics. That event is what an experiment's results count, so the app links `PalbaseAnalytics` and has used `pb.analytics` once. `all` records none: read a flag in an experiment by its key where the person sees it.
 
 ## Keeping up to date
 
@@ -33416,7 +34045,53 @@ A signed [App Store promotion](https://developer.apple.com/help/app-store-connec
 
 Start `buy` from the purchase button. Persist one reference for that attempt, including retries. While `sales.store.isPresenting` is true, disable the action. If `sales.store.deliveryError` is present, let the buyer check the previous attempt. A plan change that the App Store applies at the renewal returns `.scheduled`: the current plan keeps its access until then, and the purchase's `nextPlan` names the coming one. The SDK finishes a transaction after server verification. A pending transaction grants no access on its own. Offer `try await sales.restore()` on a Restore Purchases action. It may require App Store authentication.
 
+`sales.pendingPurchases` lists the requests that returned `.pending` during this sign-in, the latest one for each plan. SwiftUI follows it, so one view can show them all:
+
+```swift
+import Palbase
+import PalbasePalPay
+import SwiftUI
+
+struct WaitingPurchases: View {
+    let client: PalbaseClient
+
+    var body: some View {
+        let sales = client.palpay.monetization
+        ForEach(sales.pendingPurchases) { request in
+            HStack {
+                Text("Waiting for approval  \(request.product)")
+                Spacer()
+                Button("Dismiss") { sales.dismissPendingPurchase(reference: request.reference) }
+            }
+        }
+    }
+}
+```
+
+A verified purchase removes its request. StoreKit may not report a declined one, so let the buyer dismiss the message. Dismissing it cancels nothing: a later approval is still delivered. The list never proves a purchase and does not block a new attempt.
+
 On a shared device, the App Store account may hold purchases for more than one Palbase user. If all the receipts belong to another user, `restore()` throws a `PalbaseError` with code `store_other_account`. Ask the buyer to sign in with the account they used for the purchase. When a restore also verifies this user's receipts, it returns their updated state. A verification or network failure still reaches the caller.
+
+## List the customer's invoices
+
+`invoices` reads one page, newest first. Pass the page's `nextCursor` as `cursor` for the next one, until it is `nil`. Add `purchaseId` to read a single subscription's invoices. An invoice's `mode` tells a live sale from a store test.
+
+```swift
+import Palbase
+import PalbasePalPay
+
+@MainActor
+func allInvoices(_ client: PalbaseClient) async throws -> [PalPayAPI.Invoice] {
+    var invoices: [PalPayAPI.Invoice] = []
+    var cursor: String?
+    repeat {
+        let page = try await client.palpay.monetization.invoices(cursor: cursor, limit: 50)
+        invoices += page.data
+        cursor = page.nextCursor
+    } while cursor != nil
+    return invoices
+}
+```
 
 ## Present a published purchase screen
 
@@ -33671,7 +34346,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.66.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.71.0")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -33905,7 +34580,7 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, billing, payments, wallet) is an artifact of its own that hangs off the same client, as `pb.config`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.54.0**.
+The version on this page is **0.58.0**.
 
 ## Requirements
 
@@ -33950,7 +34625,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.54.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -34140,7 +34815,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.54.0` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
+Requests also carry `X-Palbase-SDK: android/0.58.0` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
 
 ### Observable state
 
@@ -34578,7 +35253,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.54.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -35199,7 +35874,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.54.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // pushes: the FCM token, and the service that draws them
     implementation("studio.palbase:palbase-messaging")  // pb.messaging
@@ -35410,7 +36085,7 @@ Add `palbase-support` to a [configured project](/docs/android/overview). Custome
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.54.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-support")
     implementation("studio.palbase:palbase-messaging")
@@ -35559,7 +36234,7 @@ Use the system screen capture prompt on an explicit share action. Stop capture o
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.54.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // the FCM token, and the service a ring arrives through
     implementation("studio.palbase:palbase-calls")      // pb.calls
@@ -35887,7 +36562,34 @@ What the client says about itself, with every read:
 
 The country a condition reads is that of the address the request came from: the device's own, because the app calls the project directly.
 
-When an experiment supplies the value, reading the flag by key (for example, `pb.config.bool("checkout.new_flow", false)`) reports `$flag_exposure` with `flag`, `experiment` and `variant`. The app must have initialized [Analytics](/docs/android/analytics) by using `pb.analytics`, and the person must allow analytics. Analytics records at most one exposure per flag and experiment in each session.
+## Experiments
+
+### Shared trials
+
+A shared trial can change a plan and its localized button together. The app receives one selection through the normal readers. Draw both from the app language each time either key changes. A separate locale lookup returns a translation outside the offer.
+
+Use `observeString` and `observeText` to trigger a redraw. Read the current pair together inside the redraw.
+
+```kotlin
+import java.util.UUID
+import studio.palbase.PalbaseClient
+import studio.palbase.flags.config
+
+fun plusOffer(pb: PalbaseClient) =
+    pb.config.string("plans.default", "monthly") to
+        pb.config.content.text("plus.cta", default = "Continue")
+
+suspend fun offerDidAppear(pb: PalbaseClient, eventId: UUID): Boolean =
+    pb.config.reportVisible("plus_card_visible", target = "resource:plus.cta", eventId = eventId)
+```
+
+Generate one UUID per presentation. Report only after the whole card is on screen and keep the same UUID for a retry. A download, a read or a view of a previous offer during refresh contributes zero viewers. The method returns `false` when the view is ineligible, already counted for that event ID, or no longer current.
+
+To keep the entire offer fixed during launch, put both keys in a single `next_launch` group. The first launch uses the last complete card or bundled defaults. A new selection can appear at the next launch after a complete download. The SDK checks it again before accepting visibility. A Live startup check for a separate key such as `palbase.force_update` can finish while the button is downloading. [Prepare and publish an offer](/docs/cli/remote-config).
+
+### Existing single-flag experiments
+
+When a single-flag experiment supplies the value, reading the flag by key (for example, `pb.config.bool("checkout.new_flow", false)`) reports `$flag_exposure` with `flag`, `experiment` and `variant`. The app must have initialized [Analytics](/docs/android/analytics) by using `pb.analytics`, and the person must allow analytics. Analytics records at most one exposure per flag and experiment in each session.
 
 Fetching a snapshot or a delta and reading `all`, `values` or `source(key)` record no exposure. Read the flag by key where the person sees the result. The value is available even when analytics is off.
 
@@ -36031,7 +36733,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.54.0"
+    id("studio.palbase") version "0.58.0"
 }
 ```
 
@@ -36408,11 +37110,34 @@ class PlayOrders(client: PalbaseClient) {
 
 A plan change that Google Play applies at the renewal returns `Scheduled`: the current plan keeps its access until then, and the purchase's `nextPlan` names the coming one. Pass the current activity only on a buyer action. Keep one reference for the attempt across retries. Disable the button while `activityState.value.isPresenting` is true. Show a retry or restore action for a delivery error. A pending payment alone never grants access. The server verifies a completed purchase and records the grant before acknowledging or consuming it.
 
+Collect `sales.pendingPurchases` to show the checkouts of this sign-in that still wait for Google Play or PalPay. Each one has its `reference`, `product` and `plan`. A checkout leaves the list when Play finishes or cancels it, so read access from `client.palpay.snapshot` and never from the list.
+
 The restore action checks owned purchases. Your server keeps the balance for consumable packs that Play has already consumed. A repeated report of the same purchase cannot issue a second credit.
 
 A Google account holds one subscription per product. On a device where it holds another customer's purchase, for example after a different sign-in, that purchase gives the signed-in customer nothing. Restore fails with `store_other_account` when none of the account's purchases is theirs. A purchase that Play refuses because the product is already owned fails with the same code. The published purchase screen shows its own message for this code.
 
 A customer who already has a plan of the product — bought on the web, in another of your apps, or the same plan — is refused before Google Play's sheet opens, with `already_subscribed`: Play changes only a subscription it sold in this app, and a second sale would charge twice for the same access. Nothing is charged. The plan is managed where it was bought. The published purchase screen shows its own message for this code.
+
+## List the customer's invoices
+
+`invoices` reads one page, newest first. Pass the page's `nextCursor` as `cursor` for the next one, until it is `null`. Add `purchaseId` to read a single subscription's invoices. An invoice's `mode` tells a live sale from a store test.
+
+```kotlin
+import studio.palbase.PalbaseClient
+import studio.palbase.palpay.PalPayAPI
+import studio.palbase.palpay.palpay
+
+suspend fun allInvoices(client: PalbaseClient): List<PalPayAPI.Invoice> {
+    val invoices = mutableListOf<PalPayAPI.Invoice>()
+    var cursor: String? = null
+    do {
+        val page = client.palpay.monetization.invoices(cursor = cursor, limit = 50)
+        invoices += page.data
+        cursor = page.nextCursor
+    } while (cursor != null)
+    return invoices
+}
+```
 
 ## Present a published purchase screen
 
@@ -37460,6 +38185,7 @@ The platform waits **10 seconds** for an answer, follows no redirect, and tries 
 | `stores.webhook.changed` / `stores.build.changed` / `stores.beta_review.changed` / `stores.feedback.received` / `stores.product.changed` / `stores.play_release.changed` / `stores.vitals.changed` | An app's App Store Connect webhook, its build uploads, Beta App Review, testers' feedback, its in-app purchases' review, its Play releases and its crash data — each one is in [App Health](/docs/distribution/health#the-events). | the event's own |
 | `database.created` / `database.updated` / `database.deleted` / `database.undeleted` / `database.purged` / `database.password_changed` / `database.restoring` | A database's life. | `{ name, size }` |
 | `database.connections_closed` | The platform closed connections of a database, once each: the database gate they came through stopped and ended them, each client told so (`gate_stopped`), closed them while what they asked was not answered within 5 seconds, or their client did not read (`gate_cut`), or stopped without ending them (`gate_lost`) ([Databases](/docs/machines/databases#during-maintenance-and-resizes)). | `{ name, database_id, connections, cause, reason, closed_at }` |
+| `database.out_of_memory` | A database's Postgres took more memory than its size has: it was ended, every connection with it, and started again. Once each ([Databases](/docs/machines/databases#memory)). | `{ project_id, database, database_id, size, memory_bytes, restarts, started_at, stopped_at }` |
 | `database.awake_hours_warning` / `database.awake_hours_spent` | A Free project's `free` and preview databases, all its environments' together, have been awake 80% of the 400 hours they share a month, or all of them: they then sleep until the month ends ([Databases](/docs/machines/databases#sizes)). Once a month each, to the environment of the database it was read from. | `{ project_id, studio_project, database, database_id, month, threshold, awake_hours, awake_hours_limit, database_awake_hours }` |
 | `database.awake_hours_billed_warning` / `database.awake_hours_billed` | The same of a project on Pay as you go, whose free databases run on past the 400 hours: each hour past them is billed at `price_per_hour` (US dollars), up to its monthly limit — at which it is sent `database.awake_hours_spent` as they are put to sleep. Once a month each. | the same fields, and `price_per_hour` |
 | `payments.*` | PaymentIntent lifecycle (`succeeded`, `failed`, `canceled`, `requires_capture`), refunds (`refund.succeeded`), disputes (`opened`, `closed`), subscriptions (`changed`, `canceled`), and closed-loop wallet balance & hold changes — each one is in [Payments › Server & Backend SDK](/docs/payments/server-sdk#webhook-events). | the event's own |
@@ -39510,7 +40236,7 @@ The table whose rows are the type's objects. With it:
 - **a row that is deleted takes its relationships**, a key that is updated carries them to the new id — row by row, before any user-defined `AFTER` triggers on the table (triggers whose names sort ahead of Access's internal trigger order are refused when applying the schema; rename them or run them `BEFORE` the change) — and a table that is truncated leaves none, each recorded in history as a database change. A newly inserted row starts with no relationships, even if its id existed previously;
 - the type's relations can be read from the row's columns (below), and its permissions can guard the rows ([in a backend](/docs/access/backend#a-policy-names-a-permission), or with [`rows`](#rows)).
 
-The object's id is the table's primary key. A table whose primary key is several columns, or that has none, names one column that identifies a row: `table invoices key number`. The key is text, a uuid or an integer, and it identifies a row **by itself, at every moment**: `NOT NULL`, and unique alone — the primary key, or a unique constraint or index of that column and no other — by a check that is not `DEFERRABLE`. A schema other than `public` is written before the name.
+The object's id is the table's primary key. A table whose primary key is several columns, or that has none, names one column that identifies a row: `table invoices key number`. The key is text, a uuid or an integer, and it identifies a row **by itself, at every moment**: `NOT NULL`, and unique alone — the primary key, or a unique constraint or index of that column and no other — by a check that is not `DEFERRABLE`. A text key has a deterministic collation, as every column has unless you gave it another: an id is one exact text, and a collation that takes `acme` and `ACME` for the same one is refused. Where two spellings may not both exist, add a unique index on `lower(id)`. A schema other than `public` is written before the name.
 
 A type is given its table once. Giving a type a table later, or another table, while relationships of it are kept is refused: the ids they name are not that table's rows.
 
@@ -39554,7 +40280,7 @@ A relationship is kept for good, or [until a moment](/docs/access/expiring): giv
 
 The relationship is the row's own column: the product's company is whatever `company_id` says, now. There is nothing to give, take or keep in step — change the column and the relationship has changed. One relation a line, one kind of subject.
 
-The column holds a user's id (`: user from …` — text, a uuid or an integer) or the key of another type's object (`: company from …` — the same type as that table's key). The relationship is there when the column is not null **and** the `where` holds.
+The column holds a user's id (`: user from …` — text, a uuid or an integer) or the key of another type's object (`: company from …` — the same type as that table's key). A text column's collation is deterministic, as a key's. The relationship is there when the column is not null **and** the `where` holds.
 
 `where` says when the column counts:
 
@@ -41468,6 +42194,8 @@ Each HTTP request has a 60 second timeout by default. Set `--request-timeout-ms`
 
 If two requests use the same key at once, the second can return `idempotency_key_in_use`. Wait the number of seconds in `retry_after`, then retry with the same key and unchanged input. A response of `idempotency_key_reused` means the input changed. Check the original order before creating a new one.
 
+A request can be refused before a payment provider was asked, for example because a seller is not approved yet or a field is wrong. Remove the cause, then send it again with the same key. Once a provider has refused, its answer stays with the key for a day. Use a new key after you change the account at the provider.
+
 ## Create one sandbox order
 
 Use a unique reference for the order. The example charges TRY 100.00 in minor units. Validate the request locally before sending it. Only pass `--yes` for an intended change.
@@ -41508,6 +42236,73 @@ palpay_demo palpay:finance:ledger:export --payment-id "$payment" --out "$work/en
 
 Check the refunded state and the ledger. A closed browser window or a redirect alone cannot establish settlement. Delete temporary private files once you have finished processing the results.
 
+## Try a membership in the simulator
+
+Publish the `workshop` screen from [purchase screens](/docs/palpay/purchase-screens) first and set `APP_SLUG` to your registered web app. This creates a test buyer and starts the monthly plan, as your app does when the buyer confirms. The `member` helper gives the buyer's token to the buyer's own commands only.
+
+```sh
+palpay_demo apps:sdkconfig "$APP_SLUG" > "$work/app.json"
+palpay_demo auth:test-users:create --count 1 --token --yes > "$work/member.json"
+member() {
+  (
+    PALBASE_PUBLISHABLE_KEY=$(jq -er '.publishable_key' "$work/app.json")
+    PALBASE_USER_ACCESS_TOKEN=$(jq -er '.users[0].access_token' "$work/member.json")
+    export PALBASE_PUBLISHABLE_KEY PALBASE_USER_ACCESS_TOKEN
+    palpay_demo "$@"
+  )
+}
+join="member-$(uuidgen)"
+jq -n '{channel:"web", max_schema:2, locale:"en"}' |
+  member palpay:placements:resolve workshop --file - --yes --out "$work/offer.json"
+jq --arg ref "$join" '.offering.plans[] | select(.product == "pro" and .plan == "month") |
+  {product, plan, placement, currency, channel, quote, quantity: 1, reference: $ref}
+' "$work/offer.json" > "$work/join.json"
+member palpay:me:offers:purchase --file "$work/join.json" --idempotency-key "$join" --yes \
+  --out "$work/joined.json"
+purchase=$(jq -er '.purchase | select(.mode == "simulator") | .id' "$work/joined.json")
+```
+
+The purchase stays `pending` and unlocks nothing until its first payment. Confirm it, check the buyer's access, then renew it once. Each event names the version it was made on, so the helper reads the purchase first.
+
+```sh
+simulate() {
+  version=$(palpay_demo palpay:purchases:get "$purchase" | jq -er '.purchase.version')
+  jq -n --arg ref "$join-$1" --argjson version "$version" --arg action "$1" \
+    '{event_ref: $ref, version: $version, action: $action}' |
+    palpay_demo palpay:sandbox:subscription "$purchase" --file - --idempotency-key "$join-$1" --yes
+}
+simulate confirm
+member palpay:me:state | jq -e 'any(.grants[]; .entitlement == "pro" and .active)'
+simulate advance
+palpay_demo palpay:subscriptions:invoices --purchase-id "$purchase" > "$work/invoices.json"
+jq -e '[.data[] | select(.state == "paid")] | length == 2' "$work/invoices.json"
+```
+
+The `simulations` list in `palpay:purchases:get` names the actions the membership takes now. `fail` declines a renewal: the membership turns `past_due` and the access closes. From there `recover` collects the payment and `expire` ends the membership.
+
+Refund the newest invoice in full and check that the access closed.
+
+```sh
+jq -er '.data | max_by(.starts_at)' "$work/invoices.json" > "$work/newest.json"
+jq --arg ref "$join-return" '{reference: $ref, amount}' "$work/newest.json" |
+  palpay_demo palpay:payments:refund "$(jq -er '.payment_id' "$work/newest.json")" --file - \
+    --idempotency-key "$join-return" --yes
+member palpay:me:state | jq -e 'all(.grants[]; .entitlement != "pro" or (.active | not))'
+```
+
+## Read the reports
+
+The summary adds up what was charged, refunded and kept, by currency. The audit compares every payment with the journal: a difference or a pending cost needs a look before you rely on the totals.
+
+```sh
+palpay_demo palpay:finance:summary
+palpay_demo palpay:finance:ledger:audit > "$work/audit.json"
+jq -e 'all(.data[]; .differences == 0 and .pending_costs == 0)' "$work/audit.json"
+palpay_demo palpay:subscriptions:overview
+```
+
+The overview counts the memberships whose paid period covers today. `advance` moves a membership's dates into the future and leaves today where it is. If you then refund the later period, the first one is still paid and counts until it ends, though the access is closed. To see a refund lower the count at once, refund a membership you have not advanced.
+
 ## Handle retries and errors
 
 Keep a write's key, target, caller and exact input file until its outcome is known. Reordering JSON fields can change the request fingerprint. After a lost response, repeat the same command with the original input and key. If the command uses `--out`, select a fresh path. For a different operation, use a new key.
@@ -41533,6 +42328,7 @@ Use `palbase palpay:describe` with any command below. The [CLI reference](/docs/
 | Manage access and credits | `palpay:customers:access:grant`, `palpay:customers:credits:grant`, `palpay:customers:limits:set`, `palpay:customers:spend:hold`, `palpay:finance:usage:audit` |
 | Publish and compare screens | `palpay:paywalls:validate`, `palpay:paywalls:publish`, `palpay:placements:set`, `palpay:experiments:results`, `palpay:placements:results` |
 | Configure a store | `palpay:stores:grant`, `palpay:stores:connect`, `palpay:stores:check`, `palpay:stores:test-notification`, `palpay:stores:disconnect` |
+| Reconcile a Google Play refund | `palpay:subscriptions:invoices`, `palpay:stores:recheck-invoice` |
 | Check store delivery | `palpay:me:stores:prepare`, `palpay:me:stores:report`, `palpay:purchases:get` |
 
 Use [the checkout appearance example](/docs/palpay/overview) for colors, the public logo and brand visibility. Use the [purchase screen workflow](/docs/palpay/purchase-screens) for a local file, previews, revisions and publication. Connecting a store requires its own app identity and credentials. Use the official store or payment provider flow for buyer verification, onboarding and signed events. Keep those steps separate from project configuration.
@@ -41760,6 +42556,28 @@ For diagnostics, inspect `palpay:me:stores:prepare` and `palpay:me:stores:report
 
 To retire a test connection, check the identifier again. Use `palpay:stores:disconnect` with the channel and latest revision. If the stored revision no longer matches, the disconnect can return `not_found`. Read `palpay:stores` again and verify the app identifier, connection status and revision before deciding whether to proceed. Do not automatically retry against a newer binding.
 
+## Check a Google Play refund
+
+If Play Console shows a refund missing from the customer’s PalPay history, look up the **invoice for the affected period**. A renewal has its own invoice. For a one-time product, choose the matching purchase and check its currency and total. Use the same project and environment as the app.
+
+```sh
+palpay_demo palpay:subscriptions:invoices --purchase-id "$PURCHASE_ID" |
+  jq '.data[] | {id, starts_at, ends_at, currency, amount, refunded, chargebacks, state}'
+```
+
+Set `INVOICE_ID` to the matching ID and `CHECK_KEY` to a unique key for this check. This operation reads the original Google order and applies confirmed refunds or chargebacks to the customer’s balance and access. It never requests a refund from Google.
+
+```sh
+palpay_demo palpay:stores:recheck-invoice "$INVOICE_ID" \
+  --idempotency-key "$CHECK_KEY" --yes |
+  jq '{checked_at, order_state, invoice: (.invoice |
+    {id, currency, amount, refunded, chargebacks, state, store_refunds})}'
+```
+
+`amount`, `refunded` and `chargebacks` use the currency’s minor unit. `refunded` counts completed refunds. Chargebacks appear separately in `chargebacks`, which is absent when zero. Compare the individual events in `store_refunds` by their `occurred_at` times. For a €5.99 purchase, two partial refunds of €1.20 and €0.60 give `amount: 599` and `refunded: 180`. The remaining amount is €4.19.
+
+If the order is `pending_refund`, check again later with a new key. Reuse the same key after a lost response. On your server, `pb.palpay.monetization.stores.recheckInvoice(invoiceId, { idempotencyKey })` returns the same result. Never give the app your server key.
+
 
 
 <!-- ===== palpay/purchase-screens ===== -->
@@ -41851,7 +42669,12 @@ palpay_demo palpay:paywalls:check --file "$file" > "$work/check.json"
 jq -e '(.problems | length) == 0' "$work/check.json"
 ```
 
-The HTML preview uses the published web prices. The `--all` command also renders layouts for platforms without a plan. Those images use sample prices. Read the price source in the command output before comparing amounts.
+The HTML preview uses published web prices where available. The `--all` command also renders platforms without a plan. In the JSON output from `preview` and `check`, `sampled_prices` lists the packages shown with sample prices on each platform. `assets_left_out` identifies missing images. A preview can still be written when an image is unavailable. Fix its source and run `check` again before publishing.
+
+```sh
+jq '{sampled_prices, assets_left_out, problems, notes}' "$work/check.json"
+jq -e '(.assets_left_out | length) == 0 and (.problems | length) == 0' "$work/check.json"
+```
 
 Open the HTML file and inspect the PNG images. Check both themes, the largest text setting, different locales and any switch or tab state. For focused checks use `--platform android --appearance dark --text-size largest`. Inspect the JSON findings even if the command returns a nonzero status. Review the `notes` array too. If the checker cannot measure text contrast over a gradient or picture, inspect it in both themes. For content taller than the device, scroll in the HTML preview and confirm the plan can move above the purchase button. Resolve missing assets and any incorrect package mapping. Preview prices can be sampled from the catalog. A native purchase always needs the current price and eligibility from the store.
 
@@ -43085,10 +43908,10 @@ Handle `PaymentResult.authorized` separately in exhaustive switches. It means th
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.66.1 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
+Add `https://github.com/palgroup/palbase-swift` (0.71.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.66.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.71.0")
 ```
 
 Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
@@ -43245,7 +44068,7 @@ Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optio
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.54.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-payments")
     implementation("studio.palbase:palbase-payments-ui")
@@ -49574,11 +50397,11 @@ What a copy keeps in its own memory or on its own disk, the others do not see �
 
 ## The health check
 
-A machine says it is well at a **health path**: a path on its port that answers 2xx while it serves. While it starts it has its **start window** to answer there — 90 seconds unless you give it another, 10 to 300 (`start_seconds` on the machine) — and once it serves, one that stops answering for about 6 seconds is started again. A program that does real work before it can serve — downloads, a data migration — is given the time it takes; a version's rollout has as much longer than its 300 seconds as its window is above 90, and a new window rolls out as a new version.
+A machine says it is well at a **health path**: a path on its port that answers 2xx while it serves. While it starts it has its **start window** to answer there — 90 seconds unless you give it another, 10 to 300 (`start_seconds` on the machine) — and once it serves, one that stops answering is sent no request, from about 2 seconds on until it answers again. One that has not answered for about **two minutes** is started again: a health path may ask its database, and a database that is started again is back well before that, in under a minute. A program that does real work before it can serve — downloads, a data migration — is given the time it takes; a version's rollout has as much longer than its 300 seconds as its window is above 90, and a new window rolls out as a new version.
 
 A copy started again — past its start window, after it stopped answering, or out of its memory — is said: the project gets `machine.restarted` (why, when, and the version and build it runs; [webhooks](/docs/server/webhooks)), and the build it runs says it beside its state in `palbase machines:builds` ("version 36 was started again at 2026-11-10T19:34:00Z: it did not answer 2xx at /health within 90 s of starting (its start window) and was started again").
 
-Leave the path empty and the build says it: a directory whose `package.json` depends on `palbase/backend` is asked at `/_palbase/health`, which the framework answers `200` while it serves and `503` while it stops. A machine that says nowhere is asked only whether it listens on its port.
+Leave the path empty and the build says it: a directory whose `package.json` depends on `palbase/backend` is asked at `/_palbase/health`, which the framework answers `200` while it serves and `503` while it stops. Give a `palbase/backend` app a health path of its own and it is sent requests only while it answers there, but it is started again only once the framework itself has not answered for about 6 seconds: however long its database is away, the app is not restarted for it. A machine that says nowhere is asked only whether it listens on its port.
 
 ## Its environment
 
@@ -50311,6 +51134,17 @@ A database that never sleeps holds the storage you say — `storage_gb` when you
 With **storage autoscaling** on (`storage_autoscaling`, off unless you turn it on), a database at 90% capacity grows by 50% automatically, rounded up to the next multiple of 5 GB (for example 10 GB to 15 GB, 25 GB to 40 GB), at most once every six hours, up to 4,000 GB. With it off, your organization's owners are emailed when a database reaches 90% full or full (and your project receives `database.storage_warning` and `database.storage_full`), and a full database turns read-only. If a database runs out of disk space unexpectedly, your organization's owners are notified (`database.storage_full` with `out_of_disk`), and increasing its storage brings it back within minutes.
 
 A database holding its storage turns **read-only**: a transaction takes no writes unless it asks to, and reads go on. `read_only`, `used_bytes` and `quota_bytes` on the database say where it stands. To make room, write in a transaction that asks for it — `BEGIN READ WRITE`, then `DROP`, `TRUNCATE`, or `DELETE` followed by `VACUUM FULL` (a `DELETE` alone frees no room). Once it holds less than 95% of its quota it takes writes again, within a minute.
+
+### Memory
+
+A size's memory holds Postgres itself, a quarter of it as its cache, and what every open connection keeps. A database that takes more than its size has is **ended and started again**: every connection to it is closed, what they were running is undone, what was committed is kept, and it takes connections again within seconds. Your project is told once each time (`database.out_of_memory`, [webhooks](/docs/server/webhooks)), and your organization's owners are emailed, once a day at most for each database.
+
+**Memory** on its page in Studio, and `memory_max_bytes` in a database's metrics (`getDatabaseMetrics`, `GET /databases/{name}/metrics`) are the most it used in each hour or day, and `limits.memory_bytes` what it has. How it grows says what fills it:
+
+- **It climbs for as long as connections stay open, however many requests there are.** The connections keep it. Postgres keeps the plan of each named prepared statement and of each statement inside a function until its connection closes, and one that reads tables with row policies keeps every policy and view it reads with it. Keep `palbase` up to date, prepare the statements you repeat and no others, and open fewer connections on `5432`.
+- **It rises and falls with your traffic, near its limit.** The work needs it: choose a larger size.
+
+On `6543` Palbase holds this for you: each shared connection keeps a number of named prepared statements that together fit in a quarter of the size's memory — about 27 on the smaller sizes, up to 200 on the largest — and prepares the one used longest ago again when a client next asks for it, which costs that query about a millisecond.
 
 ## Connecting
 

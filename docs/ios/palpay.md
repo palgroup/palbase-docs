@@ -98,7 +98,53 @@ A signed [App Store promotion](https://developer.apple.com/help/app-store-connec
 
 Start `buy` from the purchase button. Persist one reference for that attempt, including retries. While `sales.store.isPresenting` is true, disable the action. If `sales.store.deliveryError` is present, let the buyer check the previous attempt. A plan change that the App Store applies at the renewal returns `.scheduled`: the current plan keeps its access until then, and the purchase's `nextPlan` names the coming one. The SDK finishes a transaction after server verification. A pending transaction grants no access on its own. Offer `try await sales.restore()` on a Restore Purchases action. It may require App Store authentication.
 
+`sales.pendingPurchases` lists the requests that returned `.pending` during this sign-in, the latest one for each plan. SwiftUI follows it, so one view can show them all:
+
+```swift
+import Palbase
+import PalbasePalPay
+import SwiftUI
+
+struct WaitingPurchases: View {
+    let client: PalbaseClient
+
+    var body: some View {
+        let sales = client.palpay.monetization
+        ForEach(sales.pendingPurchases) { request in
+            HStack {
+                Text("Waiting for approval  \(request.product)")
+                Spacer()
+                Button("Dismiss") { sales.dismissPendingPurchase(reference: request.reference) }
+            }
+        }
+    }
+}
+```
+
+A verified purchase removes its request. StoreKit may not report a declined one, so let the buyer dismiss the message. Dismissing it cancels nothing: a later approval is still delivered. The list never proves a purchase and does not block a new attempt.
+
 On a shared device, the App Store account may hold purchases for more than one Palbase user. If all the receipts belong to another user, `restore()` throws a `PalbaseError` with code `store_other_account`. Ask the buyer to sign in with the account they used for the purchase. When a restore also verifies this user's receipts, it returns their updated state. A verification or network failure still reaches the caller.
+
+## List the customer's invoices
+
+`invoices` reads one page, newest first. Pass the page's `nextCursor` as `cursor` for the next one, until it is `nil`. Add `purchaseId` to read a single subscription's invoices. An invoice's `mode` tells a live sale from a store test.
+
+```swift
+import Palbase
+import PalbasePalPay
+
+@MainActor
+func allInvoices(_ client: PalbaseClient) async throws -> [PalPayAPI.Invoice] {
+    var invoices: [PalPayAPI.Invoice] = []
+    var cursor: String?
+    repeat {
+        let page = try await client.palpay.monetization.invoices(cursor: cursor, limit: 50)
+        invoices += page.data
+        cursor = page.nextCursor
+    } while cursor != nil
+    return invoices
+}
+```
 
 ## Present a published purchase screen
 

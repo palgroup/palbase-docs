@@ -70,6 +70,17 @@ With **storage autoscaling** on (`storage_autoscaling`, off unless you turn it o
 
 A database holding its storage turns **read-only**: a transaction takes no writes unless it asks to, and reads go on. `read_only`, `used_bytes` and `quota_bytes` on the database say where it stands. To make room, write in a transaction that asks for it — `BEGIN READ WRITE`, then `DROP`, `TRUNCATE`, or `DELETE` followed by `VACUUM FULL` (a `DELETE` alone frees no room). Once it holds less than 95% of its quota it takes writes again, within a minute.
 
+### Memory
+
+A size's memory holds Postgres itself, a quarter of it as its cache, and what every open connection keeps. A database that takes more than its size has is **ended and started again**: every connection to it is closed, what they were running is undone, what was committed is kept, and it takes connections again within seconds. Your project is told once each time (`database.out_of_memory`, [webhooks](https://palbase.studio/docs/server/webhooks)), and your organization's owners are emailed, once a day at most for each database.
+
+**Memory** on its page in Studio, and `memory_max_bytes` in a database's metrics (`getDatabaseMetrics`, `GET /databases/{name}/metrics`) are the most it used in each hour or day, and `limits.memory_bytes` what it has. How it grows says what fills it:
+
+- **It climbs for as long as connections stay open, however many requests there are.** The connections keep it. Postgres keeps the plan of each named prepared statement and of each statement inside a function until its connection closes, and one that reads tables with row policies keeps every policy and view it reads with it. Keep `palbase` up to date, prepare the statements you repeat and no others, and open fewer connections on `5432`.
+- **It rises and falls with your traffic, near its limit.** The work needs it: choose a larger size.
+
+On `6543` Palbase holds this for you: each shared connection keeps a number of named prepared statements that together fit in a quarter of the size's memory — about 27 on the smaller sizes, up to 200 on the largest — and prepares the one used longest ago again when a client next asks for it, which costs that query about a millisecond.
+
 ## Connecting
 
 Every database has two logins:

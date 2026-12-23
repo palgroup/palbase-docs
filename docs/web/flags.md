@@ -135,7 +135,37 @@ A value is any JSON the flag's type allows: a boolean, a number, a string (one o
 
 ## Experiments
 
-A value an experiment gave says so: `source(key)` is `experiment`. When the app reads such a flag by its key (`bool`, `string`, `number`, `json` or `value`), the client records the analytics event `$flag_exposure` with `{ flag, experiment, variant }`, once per analytics session for each flag and experiment, and only while the person allows analytics. That event is what an experiment's results count. `all()` records none, so read a flag in an experiment by its key where the person sees it.
+### Shared trials
+
+A shared trial can change a plan and its localized button together. The app receives one selection through the normal readers. Draw both from the app language each time either key changes. A separate locale lookup returns a translation outside the offer.
+
+```ts
+// src/plus.ts
+import { pb } from "./lib/palbase";
+
+export function observeOffer(draw: (plan: string, button: string) => void) {
+  const render = () => draw(
+    pb.config.string("plans.default", "monthly"),
+    pb.config.content.text("plus.cta", { fallback: "Continue" }),
+  );
+  const stopPlan = pb.config.watch("plans.default", render);
+  const stopLabel = pb.config.content.watchText("plus.cta", render);
+  render();
+  return () => { stopPlan(); stopLabel(); };
+}
+
+export function offerDidAppear(eventId: string) {
+  return pb.config.reportVisible("plus_card_visible", { target: "resource:plus.cta", eventId });
+}
+```
+
+Generate one UUID per presentation. Report only after the whole card is on screen and keep the same UUID for a retry. A download, a read or a view of a previous offer during refresh contributes zero viewers. The method returns `false` when the view is ineligible, already counted for that event ID, or no longer current.
+
+To keep the entire offer fixed during launch, put both keys in a single `next_launch` group. The first launch uses the last complete card or bundled defaults. A new selection can appear at the next launch after a complete download. The SDK checks it again before accepting visibility. A Live startup check for a separate key such as `palbase.force_update` can finish while the button is downloading. [Prepare and publish an offer](https://palbase.studio/docs/cli/remote-config).
+
+### Existing single-flag experiments
+
+For a single-flag experiment, `source(key)` is `experiment`. When the app reads such a flag by its key (`bool`, `string`, `number`, `json` or `value`), the client records the analytics event `$flag_exposure` with `{ flag, experiment, variant }`, once per analytics session for each flag and experiment, and only while the person allows analytics. That event is what an experiment's results count. `all()` records none, so read a flag in an experiment by its key where the person sees it.
 
 Setting `analytics: false` turns off automatic browser measurements. Reading an experiment flag by key still records an exposure when the person has granted analytics consent. With consent denied or undecided, the value stays available and no exposure is sent.
 

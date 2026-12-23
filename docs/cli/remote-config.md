@@ -64,10 +64,67 @@ If a response is lost, check the history for the author, user, key, locale and r
 
 For a shared experiment, run `palbase remote:experiments:validate --file trial.json` before `palbase remote:experiments:start --file trial.json --request-id "$UUID"`. If the start response is lost, retry with the same file and UUID. Running trials reserve their targets against conflicting edits.
 
-Use `palbase remote:experiments:results "$TRIAL_ID"` to distinguish assignments, actual viewers and verified conversions. A zero-view report has no conversion rate. `palbase remote:experiments:stop "$TRIAL_ID"` keeps existing measurement windows open. `palbase remote:experiments:cancel "$TRIAL_ID"` closes them. Shared trials require a participating delivery integration. Starting one alone does not change an app's UI.
+Use `palbase remote:experiments:results "$TRIAL_ID"` to distinguish assignments, actual viewers and verified conversions. A zero-view report has no conversion rate. `palbase remote:experiments:stop "$TRIAL_ID"` keeps existing measurement windows open. `palbase remote:experiments:cancel "$TRIAL_ID"` closes them. The current [Web](https://palbase.studio/docs/web/flags), [Swift](https://palbase.studio/docs/ios/flags) and [Android](https://palbase.studio/docs/android/flags) readers handle shared Config and localized resource targets automatically.
+
+## Change a plan and its button together
+
+Start with a published `plans.default` string and a published `plus.cta` text. Keep every command in the same environment. Save a draft for each language you intend to change. Check the saved review before preparing the candidate.
+
+```sh
+palbase remote:get plans.default --json -E staging
+palbase remote:content:get plus.cta --locale en --draft --json -E staging
+palbase remote:content:set plus.cta "Go Plus" --locale en --revision "$REVISION" -E staging
+palbase remote:content:review --key plus.cta --json -E staging > review.json
+palbase remote:content:prepare --review review.json --json -E staging > candidate.json
+```
+
+For the edit, `REVISION` is the translation's current `revision`. Preparing a candidate leaves the public release and drafts intact. For a trial like `offer.json` below, replace the numbers and UUID with values from this environment.
+
+- The parameter's `expected_revision` is the definition's version.
+- For the control resource use the active release number and the highest published translation revision for the key across its languages. That revision is also the resource's `expected_revision`.
+- For B copy `targets["plus.cta"]` from `candidate.json`.
+
+```json
+{
+  "key": "plus_intro",
+  "unit": "user",
+  "variants": [{ "key": "a", "weight": 50 }, { "key": "b", "weight": 50 }],
+  "targets": [
+    { "type": "config", "key": "plans.default", "expected_revision": 8,
+      "values": { "a": "monthly", "b": "yearly" } },
+    { "type": "resource", "key": "plus.cta", "expected_revision": 11,
+      "values": {
+        "a": { "release": 17, "revision": 11 },
+        "b": { "release": "2bdf454f-89bd-4e93-b940-b828ec52c7fa", "revision": 12 }
+      } }
+  ],
+  "exposure": "plus_card_visible",
+  "goal": { "event": "plus_purchase_verified", "window_days": 7 }
+}
+```
+
+Supply a new UUID for each write and save it before sending the request. With bundled defaults, pass the app's file to both commands. The CLI checks key ownership and the activation group. An offer must be entirely Live or belong to one Next launch group.
+
+```sh
+palbase remote:experiments:validate --file offer.json --defaults palbase/remote.defaults.json -E staging
+palbase remote:experiments:start --file offer.json --defaults palbase/remote.defaults.json --request-id "$START_ID" -E staging
+palbase remote:experiments:results plus_intro -E staging
+palbase remote:experiments:winner plus_intro --variant b --dry-run -E staging
+```
+
+Show the card and call `pb.config.reportVisible` only after both elements are visible. A signed-in reader who has a personal exception sees that value and the control for the other target. A missing translation keeps the plan on control. A reader with no analytics consent can still receive the offer.
+
+Inspect the affected keys and scope before publishing. For a trial with an audience, the default keeps that audience. Add `--everyone` to both the preview and publication to expand to all eligible signed-in readers.
+
+```sh
+palbase remote:experiments:winner plus_intro --variant b --request-id "$PUBLICATION_ID" -E staging
+palbase remote:experiments:get plus_intro --json -E staging
+```
+
+When a request is interrupted, repeat the same publication with the same UUID. The policy takes effect after every target confirms. It stops new measurements and keeps the keys reserved. To withdraw it and release the keys, run `palbase remote:experiments:stop plus_intro -E staging`. Wait for `cleanup_pending` to clear before editing those keys.
 
 ## Migrate existing scripts
 
 Replace `palbase flags:list` with `palbase remote:list`. The same prefix change works for `set`, `delete`, `publishing:enable`, `publish`, `versions`, `rollback` and the `users:get`, `users:set` and `users:unset` commands. The old names are deprecated for a 90-day migration period. The deprecated names are supported through 2027-03-20. The first breaking release on or after 2027-03-21 will remove them. Their outputs still use the same JSON schema. New commands are available only under `remote:*`.
 
-See [Web](https://palbase.studio/docs/web/flags), [iOS](https://palbase.studio/docs/ios/flags), [Android](https://palbase.studio/docs/android/flags), [backend](https://palbase.studio/docs/backend/flags) or the [command reference](https://palbase.studio/docs/cli/reference#remote).
+See [Web](https://palbase.studio/docs/web/flags), [iOS](https://palbase.studio/docs/ios/flags), [Android](https://palbase.studio/docs/android/flags), [backend](https://palbase.studio/docs/backend/flags) or the [command reference](https://palbase.studio/docs/cli/reference#remote). For blog posts, help articles and other entries, see [Content collections](https://palbase.studio/docs/cli/content-collections).

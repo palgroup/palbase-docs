@@ -111,7 +111,34 @@ What the client says about itself, with every read:
 
 The country a condition reads is that of the address the request came from: the device's own, because the app calls the project directly.
 
-When an experiment supplies the value, reading the flag by key (for example, `pb.config.bool("checkout.new_flow", false)`) reports `$flag_exposure` with `flag`, `experiment` and `variant`. The app must have initialized [Analytics](https://palbase.studio/docs/android/analytics) by using `pb.analytics`, and the person must allow analytics. Analytics records at most one exposure per flag and experiment in each session.
+## Experiments
+
+### Shared trials
+
+A shared trial can change a plan and its localized button together. The app receives one selection through the normal readers. Draw both from the app language each time either key changes. A separate locale lookup returns a translation outside the offer.
+
+Use `observeString` and `observeText` to trigger a redraw. Read the current pair together inside the redraw.
+
+```kotlin
+import java.util.UUID
+import studio.palbase.PalbaseClient
+import studio.palbase.flags.config
+
+fun plusOffer(pb: PalbaseClient) =
+    pb.config.string("plans.default", "monthly") to
+        pb.config.content.text("plus.cta", default = "Continue")
+
+suspend fun offerDidAppear(pb: PalbaseClient, eventId: UUID): Boolean =
+    pb.config.reportVisible("plus_card_visible", target = "resource:plus.cta", eventId = eventId)
+```
+
+Generate one UUID per presentation. Report only after the whole card is on screen and keep the same UUID for a retry. A download, a read or a view of a previous offer during refresh contributes zero viewers. The method returns `false` when the view is ineligible, already counted for that event ID, or no longer current.
+
+To keep the entire offer fixed during launch, put both keys in a single `next_launch` group. The first launch uses the last complete card or bundled defaults. A new selection can appear at the next launch after a complete download. The SDK checks it again before accepting visibility. A Live startup check for a separate key such as `palbase.force_update` can finish while the button is downloading. [Prepare and publish an offer](https://palbase.studio/docs/cli/remote-config).
+
+### Existing single-flag experiments
+
+When a single-flag experiment supplies the value, reading the flag by key (for example, `pb.config.bool("checkout.new_flow", false)`) reports `$flag_exposure` with `flag`, `experiment` and `variant`. The app must have initialized [Analytics](https://palbase.studio/docs/android/analytics) by using `pb.analytics`, and the person must allow analytics. Analytics records at most one exposure per flag and experiment in each session.
 
 Fetching a snapshot or a delta and reading `all`, `values` or `source(key)` record no exposure. Read the flag by key where the person sees the result. The value is available even when analytics is off.
 

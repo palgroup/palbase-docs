@@ -43,7 +43,7 @@ palbase remote:list -P shop -E staging --json --non-interactive
 palbase remote:experiments:list -P shop -E staging --json --non-interactive
 ```
 
-See [Remote Config](https://palbase.studio/docs/cli/remote-config) to change a value, preview one account or publish translations.
+See [Remote Config](https://palbase.studio/docs/cli/remote-config) to change a value, preview one account or publish translations. [Content collections](https://palbase.studio/docs/cli/content-collections) cover blog posts, help articles and other entries.
 
 ## Projects, environments and keys
 
