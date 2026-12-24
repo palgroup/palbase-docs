@@ -143,9 +143,24 @@ The machine is rolled out with two more variables:
 - **`PALBASE_DB_URL`** — the database's address, as the **app** login. A `palbase/backend` app reads it by itself; any other program connects with it.
 - **`PALBASE_DB_CONNECTIONS`** — how many connections to it **one copy** may hold. The database's connections are shared out among the copies of every machine given it, counted twice (a new version comes up beside the one that serves) and with a migration run's share apart. A `palbase/backend` app holds itself to it; a program of your own should size its pool by it. Copies the database could not serve are refused (`409 database_connections_short`), and the other machines given it roll out to their new share.
 
+**A program that is not a `palbase/backend` app** takes a role before it reads or writes. The app login has no rights of its own: a session of it reaches tables only after `SET ROLE service_role` (or `anon`, `authenticated`), with what that role was granted, and it may not `CREATE SCHEMA` (`42501`, permission denied). Make the schema in the migration run, over `PALBASE_DB_OWNER_URL`, and grant it to the role the program will take:
+
+```sql
+-- in the migration run, as the owner
+CREATE SCHEMA IF NOT EXISTS pool;
+CREATE TABLE IF NOT EXISTS pool.devices (id uuid PRIMARY KEY, name text NOT NULL);
+GRANT USAGE ON SCHEMA pool TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pool TO service_role;
+
+-- while it serves, on each connection of PALBASE_DB_URL
+SET ROLE service_role;
+```
+
+On port `6543` a connection is yours for one transaction at a time: take the role inside each, with `SET LOCAL ROLE service_role`.
+
 A machine's connection is a client like any other: it wakes a database that sleeps and keeps it awake while it holds one.
 
-**Run migrations** (`migrations: true`) makes every release of the machine migrate the database before it serves — as the **owner**, with `PALBASE_DB_MIGRATE=start` before the rollout and `=complete` after ([Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds#when-a-release-migrates-its-database)). A database's migrations are one machine's: a second machine asking for them is refused with `409 database_migrated_elsewhere`. The other machines given the database read and write it as the app login, and must read the schema the migrating machine declares.
+**Run migrations** (`migrations: true`) makes every release of the machine migrate the database before it serves — as the **owner**, with `PALBASE_DB_MIGRATE=start` before the rollout and `=complete` after ([Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds#when-a-release-migrates-its-database)). A migration run, and nothing else, is given the owner's address, in `PALBASE_DB_OWNER_URL`; `PALBASE_DB_URL` stays the app login's there too. A database's migrations are one machine's: a second machine asking for them is refused with `409 database_migrated_elsewhere`. The other machines given the database read and write it as the app login, and must read the schema the migrating machine declares.
 
 A change of `database` gives it whole: `migrations` left out is `false`. `{ name: "" }` gives the machine none. A database that is not the project's is refused (`400 database_not_found`).
 

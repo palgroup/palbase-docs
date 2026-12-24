@@ -86,7 +86,7 @@ A change that is not a push rolls out the same way: a new size, port, number of 
 
 A machine given a database with **Run migrations** on (`database.migrations: true`) migrates it as part of every release, with no step of yours:
 
-1. **start** — before the new version starts, its image runs once with `PALBASE_DB_MIGRATE=start` and the owner's address: what the new version needs is added beside what the running version uses. The version rolls out only once start succeeded.
+1. **start** — before the new version starts, its image runs once with `PALBASE_DB_MIGRATE=start` and the owner's address in `PALBASE_DB_OWNER_URL` (`PALBASE_DB_URL` is still the app login's): what the new version needs is added beside what the running version uses. The version rolls out only once start succeeded.
 2. **rollout** — both versions run against the same tables.
 3. **complete** — once the new version has served and nothing of the old one is left, the image runs once more with `PALBASE_DB_MIGRATE=complete`, and what only the old version used is removed.
 

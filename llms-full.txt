@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.174.0",
+    "palbase": "^0.175.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.174.0"
+    "palbase": "^0.175.0"
   }
 }
 ```
@@ -1078,7 +1078,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.174.0"
+    "palbase": "^0.175.0"
   }
 }
 ```
@@ -2139,9 +2139,9 @@ See [Remote Config](/docs/cli/remote-config) or the [command reference](/docs/cl
 
 # CLI reference
 
-Every command of `palbase` 0.174.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.175.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-980 commands in 45 groups.
+981 commands in 45 groups.
 
 ## Global flags
 
@@ -10192,7 +10192,7 @@ Reconcile payments with the journal
 palbase palpay:finance:ledger:audit
 ```
 
-Compare sales, fees, refunds, transfers, bank payments and disputes by currency. Reports up to 25 affected payment identifiers per currency. Pending processor costs are counted separately. No adjustments are booked.
+Compare sales, fees, refunds, transfers, bank payments and disputes by currency. Reports up to 25 affected payment identifiers per currency. Pending processor costs are counted separately. No adjustments are booked. After the database was restored from a backup it also tells how far each account was compared with its provider's record, and what that record holds and the database lost.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:ledger:audit --json
 
@@ -10223,6 +10223,25 @@ palbase palpay:describe palpay:finance:ledger:export --json
       --payment-id <string>      One payment and all its movements.
       --account-ref <string>     Original account.
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
+```
+
+### `palbase palpay:finance:ledger:settle`
+
+Settle a forgotten movement
+
+```sh
+palbase palpay:finance:ledger:settle <id> --idempotency-key <string>
+```
+
+Take a movement that a restored database lost off the list, once you settled it at the provider yourself. What it was of can be sold anew: until then an order, a refund or a subscription asked for again is matched with it.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:ledger:settle --json
+
+```text
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:statement`
@@ -23543,6 +23562,7 @@ A tool is made once, at a module's top level: the framework serves every tool it
 - **What it answers.** A string, an object (said to the agent as JSON), pictures (`{ mediaType, bytes }`) or a list of them, 4 MiB at most in all.
 - **When it fails.** A `ToolError`'s message is what the agent and the chat's members are told. Anything else thrown is told as "The tool failed", and the error is in the app's log.
 - **`approval: true`.** Every call waits for a person's yes: the member whose message began the turn, or the server.
+- **How long a call waits for a person.** Thirty minutes: for the yes of an approval, and for the app's answer to a client tool. The call's tool part says until when (`expires_at`). `expiresInSeconds` on `Palbase.ai.tool` (with `approval: true`), on `Palbase.ai.clientTool`, or on an `https` or `mcp` tool in the agent's `tools`, says another time: `60` to `86400`, a minute to a day. In an agent's or a chat's definition written as JSON, the tool's field is `expires_in_seconds`. Once the time is up nothing runs, the agent is told that nobody answered in time, and the turn goes on. The part of an approval reads `expired`, then `canceled`; a client tool's reads `completed`, with `is_error`. A yes given after that is refused (`404 not_found`).
 - **`requires`.** Only a person who holds a permission of the project's Access is given the tool: [What a tool or a skill requires](#what-a-tool-or-a-skill-requires).
 
 An HTTPS tool is any server's route. The platform calls it with `POST {tool, call_id, input, context}`, signed with the endpoint's secret in `Palbase-Signature`, and it answers `{ output, is_error }`. An endpoint put with `"workspace": true`, a tool of your own, is told the chat's workspace: in a chat that works in one, `context.workspace` names the tree the agent last wrote, and a tool that writes the workspace answers `workspace_tree` so the agent's next command sees it. Any other is told the turn's `chat_id` and nothing of the workspace ([Workspaces](/docs/backend/workspaces)). `endpoints.put` answers that secret once (`signing_secret`), and putting the endpoint again makes a new one. Keep it in the project's [secrets](/docs/backend/secrets):
@@ -23961,6 +23981,8 @@ A chat attaches to an encrypted standalone workspace ([Workspaces](/docs/backend
 A chat without a workspace uses [its own folder on the machine](/docs/backend/ai-machines#a-chat-with-no-workspace-works-in-a-folder-of-its-own). With `palbase-agent` `0.0.0-dev.3f3af98` or later, moving a chat with files to the cloud creates a workspace for that chat. You can request either `serverless` or `cloud` in `POST /ai/chats/{chat_id}/handoff`. Read `target.compute.kind` in the response to see where the turn will run. A chat with a workspace runs on a cloud machine (`cloud`). An empty folder keeps the chat `serverless` and creates no workspace.
 
 If the machine is offline, the handoff still succeeds. With `files_pending: true`, the files are still on the machine. Palbase retries before the next cloud turn. A forced move can also leave files behind, and a departing owner's files stay on their machine. Moving the chat back to the original Mac syncs changes into the same folder. Deleting the chat removes its own workspace unless another attachment uses it.
+
+Some files stay on the machine that holds them: a file over 256 MiB, a folder that adds more than 5,000 files or 1 GiB at once, a path over 2,048 bytes, and a file the machine cannot read. The workspace opened anywhere else lacks them, or has their last version that was sent. The chat's stream says so with `workspace.left_out`, once for each path and reason in a chat: `path`, `why` (`too_large`, `path_too_long`, `unreadable`, or `refused` for any other reason), `size` in bytes when it is known, and `response_id` when one of the chat's own turns found it. A machine names at most 50 paths a turn. From a person's own machine the stream sends `why` alone: `path` and `size` are in the chat's parts (`GET /ai/chats/{id}/parts`), and only while the chat never had another member than the machine's owner.
 
 ```bash
 # Configure a strict always-on runtime environment with Palbase DB egress
@@ -24441,6 +24463,19 @@ A chat runs on a person's machine when its `target` names it: `{"compute": {"kin
 - **A fork** keeps the machine only when its owner is the fork's one member. A fork with others in it runs on the default target, and its owner hands it onto their machine themselves.
 - **Your variables on it.** A session's commands get the project's variables that are no secret, as on any machine. They get your open secrets only while app users' work may use them (`open_secrets_for_app_users`), whoever started the turn — your server's turn too: what reaches a person's machine, that person reads. A Mac is given no sealed secret.
 
+### Moving a chat while a turn runs
+
+`when` in the handoff says what becomes of a turn at work. `idle`, the default, is refused with `409 turn_in_progress`. `after_turn` lets the turn end and moves the chat then. `now` stops the turn, moves the chat, and starts the turn again there:
+
+- **The message that opened the turn is given to the agent again**, in a turn of its own on the new target and from the same writer's allowance. The agent still has what the stopped turn did, and is told to go on from there: to check a call that was cut short before making it again. The answer has `active_run_action: "parked_and_resumed"` and the new turn's id in `resumed_response_id`. The message keeps its id, and its `response_id` names the new turn. A `budget` the message was sent with is one budget for both turns: the new one has what the stopped one left of it, and when nothing is left the message is marked `failed` instead.
+- **When the turn cannot start at once**, `resumed_response_id` is left out and the message reads `held`. Palbase starts it within seconds. On another person's machine it waits, as [anyone else's message](#running-a-chat-on-it) does, until the chat leaves the machine. Do not send a "go on" message of your own: it would be a second turn.
+- **A turn waiting for an approval** moves with its question. **A goal** goes on with its next turn.
+- **A turn nothing starts again** is answered `active_run_action: "stopped"`: its writer has left the chat, or the message was recorded on the machine the chat left.
+- **A stop holds.** A turn a member or your server stopped is not started again by a move, and a stop while the message reads `held` ends its wait: the message is the stopped turn's again.
+- **A message the turn had not read yet** is marked `failed` with a sentence that says so, and is sent again by its writer.
+
+Automatic failover (`auto_failover`) starts the turn again the same way.
+
 ### The owner's word
 
 A chat with others in it goes onto a person's machine only once that person has read what it means for their subscription. The personal plans of Claude Code, Codex and Antigravity CLI are, by their providers' terms, for their holder's own work: running someone else's request on a person's plan can get that person's account restricted or closed. Palbase runs only the owner's own messages there, and asks the owner to confirm they know. Gemini CLI runs on no personal plan ([below](#claude-code-codex-gemini-cli-or-antigravity-cli-as-the-agent)): on its owner's paid Gemini API key or enterprise licence, under that key's or licence's own terms.
@@ -24576,11 +24611,11 @@ A harness works as the chat's agent. It is given, at each turn:
 - **The rest of the workspace is the agent's, and a script reads it.** The agent writes the whole workspace, and a script that runs in it reads what the agent wrote there as anyone who runs it there would: a repository's own `.npmrc`, `.yarnrc.yml`, `gradle.properties`, `.cargo/config.toml`, a `Package.swift` plug-in or a Makefile steer what the script runs. Git's repository settings are the one exception: they are read before each script (above). Write a script that installs and builds as if the workspace were a stranger's: with `--ignore-scripts`, a lockfile, and the settings it needs given on its own command line.
 - **Setup is held too, on a Mac.** Where the turn runs Claude Code or Codex, the setup script and every other command of that turn's start run inside a sandbox of the agent on the machine. It **writes** the session's workspace, each repository's `.git` among it (setup is what clones them), and the session's own folders; it **reads** what a session's commands read (below) and nothing of the owner's home; it connects to the unix sockets the machine's policy names, such as the one a credential helper asks its app over. **Its network is open and its files are not**: a list of hosts needs a proxy, and the agent has none on a Mac, so setup reaches any host. Where the sandbox cannot be applied, the turn fails at its start with the sentence that says why. The script is never run outside it.
 - **Setup leaves nothing running, and what it made is read before the CLI starts.** Each setup command is a process group of its own, killed when the command ends, so a process it left in the background does not go on writing the workspace; one that leaves its group on purpose (a second `setsid`, a daemon's double fork) is not found by this, though a setup script's own is ended all the same, by its sandbox (above). Then the agent reads every repository under the workspace itself, running no git and following no link: a `.git` folder in any case of its name wherever it is, a submodule's and a worktree's own, what a `.git` file names, and SwiftPM's clones (`.build/repositories/<name>`, `SourcePackages/repositories/<name>`) and those of the session's own folder. The CLI runs git itself outside its sandbox, and git does what a repository's own directory says, so the turn fails at its start, naming the repository and the thing, when one holds anything that could run, and when the workspace has a repository the read does not find by its name or a part the read cannot see:
-  - **Refused whatever they hold**: a folder laid out as a bare repository anywhere else (`mirror.git`, `.BUILD/repositories/x`); a `.git` file or a `commondir` that names a folder other than a `.git` or one of the submodules' and worktrees' folders in it; a `.git` that is a link; a link to a folder outside the workspace, which git follows; and a folder the read cannot list (mode `0311`, or an ACL that denies listing it), which git reads through all the same.
-  - **`config` and `config.worktree`** may carry what git writes as it makes, fetches and checks out a repository: `core.repositoryformatversion`, `filemode`, `bare`, `logallrefupdates`, `ignorecase`, `precomposeunicode`, `symlinks`, `sparsecheckout`, `sparsecheckoutcone`, `untrackedcache`, `autocrlf`, `eol`, `safecrlf`, `quotepath`, `abbrev`, `commitgraph`, `multipackindex`, and `worktree` and `excludesfile` inside the workspace; `remote.<name>.url`, `pushurl`, `fetch`, `promisor`, `partialclonefilter`, `tagopt`; `branch.<name>.remote`, `merge`, `rebase`; `user.name`, `user.email`; `init.defaultbranch`; `extensions.objectformat`, `partialclone`, `worktreeconfig`; `submodule.<name>.url`, `active`, `update` (`checkout`, `rebase`, `merge` or `none`); `fetch.prune`, `prunetags`, `fsckobjects`, `unpacklimit`, `recursesubmodules`, `parallel`, `output`, `negotiationalgorithm`, `showforcedupdates`, `writecommitgraph`, `all`; `pull.rebase`, `pull.ff`; `push.default`, `autosetupremote`, `followtags`, `recursesubmodules`, `useforceifincludes`, `negotiate`, `usebitmaps`; `gc.auto`; a `pack.*` that is a number; and `credential.helper`, `credential.<url>.helper` and `useHttpPath`.
-  - **A remote's and a submodule's address is `https://`**, or `http://` to the machine itself (`http://localhost`, `http://127.0.0.1`, `http://[::1]`, with a port or a path). `ssh://`, `git@host:path`, any other `http://`, `file:`, a path and `ext::` are refused: an address can name a program git runs to reach it. A branch's `remote` is `.`, a remote's name, or an address under the same rule.
+  - **Refused whatever they hold**: a folder laid out as a bare repository anywhere else (`mirror.git`, `.BUILD/repositories/x`), or one with a `.git` inside it; a `.git` file or a `commondir` that names a folder other than a `.git` or one of the submodules' and worktrees' folders in it; a `.git` that is a link; a link to a folder outside the workspace, which git follows; and a folder the read cannot list (mode `0311`, or an ACL that denies listing it), which git reads through all the same.
+  - **`config` and `config.worktree`** may carry what git writes as it makes, fetches and checks out a repository: `core.repositoryformatversion`, `filemode`, `bare`, `logallrefupdates`, `ignorecase`, `precomposeunicode`, `symlinks`, `sparsecheckout`, `sparsecheckoutcone`, `untrackedcache`, `autocrlf`, `eol`, `safecrlf`, `quotepath`, `abbrev`, `commitgraph`, `multipackindex`, `longpaths`, `fsmonitor` where it is off, and `worktree` and `excludesfile` inside the workspace; `remote.<name>.url`, `pushurl`, `fetch`, `promisor`, `partialclonefilter`, `tagopt`, and in a SwiftPM clone `mirror`; `branch.<name>.remote`, `merge`, `rebase`; `user.name`, `user.email`; `init.defaultbranch`; `extensions.objectformat`, `partialclone`, `worktreeconfig`; `submodule.<name>.url`, `active`, `update` (`checkout`, `rebase`, `merge` or `none`); `fetch.prune`, `prunetags`, `fsckobjects`, `unpacklimit`, `recursesubmodules`, `parallel`, `output`, `negotiationalgorithm`, `showforcedupdates`, `writecommitgraph`, `all`; `pull.rebase`, `pull.ff`; `push.default`, `autosetupremote`, `followtags`, `recursesubmodules`, `useforceifincludes`, `negotiate`, `usebitmaps`; `gc.auto`; a `pack.*` that is a number; and `credential.helper`, `credential.<url>.helper` and `useHttpPath`.
+  - **A remote's and a submodule's address is `https://`**, or `http://` to the machine itself (`http://localhost`, `http://127.0.0.1`, `http://[::1]`, with a port or a path). `ssh://`, `git@host:path`, any other `http://`, `file:`, a path and `ext::` are refused: an address can name a program git runs to reach it. The one path taken is SwiftPM's own: a dependency's working copy (`.build/checkouts/<name>`) names the clone it was made from (`.build/repositories/<name>`). A branch's `remote` is `.`, a remote's name, or an address under the same rule.
   - **A credential helper is empty or a bare name with plain arguments**: `helper = myapp --session ses_1 --repository acme/app`, which git runs as `git-credential-myapp` from the `PATH`. Not a path, not a leading `!`, and nothing a shell acts on anywhere in the line (quotes, `$`, `;`, `|`, `>`), because git hands the whole line to a shell. Not `store`, `cache` or `netrc` either, in any case and as `git-credential-store` too: each keeps the token it is given in a file or a socket the command names, where the agent reads it. And no argument that is a path (beginning `/`, `~` or `.`, or `--file=/…`).
-  - **Everything else is refused**, an `include` or `includeIf`, an `alias`, a `filter` (a repository with git-lfs installed in its own config among them: install it for the account instead), `diff` and `merge` drivers, `core.fsmonitor`, `core.hooksPath`, `core.sshCommand`, `core.pager`, `core.editor`, `core.askPass`, `url.*.insteadOf`, `http.*`, and any setting not named above.
+  - **Everything else is refused**, an `include` or `includeIf`, an `alias`, a `filter` (a repository with git-lfs installed in its own config among them: install it for the account instead), `diff` and `merge` drivers, a `core.fsmonitor` that is on, `core.hooksPath`, `core.sshCommand`, `core.pager`, `core.editor`, `core.askPass`, `url.*.insteadOf`, `http.*`, and any setting not named above.
   - **`hooks/`** holds nothing but git's own `.sample` files, and **`info/attributes`** names no `filter=`, `diff=` or `merge=`. `info/exclude` and `info/sparse-checkout` are yours to write, and a repository's own `.gitattributes` stays: with no driver in the settings it names nothing that runs.
 
   A package's install script that writes one of these fails the turn like any other: husky sets `core.hooksPath` when `npm install` runs it, so a setup script that installs packages sets `HUSKY=0` for that command, or installs with `--ignore-scripts`.
@@ -27067,7 +27102,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.174.0"
+    "palbase": "^0.175.0"
   }
 }
 ```
@@ -30227,7 +30262,7 @@ What a member does:
 - `approve(approvalId)` and `deny(approvalId)` decide a tool call waiting for the person's yes (the tool part's `approval_id`).
 - `answer(callId, output)` answers a tool call of the app's own.
 - `stop()` stops the turn at work.
-- `handoff(request)` moves the chat to another execution target, `execution()` says where it runs.
+- `handoff(request)` moves the chat to another execution target, `execution()` says where it runs. With `when: "now"` a turn at work is stopped and [started again there](/docs/backend/ai-machines#moving-a-chat-while-a-turn-runs).
 - `close()` lets go; the channel is left with the last handle.
 
 An answer of a turn that names `auto` says what was chosen: `chosen` is the chat's `model.chosen` part — `model`, `effort`, `tier` (0 the cheapest third of the project's models, 2 the dearest), `reason` and `by` — and `switches` each `model.switched` part, in order, when a provider did not serve a call and the turn went on with Palbase's key or another model (`from_model`, `to_model`, `reason`, `by`). Both are codes, each told once however often the channel and a page of the past tell it ([A model named auto](/docs/backend/ai#a-model-named-auto)).
@@ -30519,7 +30554,7 @@ A rule is one to twenty conditions, every one of which holds (`match: "all"`, un
 | `property` | has a property: `eq`, `neq`, `in` or `not_in` a list of up to 50, `gt`, `gte`, `lt`, `lte` (numbers), `contains` (text, any case), `set`, `not_set`. |
 | `place` | was last in a `country`, `region` or `city`: `eq`, `neq`, or `in` or `not_in` a list of up to 50. |
 | `platform` | last sent from `ios`, `android`, `web` or `macos` (a Mac app): `eq`, `neq`, `in` or `not_in`. |
-| `plan` | holds a plan of the catalog by a live subscription (a trial, paid, in grace or being charged again), as billing knows it: `eq`, `neq`, `in` or `not_in` a plan as its product and its key (`pro/monthly`: a plan's key is its product's own). A person with two subscriptions holds both plans; a trial or a paid one past its end holds none, a paused one none. Billing keeps analytics in step every hour, so a plan bought before you made the audience counts too. A store's test purchases count (a tester's sandbox Pro is a plan), so an audience with a `plan` condition is never trusted: no journey gives on it. |
+| `plan` | holds a plan of the catalog by a live subscription (a trial, paid, in grace or being charged again), as billing knows it, or PalPay for a plan sold through it: `eq`, `neq`, `in` or `not_in` a plan as its product and its key (`pro/monthly`: a plan's key is its product's own). A person with two subscriptions holds both plans; a trial or a paid one past its end holds none, a paused one none. Both keep analytics in step, so a plan bought before you made the audience counts too. A store's test purchases count (a tester's sandbox Pro is a plan), so an audience with a `plan` condition is never trusted: no journey gives on it. |
 | `language` | speaks a language, by what their app last said (the SDK sends `$locale` with each event: on iOS the language the app shows itself in, with the region; on Android the one the person set for the app, else the device's; on the web the browser's) or, for a signed-in person whose app said none, their newest push device's: `eq`, `neq`, `in` or `not_in` an ISO 639 code (`tr`, `en`). |
 | `push` | can be reached by push (`value: true`) as an audience's push goes: a device of a signed-in person's, or, for someone who never signed in, a device of an install of theirs no one is signed in on — registered, not removed, and its notifications not turned off as far as the SDK says. A VoIP token takes calls alone and counts for nothing here. `false` picks the ones none reaches. |
 
@@ -44744,6 +44779,8 @@ Palbase **Commerce** is the unified catalog, inventory, cart, single-transaction
 
 For hybrid brands that sell a digital course or membership on the web storefront and unlock mobile app access, set `grants_entitlement_key` on a digital variant — when checkout succeeds, `commerce` grants the matching entitlement in [Billing](/docs/billing/entitlements) automatically.
 
+Only the project sells access: a variant that sets `grants_entitlement_key`, and a bundle that holds one, are created and listed with your secret key or in Studio. A store's owner or manager who tries gets `403 entitlement_not_allowed`. If you set the key on a variant stores already list, every one of them sells the access at its own price.
+
 ## Storefront & Seller Portal (`palbase/web`)
 
 ```ts
@@ -50890,7 +50927,7 @@ A change that is not a push rolls out the same way: a new size, port, number of 
 
 A machine given a database with **Run migrations** on (`database.migrations: true`) migrates it as part of every release, with no step of yours:
 
-1. **start** — before the new version starts, its image runs once with `PALBASE_DB_MIGRATE=start` and the owner's address: what the new version needs is added beside what the running version uses. The version rolls out only once start succeeded.
+1. **start** — before the new version starts, its image runs once with `PALBASE_DB_MIGRATE=start` and the owner's address in `PALBASE_DB_OWNER_URL` (`PALBASE_DB_URL` is still the app login's): what the new version needs is added beside what the running version uses. The version rolls out only once start succeeded.
 2. **rollout** — both versions run against the same tables.
 3. **complete** — once the new version has served and nothing of the old one is left, the image runs once more with `PALBASE_DB_MIGRATE=complete`, and what only the old version used is removed.
 
@@ -51208,9 +51245,24 @@ The machine is rolled out with two more variables:
 - **`PALBASE_DB_URL`** — the database's address, as the **app** login. A `palbase/backend` app reads it by itself; any other program connects with it.
 - **`PALBASE_DB_CONNECTIONS`** — how many connections to it **one copy** may hold. The database's connections are shared out among the copies of every machine given it, counted twice (a new version comes up beside the one that serves) and with a migration run's share apart. A `palbase/backend` app holds itself to it; a program of your own should size its pool by it. Copies the database could not serve are refused (`409 database_connections_short`), and the other machines given it roll out to their new share.
 
+**A program that is not a `palbase/backend` app** takes a role before it reads or writes. The app login has no rights of its own: a session of it reaches tables only after `SET ROLE service_role` (or `anon`, `authenticated`), with what that role was granted, and it may not `CREATE SCHEMA` (`42501`, permission denied). Make the schema in the migration run, over `PALBASE_DB_OWNER_URL`, and grant it to the role the program will take:
+
+```sql
+-- in the migration run, as the owner
+CREATE SCHEMA IF NOT EXISTS pool;
+CREATE TABLE IF NOT EXISTS pool.devices (id uuid PRIMARY KEY, name text NOT NULL);
+GRANT USAGE ON SCHEMA pool TO service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA pool TO service_role;
+
+-- while it serves, on each connection of PALBASE_DB_URL
+SET ROLE service_role;
+```
+
+On port `6543` a connection is yours for one transaction at a time: take the role inside each, with `SET LOCAL ROLE service_role`.
+
 A machine's connection is a client like any other: it wakes a database that sleeps and keeps it awake while it holds one.
 
-**Run migrations** (`migrations: true`) makes every release of the machine migrate the database before it serves — as the **owner**, with `PALBASE_DB_MIGRATE=start` before the rollout and `=complete` after ([Builds, Logs & Rollback](/docs/machines/builds#when-a-release-migrates-its-database)). A database's migrations are one machine's: a second machine asking for them is refused with `409 database_migrated_elsewhere`. The other machines given the database read and write it as the app login, and must read the schema the migrating machine declares.
+**Run migrations** (`migrations: true`) makes every release of the machine migrate the database before it serves — as the **owner**, with `PALBASE_DB_MIGRATE=start` before the rollout and `=complete` after ([Builds, Logs & Rollback](/docs/machines/builds#when-a-release-migrates-its-database)). A migration run, and nothing else, is given the owner's address, in `PALBASE_DB_OWNER_URL`; `PALBASE_DB_URL` stays the app login's there too. A database's migrations are one machine's: a second machine asking for them is refused with `409 database_migrated_elsewhere`. The other machines given the database read and write it as the app login, and must read the schema the migrating machine declares.
 
 A change of `database` gives it whole: `migrations` left out is `false`. `{ name: "" }` gives the machine none. A database that is not the project's is refused (`400 database_not_found`).
 

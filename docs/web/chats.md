@@ -81,7 +81,7 @@ What a member does:
 - `approve(approvalId)` and `deny(approvalId)` decide a tool call waiting for the person's yes (the tool part's `approval_id`).
 - `answer(callId, output)` answers a tool call of the app's own.
 - `stop()` stops the turn at work.
-- `handoff(request)` moves the chat to another execution target, `execution()` says where it runs.
+- `handoff(request)` moves the chat to another execution target, `execution()` says where it runs. With `when: "now"` a turn at work is stopped and [started again there](https://palbase.studio/docs/backend/ai-machines#moving-a-chat-while-a-turn-runs).
 - `close()` lets go; the channel is left with the last handle.
 
 An answer of a turn that names `auto` says what was chosen: `chosen` is the chat's `model.chosen` part — `model`, `effort`, `tier` (0 the cheapest third of the project's models, 2 the dearest), `reason` and `by` — and `switches` each `model.switched` part, in order, when a provider did not serve a call and the turn went on with Palbase's key or another model (`from_model`, `to_model`, `reason`, `by`). Both are codes, each told once however often the channel and a page of the past tell it ([A model named auto](https://palbase.studio/docs/backend/ai#a-model-named-auto)).

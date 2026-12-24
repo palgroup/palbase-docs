@@ -14,6 +14,8 @@ Palbase **Commerce** is the unified catalog, inventory, cart, single-transaction
 
 For hybrid brands that sell a digital course or membership on the web storefront and unlock mobile app access, set `grants_entitlement_key` on a digital variant — when checkout succeeds, `commerce` grants the matching entitlement in [Billing](https://palbase.studio/docs/billing/entitlements) automatically.
 
+Only the project sells access: a variant that sets `grants_entitlement_key`, and a bundle that holds one, are created and listed with your secret key or in Studio. A store's owner or manager who tries gets `403 entitlement_not_allowed`. If you set the key on a variant stores already list, every one of them sells the access at its own price.
+
 ## Storefront & Seller Portal (`palbase/web`)
 
 ```ts

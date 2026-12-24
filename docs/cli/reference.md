@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.174.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.175.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-980 commands in 45 groups.
+981 commands in 45 groups.
 
 ## Global flags
 
@@ -8055,7 +8055,7 @@ Reconcile payments with the journal
 palbase palpay:finance:ledger:audit
 ```
 
-Compare sales, fees, refunds, transfers, bank payments and disputes by currency. Reports up to 25 affected payment identifiers per currency. Pending processor costs are counted separately. No adjustments are booked.
+Compare sales, fees, refunds, transfers, bank payments and disputes by currency. Reports up to 25 affected payment identifiers per currency. Pending processor costs are counted separately. No adjustments are booked. After the database was restored from a backup it also tells how far each account was compared with its provider's record, and what that record holds and the database lost.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:ledger:audit --json
 
@@ -8086,6 +8086,25 @@ palbase palpay:describe palpay:finance:ledger:export --json
       --payment-id <string>      One payment and all its movements.
       --account-ref <string>     Original account.
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
+```
+
+### `palbase palpay:finance:ledger:settle`
+
+Settle a forgotten movement
+
+```sh
+palbase palpay:finance:ledger:settle <id> --idempotency-key <string>
+```
+
+Take a movement that a restored database lost off the list, once you settled it at the provider yourself. What it was of can be sold anew: until then an order, a refund or a subscription asked for again is matched with it.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:finance:ledger:settle --json
+
+```text
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:finance:statement`
