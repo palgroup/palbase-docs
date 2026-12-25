@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.175.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.177.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-981 commands in 45 groups.
+985 commands in 46 groups.
 
 ## Global flags
 
@@ -5885,6 +5885,54 @@ Decline a planned action: it never runs
 palbase stores:actions:decline <action id>
 ```
 
+## `sim`
+
+### `palbase sim:upload`
+
+Add a build the project's simulators open: an .ipa, a simulator's .app, an .apk, an .aab or a web build's folder
+
+```sh
+palbase sim:upload <file or folder> [--platform ios|android|web] [--site <name>] [--owner <customer>] [--metadata key=value]… [--no-wait]
+```
+
+The file goes straight to the environment's storage. An .ipa made for a phone is made one a simulator opens, an .aab an APK; no App Store or Google Play account is asked for. An .app as Xcode builds it for the simulator is zipped first.
+A folder is a web build, the files hosting:deploy would send: it opens in a browser at the address of the project's site (web, or --site's), which itself is not changed.
+A build handed to the stores (stores:packages:upload) arrives by itself: it is not uploaded here again.
+
+```text
+      --platform <ios|android|web>  the file's platform, when its name does not say it
+      --site <name>                 of a web build: the project's site it opens in the place of (web when left out)
+      --owner <customer>            your own name for the customer whose build it is: their devices alone open it
+      --metadata <key=value>        your own word about it, given back as it is (repeat for several)
+      --no-wait                     end once the file arrived, without waiting until a simulator can open it
+```
+
+### `palbase sim:packages`
+
+The builds the project's simulators open, newest first: the uploaded ones and those handed to the stores
+
+```sh
+palbase sim:packages [--owner <customer>] [--app <bundle id>] [--platform ios|android|web] [--state <state>] [--cursor <cursor>]
+```
+
+```text
+      --owner <customer>            only this customer's
+      --app <bundle id>             only this app's: its bundle id, its Android package, or a web build's host
+      --platform <ios|android|web>  only this platform's
+      --state <state>               only these: uploading, checking, ready or refused
+      --cursor <cursor>             the page after this one
+```
+
+### `palbase sim:packages:delete`
+
+Delete a build from the simulators' packages, with its files
+
+```sh
+palbase sim:packages:delete <package id>
+```
+
+One a device runs is refused. A build handed to the stores stays there.
+
 ## `payments`
 
 ### `palbase payments:channels`
@@ -6883,7 +6931,7 @@ Retire an unused payment route
 palbase palpay:connections:archive <id> --idempotency-key <string>
 ```
 
-Remove all routing rules first. Keep credentials available for existing payments, billing periods and refunds.
+Remove all routing rules first. Keep credentials available for existing payments, billing periods and refunds. The account comes back when its owner enters its keys on a new connection page.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:connections:archive --json
@@ -6954,13 +7002,13 @@ palbase palpay:describe palpay:connections:get --json
 
 ### `palbase palpay:connections:grant`
 
-Delegate a connection
+Make a connection page
 
 ```sh
 palbase palpay:connections:grant --file <path | ->
 ```
 
-Create a new unrouted merchant connection or renew keys on the same account. A delegated page cannot change routing, create a managed account or disable signed notifications.
+Make a one-time page where an account's owner enters its keys, to connect a new account or renew the keys of the same one. Keys of an account this project already knows renew that connection, also one you archived. You choose the currencies the account takes. The page cannot change them, create a managed account or disable signed notifications.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:connections:grant --json
@@ -10865,6 +10913,26 @@ Use palpay:stores:check to test connected store credentials. Use palpay:storekit
 ```text
       --app <app>                Palbase app slug or ID. Defaults to the only matching app in this checkout or project.
       --device <device>          Inspect one booted simulator with xcrun or emulator with adb. Omit to skip local checks.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
+```
+
+### `palbase palpay:connect`
+
+Connect your own Stripe or iyzico account to take payments with
+
+```sh
+palbase palpay:connect <stripe | iyzico> [--currency <code>…] [--renew <connection id>] [--out <new file>]
+```
+
+Opens a one-time page in the browser. For Stripe it offers a new key with the permissions already chosen. The keys never pass through the terminal.
+PalPay adds its notification address to the Stripe account. For iyzico the address is shown to enter in its panel.
+An environment in test mode takes test keys, one that went live takes live keys. The sandbox needs no account of yours.
+Without a person at the terminal, use --out. The page works once, for 30 minutes.
+
+```text
+      --currency <code>          A currency the account takes, payments and subscriptions both. Repeat for more. Without it, EUR, GBP and USD go to Stripe and TRY to iyzico, unless another account takes them.
+      --renew <connection id>    Enter new keys of an account that is already connected.
+      --out <new file>           Write the page’s one-time address to a new private file (0600) for the person who holds the account, and do not wait.
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 

@@ -72,6 +72,7 @@ It answers a `PalbaseServer`:
 | `wallet` | a customer's closed-loop wallets: definitions, balances, credits and charges, holds (`withWalletHold`), transfers ([Wallets & QR](https://palbase.studio/docs/wallet/overview)) | wallet |
 | `realtime` | broadcast, state, the channel declaration, limits ([Realtime](https://palbase.studio/docs/backend/realtime)) | realtime |
 | `secrets` | the project's secrets, by environment ([Secrets](https://palbase.studio/docs/backend/secrets)) | secrets |
+| `sim` | live iOS, Android and web devices, the builds they open, each customer's limits ([Simulators](https://palbase.studio/docs/simulators/overview)) | sim |
 | `storage` | buckets, objects, signed URLs ([Storage](https://palbase.studio/docs/backend/storage)) | storage |
 | `stores` | builds, TestFlight and Google Play distribution ([App Distribution](https://palbase.studio/docs/distribution/overview)) | stores |
 | `transit` | end-to-end request payload encryption keys ([Request Encryption](https://palbase.studio/docs/backend/request-encryption)) | — |

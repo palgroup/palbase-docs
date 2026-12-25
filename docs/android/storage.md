@@ -46,9 +46,9 @@ val address: java.net.URI = pb.storage.publicUrl("public-assets", "logo.png")
 
 `publicUrl` is `https://<ref>.palbase.studio/storage/public/{bucket}/{path}`, with each part encoded as one path segment.
 
-## Signed URLs stay at the project's address
+## Signed URLs stay with the project
 
-A signed URL is taken only at the project's own address, the configuration's `url`. A URL that names another host is refused before anything is sent (`foreign_signed_url`), so a URL from somewhere else never takes the user's request away from the project. A URL that is not a signed object URL is `invalid_signed_url`.
+A signed upload URL is taken only at the project's own address, the configuration's `url`. A signed download URL is taken there and at the project's [CDN address](https://palbase.studio/docs/backend/storage#the-cdn), which most of them name: hand it to `download` as your backend gave it. A URL that names another host, or another project at the CDN, is refused before anything is sent (`foreign_signed_url`), so a URL from somewhere else never takes the user's request away from the project. A URL that is not a signed object URL is `invalid_signed_url`.
 
 ## Through your backend's upload routes
 

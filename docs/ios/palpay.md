@@ -2,7 +2,7 @@
 
 # PalPay on iOS
 
-Add `PalbasePalPay` to the app target from the same [Palbase package](https://palbase.studio/docs/ios/overview). During the pilot, the [PalPay sandbox](https://palbase.studio/docs/palpay/overview) runs in the designated test environment. Use the app's existing `PalbaseClient`. Keep your views and your own navigation.
+Add `PalbasePalPay` to the app target from the same [Palbase package](https://palbase.studio/docs/ios/overview). Every environment has the [PalPay sandbox](https://palbase.studio/docs/palpay/overview). Use the app's existing `PalbaseClient`. Keep your views and your own navigation.
 
 ## Show the signed-in customer's access
 
@@ -178,6 +178,10 @@ Start `resumePurchases()` at app launch as described above. A visible screen fol
 Keep observing access while the screen is open. Dismiss it when the customer gains access, including after a purchase on another device. Closing a refund request leaves access unchanged. Use the verified customer state to decide when to show a refund or remove the benefit.
 
 When `onResult` receives `.scheduled`, keep the current plan active and let the screen explain when the plan changes. Include `.scheduled` in exhaustive switches over `PurchaseScreenSource.Result`. The screen also explains `already_subscribed` and `store_other_account` in Turkish and English. The original error is available in `onError`.
+
+## Create the products in App Store Connect
+
+[Let PalPay write the published catalog](https://palbase.studio/docs/palpay/cli#write-the-catalog-to-the-stores), or create each product in App Store Connect yourself. Each plan, a one-time product's too, is a product whose ID is the product key and the plan key with a dot between them, such as `pro.month` or `coins.pack`.
 
 ## Check a sandbox build
 

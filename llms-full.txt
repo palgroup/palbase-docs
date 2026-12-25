@@ -188,7 +188,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.175.0",
+    "palbase": "^0.177.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -316,7 +316,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.175.0"
+    "palbase": "^0.177.0"
   }
 }
 ```
@@ -1078,7 +1078,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.175.0"
+    "palbase": "^0.177.0"
   }
 }
 ```
@@ -2139,9 +2139,9 @@ See [Remote Config](/docs/cli/remote-config) or the [command reference](/docs/cl
 
 # CLI reference
 
-Every command of `palbase` 0.175.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.177.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-981 commands in 45 groups.
+985 commands in 46 groups.
 
 ## Global flags
 
@@ -8022,6 +8022,54 @@ Decline a planned action: it never runs
 palbase stores:actions:decline <action id>
 ```
 
+## `sim`
+
+### `palbase sim:upload`
+
+Add a build the project's simulators open: an .ipa, a simulator's .app, an .apk, an .aab or a web build's folder
+
+```sh
+palbase sim:upload <file or folder> [--platform ios|android|web] [--site <name>] [--owner <customer>] [--metadata key=value]… [--no-wait]
+```
+
+The file goes straight to the environment's storage. An .ipa made for a phone is made one a simulator opens, an .aab an APK; no App Store or Google Play account is asked for. An .app as Xcode builds it for the simulator is zipped first.
+A folder is a web build, the files hosting:deploy would send: it opens in a browser at the address of the project's site (web, or --site's), which itself is not changed.
+A build handed to the stores (stores:packages:upload) arrives by itself: it is not uploaded here again.
+
+```text
+      --platform <ios|android|web>  the file's platform, when its name does not say it
+      --site <name>                 of a web build: the project's site it opens in the place of (web when left out)
+      --owner <customer>            your own name for the customer whose build it is: their devices alone open it
+      --metadata <key=value>        your own word about it, given back as it is (repeat for several)
+      --no-wait                     end once the file arrived, without waiting until a simulator can open it
+```
+
+### `palbase sim:packages`
+
+The builds the project's simulators open, newest first: the uploaded ones and those handed to the stores
+
+```sh
+palbase sim:packages [--owner <customer>] [--app <bundle id>] [--platform ios|android|web] [--state <state>] [--cursor <cursor>]
+```
+
+```text
+      --owner <customer>            only this customer's
+      --app <bundle id>             only this app's: its bundle id, its Android package, or a web build's host
+      --platform <ios|android|web>  only this platform's
+      --state <state>               only these: uploading, checking, ready or refused
+      --cursor <cursor>             the page after this one
+```
+
+### `palbase sim:packages:delete`
+
+Delete a build from the simulators' packages, with its files
+
+```sh
+palbase sim:packages:delete <package id>
+```
+
+One a device runs is refused. A build handed to the stores stays there.
+
 ## `payments`
 
 ### `palbase payments:channels`
@@ -9020,7 +9068,7 @@ Retire an unused payment route
 palbase palpay:connections:archive <id> --idempotency-key <string>
 ```
 
-Remove all routing rules first. Keep credentials available for existing payments, billing periods and refunds.
+Remove all routing rules first. Keep credentials available for existing payments, billing periods and refunds. The account comes back when its owner enters its keys on a new connection page.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:connections:archive --json
@@ -9091,13 +9139,13 @@ palbase palpay:describe palpay:connections:get --json
 
 ### `palbase palpay:connections:grant`
 
-Delegate a connection
+Make a connection page
 
 ```sh
 palbase palpay:connections:grant --file <path | ->
 ```
 
-Create a new unrouted merchant connection or renew keys on the same account. A delegated page cannot change routing, create a managed account or disable signed notifications.
+Make a one-time page where an account's owner enters its keys, to connect a new account or renew the keys of the same one. Keys of an account this project already knows renew that connection, also one you archived. You choose the currencies the account takes. The page cannot change them, create a managed account or disable signed notifications.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:connections:grant --json
@@ -13002,6 +13050,26 @@ Use palpay:stores:check to test connected store credentials. Use palpay:storekit
 ```text
       --app <app>                Palbase app slug or ID. Defaults to the only matching app in this checkout or project.
       --device <device>          Inspect one booted simulator with xcrun or emulator with adb. Omit to skip local checks.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
+```
+
+### `palbase palpay:connect`
+
+Connect your own Stripe or iyzico account to take payments with
+
+```sh
+palbase palpay:connect <stripe | iyzico> [--currency <code>…] [--renew <connection id>] [--out <new file>]
+```
+
+Opens a one-time page in the browser. For Stripe it offers a new key with the permissions already chosen. The keys never pass through the terminal.
+PalPay adds its notification address to the Stripe account. For iyzico the address is shown to enter in its panel.
+An environment in test mode takes test keys, one that went live takes live keys. The sandbox needs no account of yours.
+Without a person at the terminal, use --out. The page works once, for 30 minutes.
+
+```text
+      --currency <code>          A currency the account takes, payments and subscriptions both. Repeat for more. Without it, EUR, GBP and USD go to Stripe and TRY to iyzico, unless another account takes them.
+      --renew <connection id>    Enter new keys of an account that is already connected.
+      --out <new file>           Write the page’s one-time address to a new private file (0600) for the person who holds the account, and do not wait.
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -20684,7 +20752,7 @@ export class ReportsService {
 ```
 
 - **Its type is sniffed from the bytes**, not taken from `contentType`, which is used only when the bytes cannot tell (HEIC, say). The bucket's ceiling and its types are enforced while the bytes stream in (`413 payload_too_large`, `415 unsupported_media_type`).
-- **`owner_id`** makes the object a user's: it is deleted when they are.
+- **`owner_id`** ties the file to a user. Use a stable user ID. Once Storage processes a deletion, it removes that user's files and refuses new writes with the same owner ID. It retains a project-specific fingerprint of the erased ID until the project is purged.
 - **`If-None-Match: *`** creates only (`412 object_exists`); **`X-Checksum-Sha256`** (hex) refuses bytes that do not match (`400 checksum_mismatch`), keeping nothing.
 - **A picture** gets its `width`, `height`, a `thumbhash` placeholder and the bucket's renditions, made inside the upload — the object answered is complete.
 - **It emits `file.uploaded`** to the project's webhook ([Webhooks](/docs/server/webhooks)).
@@ -20695,6 +20763,7 @@ A route of a `palbase/backend` app reads its body as JSON, a megabyte by default
 
 | Field | What it is |
 |---|---|
+| `ref` | The source identity. Keep `object_id` and its decimal string `version` together. A move keeps both, a copy gets a new identity and a replacement or restore advances the version. |
 | `bucket`, `path` | Where it is. |
 | `size`, `content_type` | Its bytes and the type they were sniffed as. |
 | `checksum_sha256` | The bytes' sha256, hex. |
@@ -20729,6 +20798,12 @@ export class DownloadService {
 
 A missing object is a `404` refusal (a `PalbaseError`). `Range` (one byte range, answered `206`) and `If-None-Match` (answered `304`, with no body) are honoured, and `headObject` reads the headers without the bytes. A read with the secret key names the object's owner in `X-Owner-Id`; a public or signed URL never does. What is served is made inert — `nosniff`, a sandboxing CSP, and a download for any type a browser does not render safely — and every read that reaches storage counts toward the project's egress ([The CDN](#the-cdn)).
 
+### Many transfers at once
+
+A project has room for 512 downloads and at least 70 uploads under way at the same time, up to 256 uploads when the files are small. An upload that finds large files in its way waits for its turn, 30 seconds at most.
+
+Past that room Storage answers `429 rate_limited` with `Retry-After`: wait that many seconds and send the request again, an upload with the same `Idempotency-Key`. A download counts until it is read to its end or its connection is closed, so cancel the ones you no longer need. The room is your project's own, so another project's transfers seldom slow yours. When Storage itself has no room left, an upload gets the same `429` and a download `503 storage_unavailable`, both with `Retry-After`.
+
 ## Three ways a client reads a file
 
 | URL | Who may read it | Made by |
@@ -20737,7 +20812,7 @@ A missing object is a `404` refusal (a `PalbaseError`). `Range` (one byte range,
 | `https://cdn.palbase.studio/<ref>/signed/{bucket}/{path}?…&sig=…` (a video's, or a file's larger than 25 MiB: `https://<ref>.palbase.studio/storage/signed/…`) | Anyone holding the URL, until it expires (7 days at most). | `createSignedUrl` |
 | `GET /storage/buckets/{bucket}/objects/{path}` | Your backend, with the secret key. | — |
 
-The `{path}` in a URL is **one** percent-encoded segment: `a/b.jpg` is `a%2Fb.jpg`. `?variant=thumb` reads a rendition on all three.
+The `{path}` in a URL is **one** percent-encoded segment: `a/b.jpg` is `a%2Fb.jpg`. For an authorized server read or a public object, `?variant=thumb` selects the rendition. Use signed links exactly as issued. Adding or editing a query field invalidates the signature.
 
 ```ts
 // src/modules/avatars/urls.ts
@@ -20766,6 +20841,8 @@ A signed URL is absolute, at the CDN's address under the project's ref — a vid
 
 The project's own address answers the same reads (`/storage/public/…`, `/storage/signed/…`), without the CDN in front.
 
+A new signed download grants access to the exact source at the signed path. A replacement, even with the same bytes, needs a new link. A cached response may remain available for the cache lifetime above.
+
 ## Image renditions
 
 A bucket's `variants` are made from every picture put in it, inside the upload, and kept beside the original:
@@ -20778,7 +20855,7 @@ A bucket's `variants` are made from every picture put in it, inside the upload, 
 | `format` | `jpeg`, `png`, `webp` | `jpeg` |
 | `quality` | 1 to 100 for jpeg and webp; `0` is the format's default | `0` |
 
-A rendition is read by its name (`?variant=`), and served whole — a byte range applies to the original only. A copy carries the original's renditions with it.
+A rendition is read by its name (`?variant=`), and served whole — a byte range applies to the original only. A copy carries the original's renditions with it. Changing a bucket's variant settings only affects future uploads. Keep the `ETag` returned for each rendition and send it back unchanged when checking for updates.
 
 ## Listing, copying, moving, deleting
 
@@ -20814,13 +20891,15 @@ export class ArchiveService {
 }
 ```
 
-- **A move** gives the object a new path and copies no byte; **a copy** writes a new object with the original's bytes and renditions. Either refuses an object already at `to` (`409 object_exists`) unless `overwrite`.
-- **A delete** removes the object and its renditions; the bytes are swept from the store after.
-- They emit `file.moved`, `file.uploaded` and `file.deleted`.
+Both move and copy refuse an existing destination (`409 object_exists`) unless you set `overwrite: true`.
+
+- **A move** keeps both fields of `ref` and changes the path. Overwriting a destination retires the object previously there. A move emits `file.moved`.
+- **A copy** writes the original's bytes and renditions at the destination. A new destination gets its own `object_id`. An overwrite keeps the destination's `object_id` and increments its version. A copy emits `file.uploaded`.
+- **A delete** removes the object and its renditions from the API and emits `file.deleted`. A subsequent upload at that path gets a new `object_id`.
 
 ### A file deleted by mistake
 
-A deleted object is gone from the API at once: no call lists, reads or serves it, and a public file's copy at the CDN lapses within 60 seconds. Palbase keeps its bytes and what it was (its bucket, path and type) for **7 days**, and within them **support can put it back** where it was: write to support with the project and the path, or the folder, and roughly when. What comes back is the latest file deleted at each path, unless a file is there now or its bucket is gone.
+A deleted object is gone from the API at once: no call lists, reads or serves it, and a public file's copy at the CDN lapses within 60 seconds. Palbase keeps its bytes and what it was (its bucket, path and type) for **7 days**, and within them **support can put it back** where it was: write to support with the project and the path, or the folder, and roughly when. What comes back is the latest file deleted at each path, unless a file is there now, its bucket is gone, or its bucket was private then and is public now. Any other setting of the bucket may have changed since.
 
 Kept is what your project deleted, and only that. These are never brought back:
 - the earlier bytes an overwrite replaced, whether by an upload, a copy or a move onto a taken path;
@@ -20830,7 +20909,16 @@ Seven days after a file's deletion its bytes are gone, and what it was leaves th
 
 ## Reacting to storage events
 
-Every write emits an event — `file.uploaded`, `file.deleted`, `file.moved` — with `{ bucket, path, size, content_type, owner_id }`. A `palbase/backend` app handles them with `@On("file.uploaded")` ([Event Hooks](/docs/backend/hooks)); any other server verifies the delivery with `palbase/server` ([Webhooks](/docs/server/webhooks)).
+Handle a file event with `@On("file.uploaded")` in a `palbase/backend` app ([Event Hooks](/docs/backend/hooks)). On another server, verify the delivery with `palbase/server` ([Webhooks](/docs/server/webhooks)).
+
+| Event | `event.data` |
+|---|---|
+| `file.uploaded`, `file.deleted` | `{ bucket, path, size, content_type, owner_id }` |
+| `file.moved` | `{ bucket, from, to, owner_id }` |
+
+The signed `event.metadata.storage.ref` identifies the affected file within the project. Compare both `object_id` and `version` with the reference you saved. Keep the version as a decimal string to preserve its precision. A delayed deletion can arrive after a new upload has taken the same path. Only clear a record that still matches the deleted reference. Moves can arrive out of order, so check the current destination before updating a saved path.
+
+Deduplicate deliveries by `event.id`. When present, `event.metadata.storage.upload_id` links an upload to the application's decision. Copies, moves and deletes have no upload attempt.
 
 ## The `Storage` service
 
@@ -20901,7 +20989,7 @@ What `storage:buckets:set` is not given stays as it was; a new bucket is private
 A file a user uploads goes from their device **straight to storage**, never through your backend. Your backend decides what may be uploaded — which bucket and path, how large, of which types, belonging to whom — in one of two ways:
 
 - **A signed upload URL.** Your backend signs a URL that grants exactly that, and the client `PUT`s the bytes to it. The signature is the credential: the client needs no key, and the URL opens one object, once its conditions hold, until it expires. This page's quick example.
-- **An upload route.** A route declared with `@Upload` takes the file in the client's call: storage asks the route where the file goes before it writes a byte, and runs the route's handler once the file is stored. See [Upload routes](#upload-routes).
+- **An upload route.** Storage asks your `@Upload` route for permission and a destination, stages the bytes privately, then asks your handler whether to accept the file. See [Upload routes](#upload-routes).
 
 ## Quick example
 
@@ -20972,9 +21060,13 @@ Your backend is not on the upload's path, so it learns of the upload from the ev
 | `path` | The object's path, chosen by your backend, never by the client. |
 | `expires_in` | Seconds the URL works: 1 to 604800 (7 days). |
 | `max_bytes` | A ceiling below the bucket's own `file_size_limit`. |
-| `owner_id` | The user the object will belong to; it is deleted with them. |
+| `owner_id` | The user who will own the object. Deleting the user also revokes unused upload links bound to that user once Storage processes the deletion. |
 
 The bucket's `allowed_mime_types` are pinned too. It answers `{ url, expires_at }`: an absolute URL at the project's own address, `https://<ref>.palbase.studio/storage/signed/{bucket}/{path}?…`. Every one of its query parameters — the bucket, the path, the expiry, the ceiling, the types, the owner — is covered by its signature, so a client that edits one holds a URL that opens nothing.
+
+A URL takes one upload. If the answer was lost, the client can send the same `PUT` again: it gets the first upload's answer, and nothing is written twice. A different file at the same URL is refused with `422`. Sign a new URL for every upload.
+
+Changing the bucket's rules ends the URLs signed before the change: their `PUT` answers `403`. After a change, ask for a new URL.
 
 ## The `PUT`
 
@@ -20988,12 +21080,17 @@ The bucket's `allowed_mime_types` are pinned too. It answers `{ url, expires_at 
 |---|---|
 | `200` / `201` | Stored — the object, as JSON: `path`, `size`, `content_type`, `width`, `height`, `thumbhash`, `variants`. |
 | `400 checksum_mismatch` | The bytes do not have the sha256 `X-Checksum-Sha256` named. |
-| `403` | The signature is wrong, expired, another project's, or a download signature. |
+| `403` | The signature is wrong, expired, another project's, or a download signature, or the bucket's rules changed after the URL was signed. |
+| `408` | The bytes stopped arriving for a minute. Nothing was stored: send the same `PUT` again. |
+| `409 upload_not_current` | The same `PUT` sent again, after the file it stored was replaced or deleted. |
 | `412 object_exists` | `If-None-Match: *` and an object is already there. |
 | `413 payload_too_large` | Larger than the URL's ceiling or the bucket's. |
 | `415 unsupported_media_type` | A type the bucket, or the URL, does not take. |
+| `422 idempotency_key_reused` | The URL already took another upload. |
 | `422 unreadable_picture` | A picture the bucket's renditions cannot be made from: truncated, or a format storage does not read. |
 | `429 quota_exceeded` | The project's storage for the period is used up under its quota (with `Retry-After`). |
+| `429 rate_limited` | Too many uploads are under way ([Many transfers at once](/docs/backend/storage#many-transfers-at-once)). Nothing was stored: send the same `PUT` again after `Retry-After`. |
+| `503` | Storage cannot answer now. Send the same `PUT` again after `Retry-After`. |
 
 A picture's renditions are made inside the upload, so the object the `PUT` answers already carries them.
 
@@ -21001,7 +21098,7 @@ A picture's renditions are made inside the upload, so the object the `PUT` answe
 
 ## Upload routes
 
-An upload route is one method that both decides where a file goes and runs once it is there. The client sends the file with the route's input in one call to the project's storage; storage asks your machine whether this caller may upload and where to, writes the bytes under the bucket's rules, then hands the route's handler the stored object. What the handler answers is the client's answer. Nothing is signed, the client makes no second call to say it is done, and the bytes still never pass through your machine.
+The client sends its file and your route’s input to Storage in one request. Storage checks permission with your app and applies the bucket’s rules before asking your handler for a decision. The handler receives verified metadata. Storage receives the upload directly. A handler can request a private inspection when validation requires the bytes.
 
 ```ts
 // src/modules/profile/profile.controller.ts
@@ -21020,7 +21117,7 @@ export class ProfileController {
   // Into the avatars bucket, under a folder of the user's: the client never names the path.
   @Upload("/avatar", { bucket: "avatars", pathTemplate: "{userId}/{uploadId}-{filename}", rateLimit: { max: 10, window: 60 } })
   avatar(@UploadedObject() file: UploadedObject, @User() user: UserT): Avatar {
-    // Runs once the file is stored. A refusal thrown here deletes it.
+    // The proposed file stays private until Storage commits the decision.
     if ((file.width ?? 0) < 128) throw new PalError(422, "picture_too_small", "An avatar is 128 pixels wide at least");
     return { owner: user.id, path: file.path, size: file.size, contentType: file.contentType, thumbhash: file.thumbhash };
   }
@@ -21046,12 +21143,13 @@ The client calls it through the module `palbase apps:sync` writes, the file afte
 
 A template that names another token, or is no path storage keeps, stops the app as it starts. Storage writes an upload's object only where none is: put `{uploadId}` in the template, or a second upload to the same path is refused `412 object_exists`.
 
-The handler takes the stored object with `@UploadedObject()`, and what any route takes: the input the client sent beside the file with `@Body(schema)`, the caller with `@User()` or `@OptionalUser()`, `@Param` and `@QueryParams`. It runs as the caller does, their row-level security included. The caller is the one storage names, their id and session, not their token: an upload route cannot ask for a verified email, and `@Headers()`, `@Req()` and `@Client()` stop the app as it starts, because storage forwards none of the client's headers. A method is an upload route or another route, never both.
+The handler receives the proposed object through `@UploadedObject()`, and what any route takes: the input the client sent beside the file with `@Body(schema)`, the caller with `@User()` or `@OptionalUser()`, `@Param` and `@QueryParams`. It runs as the caller does, their row-level security included. The caller is the one storage names, their id and session, not their token: an upload route cannot ask for a verified email, and `@Headers()`, `@Req()` and `@Client()` stop the app as it starts, because storage forwards none of the client's headers. A method is an upload route or another route, never both.
 
 | `@UploadedObject()` | What it is |
 |---|---|
 | `uploadId` | The upload's id, the same as in its path. |
-| `bucket`, `path` | Where it was stored, as `pathTemplate` made it. |
+| `ref` | The proposed source identity, with `objectId` and a decimal string `version`. |
+| `bucket`, `path` | The destination reserved by `pathTemplate`. |
 | `size` | Bytes, as storage counted them. |
 | `contentType` | The type storage found in the bytes, not the file's name or what the client claimed. |
 | `checksum` | The stored bytes' SHA-256, hex. |
@@ -21062,8 +21160,36 @@ The handler takes the stored object with `@UploadedObject()`, and what any route
 
 1. **The client's call.** `POST /storage/upload/<machine>/<route>` at the project's address, with the publishable key and the user's token when someone is signed in. `<route>` is the route's path as one percent-encoded segment (`profile%2Favatar`), and the request's query is the route's. The body is `multipart/form-data`: a JSON `body` part of 1 MiB at most (the route's input), then the `file`.
 2. **The machine authorizes it**, within 30 seconds. The route's `auth` and `rateLimit` are held as a request of the caller's would meet them, its `@Resolve` parameters and guards run, its query and the `body` are checked against their schemas, and `pathTemplate` is made into the path. A refusal is the client's answer, as the app gave it, and no byte is written.
-3. **Storage writes the bytes** to the bucket under its rules, and measures them: size, checksum, the type the bytes are, a picture's size, placeholder and renditions. The object belongs to the signed-in user, and is deleted with them.
-4. **The handler runs** with the stored object, within two minutes. Its answer (`200` with JSON, `204`, a `Response` it built, a refusal) is relayed to the client as it gave it. A refusal, or no answer in two minutes, deletes the object. A kept one is told as `file.uploaded` ([Event Hooks](/docs/backend/hooks)).
+3. **Storage reserves the path and stages the bytes.** It checks the size and type, computes a checksum and prepares any image variants. Listing, signing and reading the new object must wait until publication. Your handler can inspect the metadata, including the dimensions. Fetching the original or a variant from its URL inside the handler will fail.
+4. **Your handler decides within two minutes.** A refusal or timeout leaves the file unpublished. On success Storage commits the object, the upload result and a single `file.uploaded` event together. The client then receives the handler’s response. The signed-in user owns the object.
+
+### Inspecting staged bytes
+
+If your upload handler currently downloads a new file during the decision, migrate that check before switching to private staging. A backend that supports inspection can request the original or specific renditions when it authorizes an upload. The signed callback receives a temporary grant separate from the file metadata.
+
+For that callback only, `GET /storage/uploads/{upload_id}/inspection` requires the project secret and the grant in `X-Upload-Inspection`. Use `?variant=clean` to examine an explicitly requested rendition. The original needs its own permission. The grant ends with the decision or after two minutes at the latest. Keep it out of URLs, return values and logs.
+
+Check the declared size before buffering large responses. Defer publishing application rows, copying renditions and deleting the previous avatar until Storage confirms the accepted source.
+
+### Retrying a transfer
+
+Upgrade the Storage service before enabling retries in a self-hosted installation. A previous server can ignore the key. The SDK makes a single transfer attempt for a signed PUT or an application upload. Your app chooses when to resend it. A handler can return an error after recording work, so check the upload status when you have the ID.
+
+Send one `Idempotency-Key` per user action. Keep it when renewing a signed PUT URL or rebuilding a multipart request after losing a response. Send the same bytes, destination and options. Storage checks permission again, including a renewed signature or the route’s authorization. Successful keyed uploads return `X-Upload-Id`. Results are retained for 24 hours after completion. A new action needs its own key.
+
+An active attempt returns `409 idempotency_key_in_use` with `Retry-After`. A different request under the same key returns `422`. A replaced or deleted object cannot be replayed. A signed-in caller can receive the accepted handler response again while authorized. An anonymous retry can suppress a duplicate but cannot retrieve a saved handler response.
+
+### Reconciling an application record
+
+A successful handler return comes before the Storage commit. Keep any record you create in the handler private and make `file.uploadId` unique in your database. Enqueue a check in that same database transaction. Call `GET /storage/uploads/{upload_id}` from your backend with the project secret. Never put the secret in a client.
+
+| State | What to do with the draft |
+|---|---|
+| `pending` | Check again with a bounded delay. |
+| `accepted` | Match the returned `ref.object_id` and `ref.version` with the proposed reference before publishing. The `event_id` identifies the corresponding [file event](/docs/backend/hooks). |
+| `rejected`, `expired` or `superseded` | Close the draft without publishing it. |
+
+A missing result or network error leaves the decision unknown. Keep the draft hidden, retry transient failures and investigate before the retention window closes. Never recover the identity by looking up the path. Another file may have taken its place.
 
 What the client can be answered besides the route's own:
 
@@ -21072,12 +21198,13 @@ What the client can be answered besides the route's own:
 | `400` | Not an upload: not multipart, no `file` part, a `body` that is not JSON or is over 1 MiB, a route or machine name that is none; or a file name that makes the path longer than storage keeps. |
 | `401` | The route needs a signed-in user, and no one is. |
 | `404` | No such machine, no upload route at that path, or the bucket the route names is none. |
+| `408` | The file stopped arriving for a minute. Nothing was stored: upload it again. |
 | `412 object_exists` | An object is already at the path the template made. |
 | `413` | Larger than the bucket takes. |
 | `415` | A type the bucket does not take. |
-| `429` | The route's `rateLimit` for this caller (`Retry-After`), the project's storage used up under its quota, or its machine calls all under way. |
+| `429` | The route's `rateLimit` for this caller (`Retry-After`), the project's storage used up under its quota, its machine calls all under way, or too many uploads under way ([Many transfers at once](/docs/backend/storage#many-transfers-at-once)). |
 | `502` | The app did not answer, or its authorize named no bucket and path an object can have. |
-| `503` | The machine is waking or building. Sending again is safe. |
+| `503` | The machine is waking or building. Retry with the original key. |
 
 ## Why the backend asks first
 
@@ -25548,6 +25675,9 @@ export class FileEvents {
 | `project_id` | The project it happened in |
 | `created_at` | When it happened |
 | `data` | What the module says of it, typed `T` when you give one |
+| `metadata` | Signed context, on a file's events alone: `metadata.storage`. |
+
+For `file.uploaded`, `metadata.storage` with `schema_version: 1` identifies the committed source by `ref.object_id` and `ref.version`. Store the version as a decimal string. Match `upload_id` with the route handler’s `file.uploadId` when you keep a pending draft. A copy can carry a source reference without an upload ID. If delivery is delayed, [confirm the current source](/docs/backend/direct-uploads#reconciling-an-application-record) before attaching it. The existing `data` fields and bucket filters stay the same.
 
 `meta.requestId` is the delivery's request id: every `Log` line the handler writes carries it. `@On(type)` takes the type as dotted lowercase words (`user.deleted`). Anything else throws when the class is declared. One method handles one type. A type may have handlers in several classes, and they all run.
 
@@ -27102,7 +27232,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.175.0"
+    "palbase": "^0.177.0"
   }
 }
 ```
@@ -28248,7 +28378,9 @@ export async function uploadAvatar(file: File): Promise<StoredObject> {
   // The URL is at the project's address: send the bytes to it as it is.
   const res = await fetch(url, {
     method: "PUT",
-    headers: { "content-type": file.type || "application/octet-stream" },
+    headers: { "content-type": file.type || "application/octet-stream", "Idempotency-Key": crypto.randomUUID() },
+    credentials: "omit",
+    redirect: "error",
     body: file,
   });
   if (!res.ok) throw new Error(`storage refused the upload: ${res.status}`);
@@ -28258,7 +28390,7 @@ export async function uploadAvatar(file: File): Promise<StoredObject> {
 
 ## An upload route
 
-A route your `palbase/backend` app declares with `@Upload`, naming its bucket and a path template (`{userId}/{uploadId}-{filename}`), takes the file itself. The app calls it as any route, the file after its input, and the call goes to the project's storage in one request (`POST /storage/upload/<machine>/<route>`), with the user's token when someone is signed in. Storage asks the machine whether this caller may upload, writes the file where the template says (held to the bucket's size and types), then runs the route's handler with the stored object. What the handler answers is the call's answer; a refusal deletes the object. The app asks for no grant first, and the path is never the browser's to choose. The backend's side, its options and storage's steps are in [Upload routes](/docs/backend/direct-uploads#upload-routes).
+An `@Upload` route in `palbase/backend` defines a bucket and a path template such as `{userId}/{uploadId}-{filename}`. Send the file after the route’s input. Storage receives both at `POST /storage/upload/<machine>/<route>` and checks the caller’s permission with the backend. It stages the file privately, checks the bucket’s size and type rules and sends verified metadata to the handler. Only a successful decision followed by a Storage commit exposes the file. See [Upload routes](/docs/backend/direct-uploads#upload-routes).
 
 The backend half:
 
@@ -28330,7 +28462,7 @@ export async function changeAvatar(file: File, bar: HTMLProgressElement): Promis
 | `onProgress` | Told `{ loaded, total }` as the bytes go out, through `XMLHttpRequest` where the page has one. |
 | `signal` | An `AbortSignal` that cancels the upload. |
 
-An upload is never sent again on its own: a lost answer can follow a file that was kept and a handler that ran. Its refusals reject with a `BackendError`, the route's own and storage's alike (`413` past the bucket's size, `415` a type it does not take).
+If the connection drops, the handler may already have run. Reuse the same `Idempotency-Key` for a retry of the same upload, including after renewing a signed URL. Start a new key for each new user action. Storage keeps completed results for 24 hours and checks the caller’s permission again. A refusal rejects with a `BackendError`. The bucket returns `413` for an oversized file or `415` for a type it does not accept. See [Retrying a transfer](/docs/backend/direct-uploads#retrying-a-transfer).
 
 ## The grant
 
@@ -28345,7 +28477,7 @@ An upload is never sent again on its own: a lost answer can follow a file that w
 
 The content types are the bucket's. A bucket declared to take `image/*` refuses a PDF whatever the grant says. Declare buckets in Studio's Storage screens, or with `Palbase.storage.putBucket` from a server. See [Storage](/docs/backend/storage).
 
-What comes back is `{ url, expires_at }`. The URL is `https://<ref>.palbase.studio/storage/signed/{bucket}/{path}?…`, and every parameter in its query is covered by its signature: change one and storage answers 403. The object's path is one percent-encoded segment (`a/b.jpg` is `a%2Fb.jpg`), so pass the URL on as it is.
+What comes back is `{ url, expires_at }`. The URL is `https://<ref>.palbase.studio/storage/signed/{bucket}/{path}?…`, and every parameter in its query is covered by its signature: change one and storage answers 403. The object's path is one percent-encoded segment (`a/b.jpg` is `a%2Fb.jpg`), so pass the URL on as it is. It takes one upload: ask for a new one for every file ([Direct Uploads](/docs/backend/direct-uploads) says what a repeated `PUT` answers).
 
 ## Sending the bytes
 
@@ -28357,7 +28489,7 @@ What comes back is `{ url, expires_at }`. The URL is `https://<ref>.palbase.stud
 | `if-none-match: *` | Create only: an object already at the path is refused with 412. |
 | `x-checksum-sha256` | The bytes' SHA-256 in hex: bytes that do not match are refused and nothing is kept. |
 
-The answer is the stored object: `201` when it was created, `200` when it replaced one. It is `{ bucket, path, size, content_type, checksum_sha256, owner_id?, width?, height?, thumbhash?, variants, created_at, updated_at }`, with a picture's size, its placeholder (ThumbHash) and the renditions the bucket made of it. An upload emits `file.uploaded` to the project's webhook, so your backend can [react to it](/docs/backend/hooks).
+The answer is the stored object: `201` when it was created, `200` when it replaced one. It is `{ bucket, path, size, content_type, checksum_sha256, owner_id?, width?, height?, thumbhash?, variants, created_at, updated_at, ref }`, with a picture's size, its placeholder (ThumbHash) and the renditions the bucket made of it. Keep `ref.object_id` and `ref.version` together. The version is a decimal string. An upload emits `file.uploaded` to the project's webhook, so your backend can [react to it](/docs/backend/hooks).
 
 ## Progress
 
@@ -30383,6 +30515,135 @@ export async function triage(message: string) {
 
 
 
+<!-- ===== web/simulators ===== -->
+
+# Simulators
+
+Show a live device on your page. `palbase/web/react` has three components: `Simulator`, `SimulatorPicker` and `SimulatorPackages`. They talk to your own backend: write [its controller](/docs/simulators/overview#the-backend) first.
+
+## Show a device
+
+```tsx
+// src/components/DeviceScreen.tsx
+import { Simulator } from "palbase/web/react";
+import { pb } from "../../palbase/shop-web";
+
+export function DeviceScreen({ id }: { id: string }) {
+  return <Simulator device={id} connect={(ask) => pb.backend.simulators.screen(id, ask)} style={{ height: "80vh" }} />;
+}
+```
+
+It says the device's place in the line, that the app is being installed, then shows the live picture with the device's buttons; a web device has a browser's: back, forward, reload and the address. What the page itself opens is shown too: a message, a question, the choices of a list, a date to pick. When the connection drops it says so and comes back by itself. At the end it says why the device closed.
+
+| Prop | What it does |
+|---|---|
+| `device` | The device's id. Another one starts the screen anew |
+| `connect` | Asks your backend. It is called again to stay connected |
+| `onStatus` | Each change: `waiting`, `connecting`, `live`, `lost`, `over` |
+| `controls` | `false` leaves the buttons out |
+| `appearance`, `labels` | Colors and corners, and every word on the screen |
+
+For buttons of your own, take a ref: `press("home")`, `setTheme("dark")`, `takeControl()`, `fullScreen()`.
+
+## Pick a device
+
+```tsx
+// src/components/PickDevice.tsx
+import { useState } from "react";
+import { SimulatorPicker, type SimulatorChoice } from "palbase/web/react";
+import { pb } from "../../palbase/shop-web";
+
+const loadModels = () => pb.backend.simulators.models();
+
+export function PickDevice({ onOpen }: { onOpen: (choice: SimulatorChoice) => void }) {
+  const [choice, setChoice] = useState<SimulatorChoice>();
+  return (
+    <>
+      <SimulatorPicker load={loadModels} value={choice} onChange={setChoice} />
+      <button disabled={!choice} onClick={() => choice && onOpen(choice)}>Open</button>
+    </>
+  );
+}
+```
+
+`platform` shows one platform's devices alone: the one of the build to open.
+
+## List and add builds
+
+```tsx
+// src/components/Builds.tsx
+import { SimulatorPackages, type SimulatorPackage, type SimulatorUpload } from "palbase/web/react";
+import { pb } from "../../palbase/shop-web";
+
+const loadBuilds = (cursor?: string) => pb.backend.packages.list({ cursor });
+const upload: SimulatorUpload = {
+  create: ({ platform }) => pb.backend.packages.create({ platform }),
+  complete: (id) => pb.backend.packages.complete(id),
+};
+
+export function Builds({ onOpen }: { onOpen: (build: SimulatorPackage) => void }) {
+  return <SimulatorPackages load={loadBuilds} onOpen={onOpen} upload={upload} />;
+}
+```
+
+Leave `upload` out for a list alone. `onDelete` adds a button to delete a build. The backend's half is on [Packages](/docs/simulators/packages#from-a-persons-browser-or-phone).
+
+## Without React
+
+`mountSimulator`, `mountSimulatorPicker` and `mountSimulatorPackages` of `palbase/web/simulators-ui` take an element and the same options.
+
+```ts
+// src/device.ts
+import { mountSimulator } from "palbase/web/simulators-ui";
+import { pb } from "../palbase/shop-web";
+
+const id = "dev_1";
+const screen = mountSimulator(document.querySelector<HTMLElement>("#device")!, {
+  connect: (ask) => pb.backend.simulators.screen(id, ask),
+});
+window.addEventListener("pagehide", () => screen.destroy());
+```
+
+## The backend's client
+
+`pb` is the client [`palbase apps:sync`](/docs/web/backend-calls#the-generated-module) writes from the two controllers. Cut to what this page calls, with the answers' types by their names in `palbase/web/simulators-ui`:
+
+```ts
+// palbase/shop-web.ts
+// Code generated by palbase apps:sync — DO NOT EDIT. (Cut to this page's routes.)
+import { createClient, type BackendBase, type PalbaseClient } from "palbase/web";
+import { __registerBackend } from "palbase/web/palbe";
+import type { SimulatorAsk, SimulatorModel, SimulatorPackage, SimulatorPackagePage, SimulatorScreen } from "palbase/web/simulators-ui";
+
+__registerBackend("https://k3xq81w4m.palbase.studio", "backend", "backend", "https://k3xq81w4m.app.palbase.studio", {
+  simulators: {
+    models: { method: "GET", path: "/simulators/models", input: "none" },
+    screen: { method: "POST", path: "/simulators/{id}/screen", pathParams: ["id"] },
+  },
+  packages: {
+    list: { method: "GET", path: "/packages", input: "query" },
+    create: { method: "POST", path: "/packages" },
+    complete: { method: "POST", path: "/packages/{id}/complete", pathParams: ["id"], input: "none" },
+  },
+});
+
+export interface Backend extends BackendBase {
+  simulators: {
+    models(): Promise<SimulatorModel[]>;
+    screen(id: string, input: SimulatorAsk): Promise<SimulatorScreen>;
+  };
+  packages: {
+    list(query: { cursor?: string }): Promise<SimulatorPackagePage>;
+    create(input: { platform: "ios" | "android" | "web" }): Promise<SimulatorPackage>;
+    complete(id: string): Promise<SimulatorPackage>;
+  };
+}
+
+export const pb = createClient({ url: "https://k3xq81w4m.palbase.studio", publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5" }) as PalbaseClient & { backend: Backend };
+```
+
+
+
 <!-- ===== web/analytics ===== -->
 
 # Analytics
@@ -31195,7 +31456,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.71.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.73.0")
 ```
 
 | Product | What it is |
@@ -32051,7 +32312,7 @@ What only you set: Xcode's **App Attest** capability on the app target. It write
 
 ## Files
 
-A route your backend declares as an upload (palbase/backend's `Upload`, with a bucket and a path template) is a generated method that takes the file: `file: PBFileSource`, the route's input, and an `onProgress` closure. The bytes go straight to storage at a URL the backend signs, never through the backend, and the method returns what the route's handler answered once the file is stored.
+When the backend declares an [`@Upload` route](/docs/backend/direct-uploads#upload-routes), its generated method takes a `PBFileSource`, the route's input and an optional `onProgress` closure. The app sends the input and file directly to Storage in a single multipart request. Storage keeps the bytes private until the handler accepts them. Await the method to get the handler's response.
 
 ```swift
 import Foundation
@@ -32062,16 +32323,18 @@ func setAvatar(_ png: Data) async throws {
     // profile.avatar: ProfileController's @Upload("/avatar", …) route, with no body of its own.
     _ = try await pb.backend.profile.avatar(file: .data(png, contentType: "image/png")) { progress in
         switch progress.phase {
-        case .authorizing: print("starting")
+        case .authorizing: break // Reserved
         case .uploading: print("\(Int(progress.fraction * 100))%")
-        case .processing: print("the backend is handling it")
+        case .processing: print("Waiting for confirmation")
         @unknown default: break   // a phase a later SDK adds
         }
     }
 }
 ```
 
-`PBFileSource.url(_:filename:contentType:)` streams a file from disk; `.data(_:filename:contentType:)` sends bytes in memory, its type read from the bytes when none is given (a photo from `PhotosPicker` is HEIC, PNG or JPEG). The type matters: storage holds every upload to its bucket's types and size. `BackendUploadProgress` says the `phase` (`authorizing`, `uploading`, `processing`), `sentBytes`, `totalBytes` and `fraction`. The upload route's own name and arguments are your backend's; the example's are an illustration.
+Use `PBFileSource.url(_:filename:contentType:)` for a file on disk and `.data(_:filename:contentType:)` for bytes in memory. If you omit the type, the SDK checks the bytes. The bucket's type and size limits apply.
+
+`BackendUploadProgress` starts in `.uploading`. The byte counts include part headers and any JSON input, so `totalBytes` can exceed the file size. Progress stays monotonic through transport retries. At `.processing`, `fraction` is 1 and the request body has been sent. Wait for the result before showing the new file.
 
 To store a file the app has without a route of its own for it, see [Storage](/docs/ios/storage).
 
@@ -32651,7 +32914,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.71.0 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.73.0 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -33014,10 +33277,10 @@ Use the call's screen sharing control only after an explicit choice. For optiona
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.71.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.73.0")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.71.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.73.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -33445,6 +33708,126 @@ The flag `palbase.debug_console`, given to one user as their own value, opens th
 - [Analytics](/docs/ios/analytics): `$flag_exposure`, and the audiences conditions read
 - [Realtime](/docs/ios/realtime): the socket the change notices travel on
 - [Remote Config on the Web](/docs/web/flags): the same flags in a browser
+
+
+
+<!-- ===== ios/simulators ===== -->
+
+# Simulators
+
+Show a live device in your iOS or macOS app. `PalbaseSimulators` has three SwiftUI views: `Simulator`, `SimulatorPicker` and `SimulatorPackages`. Add it from [the Swift package](/docs/ios/overview). It needs no other Palbase product, and talks to your own backend: write [its controller](/docs/simulators/overview#the-backend) first.
+
+## Show a device
+
+```swift
+import PalbaseSimulators
+import SwiftUI
+
+struct DeviceScreen: View {
+    let id: String
+
+    var body: some View {
+        Simulator(device: id) { ask in
+            try await SimulatorScreen(pb.backend.simulators.screen(id: id, .init(version: ask.version, viewer: ask.viewer)))
+        }
+    }
+}
+```
+
+It says the device's place in the line, that the app is being installed, then shows the live picture with the device's buttons; a web device has a browser's: back, forward, reload and the address. When the connection drops it says so and comes back by itself. At the end it says why the device closed.
+
+`SimulatorScreen(_:)` reads the type `palbase apps:sync` made. An app that reads the JSON itself decodes `SimulatorScreen` with its own `JSONDecoder`.
+
+For buttons of your own, keep a session and leave the ready ones out:
+
+```swift
+import PalbaseSimulators
+import SwiftUI
+
+struct OwnButtons: View {
+    @State var phone: SimulatorSession
+
+    var body: some View {
+        Simulator(phone, controls: false)
+        Button("Home") { Task { try await phone.press(.home) } }
+    }
+}
+```
+
+`phone.status` is what the screen shows now: `waiting`, `connecting`, `live`, `lost` or `over`.
+
+## Pick a device
+
+```swift
+import PalbaseSimulators
+import SwiftUI
+
+struct PickDevice: View {
+    @State private var choice: SimulatorChoice?
+    let onOpen: (SimulatorChoice) -> Void
+
+    var body: some View {
+        SimulatorPicker(selection: $choice) {
+            try await pb.backend.simulators.models().map { try SimulatorModel($0) }
+        }
+        Button("Open") { if let choice { onOpen(choice) } }.disabled(choice == nil)
+    }
+}
+```
+
+`platform: .ios` shows one platform's devices alone: the one of the build to open.
+
+## List and add builds
+
+```swift
+import PalbaseSimulators
+import SwiftUI
+
+struct Builds: View {
+    let onOpen: (SimulatorPackage) -> Void
+
+    var body: some View {
+        ScrollView {
+            SimulatorPackages(onOpen: onOpen, upload: SimulatorUpload(
+                create: { try await SimulatorPackage(pb.backend.packages.create(.init(platform: $0.platform == .ios ? .ios : $0.platform == .web ? .web : .android))) },
+                complete: { try await SimulatorPackage(pb.backend.packages.complete(id: $0)) }
+            )) { cursor in
+                try await SimulatorPackagePage(pb.backend.packages.list(query: .init(cursor: cursor)))
+            }
+        }
+    }
+}
+```
+
+Leave `upload` out for a list alone. `onDelete` adds a button to delete a build. The backend's half is on [Packages](/docs/simulators/packages#from-a-persons-browser-or-phone).
+
+## Colors and words
+
+```swift
+import PalbaseSimulators
+import SwiftUI
+
+struct Branded: View {
+    let phone: SimulatorSession
+
+    private var look: SimulatorsAppearance {
+        var look = SimulatorsAppearance()
+        look.accent = .indigo
+        look.cornerRadius = 20
+        return look
+    }
+
+    private var words: SimulatorLabels {
+        var words = SimulatorLabels()
+        words.home = "Ana ekran"
+        return words
+    }
+
+    var body: some View {
+        Simulator(phone, labels: words).simulatorsAppearance(look)
+    }
+}
+```
 
 
 
@@ -33950,7 +34333,7 @@ func uploadAvatar(_ png: Data) async throws {
 | `publicObject(bucket:path:)` | Reads an object of a public bucket. |
 | `publicURL(bucket:path:)` | A public object's address, for an `AsyncImage`, a share sheet, or a cache of the app's own. |
 
-A signed URL is taken only at the project's own address: one that names another host is refused before anything is sent (`foreign_signed_url`), and one that is not a signed object URL is `invalid_signed_url`.
+A signed upload URL is taken only at the project's own address. A signed download URL is taken there and at the project's [CDN address](/docs/backend/storage#the-cdn), which most of them name: hand it to `download(from:)` as your backend gave it. A URL that names another host, or another project at the CDN, is refused before anything is sent (`foreign_signed_url`), and one that is not a signed object URL is `invalid_signed_url`.
 
 ## What an upload answers
 
@@ -33984,7 +34367,7 @@ A route your backend declares as an upload takes the file in one generated call,
 
 # PalPay on iOS
 
-Add `PalbasePalPay` to the app target from the same [Palbase package](/docs/ios/overview). During the pilot, the [PalPay sandbox](/docs/palpay/overview) runs in the designated test environment. Use the app's existing `PalbaseClient`. Keep your views and your own navigation.
+Add `PalbasePalPay` to the app target from the same [Palbase package](/docs/ios/overview). Every environment has the [PalPay sandbox](/docs/palpay/overview). Use the app's existing `PalbaseClient`. Keep your views and your own navigation.
 
 ## Show the signed-in customer's access
 
@@ -34160,6 +34543,10 @@ Start `resumePurchases()` at app launch as described above. A visible screen fol
 Keep observing access while the screen is open. Dismiss it when the customer gains access, including after a purchase on another device. Closing a refund request leaves access unchanged. Use the verified customer state to decide when to show a refund or remove the benefit.
 
 When `onResult` receives `.scheduled`, keep the current plan active and let the screen explain when the plan changes. Include `.scheduled` in exhaustive switches over `PurchaseScreenSource.Result`. The screen also explains `already_subscribed` and `store_other_account` in Turkish and English. The original error is available in `onError`.
+
+## Create the products in App Store Connect
+
+[Let PalPay write the published catalog](/docs/palpay/cli#write-the-catalog-to-the-stores), or create each product in App Store Connect yourself. Each plan, a one-time product's too, is a product whose ID is the product key and the plan key with a dot between them, such as `pro.month` or `coins.pack`.
 
 ## Check a sandbox build
 
@@ -34381,7 +34768,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.71.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.73.0")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -34615,7 +35002,7 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, billing, payments, wallet) is an artifact of its own that hangs off the same client, as `pb.config`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.58.0**.
+The version on this page is **0.60.0**.
 
 ## Requirements
 
@@ -34660,7 +35047,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.60.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -34850,7 +35237,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.58.0` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
+Requests also carry `X-Palbase-SDK: android/0.60.0` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
 
 ### Observable state
 
@@ -35288,7 +35675,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.60.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -35416,7 +35803,7 @@ What only you set: the SHA-256 of the certificates your releases are signed with
 
 ## Uploads
 
-A route the backend declares with `@Upload` takes the file in the app's call: the call goes to the project's storage, which writes the file where the route's template says and then runs the route's handler with it ([Upload routes](/docs/backend/direct-uploads#upload-routes)). Its generated function takes the bytes, a file name, an optional content type and a progress callback:
+When the backend declares an [`@Upload` route](/docs/backend/direct-uploads#upload-routes), the app sends the input and file directly to Storage in a single multipart request. Storage keeps the bytes private until the handler accepts them. The generated function takes the bytes, a file name, an optional content type and a progress callback.
 
 <!-- given: bytes: ByteArray, var progress: Double -->
 
@@ -35432,7 +35819,9 @@ val avatar = pb.backend.profile.avatar(
 
 A route with path parameters, a body or a query string takes them first, in that order, as any generated call does, and then the file.
 
-`UploadProgress.phase` is `UPLOADING` while the bytes go, then `PROCESSING` while the backend's handler runs, with `fraction` at 1. A content type left out is read from the bytes, then from the file name's extension. What the handler answers is the call's answer (`ProfileAvatarResponse` here), and a refusal it throws deletes the file. A file a backend signed an upload URL for goes through [Storage](/docs/android/storage) instead.
+`UploadProgress.phase` starts in `UPLOADING`. The byte counts include part headers and any JSON input, so `totalBytes` can exceed the file size. Progress stays monotonic through transport retries. At `PROCESSING`, `fraction` is 1 and the request body has been sent. Wait for the call to return the handler's result (`ProfileAvatarResponse` here) before showing the new file.
+
+If you omit the content type, the SDK checks the bytes and then the file name's extension. If the backend already provided a signed upload URL, use [Storage](/docs/android/storage).
 
 ## Untyped calls
 
@@ -35909,7 +36298,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.60.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // pushes: the FCM token, and the service that draws them
     implementation("studio.palbase:palbase-messaging")  // pb.messaging
@@ -36120,7 +36509,7 @@ Add `palbase-support` to a [configured project](/docs/android/overview). Custome
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.60.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-support")
     implementation("studio.palbase:palbase-messaging")
@@ -36269,7 +36658,7 @@ Use the system screen capture prompt on an explicit share action. Stop capture o
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.60.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // the FCM token, and the service a ring arrives through
     implementation("studio.palbase:palbase-calls")      // pb.calls
@@ -36667,6 +37056,145 @@ The debug console is opened for one user the same way ([Debug Console](/docs/and
 
 
 
+<!-- ===== android/simulators ===== -->
+
+# Simulators
+
+Show a live device in your Android app. `palbase-simulators` has three Jetpack Compose components: `Simulator`, `SimulatorPicker` and `SimulatorPackages`. It needs no other Palbase artifact, and talks to your own backend: write [its controller](/docs/simulators/overview#the-backend) first.
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation(platform("studio.palbase:palbase-bom:0.60.0"))
+    implementation("studio.palbase:palbase-simulators")
+}
+```
+
+## Show a device
+
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import studio.palbase.generated.*
+import studio.palbase.simulators.Simulator
+import studio.palbase.simulators.SimulatorScreen
+
+@Composable
+fun DeviceScreen(id: String) {
+    Simulator(id, Modifier.fillMaxSize()) { ask ->
+        SimulatorScreen.of(pb.backend.simulators.screen(id, SimulatorsScreenRequest(version = ask.version, viewer = ask.viewer)))
+    }
+}
+```
+
+It says the device's place in the line, that the app is being installed, then shows the live picture with the device's buttons; a web device has a browser's: back, forward, reload and the address. When the connection drops it says so and comes back by itself. At the end it says why the device closed.
+
+`SimulatorScreen.of` reads the type `palbase apps:sync` made. An app that has the JSON itself calls `SimulatorScreen.parse`.
+
+For buttons of your own, keep a session and leave the ready ones out:
+
+```kotlin
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import studio.palbase.simulators.Simulator
+import studio.palbase.simulators.SimulatorButton
+import studio.palbase.simulators.SimulatorSession
+
+@Composable
+fun OwnButtons(phone: SimulatorSession) {
+    val scope = rememberCoroutineScope()
+    Simulator(phone, controls = false)
+    Button({ scope.launch { phone.press(SimulatorButton.HOME) } }) { Text("Home") }
+}
+```
+
+`phone.status` is a `StateFlow` of what the screen shows now: `Waiting`, `Connecting`, `Live`, `Lost` or `Over`.
+
+## Pick a device
+
+```kotlin
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import studio.palbase.simulators.SimulatorChoice
+import studio.palbase.simulators.SimulatorModel
+import studio.palbase.simulators.SimulatorPicker
+
+@Composable
+fun PickDevice(onOpen: (SimulatorChoice) -> Unit) {
+    var choice by remember { mutableStateOf<SimulatorChoice?>(null) }
+    SimulatorPicker(choice, { choice = it }) { SimulatorModel.listOf(pb.backend.simulators.models()) }
+    Button({ choice?.let(onOpen) }, enabled = choice != null) { Text("Open") }
+}
+```
+
+`platform = SimulatorPlatform.ANDROID` shows one platform's devices alone: the one of the build to open.
+
+## List and add builds
+
+```kotlin
+import androidx.compose.runtime.Composable
+import studio.palbase.generated.*
+import studio.palbase.simulators.SimulatorPackage
+import studio.palbase.simulators.SimulatorPackagePage
+import studio.palbase.simulators.SimulatorPackages
+import studio.palbase.simulators.SimulatorPlatform
+import studio.palbase.simulators.SimulatorUpload
+
+@Composable
+fun Builds(onOpen: (SimulatorPackage) -> Unit) {
+    val upload = SimulatorUpload(
+        create = {
+            val platform = when (it.platform) {
+                SimulatorPlatform.IOS -> PackagesCreateRequestPlatformValue.IOS
+                SimulatorPlatform.WEB -> PackagesCreateRequestPlatformValue.WEB
+                else -> PackagesCreateRequestPlatformValue.ANDROID
+            }
+            SimulatorPackage.of(pb.backend.packages.create(PackagesCreateRequest(platform)))
+        },
+        complete = { SimulatorPackage.of(pb.backend.packages.complete(it)) },
+    )
+    SimulatorPackages(onOpen, upload = upload) { cursor ->
+        SimulatorPackagePage.of(pb.backend.packages.list(PackagesListQuery(cursor)))
+    }
+}
+```
+
+Leave `upload` out for a list alone. `onDelete` adds a button to delete a build. The backend's half is on [Packages](/docs/simulators/packages#from-a-persons-browser-or-phone).
+
+## Colors and words
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
+import studio.palbase.simulators.LocalSimulatorsAppearance
+import studio.palbase.simulators.Simulator
+import studio.palbase.simulators.SimulatorLabels
+import studio.palbase.simulators.SimulatorSession
+import studio.palbase.simulators.SimulatorsAppearance
+
+@Composable
+fun Branded(phone: SimulatorSession) {
+    val look = SimulatorsAppearance.Light.copy(accent = Color(0xFF4F46E5), cornerRadiusDp = 20f)
+    CompositionLocalProvider(LocalSimulatorsAppearance provides look) {
+        Simulator(phone, labels = SimulatorLabels(home = "Ana ekran"))
+    }
+}
+```
+
+Without a look of your own, the parts follow the system's light or dark theme. A phone whose Android System WebView is from before 2020 is asked to update it.
+
+
+
 <!-- ===== android/analytics ===== -->
 
 # Analytics
@@ -36768,7 +37296,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.58.0"
+    id("studio.palbase") version "0.60.0"
 }
 ```
 
@@ -37052,9 +37580,9 @@ val address: java.net.URI = pb.storage.publicUrl("public-assets", "logo.png")
 
 `publicUrl` is `https://<ref>.palbase.studio/storage/public/{bucket}/{path}`, with each part encoded as one path segment.
 
-## Signed URLs stay at the project's address
+## Signed URLs stay with the project
 
-A signed URL is taken only at the project's own address, the configuration's `url`. A URL that names another host is refused before anything is sent (`foreign_signed_url`), so a URL from somewhere else never takes the user's request away from the project. A URL that is not a signed object URL is `invalid_signed_url`.
+A signed upload URL is taken only at the project's own address, the configuration's `url`. A signed download URL is taken there and at the project's [CDN address](/docs/backend/storage#the-cdn), which most of them name: hand it to `download` as your backend gave it. A URL that names another host, or another project at the CDN, is refused before anything is sent (`foreign_signed_url`), so a URL from somewhere else never takes the user's request away from the project. A URL that is not a signed object URL is `invalid_signed_url`.
 
 ## Through your backend's upload routes
 
@@ -37072,7 +37600,7 @@ A backend route declared with `@Upload` takes the file in the same call as its b
 
 # PalPay on Android
 
-Add `studio.palbase:palbase-palpay` under the [Palbase BOM](/docs/android/overview). The artifact includes Google Play Billing. During the pilot, the [PalPay sandbox](/docs/palpay/overview) runs in the designated test environment. Reuse the signed-in `PalbaseClient` and collect the data on your own screens.
+Add `studio.palbase:palbase-palpay` under the [Palbase BOM](/docs/android/overview). The artifact includes Google Play Billing. Every environment has the [PalPay sandbox](/docs/palpay/overview). Reuse the signed-in `PalbaseClient` and collect the data on your own screens.
 
 ## Observe access, credits and orders
 
@@ -37101,7 +37629,7 @@ Show a sales prompt only for `INACTIVE` and no pending order for the membership.
 
 ## Create the products in Play Console
 
-Create each Android product of the published catalog in Play Console. PalPay names them by the catalog's keys:
+[Let PalPay write the published catalog](/docs/palpay/cli#write-the-catalog-to-the-stores), or create each Android product in Play Console yourself. PalPay names them by the catalog's keys:
 
 - A subscription's product ID is its product key. Each plan is an auto-renewing base plan whose ID is the plan key, with `-` for `_`: the `pro` subscription has the base plans `month` and `year`. A one-time product's ID is its product key.
 - A plan with an `intro` in the catalog needs an offer with the ID `intro` on its base plan. Choose **Developer-determined (in-app)** eligibility and add the phases of the plan's introductory terms, such as a one-week free trial for `free_trial` lasting `P1W`. PalPay names this offer to a customer who has not had the product on any channel, as it gives the web trial. Catalog validation warns with `play_offer_required` for each such plan, so `palpay:stores:doctor` lists them under `catalog_problems`. A catalog offer keyed `intro` is refused for a product sold on Google Play.
@@ -37957,6 +38485,7 @@ It answers a `PalbaseServer`:
 | `wallet` | a customer's closed-loop wallets: definitions, balances, credits and charges, holds (`withWalletHold`), transfers ([Wallets & QR](/docs/wallet/overview)) | wallet |
 | `realtime` | broadcast, state, the channel declaration, limits ([Realtime](/docs/backend/realtime)) | realtime |
 | `secrets` | the project's secrets, by environment ([Secrets](/docs/backend/secrets)) | secrets |
+| `sim` | live iOS, Android and web devices, the builds they open, each customer's limits ([Simulators](/docs/simulators/overview)) | sim |
 | `storage` | buckets, objects, signed URLs ([Storage](/docs/backend/storage)) | storage |
 | `stores` | builds, TestFlight and Google Play distribution ([App Distribution](/docs/distribution/overview)) | stores |
 | `transit` | end-to-end request payload encryption keys ([Request Encryption](/docs/backend/request-encryption)) | — |
@@ -38431,7 +38960,7 @@ The token is shown once. It does at most what its role does and never more than 
 
 ## Confirming for your users
 
-A few steps are a person's to confirm — sending an app to App Review, releasing it, expiring a build ([Actions](/docs/distribution/overview#actions)). Your users have no Palbase account, so your server confirms for them with your organization's token, once an owner or an admin turns on **Confirms for people** for it in Studio (**Organization › Access tokens**). Each confirmation names the person, and the action keeps them as its decider:
+A few steps are a person's to confirm — sending an app to App Review, releasing it, expiring a build ([Actions](/docs/distribution/overview#actions)). Your users have no Palbase account, so your server confirms for them with your organization's token, once an owner or an admin turns on **Confirms for people** for it in Studio (**Organization › Access tokens**). A `member` token is enough, and the safer one to keep for this: naming a person, it confirms a planned store action or a [catalog's plan](/docs/billing/catalog), and otherwise does only what a member may. Each confirmation names the person, and the action keeps them as its decider:
 
 ```ts
 import { PalbaseCloud } from "palbase/cloud";
@@ -38855,7 +39384,7 @@ A domain of the environment can serve its whole address, not its sign-in alone: 
 At the domain:
 
 - **Sessions.** A session begun at the domain names it as its issuer (`iss`), and its tokens open the environment's APIs at either address. A machine is told the environment's other issuers in `PALBASE_ISSUERS` — its domains, comma-separated `https://` addresses, unset while it has none: a backend that checks a user's token takes one whose `iss` is `PALBASE_URL` or one of those, and whose `aud` names that same `iss`; the keys are the environment's, read at `PALBASE_URL`.
-- **Storage.** A signed URL asked for at the domain names the domain; one asked for at the environment's own address names that one. A signature is the environment's, not an address's: either reads at both. A video's, or a file's over 25 MiB, signed download URL names the environment's own address wherever it is asked for, as it is read there; read with a public or signed URL at the domain, such a file is redirected (`302`) to the same URL at the environment's own address.
+- **Storage.** A signed upload URL asked for at the domain names the domain; one asked for at the environment's own address names that one. A signed download URL names [the CDN's address](/docs/backend/storage#the-cdn) wherever it is asked for. A signature is the environment's, not an address's: with the same path after `/signed/` and the same query, it reads at `/storage/signed/…` at the domain and at the environment's own address too. A video's, or a file's over 25 MiB, signed download URL names the environment's own address wherever it is asked for, as it is read there; read with a public or signed URL at the domain, such a file is redirected (`302`) to the same URL at the environment's own address.
 - **Realtime.** The socket opens at `wss://api.example.com/realtime/v1/websocket`, as at the own address.
 - **What keeps the own address.** The addresses Palbase gives a provider, or hands out to be called later — payment providers' webhooks and payers' return pages, store notifications, an AI trigger's hook, install and connect links — name `https://<ref>.palbase.studio`, which answers whatever the domain does.
 - **Limits.** A request to the domain goes through the CDN in front of it: its body is 100 MB at most, and an answer not begun within 125 seconds is cut.
@@ -41901,7 +42430,7 @@ A system that later brings its tables to a database of the project names them in
 
 # PalPay
 
-PalPay handles orders and subscriptions through your existing Palbase client. Build your own screens and use the project's Palbase credentials. During the pilot, sandbox access is limited to the designated test environment. The app uses the same calls for every supported payment provider. Existing [Payments](/docs/payments/overview), [Billing](/docs/billing/overview) and Wallet clients keep their current routes.
+PalPay handles orders and subscriptions through your existing Palbase client. Build your own screens and use the project's Palbase credentials. Every environment starts in the sandbox, where no money moves and no payment provider account is needed. The app uses the same calls for every supported payment provider. Existing [Payments](/docs/payments/overview), [Billing](/docs/billing/overview) and Wallet clients keep their current routes.
 
 | In the app | What to use it for |
 | --- | --- |
@@ -42009,19 +42538,42 @@ Apps integrating provider controls directly can use `payments.form(checkout, sta
 
 ## Take real payments
 
-Whether money moves belongs to the environment. Your apps and server run the same code before and after, with no mode to pass and no second integration. Keep one environment for testing and open another to real payments, each with its own project keys.
+An environment takes test payments from its first day, and real ones beside them once you open them. Your apps and server run the same code for both, with the same project keys. PalPay decides which a purchase is, so there is no mode to pass and nothing to switch in a release.
 
-Read `sandbox` from `merchant.getSettings()`. Opening an environment is one way. Its catalog, purchase screens, offers, settings and store apps stay. Test sales, customers, credits, test connections and sellers are removed, and only once you confirm it. After opening:
+Who buys decides it. Everybody pays with real money once it is open, except the people on your **test list**, who go on with test payments in the same app. Add a person's Palbase user ID or PalPay customer ID under **PalPay → Settings → Digital purchases**. A request about an existing order, subscription or customer finds the one it names, whichever it is.
 
-- A live environment accepts live keys alone, and a test environment test keys alone. The answer names the mismatch, `test_key_in_live` or `live_key_in_test`.
-- The simulator and the test endpoints are refused with `live_environment`. Until a live account is connected and chosen for a currency, a payment in it is refused with `payment_account_required`.
-- App Store and Google Play purchases are recorded as their store signed them. Purchases by your testers and by App Review carry `sandbox: true` and stay out of your reports. Choose who may make them under the purchase settings.
+1. In Studio open **PalPay → Settings** and choose **Real payments** at the top of the page. [Connect a live account](#connect-your-own-account) there and choose the currencies it takes. An App Store or Google Play app you [connected](/docs/palpay/cli#connect-a-new-app) serves both already.
+2. Under **Real payments** choose **Start accepting payments**. PalPay asks each live account whether it can take payments first and says what is missing.
 
-Open it in Studio under **PalPay → Settings → Real payments**. `live_available` says whether the environment could be opened now. While it is `false`, real payments are not open on Palbase yet and testing works as described here.
+Nothing you tested is moved or deleted, and your catalog, purchase screens, offers, settings and store apps serve both. What you change in them changes for both at once.
 
-## Connect a Stripe key
+- Reports, payments and customers show the real ones once those are open. Choose **Test payments** at the top of a page to see the others. A server that lists or reports takes `sandbox: true` or `sandbox: false` for the same choice.
+- Every event your server receives says which it is of, in `sandbox`. A catalog, screen or setting that changed is of neither and has no such field.
+- A live account takes live keys alone and a test account test keys alone. The answer names the mismatch, `test_key_in_live` or `live_key_in_test`. The simulator works on test payments alone.
+- Coupons are copied once, unused, when you first open. From then on each side has its own, and so do marketplace sellers.
+- App Store and Google Play purchases are recorded as their store signed them. A purchase paid with real money is a real one even when a person on your test list made it, and their app shows its access once they leave the list. A test purchase by App Review or TestFlight carries `sandbox: true` and stays out of your reports.
+- To stop, choose **Pause new payments**. No new real order or subscription starts until you resume. Renewals, refunds and results go on.
 
-Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard open **Developers → API keys → Create secret key**, choose **Sharing with a third-party service** and then **Custom permissions**. Grant the permissions for the features you use and leave unrelated permissions at None. A key can connect even if a feature has insufficient access. Stripe then refuses the call that needs it when a buyer pays, a period renews or a dispute is answered. The purchase's history shows that work waiting with `reason: account_unavailable`.
+`merchant.getSettings()` answers with `live_state`: `closed`, `active` or `paused`. It is there to be shown; your code has nothing to decide by it. While `live_blocker` is `live_unavailable`, real payments are not open on Palbase yet and testing works as described here.
+
+## Connect your own account
+
+The simulator needs no account. To take payments with your own Stripe or iyzico account, open **PalPay → Settings → Payment accounts** in Studio, choose the currencies it takes and choose **Connect**. Test payments take test keys and real payments live ones, each under its own choice at the top of the page.
+
+It opens a page that works once, for 30 minutes. Only the page sees the keys. If someone else holds the account, send them the private link from Studio. Once the keys are confirmed, the account takes payments and subscriptions in the currencies you chose.
+
+- **Stripe.** Choose **Create the key in Stripe** on the page. Stripe's form opens with the permissions below already chosen. Review them, create the key and paste it into the page. PalPay then adds its notification address to your Stripe account.
+- **iyzico.** Paste the API key and the secret key from **Firma Ayarları → API Anahtarları**. The page then shows the notification address to enter in the panel.
+
+EUR, GBP and USD go to Stripe and TRY to iyzico unless you choose otherwise. A currency another account already takes stays there until you choose to move it. Orders and subscriptions that are already open always finish on the account they started with.
+
+With your own account you are the seller. The money, the provider's fees, refunds and disputes are between you and the provider, and Palbase takes no share of a sale.
+
+For new keys of the same account, open the account in Studio and choose **Enter new keys**. The notification setup and the currencies stay. An account you archived comes back when you connect it again.
+
+### What the Stripe key may do
+
+The page asks Stripe for a restricted key with these permissions. If you make the key yourself, open **Developers → API keys → Create secret key**, choose **Sharing with a third-party service** and then **Custom permissions**. Grant the permissions for the features you use and leave unrelated permissions at None. A key can connect even if a feature has insufficient access. Stripe then refuses the call that needs it when a buyer pays, a period renews or a dispute is answered. The purchase's history shows that work waiting with `reason: account_unavailable`.
 
 | Permission | Access | Stripe resource | What PalPay does with it |
 | --- | --- | --- | --- |
@@ -42038,6 +42590,7 @@ Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard op
 | `tax_settings_read` | read | Tax Settings | Optional. Check whether Stripe Tax setup is pending after Stripe rejects an automatic-tax invoice. |
 | `invoice_write` | write | Invoices | Read a subscription's periods and issue, pay or void a company's invoice. |
 | `coupon_write` | write | Coupons | Make the coupon an offer's discount is. |
+| `webhook_write` | write | Webhook Endpoints | Make the endpoint the account's notifications are sent to when it is connected. |
 | `billing_clock_write` | write | Test Clocks | Move a sandbox subscription through its periods (a test key alone). |
 
 ### Recover a blocked invoice
@@ -42076,10 +42629,10 @@ Stripe offers Apple Pay and Google Pay when the wallet is enabled under **Settin
 
 ## Hear the provider's notifications
 
-Every connection has a `webhook_url` (`palbase palpay:connections:get <id>`). Send the provider's notifications there and PalPay learns a payment's outcome within seconds, also when the buyer never comes back to your page. Without them PalPay still reads each payment itself, only later. A notification counts only when it is signed for that connection: any other is answered with `404` and changes nothing. The connection's `last_notification_at` is the newest one PalPay accepted.
+Every connection has a `webhook_url` (`palbase palpay:connections:get <id>`). [Connecting an account](#connect-your-own-account) sets it up at Stripe and shows it for iyzico. With the provider's notifications arriving there, PalPay learns a payment's outcome within seconds, also when the buyer never comes back to your page. Without them PalPay still reads each payment itself, only later. A notification counts only when it is signed for that connection: any other is answered with `404` and changes nothing. The connection's `last_notification_at` is the newest one PalPay accepted.
 
 - **iyzico.** In the iyzico merchant panel open **Ayarlar → Firma Ayarları → İşyeri Bildirimleri**, turn on **Ödeme bildirimlerini gönder** and enter the `webhook_url`. iyzico signs its notifications (`X-IYZ-SIGNATURE-V3`) only once it has enabled signatures on the account: ask entegrasyon@iyzico.com, for the sandbox account and the live account each. An iyzico account has one notification address, so it notifies one connection. An account that sells subscriptions has a second section there, **İşyeri Abonelik Ödeme Bildirimleri**: turn on the successful (and, if you want them, the failed) subscription payment notifications with the same `webhook_url`, and link the connection with your merchant number (**Üye İşyeri Numarası**, on the same page) as `merchant_id`. iyzico signs a subscription notification with that number but does not send it, so without it PalPay cannot verify them and the subscription route reads `signed_hooks: false`.
-- **Stripe.** In the Stripe Dashboard add a webhook endpoint at the `webhook_url` for events on your account with `checkout.session.*`, `payment_intent.*`, `refund.*`, `invoice.*`, `setup_intent.*`, `customer.subscription.*` and `charge.dispute.*`, then link the connection again with its key and the endpoint's signing secret as `webhook_secret`. Events of other integrations on the same account are ignored.
+- **Stripe.** The connection page adds the endpoint itself when the key has `webhook_write`. Without that permission, give it to the key and enter the key again. To add the endpoint by hand, open the Stripe Dashboard and add a webhook endpoint at the `webhook_url` for events on your account with `checkout.session.*`, `payment_intent.*`, `refund.*`, `invoice.*`, `setup_intent.*`, `customer.subscription.*` and `charge.dispute.*`, then link the connection again with its key and the endpoint's signing secret as `webhook_secret`. Events of other integrations on the same account are ignored.
 
 ## Show membership on another device
 
@@ -42151,6 +42704,42 @@ Run `palpay:payments:get` to inspect attempts and refunds. Use `palpay:finance:s
 
 When a store operator needs to connect a test app, issue a private setup link for its identifier. The link is single-use and scoped to that app. Keep the credentials on the setup page. Use separate sandbox notification endpoints. A local StoreKit test signature works only on the isolated development server.
 
+### After a restore from a backup
+
+If Palbase ever restores your environment's database from a backup, PalPay may no longer know orders and refunds made shortly before. The provider still does. PalPay compares each connected account with the database and starts no new charge until that is done.
+
+- **A payment you hold answers `404`.** Create the order again with the same `order_ref`, amount and currency. PalPay finds the original charge and does not charge the customer again.
+- **A refund is missing.** Request the same amount again for the same payment. PalPay finds the original refund and does not send another one.
+- **A subscription is missing.** When the customer asks for the same plan again, PalPay looks for the one they already pay for. If it cannot prove that a subscription at iyzico is theirs, the purchase stays in `review` and nobody is charged.
+
+`palpay:finance:ledger:audit` returns the progress in `restores` and everything still missing in `forgotten`. Studio shows both under **Ledger**. If you settle a missing movement at the provider yourself, open it there and remove it from the list. From then on the same order or refund counts as a new one.
+
+## A customer's own data
+
+People can ask what you keep about them, and ask you to delete it. PalPay's record is separate from [what auth holds](/docs/auth/users#a-users-own-data), so export both.
+
+```sh
+palbase palpay:customers --q usr_01J… --json                 # finds the PalPay customer ID
+palbase palpay:customers:profile:get "$CUSTOMER_ID" --out profile.json
+palbase palpay:customers:get "$CUSTOMER_ID" --out orders.json
+palbase palpay:customers:state "$CUSTOMER_ID" --out access.json
+palbase palpay:customers:invoices "$CUSTOMER_ID" --out invoices.json
+palbase palpay:customers:methods "$CUSTOMER_ID" --out cards.json
+palbase palpay:customers:credits "$CUSTOMER_ID" --out credits.json
+```
+
+The profile holds the name, email, phone and billing address. Cards are masked: PalPay never has the full number. Long lists come in pages; pass `next_cursor` as `--cursor` for the next one.
+
+An order paid through iyzico also needs the buyer's identity number and address, which you send in `preferences.contact`. You can send them with every order: PalPay drops them when the account taking the order doesn't ask for them. Otherwise it keeps them encrypted only while the order can still open a payment page, and deletes them once it is paid or canceled. No address returns them.
+
+When a user is deleted in auth, PalPay does the following:
+
+- It deletes their profile, contact details and saved cards.
+- It stops renewing their web subscriptions. A period already paid for runs to its end.
+- It deletes the customer it made for them in your Stripe account, with their contact and cards. A payment still under way or a running subscription is waited for first.
+
+Orders, refunds and invoices stay under a customer ID that no longer leads to the person, so your books still add up. What Stripe and iyzico keep about past payments stays in your account with them. Subscriptions bought in the App Store or Google Play are canceled by the customer in the store. For a customer without an account, use `palpay:customers:retire`.
+
 
 
 <!-- ===== palpay/cli ===== -->
@@ -42172,7 +42761,7 @@ PROJECT_ID=$(jq -er '.project.id' "$private/project.json")
 ENV_REF=$(jq -er '.environment.ref' "$private/project.json")
 ```
 
-Keep the project response private. It contains keys. Register an app with `palbase apps:create` and configure its origin or bundle identifier with `palbase apps:env:set` when your app needs it. A new project starts with its own environment. During the pilot, only the designated test environment has PalPay access. A `palpay_unavailable` error means you should check the selected project and access before proceeding.
+Keep the project response private. It contains keys. Register an app with `palbase apps:create` and configure its origin or bundle identifier with `palbase apps:env:set` when your app needs it. A new project starts with its own environment. Every environment can use PalPay with test money.
 
 ```sh
 set -eu
@@ -42531,6 +43120,28 @@ jq '{identifier, connected, service_account, notification_topic, listening}' "$s
 
 `play_not_invited` means that Play does not let the account read the app yet. Google can take some time to apply an invitation. `app_not_registered` means that the environment has no Android app with this package.
 
+### Write the catalog to the stores
+
+PalPay makes the published catalog's products in App Store Connect and Google Play for you. It writes to the connected app of each channel, as the environment's [Apple account](/docs/distribution/overview) and as the account your Play Console invited. In Play Console, also give that account **Manage store presence** for the app. First read what each store still lacks. Nothing is written.
+
+```sh
+palpay_demo palpay:catalog:stores > "$store_work/lacking.json"
+jq '{ios: .ios.steps, android: .android.steps}' "$store_work/lacking.json"
+```
+
+Show the steps to the person who decides. A step marked `irreversible` uses an ID that the store never gives back, even after the product is deleted. A product you already made under the same ID is found and kept. Then confirm exactly that comparison by its `digest`.
+
+```sh
+jq '{digest}' "$store_work/lacking.json" |
+  palpay_demo palpay:catalog:stores:write --file - --yes --out "$store_work/write.json"
+palpay_demo palpay:catalog:stores:writes:get "$(jq -r .id "$store_work/write.json")" |
+  jq '{state, ios: .ios.result, android: .android.result}'
+```
+
+`state` stays `applying` until each store has answered. After `failed`, read the reason under that store's `result`, fix it and compare again: what is missing is listed again. `stores_changed` means that the catalog or a connected app changed since you compared. Each new catalog revision lists only its own changes. In Studio, use **Catalog → App stores → Review store changes**.
+
+A new App Store product also needs its [review screenshot](/docs/billing/catalog#review-screenshots), and Apple reviews it with an app version.
+
 ### Try native purchases on a simulator
 
 `palpay:stores:doctor` compares the registered app with the published catalog and reports the product and base plan IDs each store must hold. Add `--device` to inspect one running simulator or emulator. It never opens a purchase.
@@ -42785,7 +43396,7 @@ export function showWorkshop(host: HTMLElement, sales: PalPay, reference: string
 }
 ```
 
-A provider's hosted page, such as Stripe Checkout for a subscription, can be ready only after the purchase answers. The screen then calls `onResult` again, once, with its `redirect_url`. Keep observing [customer state](/docs/palpay/overview) for access. Use one reference per purchase attempt and preserve it for a retry. Call the returned cleanup function when the container leaves the page. The renderer reports the visible decision, follows new publications and handles selection. Do not send a second view manually. Web restore refreshes the signed-in account. A customer who already has a plan of the product — bought in a store app, or the same plan — is refused with `already_subscribed` (a `PalbaseError` passed to `onError`) and nothing is charged: tell them the plan is managed where it was bought.
+A provider's hosted page, such as Stripe Checkout for a subscription, can be ready only after the purchase answers. The screen then calls `onResult` again, once, with its `redirect_url`. Keep observing [customer state](/docs/palpay/overview) for access. Use one reference per purchase attempt and preserve it for a retry. Call the returned cleanup function when the container leaves the page. The renderer reports the visible decision, follows new publications and handles selection. Do not send a second view manually. Web restore refreshes the signed-in account. A customer who already has a plan of the product — bought in a store app, or the same plan — is refused with `already_subscribed` (a `PalbaseError` passed to `onError`) and nothing is charged: tell them the plan is managed where it was bought. An offer that changed after the buyer saw it is refused with `offer_changed`, and nothing is charged either: refresh the offers and show the new terms. An app that was open while you opened real payments gets this once, for an offer it had read before.
 
 If the placement becomes unavailable, keep the membership status and restore action visible in your app. A missing offer tells you nothing about an existing subscription. When the screen returns, use the controls on the current screen. The web renderer disconnects the old buttons when it removes them or when you call `screen.destroy()`.
 
@@ -43943,10 +44554,10 @@ Handle `PaymentResult.authorized` separately in exhaustive switches. It means th
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.71.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
+Add `https://github.com/palgroup/palbase-swift` (0.73.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.71.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.73.0")
 ```
 
 Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
@@ -44103,7 +44714,7 @@ Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optio
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.60.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-payments")
     implementation("studio.palbase:palbase-payments-ui")
@@ -49298,7 +49909,7 @@ palbase stores:actions:decline <action id>
 
 A confirmation names the hash of the plan that was shown, runs it once, and only within a day of planning. It is a person's: a signed-in CLI or Studio's **App Distribution › Actions**, where planned actions wait under **Waiting for you**. An access token, an environment token or the secret key alone is refused (`403 person_required`), so a build machine plans and a person confirms. The CLI shows what the action does and asks before it runs, in every environment; `-y` confirms without asking. Declining needs no person.
 
-A platform whose own users have no Palbase account — a product studio that runs its customers' stores from its own pages — confirms for them with its organization's access token, once an owner or an admin of the organization turns on **Confirms for people** for that token (Studio's **Organization › Access tokens**). Each confirmation then names the person it is for in the `Palbase-For` header (1 to 128 of letters, digits and `. _ : @ -`, such as `yourplatform:user_42`), and the action keeps them as its decider, beside the token. A token without it that names anyone is refused (`403 token_does_not_confirm`); one with it that names no one confirms nothing. In `palbase/cloud`, give the client a `fetch` that sets the header for the person who clicked.
+A platform whose own users have no Palbase account — a product studio that runs its customers' stores from its own pages — confirms for them with its organization's access token, once an owner or an admin of the organization turns on **Confirms for people** for that token (Studio's **Organization › Access tokens**); a `member` token is enough. Each confirmation then names the person it is for in the `Palbase-For` header (1 to 128 of letters, digits and `. _ : @ -`, such as `yourplatform:user_42`), and the action keeps them as its decider, beside the token. A token without it that names anyone is refused (`403 token_does_not_confirm`); one with it that names no one confirms nothing. In `palbase/cloud`, give the client a `fetch` that sets the header for the person who clicked.
 
 ## In Studio
 
@@ -49462,7 +50073,7 @@ An unsigned build carries no entitlements, so the build machine says what each b
 }
 ```
 
-A target's `.entitlements` file is that object in another form: `plutil -convert json -o - Shop/Shop.entitlements` prints it. `$(AppIdentifierPrefix)` and `$(TeamIdentifierPrefix)` are resolved as Xcode resolves them when it signs.
+A target's `.entitlements` file is that object in another form: `plutil -convert json -o - Shop/Shop.entitlements` prints it. `$(AppIdentifierPrefix)`, `$(TeamIdentifierPrefix)`, `$(PRODUCT_BUNDLE_IDENTIFIER)` and `$(CFBundleIdentifier)` are resolved as Xcode resolves them when it signs. A build setting of your own is known only to your project: write its value.
 
 The bundle is signed with what it asks for, bounded by what its profile grants:
 
@@ -49472,7 +50083,7 @@ The bundle is signed with what it asks for, bounded by what its profile grants:
 
 ### The certificate
 
-The first delivery makes an Apple Distribution certificate on the account, with a private key Palbase keeps sealed. It is the account's: every environment connected to the same account uses that one certificate, each after reading it from Apple with its own key. When Apple revokes it, or it is about to expire, a new one is made.
+When Palbase makes the account's App Store Connect key with an Apple ID, it makes the account's Apple Development and Apple Distribution certificates right after it; on an account whose key you connected yourself, the first delivery makes them. Palbase keeps their private keys sealed. They are the account's: every environment connected to the same account uses them, each after reading them from Apple with its own key. When Apple revokes one, or it is about to expire, a new one is made.
 
 Apple lets an account hold only a few distribution certificates. Connecting the key, or checking the account again, reads the ones the team holds (it makes none: a certificate made to find out would take a place): when the team holds as many Apple Distribution certificates as Apple allows — three, the limit teams meet; Apple documents no number —, none of them one Palbase goes on signing with, the account's signing says `certificate_limit` and names them. Palbase's own, within a day of expiring, is made anew by the next build, which needs a place too. A certificate request still pending at Apple is in no list, and is not counted. Revoke one you no longer use at **developer.apple.com › Certificates**, then `palbase stores:apple:check`. A delivery sent meanwhile fails with `certificate_limit`. Apple lets only an Admin key make the certificate: a key that does not reach the team's certificates says `role_insufficient` on connecting — give it the Admin role, or connect an Admin key.
 
@@ -49518,6 +50129,23 @@ palbase stores:groups:add-build <group id> "$PACKAGE" -E main
 | `palbase stores:groups:add-build <group id> <package id>` | Gives the group a package TestFlight has. `stores:deliver --groups` does it as the delivery is ready. |
 | `palbase stores:groups:rename <group id> <name>` | Renames it and its TestFlight groups |
 | `palbase stores:groups:delete <group id>` | Deletes it and its TestFlight groups: its testers keep what other groups gave them |
+
+To invite one person without naming everyone the group holds, `POST /stores/groups/{group_id}/testers` with their `email`; `POST /stores/groups/{group_id}/testers/remove` takes one out. Neither touches anyone else, those added in App Store Connect too. With `"team_only": true` someone who is not one of the account's App Store Connect users is refused (`422 not_on_team`) rather than put in the external group, where a build waits for Beta App Review.
+
+## What TestFlight has now
+
+A delivery says how Palbase handed a package over. Where its build stands since is Apple's to say, and `GET /stores/apps/{app_id}/testflight` reads it from App Store Connect as you ask: the app's groups and its newest 50 iOS builds, those made or uploaded outside Palbase too (`group_id` and `package_id` are `null` for them).
+
+| A build's | Says |
+|---|---|
+| `internal_state` | What your App Store Connect users have: `PROCESSING`, `MISSING_EXPORT_COMPLIANCE`, `READY_FOR_BETA_TESTING`, `IN_BETA_TESTING`, `EXPIRED` |
+| `external_state` | What everyone else has: `READY_FOR_BETA_SUBMISSION`, `WAITING_FOR_BETA_REVIEW`, `IN_BETA_REVIEW`, `BETA_REJECTED`, `BETA_APPROVED`, `IN_BETA_TESTING`, `EXPIRED` |
+| `beta_review_state` | Where Beta App Review stands: `WAITING_FOR_REVIEW`, `IN_REVIEW`, `REJECTED`, `APPROVED`, or `null` for a build never sent to it |
+| `expires_at`, `expired` | When testers can no longer open it, and whether that day has come |
+
+`GET /stores/apps/{app_id}/testflight/testers` lists who is in the app's groups, whoever put them there, each with where they stand: `NOT_INVITED` (no build has reached them yet), `INVITED`, `ACCEPTED`, `INSTALLED` or `REVOKED`. Someone who joined by a public link and gave no address has `email` `null`.
+
+`GET /stores/apps/{app_id}/versions` does the same for the App Store: the app's versions, newest first, the one everyone has beside the one on its way, each with its state and its phased release's day.
 
 ## Beta App Review
 
@@ -50303,6 +50931,455 @@ The stores publish a day's crash data once a day. Palbase reads each app's healt
 - [App Store](/docs/distribution/app-store): the version App Review gets, and its states
 - [Google Play](/docs/distribution/google-play): the Play connection
 - [Webhooks](/docs/server/webhooks): receiving the events
+
+
+
+<!-- ===== simulators/overview ===== -->
+
+# Simulators
+
+Your product can open a live iPhone, iPad or Android device, or a browser on one of your sites, and show it to a person: in a web page, an iOS app or an Android app. The person touches it, types into it and tries a build on it. The devices run on Palbase's machines. Your code opens one, says who may see it, and closes it.
+
+Simulators are open to selected projects for now: write to us to have them opened for yours.
+
+| You write | Palbase does |
+|---|---|
+| A route that opens a device, and one that lets a person in | The line, the machine, installing and starting the app, the live picture, cleaning up after |
+| Who may see which device, and how much each customer may use | Holding every customer to it and keeping their devices apart |
+| Where the screen stands in your product | The screen itself, on the [web](/docs/web/simulators), [iOS](/docs/ios/simulators) and [Android](/docs/android/simulators) |
+
+## The backend
+
+One controller serves all three platforms. `owner` is your own name for the customer whose device it is: here, the signed-in user.
+
+```ts
+// src/modules/simulators/simulators.controller.ts
+import { Body, Controller, Forbidden, Get, Palbase, Param, Post, User, z, type UserT } from "palbase/backend";
+import type { Simulator, SimulatorScreen } from "palbase/server";
+
+const Open = z.object({
+  package_id: z.string().optional(),
+  platform: z.enum(["ios", "android", "web"]).optional(),
+  model: z.string().optional(),
+  os: z.string().optional(),
+});
+type Open = z.infer<typeof Open>;
+
+const Ask = z.object({ version: z.number().int().optional(), viewer: z.string().optional() });
+type Ask = z.infer<typeof Ask>;
+
+@Controller("/simulators")
+export class SimulatorsController {
+  @Get("/models")
+  async models() {
+    return (await Palbase.sim.listModels()).data.models;
+  }
+
+  @Post("")
+  async open(@Body(Open) body: Open, @User() user: UserT): Promise<{ id: string }> {
+    const { package_id, ...device } = body;
+    const { id } = await Palbase.sim.open({ ...device, package: package_id, owner: user.id });
+    return { id };
+  }
+
+  /** What the ready-made screens ask, again and again while they are open. */
+  @Post("/{id}/screen")
+  async screen(@Param("id") id: string, @Body(Ask) ask: Ask, @User() user: UserT): Promise<SimulatorScreen> {
+    return (await this.theirs(id, user)).screen(ask, { person: user.id, control: true });
+  }
+
+  @Post("/{id}/close")
+  async close(@Param("id") id: string, @User() user: UserT): Promise<void> {
+    await (await this.theirs(id, user)).close();
+  }
+
+  /** Whether this person may use this device is decided here, at every call. */
+  private async theirs(id: string, user: UserT): Promise<Simulator> {
+    const device = await Palbase.sim.device(id);
+    if (device.now.owner !== user.id) throw new Forbidden("This device is someone else's");
+    return device;
+  }
+}
+```
+
+A server that is not a Palbase machine makes the same calls on `createServer(…).sim` of [`palbase/server`](/docs/server/overview).
+
+`screen` answers everything a screen needs: how far the device is, a way in for this person once it runs, and why it ended. Pass its answer on as it is. The secret key stays on your server: a browser or an app holds only a way in to one device, for a few minutes, and the screen has it renewed through the same route.
+
+## Open and wait
+
+```ts
+import { createServer, SimulatorOver } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+const device = await palbase.sim.open({
+  package: "pkg_1",
+  model: "iPhone 18 Pro",
+  owner: "acme",
+  request: "job-481", // opened again under this name, it is the same device
+  appearance: { theme: "dark", locale: "tr_TR" },
+  idleMinutes: 5,
+  maxMinutes: 30,
+});
+
+try {
+  await device.ready();
+} catch (e) {
+  if (e instanceof SimulatorOver) console.log(e.device.failure ?? e.device.end_reason);
+  throw e;
+}
+```
+
+`open` answers at once, with the device `queued` while a machine is looked for. When none is free it waits in the line, and `queue_position` says its place there. Then it is `preparing` while it starts and the app is installed, and `ready`. `for await (const now of device.watch())` follows each change to its end.
+
+| Left out | What you get |
+|---|---|
+| `package` | A device on its home screen, or a browser on your site. Say `platform` then |
+| `model`, `os` | The newest phone. For a site, a browser of a desktop's size |
+| `idleMinutes` | 10 minutes without use, then it closes |
+| `maxMinutes` | 60 minutes at most |
+
+A device ends when you close it, nobody uses it, or its longest time passes: `end_reason` says which. One that went wrong is `failed`, and `failure` says why. Nothing a person did on it is kept: the next device starts clean.
+
+## Open a web site
+
+A web device is a browser of a phone's, a tablet's or a desktop's size, on one of your project's [sites](/docs/machines/hosting).
+
+```ts
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+const live = await palbase.sim.open({ site: "web", model: "Phone", owner: "acme" });
+const preview = await palbase.sim.open({ site: "web", pullRequest: 418, owner: "acme" });
+console.log(live.id, preview.id);
+```
+
+`branch` opens a branch's preview the same way. A preview kept to your project's members opens too, so let your own people ask for one, not your customers.
+
+The browser starts with nothing in it: no cookies, nobody signed in. Its address is held to the site: no other can be typed into it. To try a web build that no site serves yet, add it as [a package](/docs/simulators/packages).
+
+A `Desktop` is a window, and its size can change while the page runs: `device.call("device.act", { kind: "resize", window: { w: 1024, h: 768 } })`. The person who holds the control can resize it from their screen too. A `Phone` and a `Tablet` keep their size.
+
+## Limit a customer
+
+```ts
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+await palbase.sim.setOwnerLimits({ path: { owner: "acme" }, body: { max_devices: 2, minutes_per_month: 600 } });
+const { data: used } = await palbase.sim.getUsage({ query: { owner: "acme" } });
+console.log(used.devices, used.seconds);
+```
+
+`listOwners` answers all of your customers at once, each with their limits, the devices they have open and what they used this month.
+
+An open past a limit is refused with a `429`: `owner_devices_reached` or `owner_minutes_used`. A customer with fewer minutes left than the device may last gets those. `getUsage` counts this calendar month (UTC) unless `from` and `to` say otherwise.
+
+## Cut a person off
+
+`await device.revoke(person)` closes the person's screens and lets them in no more for as long as that device lives, a page loaded again included. Another device is a new decision of yours.
+
+A person let in without `control: true` watches: they see the screen, and touch nothing.
+
+## Drive it from code
+
+`device.call` asks the device for one thing by its name, each one typed: a tap, the screen as a list of elements, a picture, a recording, a push message, a place.
+
+```ts
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+const device = await palbase.sim.device("dev_1");
+
+const { elements } = await device.call("device.observe", {});
+console.log(elements);
+await device.call("device.act", { kind: "tap", target: { label: "Pay" } });
+```
+
+An element is reached by its `ref` in that reading, its `label` or its `identifier`. A dialog over the app or the page is in `systemDialog`: its words, and its buttons and fields as `elements` with a `ref` each. Answer it before anything under it.
+
+| A refusal's `code` | What to do |
+|---|---|
+| `target_not_found` | Read the screen again: that element is gone |
+| `ownership_changed` | A person is using it. Ask again when they are done, or take it over with `control.request` |
+| `outcome_uncertain`, `timeout` | It may have been done. Read the screen before you do it again |
+| `unsupported_capability` | This device cannot do it. `device.call("capabilities.get", {})` says what it can |
+| `device_over` | The device is closed |
+
+## Give it to an AI agent
+
+`simulatorTools` are the tools an agent drives a device with, ready for any model that calls tools. Hand what the model calls to the device:
+
+```ts
+import { createServer, simulatorTools } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+/** What your model is offered. */
+export const tools = simulatorTools.map(({ name, description, inputSchema }) => ({ name, description, input_schema: inputSchema }));
+
+/** What it is answered. */
+export async function answer(deviceId: string, name: string, input: Record<string, unknown>) {
+  const device = await palbase.sim.device(deviceId);
+  return device.call("tools.call", { name, input });
+}
+```
+
+`device.call("tools.list", {})` lists one device's own, without what it cannot do.
+
+When people watch the device your agent drives, say that it starts and that it is done:
+
+```ts
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+const device = await palbase.sim.device("dev_1");
+
+await device.call("control.request", {});
+// … what the agent does
+await device.call("control.release", {});
+```
+
+In between, their screens say that an agent is using the device, with a button to take over. Whoever takes over holds it until they give it back or leave the page; the agent's touches are refused meanwhile, with `ownership_changed`.
+
+## Record it
+
+An iPhone and an Android device record their screen. A web device does not.
+
+```ts
+import { writeFile } from "node:fs/promises";
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+const device = await palbase.sim.device("dev_1");
+
+const { recording } = await device.call("recording.start", {});
+// … what is worth seeing …
+await device.call("recording.stop", { recording });
+
+const { segments } = await device.call("recording.get", { recording });
+for (const [i, { piece }] of segments.entries()) await writeFile(`part-${i + 1}.mp4`, await device.read(recording, piece));
+await device.close();
+```
+
+A recording is a row of short MP4 files. Read them before you close the device: they go with it.
+
+## Events
+
+| Event | When |
+|---|---|
+| `sim.device.queued`, `sim.device.preparing`, `sim.device.ready` | The device moved on |
+| `sim.device.ended`, `sim.device.failed` | It is over. Its `end_reason` or `failure` says why |
+| `sim.package.checking`, `sim.package.ready`, `sim.package.refused` | A build is made one a device opens, can be opened, or cannot |
+
+They arrive at [your webhooks](/docs/server/webhooks) and at `@On` handlers of [a backend](/docs/backend/hooks).
+
+## A customer's own Mac
+
+A customer can add their own Mac, and you open devices there for that customer alone. `palbase.sim.inviteMachine({ body: { owner: "acme" } })` answers a code one machine joins with, once. The program that joins is part of your own Mac app: write to us for it. Those devices are not counted in the customer's minutes.
+
+That Mac fetches no package. Your Mac app hands it the build, it answers a digest, and your server opens the device with that digest:
+
+```ts
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+export async function openOnTheirMac(owner: string, machine: string, sha256: string) {
+  return palbase.sim.open({ platform: "ios", owner, machine, build: { sha256 } });
+}
+```
+
+A browser there opens a web build the same way, at the `site` or the `address` you name. It also opens a server the customer runs on that Mac, once your Mac app has allowed it: `open({ platform: "web", owner, machine, address: "http://localhost:5173" })`. That page is the customer's: what your server asks of the device is refused unless your Mac app let agents in.
+
+`palbase.sim.listModels({ query: { machine, owner } })` lists what that Mac can open, and `requires: ["camera.image"]` keeps the ones that can do what you need.
+
+With a `profile` name a device is kept there: opened again under it, what was on it is still there. `getProfileScope()` answers what your Mac app names that device by, so it can hand over a build for it alone; open that one with `build: { sha256, bound: true }`. Ask for it before each open.
+
+`deleteProfile()` erases a kept device, and `removeMachine()` takes the Mac out with all it kept. Both answer at once. A Mac that is away does its part when it is back.
+
+## Next
+
+- [Packages](/docs/simulators/packages): the builds your devices open
+- [Share links](/docs/simulators/share-links): a build or a device opened to someone with no account
+- [On the web](/docs/web/simulators), [in an iOS app](/docs/ios/simulators), [in an Android app](/docs/android/simulators)
+
+
+
+<!-- ===== simulators/packages ===== -->
+
+# Packages
+
+A package is a build your [devices](/docs/simulators/overview) open. No App Store or Google Play account is needed.
+
+| File | Opens on |
+|---|---|
+| A phone's `.ipa` | iOS. It is made one a simulator runs |
+| Xcode's simulator `.app`, or a zip of it | iOS |
+| `.apk` | Android |
+| `.aab` | Android. An APK is made of it |
+| The folder a web build came out in, or a zip of it | A browser, at the address of one of your sites |
+
+A build you hand to the stores through [App Distribution](/docs/distribution/overview) arrives here by itself.
+
+## From a terminal or a build machine
+
+```sh
+palbase sim:upload build/MyApp.ipa
+palbase sim:upload build/Debug-iphonesimulator/MyApp.app
+palbase sim:upload app/build/outputs/bundle/release/app-release.aab --owner acme
+palbase sim:upload ./dist
+```
+
+The command waits until a device can open the build, and fails with the reason when none can. `--no-wait` ends once the file arrived. `palbase sim:packages` lists the builds and `palbase sim:packages:delete <id>` deletes one.
+
+On a build machine, set `PALBASE_TOKEN` to an [access token](/docs/getting-started/access-tokens).
+
+## A web build
+
+A web build opens at your site's own address, so sign-in and your API work in it as they do on the site. Only that device sees it: the site itself does not change. It takes the place of the site called `web`, or of the one you name with `--site` (`site` in code).
+
+The folder needs an `index.html` at its top. An address with no file of its own answers `404.html` when the build has one, and `index.html` when it does not. A build has at most 20,000 files.
+
+## From your server
+
+```ts
+import { openAsBlob } from "node:fs";
+import { createServer, SimulatorPackageRefused } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+const added = await palbase.sim.packages.upload(await openAsBlob("build/MyApp.ipa"), { platform: "ios", owner: "acme" });
+try {
+  const ready = await palbase.sim.packages.ready(added.id);
+  console.log(ready.name, ready.version);
+} catch (e) {
+  if (e instanceof SimulatorPackageRefused) console.log(e.package.refusal?.message);
+  else throw e;
+}
+```
+
+## From a person's browser or phone
+
+The ready-made list has a button to add a build. Your backend makes the package and says when its file arrived; the file goes straight from the person's device to your project's storage.
+
+```ts
+// src/modules/simulators/packages.controller.ts
+import { Body, Controller, Forbidden, Get, Palbase, Param, Post, QueryParams, User, z, type UserT } from "palbase/backend";
+import type { SimulatorPackage, SimulatorPackagePage } from "palbase/server";
+
+const AddBuild = z.object({ platform: z.enum(["ios", "android", "web"]) });
+type AddBuild = z.infer<typeof AddBuild>;
+
+const Page = z.object({ cursor: z.string().optional() });
+type Page = z.infer<typeof Page>;
+
+@Controller("/packages")
+export class PackagesController {
+  @Get("")
+  list(@QueryParams(Page) { cursor }: Page, @User() user: UserT): Promise<SimulatorPackagePage> {
+    return Palbase.sim.packages.page({ owner: user.id, cursor });
+  }
+
+  @Post("")
+  create(@Body(AddBuild) { platform }: AddBuild, @User() user: UserT): Promise<SimulatorPackage> {
+    return Palbase.sim.packages.create({ platform, owner: user.id });
+  }
+
+  @Post("/{id}/complete")
+  async complete(@Param("id") id: string, @User() user: UserT): Promise<SimulatorPackage> {
+    const added = await Palbase.sim.packages.get(id);
+    if (added.owner !== user.id) throw new Forbidden("This build is someone else's");
+    return Palbase.sim.packages.complete(id);
+  }
+}
+```
+
+## Whose it is
+
+A package with an `owner` opens on that customer's devices alone. One without opens on any device of the project. To say whose a build from the stores is, call `palbase.sim.packages.fromDistribution(id, { owner })`.
+
+## How long it stays
+
+A package stays until you delete it. One that no device opened for 90 days, and no share link opens, is deleted by itself. One a device has open cannot be deleted: `package_in_use`.
+
+## When a build cannot be opened
+
+The package is `refused`, and `refusal.message` says why in a sentence.
+
+| `refusal.code` | What to do |
+|---|---|
+| `not_an_app` | The file does not hold one app of its platform, or a web build has no `index.html`. Send the `.ipa`, `.app`, `.apk`, `.aab` or the web build's folder itself |
+| `encrypted` | It came from the App Store. Export the build from Xcode |
+| `no_arm64` | It has no 64-bit ARM code. Build for `arm64` |
+| `not_convertible` | A phone's build no simulator can run. Build the app for the simulator and send its `.app` |
+
+A phone's `.ipa` can hold graphics code no simulator runs. The build opens, and `unsupported_shaders` names what will not draw. A build made for the simulator has none of this.
+
+
+
+<!-- ===== simulators/share-links ===== -->
+
+# Share links
+
+A share link opens a [device](/docs/simulators/overview) to someone with no account of yours: a tester, a client, a journalist. They open it in a browser, on a computer or a phone, and use the app or the site there. Nothing is installed.
+
+In Studio, **Simulators → Share links** makes one in a few clicks. Your server makes the same links:
+
+```ts
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+const link = await palbase.sim.shares.create({
+  package: "pkg_1",
+  name: "Press preview",
+  maxDevices: 5,
+  maxMinutes: 30,
+  expiresInHours: 24 * 7,
+});
+console.log(link.url);
+```
+
+Whoever has the address can use it: send it only to the people it is for.
+
+## A build, or one device
+
+| Link to | Its visitors |
+|---|---|
+| `package` | Each opens the build on a device of their own, alone |
+| `device` | All watch the one device you have open. With `control: true` they use it too |
+
+A link to a device ends when the device closes. A browser is shared while it is on one of your project's sites; one opened at another `address` is not, since its visitors would take that address for the real one.
+
+| Left out | What you get |
+|---|---|
+| `name` | The page is called by the app's name |
+| `model`, `os` | The visitor chooses the device |
+| `maxDevices` | 3 devices open at once through the link, 20 at most |
+| `maxMinutes` | 30 minutes for each visitor's device, 8 hours at most |
+| `expiresInHours` | A week. 90 days at most |
+| `owner` | The visitors' devices count for the package's customer, if it has one |
+
+## Take a link back
+
+```ts
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+for await (const link of palbase.sim.shares.list({ package: "pkg_1" })) {
+  console.log(link.name, link.state, link.opened);
+  if (link.state === "active") await palbase.sim.shares.revoke(link.id);
+}
+```
+
+Nobody comes in through a revoked link. Within seconds the devices its visitors opened close, and their screens on a device it shared. `opened` counts how often a link was used.
+
+One visitor of a device's link cannot be cut off alone, because they have no name: `device.revoke` refuses it with `viewer_through_share`. Revoke the link.
 
 
 

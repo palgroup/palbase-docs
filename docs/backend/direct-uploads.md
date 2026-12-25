@@ -5,7 +5,7 @@
 A file a user uploads goes from their device **straight to storage**, never through your backend. Your backend decides what may be uploaded — which bucket and path, how large, of which types, belonging to whom — in one of two ways:
 
 - **A signed upload URL.** Your backend signs a URL that grants exactly that, and the client `PUT`s the bytes to it. The signature is the credential: the client needs no key, and the URL opens one object, once its conditions hold, until it expires. This page's quick example.
-- **An upload route.** A route declared with `@Upload` takes the file in the client's call: storage asks the route where the file goes before it writes a byte, and runs the route's handler once the file is stored. See [Upload routes](#upload-routes).
+- **An upload route.** Storage asks your `@Upload` route for permission and a destination, stages the bytes privately, then asks your handler whether to accept the file. See [Upload routes](#upload-routes).
 
 ## Quick example
 
@@ -76,9 +76,13 @@ Your backend is not on the upload's path, so it learns of the upload from the ev
 | `path` | The object's path, chosen by your backend, never by the client. |
 | `expires_in` | Seconds the URL works: 1 to 604800 (7 days). |
 | `max_bytes` | A ceiling below the bucket's own `file_size_limit`. |
-| `owner_id` | The user the object will belong to; it is deleted with them. |
+| `owner_id` | The user who will own the object. Deleting the user also revokes unused upload links bound to that user once Storage processes the deletion. |
 
 The bucket's `allowed_mime_types` are pinned too. It answers `{ url, expires_at }`: an absolute URL at the project's own address, `https://<ref>.palbase.studio/storage/signed/{bucket}/{path}?…`. Every one of its query parameters — the bucket, the path, the expiry, the ceiling, the types, the owner — is covered by its signature, so a client that edits one holds a URL that opens nothing.
+
+A URL takes one upload. If the answer was lost, the client can send the same `PUT` again: it gets the first upload's answer, and nothing is written twice. A different file at the same URL is refused with `422`. Sign a new URL for every upload.
+
+Changing the bucket's rules ends the URLs signed before the change: their `PUT` answers `403`. After a change, ask for a new URL.
 
 ## The `PUT`
 
@@ -92,12 +96,17 @@ The bucket's `allowed_mime_types` are pinned too. It answers `{ url, expires_at 
 |---|---|
 | `200` / `201` | Stored — the object, as JSON: `path`, `size`, `content_type`, `width`, `height`, `thumbhash`, `variants`. |
 | `400 checksum_mismatch` | The bytes do not have the sha256 `X-Checksum-Sha256` named. |
-| `403` | The signature is wrong, expired, another project's, or a download signature. |
+| `403` | The signature is wrong, expired, another project's, or a download signature, or the bucket's rules changed after the URL was signed. |
+| `408` | The bytes stopped arriving for a minute. Nothing was stored: send the same `PUT` again. |
+| `409 upload_not_current` | The same `PUT` sent again, after the file it stored was replaced or deleted. |
 | `412 object_exists` | `If-None-Match: *` and an object is already there. |
 | `413 payload_too_large` | Larger than the URL's ceiling or the bucket's. |
 | `415 unsupported_media_type` | A type the bucket, or the URL, does not take. |
+| `422 idempotency_key_reused` | The URL already took another upload. |
 | `422 unreadable_picture` | A picture the bucket's renditions cannot be made from: truncated, or a format storage does not read. |
 | `429 quota_exceeded` | The project's storage for the period is used up under its quota (with `Retry-After`). |
+| `429 rate_limited` | Too many uploads are under way ([Many transfers at once](https://palbase.studio/docs/backend/storage#many-transfers-at-once)). Nothing was stored: send the same `PUT` again after `Retry-After`. |
+| `503` | Storage cannot answer now. Send the same `PUT` again after `Retry-After`. |
 
 A picture's renditions are made inside the upload, so the object the `PUT` answers already carries them.
 
@@ -105,7 +114,7 @@ A picture's renditions are made inside the upload, so the object the `PUT` answe
 
 ## Upload routes
 
-An upload route is one method that both decides where a file goes and runs once it is there. The client sends the file with the route's input in one call to the project's storage; storage asks your machine whether this caller may upload and where to, writes the bytes under the bucket's rules, then hands the route's handler the stored object. What the handler answers is the client's answer. Nothing is signed, the client makes no second call to say it is done, and the bytes still never pass through your machine.
+The client sends its file and your route’s input to Storage in one request. Storage checks permission with your app and applies the bucket’s rules before asking your handler for a decision. The handler receives verified metadata. Storage receives the upload directly. A handler can request a private inspection when validation requires the bytes.
 
 ```ts
 // src/modules/profile/profile.controller.ts
@@ -124,7 +133,7 @@ export class ProfileController {
   // Into the avatars bucket, under a folder of the user's: the client never names the path.
   @Upload("/avatar", { bucket: "avatars", pathTemplate: "{userId}/{uploadId}-{filename}", rateLimit: { max: 10, window: 60 } })
   avatar(@UploadedObject() file: UploadedObject, @User() user: UserT): Avatar {
-    // Runs once the file is stored. A refusal thrown here deletes it.
+    // The proposed file stays private until Storage commits the decision.
     if ((file.width ?? 0) < 128) throw new PalError(422, "picture_too_small", "An avatar is 128 pixels wide at least");
     return { owner: user.id, path: file.path, size: file.size, contentType: file.contentType, thumbhash: file.thumbhash };
   }
@@ -150,12 +159,13 @@ The client calls it through the module `palbase apps:sync` writes, the file afte
 
 A template that names another token, or is no path storage keeps, stops the app as it starts. Storage writes an upload's object only where none is: put `{uploadId}` in the template, or a second upload to the same path is refused `412 object_exists`.
 
-The handler takes the stored object with `@UploadedObject()`, and what any route takes: the input the client sent beside the file with `@Body(schema)`, the caller with `@User()` or `@OptionalUser()`, `@Param` and `@QueryParams`. It runs as the caller does, their row-level security included. The caller is the one storage names, their id and session, not their token: an upload route cannot ask for a verified email, and `@Headers()`, `@Req()` and `@Client()` stop the app as it starts, because storage forwards none of the client's headers. A method is an upload route or another route, never both.
+The handler receives the proposed object through `@UploadedObject()`, and what any route takes: the input the client sent beside the file with `@Body(schema)`, the caller with `@User()` or `@OptionalUser()`, `@Param` and `@QueryParams`. It runs as the caller does, their row-level security included. The caller is the one storage names, their id and session, not their token: an upload route cannot ask for a verified email, and `@Headers()`, `@Req()` and `@Client()` stop the app as it starts, because storage forwards none of the client's headers. A method is an upload route or another route, never both.
 
 | `@UploadedObject()` | What it is |
 |---|---|
 | `uploadId` | The upload's id, the same as in its path. |
-| `bucket`, `path` | Where it was stored, as `pathTemplate` made it. |
+| `ref` | The proposed source identity, with `objectId` and a decimal string `version`. |
+| `bucket`, `path` | The destination reserved by `pathTemplate`. |
 | `size` | Bytes, as storage counted them. |
 | `contentType` | The type storage found in the bytes, not the file's name or what the client claimed. |
 | `checksum` | The stored bytes' SHA-256, hex. |
@@ -166,8 +176,36 @@ The handler takes the stored object with `@UploadedObject()`, and what any route
 
 1. **The client's call.** `POST /storage/upload/<machine>/<route>` at the project's address, with the publishable key and the user's token when someone is signed in. `<route>` is the route's path as one percent-encoded segment (`profile%2Favatar`), and the request's query is the route's. The body is `multipart/form-data`: a JSON `body` part of 1 MiB at most (the route's input), then the `file`.
 2. **The machine authorizes it**, within 30 seconds. The route's `auth` and `rateLimit` are held as a request of the caller's would meet them, its `@Resolve` parameters and guards run, its query and the `body` are checked against their schemas, and `pathTemplate` is made into the path. A refusal is the client's answer, as the app gave it, and no byte is written.
-3. **Storage writes the bytes** to the bucket under its rules, and measures them: size, checksum, the type the bytes are, a picture's size, placeholder and renditions. The object belongs to the signed-in user, and is deleted with them.
-4. **The handler runs** with the stored object, within two minutes. Its answer (`200` with JSON, `204`, a `Response` it built, a refusal) is relayed to the client as it gave it. A refusal, or no answer in two minutes, deletes the object. A kept one is told as `file.uploaded` ([Event Hooks](https://palbase.studio/docs/backend/hooks)).
+3. **Storage reserves the path and stages the bytes.** It checks the size and type, computes a checksum and prepares any image variants. Listing, signing and reading the new object must wait until publication. Your handler can inspect the metadata, including the dimensions. Fetching the original or a variant from its URL inside the handler will fail.
+4. **Your handler decides within two minutes.** A refusal or timeout leaves the file unpublished. On success Storage commits the object, the upload result and a single `file.uploaded` event together. The client then receives the handler’s response. The signed-in user owns the object.
+
+### Inspecting staged bytes
+
+If your upload handler currently downloads a new file during the decision, migrate that check before switching to private staging. A backend that supports inspection can request the original or specific renditions when it authorizes an upload. The signed callback receives a temporary grant separate from the file metadata.
+
+For that callback only, `GET /storage/uploads/{upload_id}/inspection` requires the project secret and the grant in `X-Upload-Inspection`. Use `?variant=clean` to examine an explicitly requested rendition. The original needs its own permission. The grant ends with the decision or after two minutes at the latest. Keep it out of URLs, return values and logs.
+
+Check the declared size before buffering large responses. Defer publishing application rows, copying renditions and deleting the previous avatar until Storage confirms the accepted source.
+
+### Retrying a transfer
+
+Upgrade the Storage service before enabling retries in a self-hosted installation. A previous server can ignore the key. The SDK makes a single transfer attempt for a signed PUT or an application upload. Your app chooses when to resend it. A handler can return an error after recording work, so check the upload status when you have the ID.
+
+Send one `Idempotency-Key` per user action. Keep it when renewing a signed PUT URL or rebuilding a multipart request after losing a response. Send the same bytes, destination and options. Storage checks permission again, including a renewed signature or the route’s authorization. Successful keyed uploads return `X-Upload-Id`. Results are retained for 24 hours after completion. A new action needs its own key.
+
+An active attempt returns `409 idempotency_key_in_use` with `Retry-After`. A different request under the same key returns `422`. A replaced or deleted object cannot be replayed. A signed-in caller can receive the accepted handler response again while authorized. An anonymous retry can suppress a duplicate but cannot retrieve a saved handler response.
+
+### Reconciling an application record
+
+A successful handler return comes before the Storage commit. Keep any record you create in the handler private and make `file.uploadId` unique in your database. Enqueue a check in that same database transaction. Call `GET /storage/uploads/{upload_id}` from your backend with the project secret. Never put the secret in a client.
+
+| State | What to do with the draft |
+|---|---|
+| `pending` | Check again with a bounded delay. |
+| `accepted` | Match the returned `ref.object_id` and `ref.version` with the proposed reference before publishing. The `event_id` identifies the corresponding [file event](https://palbase.studio/docs/backend/hooks). |
+| `rejected`, `expired` or `superseded` | Close the draft without publishing it. |
+
+A missing result or network error leaves the decision unknown. Keep the draft hidden, retry transient failures and investigate before the retention window closes. Never recover the identity by looking up the path. Another file may have taken its place.
 
 What the client can be answered besides the route's own:
 
@@ -176,12 +214,13 @@ What the client can be answered besides the route's own:
 | `400` | Not an upload: not multipart, no `file` part, a `body` that is not JSON or is over 1 MiB, a route or machine name that is none; or a file name that makes the path longer than storage keeps. |
 | `401` | The route needs a signed-in user, and no one is. |
 | `404` | No such machine, no upload route at that path, or the bucket the route names is none. |
+| `408` | The file stopped arriving for a minute. Nothing was stored: upload it again. |
 | `412 object_exists` | An object is already at the path the template made. |
 | `413` | Larger than the bucket takes. |
 | `415` | A type the bucket does not take. |
-| `429` | The route's `rateLimit` for this caller (`Retry-After`), the project's storage used up under its quota, or its machine calls all under way. |
+| `429` | The route's `rateLimit` for this caller (`Retry-After`), the project's storage used up under its quota, its machine calls all under way, or too many uploads under way ([Many transfers at once](https://palbase.studio/docs/backend/storage#many-transfers-at-once)). |
 | `502` | The app did not answer, or its authorize named no bucket and path an object can have. |
-| `503` | The machine is waking or building. Sending again is safe. |
+| `503` | The machine is waking or building. Retry with the original key. |
 
 ## Why the backend asks first
 

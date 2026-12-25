@@ -56,7 +56,7 @@ func uploadAvatar(_ png: Data) async throws {
 | `publicObject(bucket:path:)` | Reads an object of a public bucket. |
 | `publicURL(bucket:path:)` | A public object's address, for an `AsyncImage`, a share sheet, or a cache of the app's own. |
 
-A signed URL is taken only at the project's own address: one that names another host is refused before anything is sent (`foreign_signed_url`), and one that is not a signed object URL is `invalid_signed_url`.
+A signed upload URL is taken only at the project's own address. A signed download URL is taken there and at the project's [CDN address](https://palbase.studio/docs/backend/storage#the-cdn), which most of them name: hand it to `download(from:)` as your backend gave it. A URL that names another host, or another project at the CDN, is refused before anything is sent (`foreign_signed_url`), and one that is not a signed object URL is `invalid_signed_url`.
 
 ## What an upload answers
 

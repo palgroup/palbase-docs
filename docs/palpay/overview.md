@@ -2,7 +2,7 @@
 
 # PalPay
 
-PalPay handles orders and subscriptions through your existing Palbase client. Build your own screens and use the project's Palbase credentials. During the pilot, sandbox access is limited to the designated test environment. The app uses the same calls for every supported payment provider. Existing [Payments](https://palbase.studio/docs/payments/overview), [Billing](https://palbase.studio/docs/billing/overview) and Wallet clients keep their current routes.
+PalPay handles orders and subscriptions through your existing Palbase client. Build your own screens and use the project's Palbase credentials. Every environment starts in the sandbox, where no money moves and no payment provider account is needed. The app uses the same calls for every supported payment provider. Existing [Payments](https://palbase.studio/docs/payments/overview), [Billing](https://palbase.studio/docs/billing/overview) and Wallet clients keep their current routes.
 
 | In the app | What to use it for |
 | --- | --- |
@@ -110,19 +110,42 @@ Apps integrating provider controls directly can use `payments.form(checkout, sta
 
 ## Take real payments
 
-Whether money moves belongs to the environment. Your apps and server run the same code before and after, with no mode to pass and no second integration. Keep one environment for testing and open another to real payments, each with its own project keys.
+An environment takes test payments from its first day, and real ones beside them once you open them. Your apps and server run the same code for both, with the same project keys. PalPay decides which a purchase is, so there is no mode to pass and nothing to switch in a release.
 
-Read `sandbox` from `merchant.getSettings()`. Opening an environment is one way. Its catalog, purchase screens, offers, settings and store apps stay. Test sales, customers, credits, test connections and sellers are removed, and only once you confirm it. After opening:
+Who buys decides it. Everybody pays with real money once it is open, except the people on your **test list**, who go on with test payments in the same app. Add a person's Palbase user ID or PalPay customer ID under **PalPay → Settings → Digital purchases**. A request about an existing order, subscription or customer finds the one it names, whichever it is.
 
-- A live environment accepts live keys alone, and a test environment test keys alone. The answer names the mismatch, `test_key_in_live` or `live_key_in_test`.
-- The simulator and the test endpoints are refused with `live_environment`. Until a live account is connected and chosen for a currency, a payment in it is refused with `payment_account_required`.
-- App Store and Google Play purchases are recorded as their store signed them. Purchases by your testers and by App Review carry `sandbox: true` and stay out of your reports. Choose who may make them under the purchase settings.
+1. In Studio open **PalPay → Settings** and choose **Real payments** at the top of the page. [Connect a live account](#connect-your-own-account) there and choose the currencies it takes. An App Store or Google Play app you [connected](https://palbase.studio/docs/palpay/cli#connect-a-new-app) serves both already.
+2. Under **Real payments** choose **Start accepting payments**. PalPay asks each live account whether it can take payments first and says what is missing.
 
-Open it in Studio under **PalPay → Settings → Real payments**. `live_available` says whether the environment could be opened now. While it is `false`, real payments are not open on Palbase yet and testing works as described here.
+Nothing you tested is moved or deleted, and your catalog, purchase screens, offers, settings and store apps serve both. What you change in them changes for both at once.
 
-## Connect a Stripe key
+- Reports, payments and customers show the real ones once those are open. Choose **Test payments** at the top of a page to see the others. A server that lists or reports takes `sandbox: true` or `sandbox: false` for the same choice.
+- Every event your server receives says which it is of, in `sandbox`. A catalog, screen or setting that changed is of neither and has no such field.
+- A live account takes live keys alone and a test account test keys alone. The answer names the mismatch, `test_key_in_live` or `live_key_in_test`. The simulator works on test payments alone.
+- Coupons are copied once, unused, when you first open. From then on each side has its own, and so do marketplace sellers.
+- App Store and Google Play purchases are recorded as their store signed them. A purchase paid with real money is a real one even when a person on your test list made it, and their app shows its access once they leave the list. A test purchase by App Review or TestFlight carries `sandbox: true` and stays out of your reports.
+- To stop, choose **Pause new payments**. No new real order or subscription starts until you resume. Renewals, refunds and results go on.
 
-Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard open **Developers → API keys → Create secret key**, choose **Sharing with a third-party service** and then **Custom permissions**. Grant the permissions for the features you use and leave unrelated permissions at None. A key can connect even if a feature has insufficient access. Stripe then refuses the call that needs it when a buyer pays, a period renews or a dispute is answered. The purchase's history shows that work waiting with `reason: account_unavailable`.
+`merchant.getSettings()` answers with `live_state`: `closed`, `active` or `paused`. It is there to be shown; your code has nothing to decide by it. While `live_blocker` is `live_unavailable`, real payments are not open on Palbase yet and testing works as described here.
+
+## Connect your own account
+
+The simulator needs no account. To take payments with your own Stripe or iyzico account, open **PalPay → Settings → Payment accounts** in Studio, choose the currencies it takes and choose **Connect**. Test payments take test keys and real payments live ones, each under its own choice at the top of the page.
+
+It opens a page that works once, for 30 minutes. Only the page sees the keys. If someone else holds the account, send them the private link from Studio. Once the keys are confirmed, the account takes payments and subscriptions in the currencies you chose.
+
+- **Stripe.** Choose **Create the key in Stripe** on the page. Stripe's form opens with the permissions below already chosen. Review them, create the key and paste it into the page. PalPay then adds its notification address to your Stripe account.
+- **iyzico.** Paste the API key and the secret key from **Firma Ayarları → API Anahtarları**. The page then shows the notification address to enter in the panel.
+
+EUR, GBP and USD go to Stripe and TRY to iyzico unless you choose otherwise. A currency another account already takes stays there until you choose to move it. Orders and subscriptions that are already open always finish on the account they started with.
+
+With your own account you are the seller. The money, the provider's fees, refunds and disputes are between you and the provider, and Palbase takes no share of a sale.
+
+For new keys of the same account, open the account in Studio and choose **Enter new keys**. The notification setup and the currencies stay. An account you archived comes back when you connect it again.
+
+### What the Stripe key may do
+
+The page asks Stripe for a restricted key with these permissions. If you make the key yourself, open **Developers → API keys → Create secret key**, choose **Sharing with a third-party service** and then **Custom permissions**. Grant the permissions for the features you use and leave unrelated permissions at None. A key can connect even if a feature has insufficient access. Stripe then refuses the call that needs it when a buyer pays, a period renews or a dispute is answered. The purchase's history shows that work waiting with `reason: account_unavailable`.
 
 | Permission | Access | Stripe resource | What PalPay does with it |
 | --- | --- | --- | --- |
@@ -139,6 +162,7 @@ Connect Stripe with a restricted key made for PalPay. In the Stripe Dashboard op
 | `tax_settings_read` | read | Tax Settings | Optional. Check whether Stripe Tax setup is pending after Stripe rejects an automatic-tax invoice. |
 | `invoice_write` | write | Invoices | Read a subscription's periods and issue, pay or void a company's invoice. |
 | `coupon_write` | write | Coupons | Make the coupon an offer's discount is. |
+| `webhook_write` | write | Webhook Endpoints | Make the endpoint the account's notifications are sent to when it is connected. |
 | `billing_clock_write` | write | Test Clocks | Move a sandbox subscription through its periods (a test key alone). |
 
 ### Recover a blocked invoice
@@ -177,10 +201,10 @@ Stripe offers Apple Pay and Google Pay when the wallet is enabled under **Settin
 
 ## Hear the provider's notifications
 
-Every connection has a `webhook_url` (`palbase palpay:connections:get <id>`). Send the provider's notifications there and PalPay learns a payment's outcome within seconds, also when the buyer never comes back to your page. Without them PalPay still reads each payment itself, only later. A notification counts only when it is signed for that connection: any other is answered with `404` and changes nothing. The connection's `last_notification_at` is the newest one PalPay accepted.
+Every connection has a `webhook_url` (`palbase palpay:connections:get <id>`). [Connecting an account](#connect-your-own-account) sets it up at Stripe and shows it for iyzico. With the provider's notifications arriving there, PalPay learns a payment's outcome within seconds, also when the buyer never comes back to your page. Without them PalPay still reads each payment itself, only later. A notification counts only when it is signed for that connection: any other is answered with `404` and changes nothing. The connection's `last_notification_at` is the newest one PalPay accepted.
 
 - **iyzico.** In the iyzico merchant panel open **Ayarlar → Firma Ayarları → İşyeri Bildirimleri**, turn on **Ödeme bildirimlerini gönder** and enter the `webhook_url`. iyzico signs its notifications (`X-IYZ-SIGNATURE-V3`) only once it has enabled signatures on the account: ask entegrasyon@iyzico.com, for the sandbox account and the live account each. An iyzico account has one notification address, so it notifies one connection. An account that sells subscriptions has a second section there, **İşyeri Abonelik Ödeme Bildirimleri**: turn on the successful (and, if you want them, the failed) subscription payment notifications with the same `webhook_url`, and link the connection with your merchant number (**Üye İşyeri Numarası**, on the same page) as `merchant_id`. iyzico signs a subscription notification with that number but does not send it, so without it PalPay cannot verify them and the subscription route reads `signed_hooks: false`.
-- **Stripe.** In the Stripe Dashboard add a webhook endpoint at the `webhook_url` for events on your account with `checkout.session.*`, `payment_intent.*`, `refund.*`, `invoice.*`, `setup_intent.*`, `customer.subscription.*` and `charge.dispute.*`, then link the connection again with its key and the endpoint's signing secret as `webhook_secret`. Events of other integrations on the same account are ignored.
+- **Stripe.** The connection page adds the endpoint itself when the key has `webhook_write`. Without that permission, give it to the key and enter the key again. To add the endpoint by hand, open the Stripe Dashboard and add a webhook endpoint at the `webhook_url` for events on your account with `checkout.session.*`, `payment_intent.*`, `refund.*`, `invoice.*`, `setup_intent.*`, `customer.subscription.*` and `charge.dispute.*`, then link the connection again with its key and the endpoint's signing secret as `webhook_secret`. Events of other integrations on the same account are ignored.
 
 ## Show membership on another device
 
@@ -251,3 +275,39 @@ For an optional visual preview, open **PalPay → Settings → Checkout appearan
 Run `palpay:payments:get` to inspect attempts and refunds. Use `palpay:finance:summary` and `palpay:finance:ledger` to reconcile the result. You can also open the order in Studio. Compare commissions, provider costs, reversals and payouts in the same currency. A captured payment can still be awaiting settlement. Sandbox balances and test rates do not represent a bank payout or a commercial price.
 
 When a store operator needs to connect a test app, issue a private setup link for its identifier. The link is single-use and scoped to that app. Keep the credentials on the setup page. Use separate sandbox notification endpoints. A local StoreKit test signature works only on the isolated development server.
+
+### After a restore from a backup
+
+If Palbase ever restores your environment's database from a backup, PalPay may no longer know orders and refunds made shortly before. The provider still does. PalPay compares each connected account with the database and starts no new charge until that is done.
+
+- **A payment you hold answers `404`.** Create the order again with the same `order_ref`, amount and currency. PalPay finds the original charge and does not charge the customer again.
+- **A refund is missing.** Request the same amount again for the same payment. PalPay finds the original refund and does not send another one.
+- **A subscription is missing.** When the customer asks for the same plan again, PalPay looks for the one they already pay for. If it cannot prove that a subscription at iyzico is theirs, the purchase stays in `review` and nobody is charged.
+
+`palpay:finance:ledger:audit` returns the progress in `restores` and everything still missing in `forgotten`. Studio shows both under **Ledger**. If you settle a missing movement at the provider yourself, open it there and remove it from the list. From then on the same order or refund counts as a new one.
+
+## A customer's own data
+
+People can ask what you keep about them, and ask you to delete it. PalPay's record is separate from [what auth holds](https://palbase.studio/docs/auth/users#a-users-own-data), so export both.
+
+```sh
+palbase palpay:customers --q usr_01J… --json                 # finds the PalPay customer ID
+palbase palpay:customers:profile:get "$CUSTOMER_ID" --out profile.json
+palbase palpay:customers:get "$CUSTOMER_ID" --out orders.json
+palbase palpay:customers:state "$CUSTOMER_ID" --out access.json
+palbase palpay:customers:invoices "$CUSTOMER_ID" --out invoices.json
+palbase palpay:customers:methods "$CUSTOMER_ID" --out cards.json
+palbase palpay:customers:credits "$CUSTOMER_ID" --out credits.json
+```
+
+The profile holds the name, email, phone and billing address. Cards are masked: PalPay never has the full number. Long lists come in pages; pass `next_cursor` as `--cursor` for the next one.
+
+An order paid through iyzico also needs the buyer's identity number and address, which you send in `preferences.contact`. You can send them with every order: PalPay drops them when the account taking the order doesn't ask for them. Otherwise it keeps them encrypted only while the order can still open a payment page, and deletes them once it is paid or canceled. No address returns them.
+
+When a user is deleted in auth, PalPay does the following:
+
+- It deletes their profile, contact details and saved cards.
+- It stops renewing their web subscriptions. A period already paid for runs to its end.
+- It deletes the customer it made for them in your Stripe account, with their contact and cards. A payment still under way or a running subscription is waited for first.
+
+Orders, refunds and invoices stay under a customer ID that no longer leads to the person, so your books still add up. What Stripe and iyzico keep about past payments stays in your account with them. Subscriptions bought in the App Store or Google Play are canceled by the customer in the store. For a customer without an account, use `palpay:customers:retire`.

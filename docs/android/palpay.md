@@ -2,7 +2,7 @@
 
 # PalPay on Android
 
-Add `studio.palbase:palbase-palpay` under the [Palbase BOM](https://palbase.studio/docs/android/overview). The artifact includes Google Play Billing. During the pilot, the [PalPay sandbox](https://palbase.studio/docs/palpay/overview) runs in the designated test environment. Reuse the signed-in `PalbaseClient` and collect the data on your own screens.
+Add `studio.palbase:palbase-palpay` under the [Palbase BOM](https://palbase.studio/docs/android/overview). The artifact includes Google Play Billing. Every environment has the [PalPay sandbox](https://palbase.studio/docs/palpay/overview). Reuse the signed-in `PalbaseClient` and collect the data on your own screens.
 
 ## Observe access, credits and orders
 
@@ -31,7 +31,7 @@ Show a sales prompt only for `INACTIVE` and no pending order for the membership.
 
 ## Create the products in Play Console
 
-Create each Android product of the published catalog in Play Console. PalPay names them by the catalog's keys:
+[Let PalPay write the published catalog](https://palbase.studio/docs/palpay/cli#write-the-catalog-to-the-stores), or create each Android product in Play Console yourself. PalPay names them by the catalog's keys:
 
 - A subscription's product ID is its product key. Each plan is an auto-renewing base plan whose ID is the plan key, with `-` for `_`: the `pro` subscription has the base plans `month` and `year`. A one-time product's ID is its product key.
 - A plan with an `intro` in the catalog needs an offer with the ID `intro` on its base plan. Choose **Developer-determined (in-app)** eligibility and add the phases of the plan's introductory terms, such as a one-week free trial for `free_trial` lasting `P1W`. PalPay names this offer to a customer who has not had the product on any channel, as it gives the web trial. Catalog validation warns with `play_offer_required` for each such plan, so `palpay:stores:doctor` lists them under `catalog_problems`. A catalog offer keyed `intro` is refused for a product sold on Google Play.

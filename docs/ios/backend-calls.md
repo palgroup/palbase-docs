@@ -147,7 +147,7 @@ What only you set: Xcode's **App Attest** capability on the app target. It write
 
 ## Files
 
-A route your backend declares as an upload (palbase/backend's `Upload`, with a bucket and a path template) is a generated method that takes the file: `file: PBFileSource`, the route's input, and an `onProgress` closure. The bytes go straight to storage at a URL the backend signs, never through the backend, and the method returns what the route's handler answered once the file is stored.
+When the backend declares an [`@Upload` route](https://palbase.studio/docs/backend/direct-uploads#upload-routes), its generated method takes a `PBFileSource`, the route's input and an optional `onProgress` closure. The app sends the input and file directly to Storage in a single multipart request. Storage keeps the bytes private until the handler accepts them. Await the method to get the handler's response.
 
 ```swift
 import Foundation
@@ -158,16 +158,18 @@ func setAvatar(_ png: Data) async throws {
     // profile.avatar: ProfileController's @Upload("/avatar", …) route, with no body of its own.
     _ = try await pb.backend.profile.avatar(file: .data(png, contentType: "image/png")) { progress in
         switch progress.phase {
-        case .authorizing: print("starting")
+        case .authorizing: break // Reserved
         case .uploading: print("\(Int(progress.fraction * 100))%")
-        case .processing: print("the backend is handling it")
+        case .processing: print("Waiting for confirmation")
         @unknown default: break   // a phase a later SDK adds
         }
     }
 }
 ```
 
-`PBFileSource.url(_:filename:contentType:)` streams a file from disk; `.data(_:filename:contentType:)` sends bytes in memory, its type read from the bytes when none is given (a photo from `PhotosPicker` is HEIC, PNG or JPEG). The type matters: storage holds every upload to its bucket's types and size. `BackendUploadProgress` says the `phase` (`authorizing`, `uploading`, `processing`), `sentBytes`, `totalBytes` and `fraction`. The upload route's own name and arguments are your backend's; the example's are an illustration.
+Use `PBFileSource.url(_:filename:contentType:)` for a file on disk and `.data(_:filename:contentType:)` for bytes in memory. If you omit the type, the SDK checks the bytes. The bucket's type and size limits apply.
+
+`BackendUploadProgress` starts in `.uploading`. The byte counts include part headers and any JSON input, so `totalBytes` can exceed the file size. Progress stays monotonic through transport retries. At `.processing`, `fraction` is 1 and the request body has been sent. Wait for the result before showing the new file.
 
 To store a file the app has without a route of its own for it, see [Storage](https://palbase.studio/docs/ios/storage).
 

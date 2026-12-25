@@ -14,7 +14,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.58.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.60.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -142,7 +142,7 @@ What only you set: the SHA-256 of the certificates your releases are signed with
 
 ## Uploads
 
-A route the backend declares with `@Upload` takes the file in the app's call: the call goes to the project's storage, which writes the file where the route's template says and then runs the route's handler with it ([Upload routes](https://palbase.studio/docs/backend/direct-uploads#upload-routes)). Its generated function takes the bytes, a file name, an optional content type and a progress callback:
+When the backend declares an [`@Upload` route](https://palbase.studio/docs/backend/direct-uploads#upload-routes), the app sends the input and file directly to Storage in a single multipart request. Storage keeps the bytes private until the handler accepts them. The generated function takes the bytes, a file name, an optional content type and a progress callback.
 
 <!-- given: bytes: ByteArray, var progress: Double -->
 
@@ -158,7 +158,9 @@ val avatar = pb.backend.profile.avatar(
 
 A route with path parameters, a body or a query string takes them first, in that order, as any generated call does, and then the file.
 
-`UploadProgress.phase` is `UPLOADING` while the bytes go, then `PROCESSING` while the backend's handler runs, with `fraction` at 1. A content type left out is read from the bytes, then from the file name's extension. What the handler answers is the call's answer (`ProfileAvatarResponse` here), and a refusal it throws deletes the file. A file a backend signed an upload URL for goes through [Storage](https://palbase.studio/docs/android/storage) instead.
+`UploadProgress.phase` starts in `UPLOADING`. The byte counts include part headers and any JSON input, so `totalBytes` can exceed the file size. Progress stays monotonic through transport retries. At `PROCESSING`, `fraction` is 1 and the request body has been sent. Wait for the call to return the handler's result (`ProfileAvatarResponse` here) before showing the new file.
+
+If you omit the content type, the SDK checks the bytes and then the file name's extension. If the backend already provided a signed upload URL, use [Storage](https://palbase.studio/docs/android/storage).
 
 ## Untyped calls
 

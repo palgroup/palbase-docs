@@ -62,6 +62,9 @@ export class FileEvents {
 | `project_id` | The project it happened in |
 | `created_at` | When it happened |
 | `data` | What the module says of it, typed `T` when you give one |
+| `metadata` | Signed context, on a file's events alone: `metadata.storage`. |
+
+For `file.uploaded`, `metadata.storage` with `schema_version: 1` identifies the committed source by `ref.object_id` and `ref.version`. Store the version as a decimal string. Match `upload_id` with the route handler’s `file.uploadId` when you keep a pending draft. A copy can carry a source reference without an upload ID. If delivery is delayed, [confirm the current source](https://palbase.studio/docs/backend/direct-uploads#reconciling-an-application-record) before attaching it. The existing `data` fields and bucket filters stay the same.
 
 `meta.requestId` is the delivery's request id: every `Log` line the handler writes carries it. `@On(type)` takes the type as dotted lowercase words (`user.deleted`). Anything else throws when the class is declared. One method handles one type. A type may have handlers in several classes, and they all run.
 

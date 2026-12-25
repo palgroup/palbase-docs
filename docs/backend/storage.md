@@ -97,7 +97,7 @@ export class ReportsService {
 ```
 
 - **Its type is sniffed from the bytes**, not taken from `contentType`, which is used only when the bytes cannot tell (HEIC, say). The bucket's ceiling and its types are enforced while the bytes stream in (`413 payload_too_large`, `415 unsupported_media_type`).
-- **`owner_id`** makes the object a user's: it is deleted when they are.
+- **`owner_id`** ties the file to a user. Use a stable user ID. Once Storage processes a deletion, it removes that user's files and refuses new writes with the same owner ID. It retains a project-specific fingerprint of the erased ID until the project is purged.
 - **`If-None-Match: *`** creates only (`412 object_exists`); **`X-Checksum-Sha256`** (hex) refuses bytes that do not match (`400 checksum_mismatch`), keeping nothing.
 - **A picture** gets its `width`, `height`, a `thumbhash` placeholder and the bucket's renditions, made inside the upload — the object answered is complete.
 - **It emits `file.uploaded`** to the project's webhook ([Webhooks](https://palbase.studio/docs/server/webhooks)).
@@ -108,6 +108,7 @@ A route of a `palbase/backend` app reads its body as JSON, a megabyte by default
 
 | Field | What it is |
 |---|---|
+| `ref` | The source identity. Keep `object_id` and its decimal string `version` together. A move keeps both, a copy gets a new identity and a replacement or restore advances the version. |
 | `bucket`, `path` | Where it is. |
 | `size`, `content_type` | Its bytes and the type they were sniffed as. |
 | `checksum_sha256` | The bytes' sha256, hex. |
@@ -142,6 +143,12 @@ export class DownloadService {
 
 A missing object is a `404` refusal (a `PalbaseError`). `Range` (one byte range, answered `206`) and `If-None-Match` (answered `304`, with no body) are honoured, and `headObject` reads the headers without the bytes. A read with the secret key names the object's owner in `X-Owner-Id`; a public or signed URL never does. What is served is made inert — `nosniff`, a sandboxing CSP, and a download for any type a browser does not render safely — and every read that reaches storage counts toward the project's egress ([The CDN](#the-cdn)).
 
+### Many transfers at once
+
+A project has room for 512 downloads and at least 70 uploads under way at the same time, up to 256 uploads when the files are small. An upload that finds large files in its way waits for its turn, 30 seconds at most.
+
+Past that room Storage answers `429 rate_limited` with `Retry-After`: wait that many seconds and send the request again, an upload with the same `Idempotency-Key`. A download counts until it is read to its end or its connection is closed, so cancel the ones you no longer need. The room is your project's own, so another project's transfers seldom slow yours. When Storage itself has no room left, an upload gets the same `429` and a download `503 storage_unavailable`, both with `Retry-After`.
+
 ## Three ways a client reads a file
 
 | URL | Who may read it | Made by |
@@ -150,7 +157,7 @@ A missing object is a `404` refusal (a `PalbaseError`). `Range` (one byte range,
 | `https://cdn.palbase.studio/<ref>/signed/{bucket}/{path}?…&sig=…` (a video's, or a file's larger than 25 MiB: `https://<ref>.palbase.studio/storage/signed/…`) | Anyone holding the URL, until it expires (7 days at most). | `createSignedUrl` |
 | `GET /storage/buckets/{bucket}/objects/{path}` | Your backend, with the secret key. | — |
 
-The `{path}` in a URL is **one** percent-encoded segment: `a/b.jpg` is `a%2Fb.jpg`. `?variant=thumb` reads a rendition on all three.
+The `{path}` in a URL is **one** percent-encoded segment: `a/b.jpg` is `a%2Fb.jpg`. For an authorized server read or a public object, `?variant=thumb` selects the rendition. Use signed links exactly as issued. Adding or editing a query field invalidates the signature.
 
 ```ts
 // src/modules/avatars/urls.ts
@@ -179,6 +186,8 @@ A signed URL is absolute, at the CDN's address under the project's ref — a vid
 
 The project's own address answers the same reads (`/storage/public/…`, `/storage/signed/…`), without the CDN in front.
 
+A new signed download grants access to the exact source at the signed path. A replacement, even with the same bytes, needs a new link. A cached response may remain available for the cache lifetime above.
+
 ## Image renditions
 
 A bucket's `variants` are made from every picture put in it, inside the upload, and kept beside the original:
@@ -191,7 +200,7 @@ A bucket's `variants` are made from every picture put in it, inside the upload, 
 | `format` | `jpeg`, `png`, `webp` | `jpeg` |
 | `quality` | 1 to 100 for jpeg and webp; `0` is the format's default | `0` |
 
-A rendition is read by its name (`?variant=`), and served whole — a byte range applies to the original only. A copy carries the original's renditions with it.
+A rendition is read by its name (`?variant=`), and served whole — a byte range applies to the original only. A copy carries the original's renditions with it. Changing a bucket's variant settings only affects future uploads. Keep the `ETag` returned for each rendition and send it back unchanged when checking for updates.
 
 ## Listing, copying, moving, deleting
 
@@ -227,13 +236,15 @@ export class ArchiveService {
 }
 ```
 
-- **A move** gives the object a new path and copies no byte; **a copy** writes a new object with the original's bytes and renditions. Either refuses an object already at `to` (`409 object_exists`) unless `overwrite`.
-- **A delete** removes the object and its renditions; the bytes are swept from the store after.
-- They emit `file.moved`, `file.uploaded` and `file.deleted`.
+Both move and copy refuse an existing destination (`409 object_exists`) unless you set `overwrite: true`.
+
+- **A move** keeps both fields of `ref` and changes the path. Overwriting a destination retires the object previously there. A move emits `file.moved`.
+- **A copy** writes the original's bytes and renditions at the destination. A new destination gets its own `object_id`. An overwrite keeps the destination's `object_id` and increments its version. A copy emits `file.uploaded`.
+- **A delete** removes the object and its renditions from the API and emits `file.deleted`. A subsequent upload at that path gets a new `object_id`.
 
 ### A file deleted by mistake
 
-A deleted object is gone from the API at once: no call lists, reads or serves it, and a public file's copy at the CDN lapses within 60 seconds. Palbase keeps its bytes and what it was (its bucket, path and type) for **7 days**, and within them **support can put it back** where it was: write to support with the project and the path, or the folder, and roughly when. What comes back is the latest file deleted at each path, unless a file is there now or its bucket is gone.
+A deleted object is gone from the API at once: no call lists, reads or serves it, and a public file's copy at the CDN lapses within 60 seconds. Palbase keeps its bytes and what it was (its bucket, path and type) for **7 days**, and within them **support can put it back** where it was: write to support with the project and the path, or the folder, and roughly when. What comes back is the latest file deleted at each path, unless a file is there now, its bucket is gone, or its bucket was private then and is public now. Any other setting of the bucket may have changed since.
 
 Kept is what your project deleted, and only that. These are never brought back:
 - the earlier bytes an overwrite replaced, whether by an upload, a copy or a move onto a taken path;
@@ -243,7 +254,16 @@ Seven days after a file's deletion its bytes are gone, and what it was leaves th
 
 ## Reacting to storage events
 
-Every write emits an event — `file.uploaded`, `file.deleted`, `file.moved` — with `{ bucket, path, size, content_type, owner_id }`. A `palbase/backend` app handles them with `@On("file.uploaded")` ([Event Hooks](https://palbase.studio/docs/backend/hooks)); any other server verifies the delivery with `palbase/server` ([Webhooks](https://palbase.studio/docs/server/webhooks)).
+Handle a file event with `@On("file.uploaded")` in a `palbase/backend` app ([Event Hooks](https://palbase.studio/docs/backend/hooks)). On another server, verify the delivery with `palbase/server` ([Webhooks](https://palbase.studio/docs/server/webhooks)).
+
+| Event | `event.data` |
+|---|---|
+| `file.uploaded`, `file.deleted` | `{ bucket, path, size, content_type, owner_id }` |
+| `file.moved` | `{ bucket, from, to, owner_id }` |
+
+The signed `event.metadata.storage.ref` identifies the affected file within the project. Compare both `object_id` and `version` with the reference you saved. Keep the version as a decimal string to preserve its precision. A delayed deletion can arrive after a new upload has taken the same path. Only clear a record that still matches the deleted reference. Moves can arrive out of order, so check the current destination before updating a saved path.
+
+Deduplicate deliveries by `event.id`. When present, `event.metadata.storage.upload_id` links an upload to the application's decision. Copies, moves and deletes have no upload attempt.
 
 ## The `Storage` service
 

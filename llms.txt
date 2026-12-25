@@ -88,6 +88,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Calls](https://palbase.studio/docs/web/calls)
 - [Gateways](https://palbase.studio/docs/web/gateways)
 - [A person's chats](https://palbase.studio/docs/web/chats)
+- [Simulators](https://palbase.studio/docs/web/simulators)
 - [Analytics](https://palbase.studio/docs/web/analytics)
 - [Consent](https://palbase.studio/docs/web/consent)
 - [Notifications](https://palbase.studio/docs/web/notifications)
@@ -105,6 +106,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Support](https://palbase.studio/docs/ios/support)
 - [Calls](https://palbase.studio/docs/ios/calls)
 - [Remote Config](https://palbase.studio/docs/ios/flags)
+- [Simulators](https://palbase.studio/docs/ios/simulators)
 - [Analytics](https://palbase.studio/docs/ios/analytics)
 - [Consent](https://palbase.studio/docs/ios/consent)
 - [Notifications](https://palbase.studio/docs/ios/notifications)
@@ -126,6 +128,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Support](https://palbase.studio/docs/android/support)
 - [Calls](https://palbase.studio/docs/android/calls)
 - [Remote Config](https://palbase.studio/docs/android/flags)
+- [Simulators](https://palbase.studio/docs/android/simulators)
 - [Analytics](https://palbase.studio/docs/android/analytics)
 - [Notifications](https://palbase.studio/docs/android/notifications)
 - [Storage](https://palbase.studio/docs/android/storage)
@@ -270,6 +273,13 @@ Every page is named below. What each one covers is in its section's index — th
 - [App Store](https://palbase.studio/docs/distribution/app-store)
 - [Google Play](https://palbase.studio/docs/distribution/google-play)
 - [App Health](https://palbase.studio/docs/distribution/health)
+
+## Simulators
+
+- [Simulators: what each page covers](https://palbase.studio/llms/simulators.txt)
+- [Simulators](https://palbase.studio/docs/simulators/overview)
+- [Simulator Packages](https://palbase.studio/docs/simulators/packages)
+- [Simulator Share Links](https://palbase.studio/docs/simulators/share-links)
 
 ## Machines & Databases
 

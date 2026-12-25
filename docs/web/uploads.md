@@ -74,7 +74,9 @@ export async function uploadAvatar(file: File): Promise<StoredObject> {
   // The URL is at the project's address: send the bytes to it as it is.
   const res = await fetch(url, {
     method: "PUT",
-    headers: { "content-type": file.type || "application/octet-stream" },
+    headers: { "content-type": file.type || "application/octet-stream", "Idempotency-Key": crypto.randomUUID() },
+    credentials: "omit",
+    redirect: "error",
     body: file,
   });
   if (!res.ok) throw new Error(`storage refused the upload: ${res.status}`);
@@ -84,7 +86,7 @@ export async function uploadAvatar(file: File): Promise<StoredObject> {
 
 ## An upload route
 
-A route your `palbase/backend` app declares with `@Upload`, naming its bucket and a path template (`{userId}/{uploadId}-{filename}`), takes the file itself. The app calls it as any route, the file after its input, and the call goes to the project's storage in one request (`POST /storage/upload/<machine>/<route>`), with the user's token when someone is signed in. Storage asks the machine whether this caller may upload, writes the file where the template says (held to the bucket's size and types), then runs the route's handler with the stored object. What the handler answers is the call's answer; a refusal deletes the object. The app asks for no grant first, and the path is never the browser's to choose. The backend's side, its options and storage's steps are in [Upload routes](https://palbase.studio/docs/backend/direct-uploads#upload-routes).
+An `@Upload` route in `palbase/backend` defines a bucket and a path template such as `{userId}/{uploadId}-{filename}`. Send the file after the route’s input. Storage receives both at `POST /storage/upload/<machine>/<route>` and checks the caller’s permission with the backend. It stages the file privately, checks the bucket’s size and type rules and sends verified metadata to the handler. Only a successful decision followed by a Storage commit exposes the file. See [Upload routes](https://palbase.studio/docs/backend/direct-uploads#upload-routes).
 
 The backend half:
 
@@ -156,7 +158,7 @@ export async function changeAvatar(file: File, bar: HTMLProgressElement): Promis
 | `onProgress` | Told `{ loaded, total }` as the bytes go out, through `XMLHttpRequest` where the page has one. |
 | `signal` | An `AbortSignal` that cancels the upload. |
 
-An upload is never sent again on its own: a lost answer can follow a file that was kept and a handler that ran. Its refusals reject with a `BackendError`, the route's own and storage's alike (`413` past the bucket's size, `415` a type it does not take).
+If the connection drops, the handler may already have run. Reuse the same `Idempotency-Key` for a retry of the same upload, including after renewing a signed URL. Start a new key for each new user action. Storage keeps completed results for 24 hours and checks the caller’s permission again. A refusal rejects with a `BackendError`. The bucket returns `413` for an oversized file or `415` for a type it does not accept. See [Retrying a transfer](https://palbase.studio/docs/backend/direct-uploads#retrying-a-transfer).
 
 ## The grant
 
@@ -171,7 +173,7 @@ An upload is never sent again on its own: a lost answer can follow a file that w
 
 The content types are the bucket's. A bucket declared to take `image/*` refuses a PDF whatever the grant says. Declare buckets in Studio's Storage screens, or with `Palbase.storage.putBucket` from a server. See [Storage](https://palbase.studio/docs/backend/storage).
 
-What comes back is `{ url, expires_at }`. The URL is `https://<ref>.palbase.studio/storage/signed/{bucket}/{path}?…`, and every parameter in its query is covered by its signature: change one and storage answers 403. The object's path is one percent-encoded segment (`a/b.jpg` is `a%2Fb.jpg`), so pass the URL on as it is.
+What comes back is `{ url, expires_at }`. The URL is `https://<ref>.palbase.studio/storage/signed/{bucket}/{path}?…`, and every parameter in its query is covered by its signature: change one and storage answers 403. The object's path is one percent-encoded segment (`a/b.jpg` is `a%2Fb.jpg`), so pass the URL on as it is. It takes one upload: ask for a new one for every file ([Direct Uploads](https://palbase.studio/docs/backend/direct-uploads) says what a repeated `PUT` answers).
 
 ## Sending the bytes
 
@@ -183,7 +185,7 @@ What comes back is `{ url, expires_at }`. The URL is `https://<ref>.palbase.stud
 | `if-none-match: *` | Create only: an object already at the path is refused with 412. |
 | `x-checksum-sha256` | The bytes' SHA-256 in hex: bytes that do not match are refused and nothing is kept. |
 
-The answer is the stored object: `201` when it was created, `200` when it replaced one. It is `{ bucket, path, size, content_type, checksum_sha256, owner_id?, width?, height?, thumbhash?, variants, created_at, updated_at }`, with a picture's size, its placeholder (ThumbHash) and the renditions the bucket made of it. An upload emits `file.uploaded` to the project's webhook, so your backend can [react to it](https://palbase.studio/docs/backend/hooks).
+The answer is the stored object: `201` when it was created, `200` when it replaced one. It is `{ bucket, path, size, content_type, checksum_sha256, owner_id?, width?, height?, thumbhash?, variants, created_at, updated_at, ref }`, with a picture's size, its placeholder (ThumbHash) and the renditions the bucket made of it. Keep `ref.object_id` and `ref.version` together. The version is a decimal string. An upload emits `file.uploaded` to the project's webhook, so your backend can [react to it](https://palbase.studio/docs/backend/hooks).
 
 ## Progress
 

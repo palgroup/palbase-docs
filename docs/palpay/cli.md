@@ -17,7 +17,7 @@ PROJECT_ID=$(jq -er '.project.id' "$private/project.json")
 ENV_REF=$(jq -er '.environment.ref' "$private/project.json")
 ```
 
-Keep the project response private. It contains keys. Register an app with `palbase apps:create` and configure its origin or bundle identifier with `palbase apps:env:set` when your app needs it. A new project starts with its own environment. During the pilot, only the designated test environment has PalPay access. A `palpay_unavailable` error means you should check the selected project and access before proceeding.
+Keep the project response private. It contains keys. Register an app with `palbase apps:create` and configure its origin or bundle identifier with `palbase apps:env:set` when your app needs it. A new project starts with its own environment. Every environment can use PalPay with test money.
 
 ```sh
 set -eu
@@ -375,6 +375,28 @@ jq '{identifier, connected, service_account, notification_topic, listening}' "$s
 ```
 
 `play_not_invited` means that Play does not let the account read the app yet. Google can take some time to apply an invitation. `app_not_registered` means that the environment has no Android app with this package.
+
+### Write the catalog to the stores
+
+PalPay makes the published catalog's products in App Store Connect and Google Play for you. It writes to the connected app of each channel, as the environment's [Apple account](https://palbase.studio/docs/distribution/overview) and as the account your Play Console invited. In Play Console, also give that account **Manage store presence** for the app. First read what each store still lacks. Nothing is written.
+
+```sh
+palpay_demo palpay:catalog:stores > "$store_work/lacking.json"
+jq '{ios: .ios.steps, android: .android.steps}' "$store_work/lacking.json"
+```
+
+Show the steps to the person who decides. A step marked `irreversible` uses an ID that the store never gives back, even after the product is deleted. A product you already made under the same ID is found and kept. Then confirm exactly that comparison by its `digest`.
+
+```sh
+jq '{digest}' "$store_work/lacking.json" |
+  palpay_demo palpay:catalog:stores:write --file - --yes --out "$store_work/write.json"
+palpay_demo palpay:catalog:stores:writes:get "$(jq -r .id "$store_work/write.json")" |
+  jq '{state, ios: .ios.result, android: .android.result}'
+```
+
+`state` stays `applying` until each store has answered. After `failed`, read the reason under that store's `result`, fix it and compare again: what is missing is listed again. `stores_changed` means that the catalog or a connected app changed since you compared. Each new catalog revision lists only its own changes. In Studio, use **Catalog → App stores → Review store changes**.
+
+A new App Store product also needs its [review screenshot](https://palbase.studio/docs/billing/catalog#review-screenshots), and Apple reviews it with an app version.
 
 ### Try native purchases on a simulator
 

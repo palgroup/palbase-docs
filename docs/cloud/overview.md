@@ -132,7 +132,7 @@ The token is shown once. It does at most what its role does and never more than 
 
 ## Confirming for your users
 
-A few steps are a person's to confirm — sending an app to App Review, releasing it, expiring a build ([Actions](https://palbase.studio/docs/distribution/overview#actions)). Your users have no Palbase account, so your server confirms for them with your organization's token, once an owner or an admin turns on **Confirms for people** for it in Studio (**Organization › Access tokens**). Each confirmation names the person, and the action keeps them as its decider:
+A few steps are a person's to confirm — sending an app to App Review, releasing it, expiring a build ([Actions](https://palbase.studio/docs/distribution/overview#actions)). Your users have no Palbase account, so your server confirms for them with your organization's token, once an owner or an admin turns on **Confirms for people** for it in Studio (**Organization › Access tokens**). A `member` token is enough, and the safer one to keep for this: naming a person, it confirms a planned store action or a [catalog's plan](https://palbase.studio/docs/billing/catalog), and otherwise does only what a member may. Each confirmation names the person, and the action keeps them as its decider:
 
 ```ts
 import { PalbaseCloud } from "palbase/cloud";

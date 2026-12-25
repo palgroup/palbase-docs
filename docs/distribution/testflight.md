@@ -84,7 +84,7 @@ An unsigned build carries no entitlements, so the build machine says what each b
 }
 ```
 
-A target's `.entitlements` file is that object in another form: `plutil -convert json -o - Shop/Shop.entitlements` prints it. `$(AppIdentifierPrefix)` and `$(TeamIdentifierPrefix)` are resolved as Xcode resolves them when it signs.
+A target's `.entitlements` file is that object in another form: `plutil -convert json -o - Shop/Shop.entitlements` prints it. `$(AppIdentifierPrefix)`, `$(TeamIdentifierPrefix)`, `$(PRODUCT_BUNDLE_IDENTIFIER)` and `$(CFBundleIdentifier)` are resolved as Xcode resolves them when it signs. A build setting of your own is known only to your project: write its value.
 
 The bundle is signed with what it asks for, bounded by what its profile grants:
 
@@ -94,7 +94,7 @@ The bundle is signed with what it asks for, bounded by what its profile grants:
 
 ### The certificate
 
-The first delivery makes an Apple Distribution certificate on the account, with a private key Palbase keeps sealed. It is the account's: every environment connected to the same account uses that one certificate, each after reading it from Apple with its own key. When Apple revokes it, or it is about to expire, a new one is made.
+When Palbase makes the account's App Store Connect key with an Apple ID, it makes the account's Apple Development and Apple Distribution certificates right after it; on an account whose key you connected yourself, the first delivery makes them. Palbase keeps their private keys sealed. They are the account's: every environment connected to the same account uses them, each after reading them from Apple with its own key. When Apple revokes one, or it is about to expire, a new one is made.
 
 Apple lets an account hold only a few distribution certificates. Connecting the key, or checking the account again, reads the ones the team holds (it makes none: a certificate made to find out would take a place): when the team holds as many Apple Distribution certificates as Apple allows — three, the limit teams meet; Apple documents no number —, none of them one Palbase goes on signing with, the account's signing says `certificate_limit` and names them. Palbase's own, within a day of expiring, is made anew by the next build, which needs a place too. A certificate request still pending at Apple is in no list, and is not counted. Revoke one you no longer use at **developer.apple.com › Certificates**, then `palbase stores:apple:check`. A delivery sent meanwhile fails with `certificate_limit`. Apple lets only an Admin key make the certificate: a key that does not reach the team's certificates says `role_insufficient` on connecting — give it the Admin role, or connect an Admin key.
 
@@ -140,6 +140,23 @@ palbase stores:groups:add-build <group id> "$PACKAGE" -E main
 | `palbase stores:groups:add-build <group id> <package id>` | Gives the group a package TestFlight has. `stores:deliver --groups` does it as the delivery is ready. |
 | `palbase stores:groups:rename <group id> <name>` | Renames it and its TestFlight groups |
 | `palbase stores:groups:delete <group id>` | Deletes it and its TestFlight groups: its testers keep what other groups gave them |
+
+To invite one person without naming everyone the group holds, `POST /stores/groups/{group_id}/testers` with their `email`; `POST /stores/groups/{group_id}/testers/remove` takes one out. Neither touches anyone else, those added in App Store Connect too. With `"team_only": true` someone who is not one of the account's App Store Connect users is refused (`422 not_on_team`) rather than put in the external group, where a build waits for Beta App Review.
+
+## What TestFlight has now
+
+A delivery says how Palbase handed a package over. Where its build stands since is Apple's to say, and `GET /stores/apps/{app_id}/testflight` reads it from App Store Connect as you ask: the app's groups and its newest 50 iOS builds, those made or uploaded outside Palbase too (`group_id` and `package_id` are `null` for them).
+
+| A build's | Says |
+|---|---|
+| `internal_state` | What your App Store Connect users have: `PROCESSING`, `MISSING_EXPORT_COMPLIANCE`, `READY_FOR_BETA_TESTING`, `IN_BETA_TESTING`, `EXPIRED` |
+| `external_state` | What everyone else has: `READY_FOR_BETA_SUBMISSION`, `WAITING_FOR_BETA_REVIEW`, `IN_BETA_REVIEW`, `BETA_REJECTED`, `BETA_APPROVED`, `IN_BETA_TESTING`, `EXPIRED` |
+| `beta_review_state` | Where Beta App Review stands: `WAITING_FOR_REVIEW`, `IN_REVIEW`, `REJECTED`, `APPROVED`, or `null` for a build never sent to it |
+| `expires_at`, `expired` | When testers can no longer open it, and whether that day has come |
+
+`GET /stores/apps/{app_id}/testflight/testers` lists who is in the app's groups, whoever put them there, each with where they stand: `NOT_INVITED` (no build has reached them yet), `INVITED`, `ACCEPTED`, `INSTALLED` or `REVOKED`. Someone who joined by a public link and gave no address has `email` `null`.
+
+`GET /stores/apps/{app_id}/versions` does the same for the App Store: the app's versions, newest first, the one everyone has beside the one on its way, each with its state and its phased release's day.
 
 ## Beta App Review
 
