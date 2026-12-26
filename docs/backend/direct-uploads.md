@@ -2,7 +2,7 @@
 
 # Direct Uploads
 
-A file a user uploads goes from their device **straight to storage**, never through your backend. Your backend decides what may be uploaded — which bucket and path, how large, of which types, belonging to whom — in one of two ways:
+A file a user uploads goes from their device **straight to storage**, never through your backend. When the rule is the same for every user (their own files, under their own ID, up to so many bytes), [open the bucket to them](https://palbase.studio/docs/backend/storage#the-apps-users) and write no backend code at all. When your code has to decide about each upload — which bucket and path, how large, of which types, belonging to whom — it does so in one of two ways:
 
 - **A signed upload URL.** Your backend signs a URL that grants exactly that, and the client `PUT`s the bytes to it. The signature is the credential: the client needs no key, and the URL opens one object, once its conditions hold, until it expires. This page's quick example.
 - **An upload route.** Storage asks your `@Upload` route for permission and a destination, stages the bytes privately, then asks your handler whether to accept the file. See [Upload routes](#upload-routes).
@@ -48,15 +48,14 @@ The client then sends the file to that URL:
 
 ```ts
 // upload.ts
-export async function upload(grant: { url: string }, file: Blob): Promise<void> {
-  const res = await fetch(grant.url, {
-    method: "PUT",
-    headers: { "content-type": file.type, "if-none-match": "*" },
-    body: file,
-  });
-  if (!res.ok) throw new Error(`the upload was refused: ${res.status}`);
+import type { PalbaseClient, StoredFile } from "palbase/web";
+
+export async function upload(pb: PalbaseClient, grant: { url: string }, file: Blob): Promise<StoredFile> {
+  return pb.storage.upload(file, { to: grant.url, createOnly: true });
 }
 ```
+
+It answers the [stored file](https://palbase.studio/docs/backend/storage#a-stored-file). [iOS](https://palbase.studio/docs/ios/storage#a-url-your-backend-signed) and [Android](https://palbase.studio/docs/android/storage#a-url-your-backend-signed) have the same call, and any HTTP client can make [the `PUT`](#the-put) itself.
 
 ## The flow
 
@@ -94,7 +93,7 @@ Changing the bucket's rules ends the URLs signed before the change: their `PUT` 
 
 | Answer | Why |
 |---|---|
-| `200` / `201` | Stored — the object, as JSON: `path`, `size`, `content_type`, `width`, `height`, `thumbhash`, `variants`. |
+| `200` / `201` | Stored — the object, as JSON: `ref`, `path`, `url`, `size`, `content_type`, `width`, `height`, `thumbhash`, `variants`. |
 | `400 checksum_mismatch` | The bytes do not have the sha256 `X-Checksum-Sha256` named. |
 | `403` | The signature is wrong, expired, another project's, or a download signature, or the bucket's rules changed after the URL was signed. |
 | `408` | The bytes stopped arriving for a minute. Nothing was stored: send the same `PUT` again. |
@@ -170,7 +169,8 @@ The handler receives the proposed object through `@UploadedObject()`, and what a
 | `contentType` | The type storage found in the bytes, not the file's name or what the client claimed. |
 | `checksum` | The stored bytes' SHA-256, hex. |
 | `width`, `height`, `thumbhash` | A picture's size in pixels, and its placeholder (ThumbHash). Absent for anything else. |
-| `variants` | The renditions the bucket declares, by name, each its address: a public bucket's. None for a private bucket. |
+| `url`, `variants` | Where the file and each of its renditions will be read once it is kept, as plain strings to put in your record: a public bucket's. `null` and empty for a private bucket. |
+| `variantDetails` | Each rendition's `width`, `height`, `size` and `contentType`. |
 
 ### What storage does
 
@@ -224,7 +224,7 @@ What the client can be answered besides the route's own:
 
 ## Why the backend asks first
 
-There is no client-side object API: the publishable key opens nothing in storage, so a client cannot write a file anywhere your code did not name. Putting the decision in your backend gives it the whole say:
+A bucket is closed to clients until you [open it](https://palbase.studio/docs/backend/storage#the-apps-users), and an open one gives every user the same rule. Putting the decision in your backend gives it the whole say about each upload:
 
 - **The path is yours.** A user cannot overwrite another's file, because they never choose the path.
 - **The size and type are yours,** per upload, below the bucket's.

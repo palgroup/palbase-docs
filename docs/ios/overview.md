@@ -36,7 +36,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.73.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.78.0")
 ```
 
 | Product | What it is |
@@ -47,11 +47,11 @@ In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/pa
 | `PalbaseRealtime` | [Channels](https://palbase.studio/docs/ios/realtime): broadcasts and a state the members share. |
 | `PalbaseNotify` | [Push](https://palbase.studio/docs/ios/notifications): this install's token, preferences, topics, the inbox, in-app messages. |
 | `PalbaseNotificationService` | The app's notification service extension: each push reported delivered, its picture shown. |
-| `PalbaseStorage` | [Files](https://palbase.studio/docs/ios/storage): uploads and downloads at URLs your backend signs. |
+| `PalbaseStorage` | [Files](https://palbase.studio/docs/ios/storage): a user's own files in the buckets you open, public files, and URLs your backend signs. |
 | `PalbasePalPay` | [Sandbox orders and store purchases](https://palbase.studio/docs/ios/palpay), customer access, credits and quotas. |
 | `PalbaseBilling` | [Buying in the App Store](https://palbase.studio/docs/ios/billing), and what the signed-in customer has bought in any store. |
 | `PalbasePayments` | [Direct payments](https://palbase.studio/docs/payments/ios-sdk) (Stripe, iyzico, saved cards). |
-| `PalbasePaymentsUI` | Optional drop-in PCI-DSS SAQ-A SwiftUI checkout (`PaymentSheet`, `SavedCardsView`). |
+| `PalbasePaymentsUI` | Optional drop-in SwiftUI checkout (`PaymentSheet`, `SavedCardsView`). |
 | `PalbaseWallet` | [A customer's closed-loop wallets](https://palbase.studio/docs/wallet/overview): `pb.wallet` — live balances, top-ups, QR spend tokens. |
 | `PalbaseWalletUI` | Optional drop-in SwiftUI wallet views (`WalletTopUpSheet`, `SpendQRView`). |
 | `PalbaseCommerce` | Storefront & marketplace commerce client (catalog, carts, checkout, orders, returns & seller portal). |

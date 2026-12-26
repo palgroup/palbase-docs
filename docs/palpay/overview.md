@@ -69,7 +69,7 @@ When the app restarts, have the server return the existing checkout to the same 
 - Label test orders using the checkout response. The `mode` field is `simulator` for a built-in simulation, `provider_test` for a provider sandbox and `live` for a real payment. It follows the original order through retries and refunds. Older servers can omit this field. Leave the mode unknown in that case. Use the payment status to decide whether the charge succeeded.
 - Show the buyer the next step from the verified `next_action`. For an HTTPS redirect, let the buyer continue to the hosted page. A return to the shop only resumes the order. Never accept a payment status from the return URL.
 - `authorized` reserves funds. `paid` confirms capture. Your backend can read the payment with `merchant.payments.get(id)`. Check the project, order reference, currency and amount before fulfilling once.
-- A refund has its own reference and idempotency key. Make it from the server with `merchant.payments.refund(id, { reference, amount }, { idempotencyKey })`. Follow the result to completion. The order's `refunded` field tracks principal. For installments, `installment_returned` tracks the financing charge returned separately.
+- A refund has its own reference and idempotency key. Make it from the server with `merchant.payments.refund(id, { reference, amount }, { idempotencyKey })`. Follow the result to completion. The order's `refunded` field tracks principal. For installments, `installment_returned` tracks the financing charge returned separately. While the buyer's bank disputes the payment, what it holds cannot be refunded: the answer is `409 payment_disputed` until you win the dispute.
 
 ## Show card fields in the web shop
 
@@ -103,10 +103,28 @@ export async function showFields(
 - In a custom layout the `payment` container holds the wallets' buttons (Apple Pay, Google Pay, Link) above the card fields, and hides them on a device with no wallet. A wallet's payment confirms the same order once, without the card fields, and calls `onSubmitted` like your button does.
 - Start with a disabled button. Show it only when the returned object has a `submit` method. Call that method on a tap. An embedded form already contains its own button.
 - Keep watching the same payment after submission. If the result is unclear, check its latest state before offering another action. Show success only after PalPay confirms it.
+- If your page sends a `Content-Security-Policy` header, let it frame the provider. Stripe's fields need `https://js.stripe.com`, `https://*.js.stripe.com`, `https://checkout.stripe.com` and `https://hooks.stripe.com` in `frame-src`. iyzico's form turns into the page of the buyer's own bank for 3D Secure, at any bank's address, so it needs `frame-src https:`.
 - When the container is narrower than `minimumWidth` in CSS pixels or a form cannot load, offer the existing `next_action.url`. The buyer can continue the same attempt in the browser, including from a native app. Measure a container whose width stays the same when its contents are hidden. Check it again on rotation.
 - Your shop can display the configured logo around the form. Stripe accepts the logo on its hosted page and applies the colors to embedded Checkout. For custom fields, your app controls the surrounding layout and colors.
 
 Apps integrating provider controls directly can use `payments.form(checkout, state.revision)`. Keep this short-lived response in memory. Never send it to logs, analytics or storage.
+
+## Know your part in card security
+
+Whoever sells to people who pay by card has duties under PCI DSS, the card networks' security standard, also when a provider takes the card. Your bank or your payment provider decides which self-assessment you fill in. What you owe depends on where the buyer types the card.
+
+| Where the card is typed | Whose page it is | What it means for you |
+| --- | --- | --- |
+| A page of Stripe or iyzico the buyer is sent to | The provider's | You host no card field. This usually calls for the shortest self-assessment, SAQ A. |
+| Card fields shown inside your own web shop | The fields are the provider's, the page around them is yours | SAQ A also asks you to confirm that your page is protected against script attacks. |
+| An iyzico subscription | Palbase's: iyzico's form runs in a page Palbase serves for it alone | You host no card field. Tell your bank that iyzico and Palbase both take part. |
+| A field you build yourself, even for the first digits of a card | Yours | Your page handles card data. Expect a longer self-assessment. |
+
+- PalPay takes no card number, expiry date or security code in any request, and none of its records holds one. Records can show a card's brand and last four digits as the provider reports them.
+- On a page with card fields, load only the scripts you need, name them in a `Content-Security-Policy` header and watch for changes to them. A browser link to the provider's page avoids this work.
+- `payments.installments` accepts the first six or eight digits of a card. Ask for them only in a flow your bank has approved. iyzico's own form shows the installments without it.
+- Put no secret in `return_url` or `cancel_url`. Whoever holds the address of a recent payment's return page can follow it.
+- Support covers a card number a person writes in a message, a form answer or a note, except for its last four digits. It cannot read one in an attached picture.
 
 ## Take real payments
 
@@ -130,18 +148,23 @@ Nothing you tested is moved or deleted, and your catalog, purchase screens, offe
 
 ## Connect your own account
 
-The simulator needs no account. To take payments with your own Stripe or iyzico account, open **PalPay → Settings → Payment accounts** in Studio, choose the currencies it takes and choose **Connect**. Test payments take test keys and real payments live ones, each under its own choice at the top of the page.
+The simulator needs no account. To take payments with your own Stripe or iyzico account, open **PalPay → Settings → Payment accounts** in Studio, choose the currencies it takes and choose **Connect**. Test payments take test keys and real payments live ones, each under its own choice at the top of the page. From the terminal:
 
-It opens a page that works once, for 30 minutes. Only the page sees the keys. If someone else holds the account, send them the private link from Studio. Once the keys are confirmed, the account takes payments and subscriptions in the currencies you chose.
+```sh
+palbase palpay:connect stripe
+palbase palpay:connect iyzico
+```
+
+Both open a page that works once, for 30 minutes. Only the page sees the keys. If someone else holds the account, send them the private link from Studio, or write it to a file with `--out`. Once the keys are confirmed, the account takes payments and subscriptions in the currencies you chose.
 
 - **Stripe.** Choose **Create the key in Stripe** on the page. Stripe's form opens with the permissions below already chosen. Review them, create the key and paste it into the page. PalPay then adds its notification address to your Stripe account.
-- **iyzico.** Paste the API key and the secret key from **Firma Ayarları → API Anahtarları**. The page then shows the notification address to enter in the panel.
+- **iyzico.** Paste the API key and the secret key from **Firma Ayarları → API Anahtarları**. The page then shows the notification address to enter in the panel. iyzico turns subscriptions on for a merchant apart, as its **Abonelik** service. Without it the account takes payments only, and the page says so. Ask iyzico for the service, then connect the account again.
 
 EUR, GBP and USD go to Stripe and TRY to iyzico unless you choose otherwise. A currency another account already takes stays there until you choose to move it. Orders and subscriptions that are already open always finish on the account they started with.
 
 With your own account you are the seller. The money, the provider's fees, refunds and disputes are between you and the provider, and Palbase takes no share of a sale.
 
-For new keys of the same account, open the account in Studio and choose **Enter new keys**. The notification setup and the currencies stay. An account you archived comes back when you connect it again.
+For new keys of the same account, open the account in Studio and choose **Enter new keys**, or run `palbase palpay:connect stripe --renew <connection id>`. The notification setup and the currencies stay. An account you archived comes back when you connect it again.
 
 ### What the Stripe key may do
 
@@ -149,12 +172,13 @@ The page asks Stripe for a restricted key with these permissions. If you make th
 
 | Permission | Access | Stripe resource | What PalPay does with it |
 | --- | --- | --- | --- |
+| `connected_account_read` | read | Accounts | Read which account a live key is of, its country and its currency, when it is connected. A live key does not connect without it. |
 | `checkout_session_write` | write | Checkout Sessions | Open Stripe Checkout for a payment, a subscription or a card to save, and read what was paid. |
 | `customer_write` | write | Customers | Make and keep a buyer's Stripe customer and tax IDs, and the one a sandbox test clock runs for. |
 | `setup_intent_read` | read | Setup Intents | Read the card a buyer saved. |
 | `customer_portal_write` | write | Customer portal | Open the customer portal for a buyer. |
 | `payment_intent_write` | write | PaymentIntents | Capture or cancel a held payment, and read a paid period's payment. |
-| `payment_method_write` | write | PaymentMethods | Remove a card a buyer saved. |
+| `payment_method_write` | write | PaymentMethods | Read the cards a buyer saved, and remove one. |
 | `charge_write` | write | Charges and Refunds | Refund a payment, and read its charge and refunds. |
 | `balance_read` | read | Balance | Read the fee and net of a payment. |
 | `dispute_write` | write | Payment Disputes | Read a payment's disputes and submit evidence. |
@@ -162,7 +186,7 @@ The page asks Stripe for a restricted key with these permissions. If you make th
 | `tax_settings_read` | read | Tax Settings | Optional. Check whether Stripe Tax setup is pending after Stripe rejects an automatic-tax invoice. |
 | `invoice_write` | write | Invoices | Read a subscription's periods and issue, pay or void a company's invoice. |
 | `coupon_write` | write | Coupons | Make the coupon an offer's discount is. |
-| `webhook_write` | write | Webhook Endpoints | Make the endpoint the account's notifications are sent to when it is connected. |
+| `webhook_write` | write | Webhook Endpoints | Make the endpoint the account's notifications are sent to when it is connected, and keep it up to date. |
 | `billing_clock_write` | write | Test Clocks | Move a sandbox subscription through its periods (a test key alone). |
 
 ### Recover a blocked invoice
@@ -199,12 +223,49 @@ An iyzico marketplace needs no additional permissions for payout reporting. PalP
 
 Stripe offers Apple Pay and Google Pay when the wallet is enabled under **Settings → Payment methods** in the Stripe account and the buyer's device and browser can pay with it; a wallet that is off there is offered nowhere. On Stripe's hosted page that is all it takes. When your web app shows the card form in its own page (`preferences.presentation` `embedded` or `custom`), link the connection with its `publishable_key` and register every domain that shows the form in the Stripe Dashboard under **Settings → Payment method domains**, in the sandbox too: without the registration Stripe offers no Apple Pay, Google Pay or Link there. A custom form shows the wallets' buttons above the card fields.
 
+## Know who pays the tax
+
+Who owes the tax on a sale, and who gives the buyer an invoice for it, depends on who sells.
+
+| Sold through | Who charges and pays the tax | The buyer's invoice |
+| --- | --- | --- |
+| App Store | Apple, in the [countries it lists](https://developer.apple.com/help/app-store-connect/manage-tax-information/provide-tax-information/). You in the others. | Apple's receipt |
+| Google Play | Google, in the [countries it lists](https://support.google.com/googleplay/android-developer/answer/138000). You in the others. | Google's receipt |
+| Your Stripe account | You | Yours to issue |
+| Your Stripe account, with `web_tax` `managed` | Stripe | Stripe's |
+| Your iyzico account | You | Yours to issue, in Türkiye as an e-Arşiv or e-Fatura |
+
+PalPay issues no tax documents. For the ones you owe, `palpay.payment.paid` tells your server of each payment and **PalPay → Finance** downloads the ledger for your accountant. Ask them what you owe in each country you sell in.
+
+An invoice you send a customer through Stripe is yours too. It carries tax only when you send it with `automatic_tax`, which needs Stripe Tax set up in your account. On Stripe's page a buyer may choose to pay it in their own currency. PalPay's record and refunds stay in the invoice's.
+
+### Have Stripe pay it
+
+With [Managed Payments](https://docs.stripe.com/payments/managed-payments) Stripe is the seller to your web buyers. It works out the tax of the buyer's country, charges it, pays it and sends the invoice. Stripe takes a fee of its own for this, on top of its payment fees.
+
+1. Connect your Stripe account [with a key](#connect-your-own-account). Managed Payments does not work through the Stripe App.
+2. Turn it on in the Stripe Dashboard under [**Settings → Managed Payments**](https://dashboard.stripe.com/settings/managed-payments).
+3. Give each product sold on the web a tax code Stripe [takes](https://docs.stripe.com/payments/managed-payments/eligibility#product-tax-code-requirements), in the catalog's `channels.web.tax_code`. `txcd_10103000` is software as a service for personal use.
+4. Choose **PalPay → Settings → Digital purchases → Tax on web sales → Stripe charges and pays it**. From a server, set `web_tax` to `managed` in the monetization settings.
+
+PalPay refuses a setup that Stripe would refuse at the first sale: `tax_code_missing` names the products without a code, and `managed_payments_needs_key` names a currency your catalog is sold in that goes to iyzico or to an account connected through the Stripe App. Whether Managed Payments is on in your account, only a sale can tell. When Stripe refuses one, nothing is sold and the reason is `managed_payments_refused`: turn it on, or choose another tax code. Try one purchase with your test account first. The simulator works out no tax.
+
+A price says whether the tax is inside it, with `tax_behavior` in the catalog: `inclusive`, the buyer pays the amount, or `exclusive`, the tax is added to it. `tax_behaviors` says it for one currency. A price that says neither follows your Stripe account's setting. An offer carries the same in `tax`, so your page can say what is still to come.
+
+- A payment's `amount` is what the buyer paid. Its `tax` is the part Stripe kept to pay, and is not in your proceeds. A refund gives its share of the tax back. A lost dispute does not.
+- One-off orders you create with `POST /palpay/payments` and invoices to customers are not sold this way. They stay yours.
+- Stripe may refund a buyer by itself, without asking you.
+
+### Refunds made at Stripe
+
+A refund made in the Stripe Dashboard, or by Stripe itself, is recorded in PalPay as one of the payment's, with `made_at_provider` and Stripe's refund id as its `reference`. It takes back what the sale gave, as a refund made in PalPay does. A person decides about it under **PalPay → Risk** when the sale was shared with a seller, was partly paid from a wallet, or filled a balance that has been spent since.
+
 ## Hear the provider's notifications
 
 Every connection has a `webhook_url` (`palbase palpay:connections:get <id>`). [Connecting an account](#connect-your-own-account) sets it up at Stripe and shows it for iyzico. With the provider's notifications arriving there, PalPay learns a payment's outcome within seconds, also when the buyer never comes back to your page. Without them PalPay still reads each payment itself, only later. A notification counts only when it is signed for that connection: any other is answered with `404` and changes nothing. The connection's `last_notification_at` is the newest one PalPay accepted.
 
 - **iyzico.** In the iyzico merchant panel open **Ayarlar → Firma Ayarları → İşyeri Bildirimleri**, turn on **Ödeme bildirimlerini gönder** and enter the `webhook_url`. iyzico signs its notifications (`X-IYZ-SIGNATURE-V3`) only once it has enabled signatures on the account: ask entegrasyon@iyzico.com, for the sandbox account and the live account each. An iyzico account has one notification address, so it notifies one connection. An account that sells subscriptions has a second section there, **İşyeri Abonelik Ödeme Bildirimleri**: turn on the successful (and, if you want them, the failed) subscription payment notifications with the same `webhook_url`, and link the connection with your merchant number (**Üye İşyeri Numarası**, on the same page) as `merchant_id`. iyzico signs a subscription notification with that number but does not send it, so without it PalPay cannot verify them and the subscription route reads `signed_hooks: false`.
-- **Stripe.** The connection page adds the endpoint itself when the key has `webhook_write`. Without that permission, give it to the key and enter the key again. To add the endpoint by hand, open the Stripe Dashboard and add a webhook endpoint at the `webhook_url` for events on your account with `checkout.session.*`, `payment_intent.*`, `refund.*`, `invoice.*`, `setup_intent.*`, `customer.subscription.*` and `charge.dispute.*`, then link the connection again with its key and the endpoint's signing secret as `webhook_secret`. Events of other integrations on the same account are ignored.
+- **Stripe.** The connection page adds the endpoint itself when the key has `webhook_write`. Without that permission, give it to the key and enter the key again. A Stripe account holds at most 16 endpoints: when all are taken, the page says so. Delete one you do not use in Stripe and enter the key again. PalPay looks at the endpoint once a day and whenever you enter keys: it adds the events PalPay has come to read since, and makes the endpoint again if it was deleted. To add the endpoint by hand, open the Stripe Dashboard and add a webhook endpoint at the `webhook_url` for events on your account with `checkout.session.*`, `payment_intent.*`, `refund.*`, `invoice.*`, `setup_intent.*`, `payment_method.*`, `customer.updated`, `customer.tax_id.*`, `customer.subscription.*` and `charge.dispute.*`, then link the connection again with its key and the endpoint's signing secret as `webhook_secret`. Events of other integrations on the same account are ignored.
 
 ## Show membership on another device
 
@@ -238,11 +299,40 @@ On the web, subscribe to `pb.palpay.monetization.offerings("upgrade")`. Present 
 
 Keep the subscription active while the view is visible. Signing in can change which offers a customer sees. Publishing a catalog, editing a placement or publishing a [purchase screen](https://palbase.studio/docs/palpay/purchase-screens#update-an-open-screen) can also refresh a view. Only customer state confirms access.
 
+## Help a subscriber
+
+Open a subscription under **PalPay**, **Purchases** in Studio, or send the action from your server. Who charges the subscription decides what support can do to it:
+
+| Bought with | Extend | Stop the renewal | Refund and end |
+| --- | --- | --- | --- |
+| A card at Stripe | 1 to 365 days | `cancel` | Refund the payment, then `end` |
+| A card at iyzico | No | `cancel` | Refund the payment, then `end` |
+| Google Play | 1 to 365 days | `cancel` | `refund` |
+| The App Store | 1 to 90 days | The customer, in their Apple account | The customer asks Apple |
+
+```ts
+import type { PalPayServer } from "palbase/server";
+
+export async function giveDays(palpay: PalPayServer, id: string, days: number, event: string) {
+  const { purchase } = await palpay.monetization.purchase(id);
+  return palpay.monetization.manage(id, {
+    action: "extend", days, version: purchase.version, event_ref: event,
+  }, { idempotencyKey: event });
+}
+```
+
+- **An extension is free.** The customer keeps their access, the period's limits and its credits until the new end, and pays for the next period then. A subscription that is ending, or whose payment failed, is not extended. Neither is one at Stripe whose next periods are still discounted, or a free trial from the App Store.
+- **The App Store** takes a reason: `customer_satisfaction`, `service_issue` or `other`. Apple extends one customer's subscription at most twice a year.
+- **A refund at Google Play** gives back the whole latest payment with `mode: "full"`, or the rest of the period with `mode: "prorated"`. Either ends the subscription at once. The account your Play Console invited needs **View financial data** and **Manage orders and subscriptions**.
+- **The answer** is 200 once the provider or the store has done it. A 202 means that it was asked and has not answered yet: read the purchase until the entry in its `history` is no longer `pending`. A 409 says who can do it instead, or what the store refused.
+
 ## Apply a referral discount
 
 The inviter can read their own available discounts with `pb.commerce.myInvitationRewards()`. Apply a code to that customer's cart, then call `pb.commerce.getCart(id, { previewCheckout: true })`. Show the discount and total before asking the customer to approve.
 
 Pass that cart to `pb.commerce.checkoutApproved` and keep the same idempotency key for retries. If the order is still `creating`, keep the order reference and wait for confirmation. With `cart_changed`, show the updated quote and request approval again. Only open `checkout.palpay` for a confirmed match on amount and currency. Keep the friend's order, contact details and payment session private.
+
+An invitation is worth what the friend's order was. An order paid with test money rewards only an inviter on your test list. Nobody else gets a reward or a message for it.
 
 A PalPay customer ID identifies a payment profile. Use the verified `user_id` on an event when you need an app member. It can be absent for guest or company transactions. Payment and access checks work independently of Analytics.
 
@@ -308,6 +398,7 @@ When a user is deleted in auth, PalPay does the following:
 
 - It deletes their profile, contact details and saved cards.
 - It stops renewing their web subscriptions. A period already paid for runs to its end.
+- It closes the Stripe payment pages they left open, so nobody can pay on one afterwards. A page at iyzico can't be closed: it ends by itself.
 - It deletes the customer it made for them in your Stripe account, with their contact and cards. A payment still under way or a running subscription is waited for first.
 
 Orders, refunds and invoices stay under a customer ID that no longer leads to the person, so your books still add up. What Stripe and iyzico keep about past payments stays in your account with them. Subscriptions bought in the App Store or Google Play are canceled by the customer in the store. For a customer without an account, use `palpay:customers:retire`.

@@ -58,12 +58,12 @@ Push it to its branch, and the machine builds it and rolls it out beside the ver
 | Module | What it does | From an app (publishable key) | From a server (secret key) |
 |---|---|---|---|
 | **auth** | Users, sessions, passwords, passkeys, second factors, magic links, phone codes, social sign-in, test users | [Web Auth](https://palbase.studio/docs/web/auth) | [Authentication](https://palbase.studio/docs/backend/authentication), [Test Users](https://palbase.studio/docs/backend/test-users) |
-| **storage** | Buckets and files, public reads, signed URLs, image renditions | [Uploads](https://palbase.studio/docs/web/uploads) — through a URL a server signed | [Storage](https://palbase.studio/docs/backend/storage), [Direct Uploads](https://palbase.studio/docs/backend/direct-uploads) |
+| **storage** | Buckets and files, who reads and writes them, a CDN, links that end, image renditions | [Uploads](https://palbase.studio/docs/web/uploads) — the user's own files, or through a URL a server signed | [Storage](https://palbase.studio/docs/backend/storage), [Direct Uploads](https://palbase.studio/docs/backend/direct-uploads) |
 | **workspaces** | Synchronized network-disk workspaces with `palbase-agent` file sync, `s3.palbase.studio` S3 gateway, BYOS S3 and advisory locks | — | [Workspaces](https://palbase.studio/docs/backend/workspaces) |
 | **realtime** | Channels over one socket: broadcasts, shared state, presence; a backend's gateways | [Web Realtime](https://palbase.studio/docs/web/realtime), [Web Gateways](https://palbase.studio/docs/web/gateways) | [Realtime](https://palbase.studio/docs/backend/realtime), [Gateways](https://palbase.studio/docs/backend/gateways), [Channels](https://palbase.studio/docs/backend/channels) |
 | **flags** | Feature flags and remote config, per-user values | [Remote Config on the Web](https://palbase.studio/docs/web/flags) | [Remote Config](https://palbase.studio/docs/backend/flags) |
 | **notify** | Email, push, SMS and WhatsApp; templates, topics, preferences | a user's devices, preferences and topics | [Notifications](https://palbase.studio/docs/backend/notifications) |
-| **secrets** | The project's secrets, versioned, in two sets | — | [Secrets](https://palbase.studio/docs/backend/secrets) |
+| **secrets** | The project's secrets, versioned, in three sets | — | [Secrets](https://palbase.studio/docs/backend/secrets) |
 | **analytics** | Events, identifies, page views; summaries, funnels and retention | [Web Analytics](https://palbase.studio/docs/web/analytics) | [Analytics](https://palbase.studio/docs/analytics/overview), [Reading Analytics](https://palbase.studio/docs/analytics/reading) |
 | **ai** | The platform's models: answers, tools, agents, and chats with the members a backend names | Through a backend's gateway: a chat's members join it ([Web Gateways](https://palbase.studio/docs/web/gateways#chat-gateways)) | [AI](https://palbase.studio/docs/backend/ai) |
 

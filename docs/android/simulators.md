@@ -7,7 +7,7 @@ Show a live device in your Android app. `palbase-simulators` has three Jetpack C
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.60.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.64.0"))
     implementation("studio.palbase:palbase-simulators")
 }
 ```

@@ -4,7 +4,7 @@
 
 The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, billing, payments, wallet) is an artifact of its own that hangs off the same client, as `pb.config`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.60.0**.
+The version on this page is **0.64.0**.
 
 ## Requirements
 
@@ -49,7 +49,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.60.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.64.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -65,11 +65,11 @@ dependencies {
 | `palbase-notify` | This device's push token, preferences and topics, the inbox, in-app messages, and `PalbaseMessagingService` | `pb.notify` ([Notifications](https://palbase.studio/docs/android/notifications)) |
 | `palbase-ui` | Shared Compose renderer for designed screens (paywalls, in-app messages, inbox cards) | Brought by `palbase-notify-ui` |
 | `palbase-notify-ui` | The inbox and in-app messages, drawn in Compose | `InboxView`, `PalbaseInAppMessages` ([Notifications](https://palbase.studio/docs/android/notifications#the-inbox)) |
-| `palbase-storage` | Files through URLs your backend signed, and public buckets | `pb.storage` ([Storage](https://palbase.studio/docs/android/storage)) |
+| `palbase-storage` | A user's own files in the buckets you open, public files, and URLs your backend signed | `pb.storage` ([Storage](https://palbase.studio/docs/android/storage)) |
 | `palbase-palpay` | Sandbox orders, Google Play purchases and shared customer access | `pb.palpay` ([PalPay](https://palbase.studio/docs/android/palpay)) |
 | `palbase-billing` | What the customer has, in any store, and buying on Google Play (Play Billing 9) | `pb.billing` ([Billing](https://palbase.studio/docs/android/billing)) |
 | `palbase-payments` | Direct payments (Stripe, iyzico, saved cards) | `pb.payments` ([Payments](https://palbase.studio/docs/payments/android-sdk)) |
-| `palbase-payments-ui` | Optional drop-in PCI-DSS SAQ-A Compose checkout (`PaymentSheet`, `SavedCardsView`) | `rememberPaymentSheet`, `PaymentSheet` ([Payments](https://palbase.studio/docs/payments/android-sdk)) |
+| `palbase-payments-ui` | Optional drop-in Compose checkout (`PaymentSheet`, `SavedCardsView`) | `rememberPaymentSheet`, `PaymentSheet` ([Payments](https://palbase.studio/docs/payments/android-sdk)) |
 | `palbase-wallet` | A customer's closed-loop wallets: live balances, top-ups, QR spend tokens | `pb.wallet` ([Wallets & QR](https://palbase.studio/docs/wallet/overview)) |
 | `palbase-wallet-ui` | Optional drop-in Compose wallet views (`WalletTopUpSheet`, `SpendQRView`) | `WalletTopUpSheet`, `SpendQRView` ([Payments](https://palbase.studio/docs/payments/android-sdk)) |
 | `palbase-commerce` | Storefront & marketplace commerce client (catalog, carts, checkout, orders, returns & seller portal) | `pb.commerce` ([Commerce](https://palbase.studio/docs/commerce/overview)) |
@@ -239,7 +239,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.60.0` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
+Requests also carry `X-Palbase-SDK: android/0.64.0` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
 
 ### Observable state
 
@@ -301,7 +301,7 @@ Your backend's refusals are a typed error of their own: [Calling Your Backend](h
 - [Remote Config](https://palbase.studio/docs/android/flags): flags read without waiting, kept current
 - [Analytics](https://palbase.studio/docs/android/analytics): events, screens, timings and diagnostics behind consent
 - [Notifications](https://palbase.studio/docs/android/notifications): FCM push, automatic delivery and open reporting, inbox, in-app messages, preferences and topics
-- [Storage](https://palbase.studio/docs/android/storage): files through signed URLs, and public buckets
+- [Storage](https://palbase.studio/docs/android/storage): the user's files, renditions, links and signed URLs
 - [Billing](https://palbase.studio/docs/android/billing): what the customer has, and buying on Google Play
 - [Payments](https://palbase.studio/docs/payments/android-sdk): direct Stripe and iyzico checkout, saved cards, wallets & QR
 - [Voice](https://palbase.studio/docs/android/voice): a chat's live voice over WebRTC

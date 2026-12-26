@@ -199,7 +199,7 @@ Use `palbase palpay:describe` with any command below. The [CLI reference](https:
 | Share a payment request | `palpay:links:policy:get`, `palpay:links:policy:set`, `palpay:links:issue`, `palpay:links:revoke` |
 | Check a buyer action | `palpay:checkout:read`, `palpay:checkout:installments`, `palpay:checkout:form` |
 | Capture, cancel, refund or reconcile | `palpay:payments:capture`, `palpay:payments:cancel`, `palpay:payments:refund`, `palpay:payments:recheck` |
-| Collect an invoice | `palpay:customers:invoices:issue`, `palpay:invoices:send`, `palpay:invoices:sync`, `palpay:invoices:void` |
+| Collect an invoice | `palpay:customers:profile:set` (an invoice needs a name, an email address and a billing address), `palpay:customers:invoices:issue`, `palpay:invoices:send`, `palpay:invoices:sync`, `palpay:invoices:void` |
 | Manage customers and companies | `palpay:customers:state`, `palpay:customers:profile:set`, `palpay:companies:invoices` |
 | Manage sellers, shares and cases | `palpay:sellers:enroll`, `palpay:sellers:onboard`, `palpay:splits:decide`, `palpay:disputes:sync`, `palpay:risk:decide` |
 | Review costs and balances | `palpay:finance:summary`, `palpay:finance:ledger:audit`, `palpay:finance:comparisons`, `palpay:finance:wallet:export` |
@@ -214,6 +214,32 @@ Use `palbase palpay:describe` with any command below. The [CLI reference](https:
 Use [the checkout appearance example](https://palbase.studio/docs/palpay/overview) for colors, the public logo and brand visibility. Use the [purchase screen workflow](https://palbase.studio/docs/palpay/purchase-screens) for a local file, previews, revisions and publication. Connecting a store requires its own app identity and credentials. Use the official store or payment provider flow for buyer verification, onboarding and signed events. Keep those steps separate from project configuration.
 
 A connected Wallet is required for Wallet reports. Merchant onboarding, identity verification, store product approval and signed notifications depend on the selected provider. Keep test notifications on the dedicated sandbox endpoints.
+
+## Copy a setup to another environment
+
+Products, prices, the look of the checkout, purchase screens and placements can go from one environment to another as one reviewed publication. Customers, saved cards, payment pages, balances, granted access and provider accounts stay where they are: a plan that names any of them is refused. Real payments need no copy. An environment opens them beside its test payments with the setup it already has.
+
+Set `FROM` and `TO` to the two environments and read both.
+
+```sh
+palbase palpay:configuration:get -P "$PROJECT_ID" -E "$FROM" --json --non-interactive > "$work/from.json"
+palbase palpay:configuration:get -P "$PROJECT_ID" -E "$TO" --json --non-interactive > "$work/to.json"
+jq -n --slurpfile from "$work/from.json" --slurpfile to "$work/to.json" \
+  '{environment: $to[0].environment, base_revision: $to[0].revision, catalog: $from[0].catalog, branding: $from[0].branding}' > "$work/plan.json"
+palbase palpay:configuration:preview --file "$work/plan.json" -P "$PROJECT_ID" -E "$TO" --json --non-interactive > "$work/preview.json"
+```
+
+The preview changes nothing. Read what it would publish, then publish the same plan with its digest.
+
+```sh
+jq -n --slurpfile plan "$work/plan.json" --slurpfile preview "$work/preview.json" \
+  '{plan: $plan[0], digest: $preview[0].digest}' > "$work/publish.json"
+palbase palpay:configuration:publish --file "$work/publish.json" --idempotency-key "$COPY_KEY" -P "$PROJECT_ID" -E "$TO" --json
+```
+
+- **Purchase screens.** Read the published definition with `palpay:paywalls:versions:get` and add it to the plan as `paywalls: [{"key": "main", "definition": …}]`. A placement in the same plan shows it as `"paywall_id": "@main"`. Upload the screen's pictures to the target first with `palpay:paywalls:assets:upload` and put their new IDs in the definition.
+- **Store products.** Where the target's App Store or Google Play products have other IDs, set `store_ids` on the product's `ios` or `android` channel in the plan. One store product belongs to one plan.
+- **Refusals.** `invalid_catalog` and `invalid_screen` name the first problem. `configuration_changed` means somebody published in the target after you read it, or the plan is not the one you previewed. Read the target again and make a new preview. `wrong_environment` means the plan was sent to an environment it does not name.
 
 ## Register a shop and check a payout
 
@@ -366,7 +392,7 @@ Google Play needs no key from its publisher. Palbase makes an account for the en
 palbase stores:google:connect -P "$PROJECT_ID" -E "$ENV_REF" --non-interactive --json | jq -r '.service_account'
 ```
 
-In Play Console, open **Users and permissions**, invite that address and give it access to the app and its financial data. Then connect the app. Keep one idempotency key for retries.
+In Play Console, open **Users and permissions**, invite that address with the app, **View financial data** and **Manage orders and subscriptions**. Then connect the app. Keep one idempotency key for retries.
 
 ```sh
 jq -n --arg id "$APP_ID" '{source:"google", identifier:$id, revision:0, credentials:{}}' |

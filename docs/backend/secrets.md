@@ -2,7 +2,7 @@
 
 # Secrets
 
-A project keeps its application secrets — a payment provider's key, a signing secret, the project's own secret key for its backend — in its **secrets**, sealed with the project's own key, versioned, and audited on every read and write. They are kept in two sets, `production` and `development`. A machine is started with one set: every secret in it is in the machine's environment by name, so your code reads `process.env.STRIPE_KEY` and nothing else. A machine reads them from its environment; a production value is never read back through the API — only the development set's are, for a backend on your computer ([A production value is never read back](#a-production-value-is-never-read-back)).
+A project keeps its application secrets — a payment provider's key, a signing secret, the project's own secret key for its backend — in its **secrets**, sealed with the project's own key, versioned, and audited on every read and write. They are kept in sets: `production` and `development` for machines, and `pipelines` for the jobs of a repository's [workflows](https://palbase.studio/docs/machines/pipelines). A machine is started with one set: every secret in it is in the machine's environment by name, so your code reads `process.env.STRIPE_KEY` and nothing else. A machine reads them from its environment; a production value is never read back through the API — only the development set's are, for a backend on your computer ([A production value is never read back](#a-production-value-is-never-read-back)).
 
 ## Quick example
 
@@ -29,18 +29,19 @@ function required(name: string): string {
 }
 ```
 
-## The two sets
+## The sets
 
 | Set | What it is for |
 |---|---|
 | `production` | What the machines that serve your users start with. |
 | `development` | A second set, for machines and programs that must not see production's values. |
+| `pipelines` | What the jobs of a connected repository are given: each job the secrets its workflow names. No machine starts with it, and a secret of it can be kept to the runs of [some branches and tags](https://palbase.studio/docs/machines/pipelines#a-secret-for-some-branches-alone). |
 
 A machine names the set it starts with (`secrets`: `production`, `development`, or none) — in Studio on the machine's settings, `palbase machines:update <name> --secrets <set>`, or through the machines module (`PATCH /machines/{name}`). Studio's **Secrets** screen manages the set the environment's machines start with: `production` when none names one yet, and it refuses to choose for you when machines start with different sets.
 
 ### A set is not an environment
 
-Every environment has both sets, whatever it is named: the machines of an environment called *Development* may start with its `production` set, or its `development` one. A value written to a set reaches only the machines that start with that set. `palbase secrets:set` says which of the environment's machines those are, and warns when there is none:
+Every environment has every set, whatever it is named: the machines of an environment called *Development* may start with its `production` set, or its `development` one. A value written to a set reaches only the machines that start with that set. `palbase secrets:set` says which of the environment's machines those are, and warns when there is none:
 
 ```text
 $ printf %s "$OWNER_EMAILS" | palbase secrets:set OWNER_EMAILS -E development
@@ -95,7 +96,7 @@ export class RotationService {
 | `listSecrets({ path: { environment } })` | The set's secrets by name, with their version — never their values. |
 | `getSecret({ path: { environment: "development", name } })` | One development secret's current value and version; a production one is `403 secret_write_only`. |
 | `getEnvironmentValues({ path: { environment: "development" } })` | Every development value, and every version, in one call; the production set's is `403 secret_write_only`. |
-| `putSecret({ path: { environment, name }, body: { value } })` | Writes the value as the secret's next version, creating it if it is new. |
+| `putSecret({ path: { environment, name }, body: { value } })` | Writes the value as the secret's next version, creating it if it is new. `only: { branches, tags }` in the body keeps a `pipelines` secret to the runs of those; sent without a value it changes that alone. |
 | `listSecretVersions({ path: { environment, name } })` | Its versions, newest first, with the key that wrote each — never their values. |
 | `rollbackSecret({ path: { environment, name }, body: { version } })` | Makes an earlier version's value the next version; the history stays whole. |
 | `deleteSecret({ path: { environment, name } })` | Forgets the secret and every version of it. |
@@ -147,13 +148,17 @@ palbase secrets:list                                       # names and versions,
 palbase secrets:versions STRIPE_KEY
 palbase secrets:rollback STRIPE_KEY --version 3            # a new version with version 3's value
 palbase secrets:audit --name STRIPE_KEY                    # who read and wrote it, and when
+printf %s "$NPM_TOKEN" | palbase secrets:set NPM_TOKEN --pipelines
+palbase secrets:only NPM_TOKEN --branch main               # given to main's runs alone, its value as it is
 ```
 
-`--dev` acts on the development set — what a backend run on your computer with `palbase run` or `palbase env:pull` reads, and a machine started with it — and its absence on production, whichever environment `-E` names. `secrets:set`, `secrets:unset` and `secrets:rollback` then say which machines start with that set, and so roll out with the change, or warn that none does ([A set is not an environment](#a-set-is-not-an-environment)). A value is never taken from the command line, where the shell's history would keep it. `palbase secrets:unset <NAME>` takes a secret away. Every command is in the [CLI reference](https://palbase.studio/docs/cli/reference#secrets).
+`--dev` acts on the development set — what a backend run on your computer with `palbase run` or `palbase env:pull` reads, and a machine started with it — and its absence on production, whichever environment `-E` names. `secrets:set`, `secrets:unset` and `secrets:rollback` then say which machines start with that set, and so roll out with the change, or warn that none does ([A set is not an environment](#a-set-is-not-an-environment)). A value is never taken from the command line, where the shell's history would keep it. `--pipelines` acts on the set the jobs of a repository's workflows are given, and `--branch` and `--tag` keep the secret written to the runs of those. `palbase secrets:unset <NAME>` takes a secret away. Every command is in the [CLI reference](https://palbase.studio/docs/cli/reference#secrets).
 
 ## A production value is never read back
 
 A secret is written, never read again: a `production` value is given to the machines that start with it, and to no one else — not a person, not Studio, not the project's secret key. `GET /secrets/production/{name}` and `GET /secrets/production/values` answer `403 secret_write_only`, and a value is changed by setting it again. Keep where it came from (the payment provider's dashboard) to set it again; its versions, and who wrote each, are listed without their values (`secrets:versions`, `secrets:audit`).
+
+The `pipelines` set is held the same way: its values go to the jobs that name them, and to no one else.
 
 The `development` set is what a backend on your computer reads — `palbase run` and `palbase env:pull` write `PALBASE_SECRETS=development`, and `palbase secrets:get <NAME> --dev` prints one of its values, for an admin. A backend on your computer reads no production secret: `PALBASE_SECRETS=production` is refused before anything is asked. What a running machine prints of its secrets is written over in its builds' tests and in [a command run in it](https://palbase.studio/docs/machines/builds#running-a-command-in-it).
 

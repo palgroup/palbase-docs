@@ -2,11 +2,152 @@
 
 # Storage
 
-`pb.storage` (the `PalbaseStorage` product) carries a file's bytes to and from the project's storage. What it may write or read is your backend's to decide: an app holds no key that opens storage, so it writes an object only at an **upload URL** your backend signed, reads a private one only at a **download URL** your backend signed, and reads a **public** bucket's objects as anyone may. The backend chooses the bucket, the path, how large, of which types and whose; the app carries the bytes, straight to storage and never through your backend.
+`pb.storage` (the `PalbaseStorage` product) reads and writes the project's files from the app. Which of them it may touch is yours to say, in one of three ways:
+
+- **The bucket's rule.** A bucket [opened to the app's users](https://palbase.studio/docs/backend/storage#the-apps-users) takes the signed-in user's own files, with no backend between. This page's quick example.
+- **A URL your backend signed**, for one upload or one download ([below](#a-url-your-backend-signed)).
+- **An upload route** of your backend that takes the file and can refuse it ([Calling Your Backend](https://palbase.studio/docs/ios/backend-calls#files)).
+
+A public bucket's files are anyone's to read.
 
 ## Quick example
 
-The backend signs an upload for the signed-in user ([Direct Uploads](https://palbase.studio/docs/backend/direct-uploads)):
+Open the bucket once, in Studio's **Storage › Buckets** or from the CLI:
+
+```sh
+palbase storage:buckets:set photos --public --users-read users --users-write owner --user-quota 500MB --types image/* --max-size 10MB
+```
+
+The app uploads, and shows what came back:
+
+```swift
+import Foundation
+import Palbase
+import PalbaseStorage
+
+func addPhoto(_ photo: URL) async throws -> StoredFile {
+    // Read from the disk as it goes out, not into memory.
+    let stored = try await pb.storage.bucket("photos").upload(contentsOf: photo)
+    print(stored.url?.absoluteString ?? "private", stored.width ?? 0, stored.height ?? 0)
+    return stored
+}
+```
+
+A `StoredFile` is the same object everywhere, with the same names in its JSON: `url` and `variants["medium"]` are whole HTTPS addresses to keep in your database and show later, on any platform. [Its fields](https://palbase.studio/docs/backend/storage#a-stored-file) are the backend's: `ref`, `bucket`, `path`, `url`, `variants`, `variantDetails`, `size`, `contentType`, `checksum`, `width`, `height`, `thumbhash`, `ownerId`, `createdAt`, `updatedAt`. It is `Codable`, so your own backend's answers can carry one.
+
+## A bucket's files
+
+`pb.storage.bucket(name)` is one bucket as the signed-in user sees it. The name is any string, chosen as the app runs.
+
+| Method | What it does |
+|---|---|
+| `upload(_:path:options:)` | Stores `Data` as a file of the user's own |
+| `upload(contentsOf:path:options:)` | Stores a file on the device, streamed from the disk |
+| `list(prefix:limit:cursor:)` | The user's own files, newest first, a page at a time: `files` and `nextCursor` |
+| `delete(path:)` | Deletes the user's own file at a path |
+
+`path` is under the user's own ID (`"\(userId)/avatar.jpg"`), and a file already there is replaced. Without it the file gets a path no other has. `UploadOptions` takes:
+
+| Option | What it does |
+|---|---|
+| `contentType` | Used only where the bytes cannot say what they are (HEIC, which an iPhone's camera makes) |
+| `createOnly` | Refuses to replace a file |
+| `outputs` | Pictures to make with it, beside the bucket's renditions: 8 at most ([Pictures](https://palbase.studio/docs/backend/storage#pictures)) |
+| `checksumSha256` | The bytes' SHA-256 in hex: bytes that do not match are refused |
+| `idempotencyKey` | The same key for the same file sent again: it is stored once, at one path |
+
+A file is sent once, and the app decides when to send it again. Keep an `idempotencyKey` with the file until the upload is answered, and give the same one on the next try:
+
+```swift
+import Foundation
+import Palbase
+import PalbaseStorage
+
+struct PendingPhoto: Codable {
+    let file: URL
+    var key = UUID().uuidString
+}
+
+/// nil: not now. Keep the photo and try again later, with the same key.
+func send(_ photo: PendingPhoto) async throws -> StoredFile? {
+    do {
+        return try await pb.storage.bucket("photos").upload(contentsOf: photo.file, options: .init(idempotencyKey: photo.key))
+    } catch {
+        if StorageFailure(error) == .temporary { return nil }
+        throw error
+    }
+}
+```
+
+## Showing a picture
+
+`picture(_:width:links:)` gives the smallest of the file's sizes that fills the place it is shown in, `width` pixels wide, with the dimensions to reserve for it. `placeholder` is a blurred picture drawn from the file's `thumbhash`, with nothing downloaded:
+
+```swift
+import Palbase
+import PalbaseStorage
+import SwiftUI
+
+struct PhotoCell: View {
+    let photo: StoredFile
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+        let picture = photo.picture(width: Int(180 * scale))
+        AsyncImage(url: picture.url) { image in
+            image.resizable()
+        } placeholder: {
+            if let blurred = photo.placeholder { Image(decorative: blurred, scale: 1).resizable() }
+        }
+        .aspectRatio(CGFloat(picture.width ?? 1) / CGFloat(picture.height ?? 1), contentMode: .fit)
+        .frame(width: 180)
+    }
+}
+```
+
+Name a rendition to have its shape instead of the picture's own: `photo.picture("square", width: 540)` is the smallest square size that fills 540 pixels.
+
+## One file
+
+Keep a file's `ref` to ask about it later. `pb.storage.file(ref)` is that version of it, wherever it was moved:
+
+```swift
+import Foundation
+import Palbase
+import PalbaseStorage
+
+/// A private file's address, for a quarter of an hour. Ask again once it ends.
+func open(_ ref: FileRef) async throws -> URL {
+    try await pb.storage.file(ref).links(expiresIn: 900).url
+}
+
+/// A list of private photos, opened with one request: nil for one that is gone, or not this user's to read.
+func open(_ photos: [StoredFile]) async throws -> [Picture?] {
+    let links = try await pb.storage.links(photos.map(\.ref))
+    return zip(photos, links).map { photo, link in link.map { photo.picture(links: $0) } }
+}
+
+/// A wide picture of a photo that was uploaded long ago. Made once, however many ask.
+func banner(_ photo: StoredFile) async throws -> URL? {
+    try await pb.storage.file(photo.ref).output(.init(aspect: "16:9", format: .webp, name: "banner", width: 1600)).url
+}
+```
+
+| Method | What it does |
+|---|---|
+| `get()` | The file as it is now |
+| `links(expiresIn:)` | Where the file and its renditions are read, for an hour at most. `pb.storage.links(_:)` asks for up to 100 files at once. |
+| `revokeLinks()` | Ends every link of the file given out until now |
+| `output(_:wait:)`, `outputs()` | A picture made of the file now, and the ones it was asked for |
+| `delete()` | Deletes this version, and no later one |
+
+Give a link to an `AsyncImage`, or read the bytes with `pb.storage.download(from:)`. It takes a file's `url` and its `variants` too.
+
+A link opens the file for whoever holds it, and ends sooner when the user signs out or its owner calls `revokeLinks()`: `StorageFailure` says `.expired`, and `links()` gives another. The link of a file that was replaced or deleted says `.notFound` ([Links to private files](https://palbase.studio/docs/backend/storage#links-to-private-files)).
+
+## A URL your backend signed
+
+When your code decides about each upload, a route of your backend signs a URL for it ([Direct Uploads](https://palbase.studio/docs/backend/direct-uploads)):
 
 ```ts
 // src/modules/avatars/avatars.controller.ts
@@ -43,43 +184,38 @@ func uploadAvatar(_ png: Data) async throws {
     let grant = try await pb.backend.avatars.uploadUrl(.init(contentType: "image/png"))
     guard let url = URL(string: grant.url) else { return }
     let stored = try await pb.storage.upload(png, to: url, contentType: "image/png")
-    print(stored.path, stored.size, stored.width ?? 0, stored.thumbhash ?? "")
+    print(stored.bucket, stored.size, stored.width ?? 0)
 }
 ```
 
-## The calls
-
 | Method | What it does |
 |---|---|
-| `upload(_:to:contentType:)` | Writes the bytes at an upload URL your backend signed, and returns the stored object (`StorageAPI.StorageObject`). |
-| `download(from:)` | Reads an object at a download URL your backend signed (`Palbase.storage.createSignedUrl`). |
-| `publicObject(bucket:path:)` | Reads an object of a public bucket. |
-| `publicURL(bucket:path:)` | A public object's address, for an `AsyncImage`, a share sheet, or a cache of the app's own. |
+| `upload(_:to:contentType:)` | Writes the bytes at an upload URL your backend signed, and returns the `StoredFile` |
+| `download(from:)` | Reads a file at a download URL your backend signed (`Palbase.storage.createSignedUrl`), as it reads a link |
+| `publicObject(bucket:path:)` | Reads whatever is at a path of a public bucket now |
+| `publicURL(bucket:path:)` | The address of a path in a public bucket. A file's own `url` is the better one to keep: it never shows other bytes. |
 
-A signed upload URL is taken only at the project's own address. A signed download URL is taken there and at the project's [CDN address](https://palbase.studio/docs/backend/storage#the-cdn), which most of them name: hand it to `download(from:)` as your backend gave it. A URL that names another host, or another project at the CDN, is refused before anything is sent (`foreign_signed_url`), and one that is not a signed object URL is `invalid_signed_url`.
+A signed upload URL is taken only at the project's own address. An address to read is taken there and at the project's [CDN address](https://palbase.studio/docs/backend/storage#the-cdn), which most of them name: hand it to `download(from:)` as it was given. A URL that names another host, or another project at the CDN, is refused before anything is sent (`foreign_signed_url`), and one that is neither a file's address nor a signed URL is `invalid_signed_url`.
 
-## What an upload answers
+## When a call is refused
 
-The stored object: `bucket`, `path`, `size`, `contentType` (sniffed from the bytes, not taken from what the app said), `checksumSha256`, `ownerId`, a picture's `width`, `height` and `thumbhash` placeholder, its `variants` (the renditions the bucket declares, made inside the upload) and `createdAt`, `updatedAt`.
+A refusal is a `PalbaseError`, and `StorageFailure(error)` says what it means for the app, in the same words as every other SDK ([what to do about each](https://palbase.studio/docs/backend/storage#when-a-call-is-refused)):
 
-`contentType` is used only when the bytes cannot say what they are (HEIC, which a stock iPhone camera makes). Storage holds the upload to the URL's grant and the bucket's rules while the bytes stream in, and a refusal is a `PalbaseError`:
-
-| Status | Why |
+| `StorageFailure` | For example |
 |---|---|
-| `403` | The signature is wrong, expired, another project's, or a download signature. |
-| `413 payload_too_large` | Larger than the URL's ceiling or the bucket's. |
-| `415 unsupported_media_type` | A type the bucket, or the URL, does not take. |
-| `422 unreadable_picture` | A picture the bucket's renditions cannot be made from. |
-| `429 quota_exceeded` | The project's storage for the period is used up, with `Retry-After`. |
+| `.denied` | No one is signed in, the bucket does not let users write, or a signed URL no longer holds |
+| `.expired` | A link that ended |
+| `.notFound` | The file was deleted or replaced |
+| `.conflict` | `createOnly`, and a file is there |
+| `.tooLarge` | The file is larger than the bucket takes, or the user's room is used up |
+| `.temporary` | No network, or too many requests |
+| `.unsupported` | A type the bucket does not take, or a call the project's storage does not know |
+| `.invalid` | A picture that cannot be read |
 
-Your backend learns of the upload from the `file.uploaded` event ([Event Hooks](https://palbase.studio/docs/backend/hooks)), or from a route the app calls once the upload is answered.
-
-## A route that takes the file
-
-A route your backend declares as an upload takes the file in one generated call, with the upload URL made and used inside it and the progress told by phase: see [Calling Your Backend](https://palbase.studio/docs/ios/backend-calls#files).
+Your backend learns of an upload from the `file.uploaded` event ([Event Hooks](https://palbase.studio/docs/backend/hooks)).
 
 ## Related
 
-- [Direct Uploads](https://palbase.studio/docs/backend/direct-uploads): what an upload URL grants, and why the backend asks first
-- [Storage in your backend](https://palbase.studio/docs/backend/storage): buckets, objects, public reads, signed download URLs, renditions
+- [Storage in your backend](https://palbase.studio/docs/backend/storage): buckets, who reads and writes them, renditions, links and the CDN
+- [Direct Uploads](https://palbase.studio/docs/backend/direct-uploads): what an upload URL grants, and upload routes
 - [Calling Your Backend](https://palbase.studio/docs/ios/backend-calls): the generated client the grant comes through

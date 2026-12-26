@@ -41,6 +41,18 @@ The webhook endpoints a token made stay too, and keep receiving events: an endpo
 
 An expired token is marked **Expired** in the list and no longer works; delete it to tidy the list.
 
+## A platform let into one project
+
+A platform that builds apps for you, like nock, can work on a project you already have at Palbase without an access token of your organization. It sends you to Studio (`/connect`), which says who asks and for which project. An **owner or an admin** of the organization presses **Allow**, signed in; nobody else can, and no token can.
+
+The platform then reaches that project alone, in all of its environments:
+
+- it builds and ships the project's apps, works with its stores, deploys its backend and makes test accounts, as an admin does there, and [confirms for its own people](https://palbase.studio/docs/cloud/overview#confirming-for-your-users) the steps a person confirms, naming them;
+- it sees and makes no API key, mints no token, and opens, pauses and deletes no environment;
+- it has no role in the organization: another project answers `404`, and the organization's people, billing, audit log and settings answer `403 token_out_of_scope`.
+
+It is listed under **Organization › Access tokens** by the platform's name, with the project it works on. It ends 90 days after the platform last renewed it, when the platform lets it go, when you delete it there, when the person who allowed it leaves the organization or is no longer an admin, and when the project moves to another organization.
+
 ## Environment tokens
 
 An **environment token** is for a program that works in **one** environment — an AI agent building one product — for a few hours, the way a GitHub App's installation token is for one installation. It starts with `pbe_`, and it is set as that program's `PALBASE_TOKEN`.

@@ -29,7 +29,7 @@ const Open = z.object({
 });
 type Open = z.infer<typeof Open>;
 
-const Ask = z.object({ version: z.number().int().optional(), viewer: z.string().optional() });
+const Ask = z.object({ version: z.number().int().optional(), viewer: z.string().optional(), machine: z.string().optional() });
 type Ask = z.infer<typeof Ask>;
 
 @Controller("/simulators")
@@ -103,6 +103,7 @@ try {
 | `model`, `os` | The newest phone. For a site, a browser of a desktop's size |
 | `idleMinutes` | 10 minutes without use, then it closes |
 | `maxMinutes` | 60 minutes at most |
+| `giveBackAfterSeconds` | A person who takes the device from an agent holds it until they give it back |
 
 A device ends when you close it, nobody uses it, or its longest time passes: `end_reason` says which. One that went wrong is `failed`, and `failure` says why. Nothing a person did on it is kept: the next device starts clean.
 
@@ -207,7 +208,7 @@ await device.call("control.request", {});
 await device.call("control.release", {});
 ```
 
-In between, their screens say that an agent is using the device, with a button to take over. Whoever takes over holds it until they give it back or leave the page; the agent's touches are refused meanwhile, with `ownership_changed`.
+In between, their screens say that an agent is using the device, with a button to take over. Whoever takes over holds it until they give it back or leave the page; the agent's touches are refused meanwhile, with `ownership_changed`. Open the device with `giveBackAfterSeconds: 4`, and it is the agent's again once the person has not touched it for four seconds.
 
 ## Record it
 
@@ -243,30 +244,11 @@ They arrive at [your webhooks](https://palbase.studio/docs/server/webhooks) and 
 
 ## A customer's own Mac
 
-A customer can add their own Mac, and you open devices there for that customer alone. `palbase.sim.inviteMachine({ body: { owner: "acme" } })` answers a code one machine joins with, once. The program that joins is part of your own Mac app: write to us for it. Those devices are not counted in the customer's minutes.
-
-That Mac fetches no package. Your Mac app hands it the build, it answers a digest, and your server opens the device with that digest:
-
-```ts
-import { createServer } from "palbase/server";
-
-const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
-
-export async function openOnTheirMac(owner: string, machine: string, sha256: string) {
-  return palbase.sim.open({ platform: "ios", owner, machine, build: { sha256 } });
-}
-```
-
-A browser there opens a web build the same way, at the `site` or the `address` you name. It also opens a server the customer runs on that Mac, once your Mac app has allowed it: `open({ platform: "web", owner, machine, address: "http://localhost:5173" })`. That page is the customer's: what your server asks of the device is refused unless your Mac app let agents in.
-
-`palbase.sim.listModels({ query: { machine, owner } })` lists what that Mac can open, and `requires: ["camera.image"]` keeps the ones that can do what you need.
-
-With a `profile` name a device is kept there: opened again under it, what was on it is still there. `getProfileScope()` answers what your Mac app names that device by, so it can hand over a build for it alone; open that one with `build: { sha256, bound: true }`. Ask for it before each open.
-
-`deleteProfile()` erases a kept device, and `removeMachine()` takes the Mac out with all it kept. Both answer at once. A Mac that is away does its part when it is back.
+A customer can add their own Mac, and you open devices there for that customer alone, with the Xcode and the Android SDK they have. Your own Mac app carries the program that opens them, and those devices are not counted in the customer's minutes: [A customer's own Mac](https://palbase.studio/docs/simulators/own-mac).
 
 ## Next
 
 - [Packages](https://palbase.studio/docs/simulators/packages): the builds your devices open
 - [Share links](https://palbase.studio/docs/simulators/share-links): a build or a device opened to someone with no account
+- [A customer's own Mac](https://palbase.studio/docs/simulators/own-mac): devices on the Mac of the person who uses your app
 - [On the web](https://palbase.studio/docs/web/simulators), [in an iOS app](https://palbase.studio/docs/ios/simulators), [in an Android app](https://palbase.studio/docs/android/simulators)

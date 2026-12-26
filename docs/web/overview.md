@@ -48,7 +48,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.177.0"
+    "palbase": "^0.184.0"
   }
 }
 ```
@@ -159,7 +159,7 @@ await pb.transport.send({
 });
 ```
 
-[Notifications](https://palbase.studio/docs/web/notifications#preferences-and-topics) shows them in full, beside the person's preferences (`pb.notify.preferences()`). Storage has no other client door: listing, writing and deleting objects is the secret key's, and so is everything that changes a module's settings. Those calls are made from a server, with [`palbase/server`](https://palbase.studio/docs/server/overview) or from your machine as `Palbase.<module>`. A browser uploads through your backend: to its upload route, or to a URL it signed. See [Uploads](https://palbase.studio/docs/web/uploads).
+[Notifications](https://palbase.studio/docs/web/notifications#preferences-and-topics) shows them in full, beside the person's preferences (`pb.notify.preferences()`). In Storage a user reaches their own files in the buckets [opened to them](https://palbase.studio/docs/backend/storage#the-apps-users), with `pb.storage` ([Uploads](https://palbase.studio/docs/web/uploads)). Buckets themselves are the secret key's, and so is everything that changes a module's settings. Those calls are made from a server, with [`palbase/server`](https://palbase.studio/docs/server/overview) or from your machine as `Palbase.<module>`. A browser uploads through your backend: to its upload route, or to a URL it signed. See [Uploads](https://palbase.studio/docs/web/uploads).
 
 ## Sessions and storage
 

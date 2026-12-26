@@ -13,6 +13,8 @@
 > is the deploy; the CLI (`npx palbase`) does the rest — client apps, payment
 > channels, the IAP catalog, environments, tokens.
 
+SDKs these pages teach: palbase 0.184.0, palbase-android 0.64.0, palbase-swift 0.78.0
+
 Every page is named below. What each one covers is in its section's index — the first link of each section — one fetch further.
 
 ## Getting Started
@@ -180,6 +182,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Overview](https://palbase.studio/docs/palpay/overview)
 - [Operate from the Terminal](https://palbase.studio/docs/palpay/cli)
 - [Purchase Screens](https://palbase.studio/docs/palpay/purchase-screens)
+- [Moving from Billing](https://palbase.studio/docs/palpay/from-billing)
 
 ## Payments
 
@@ -280,6 +283,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Simulators](https://palbase.studio/docs/simulators/overview)
 - [Simulator Packages](https://palbase.studio/docs/simulators/packages)
 - [Simulator Share Links](https://palbase.studio/docs/simulators/share-links)
+- [A Customer's Own Mac](https://palbase.studio/docs/simulators/own-mac)
 
 ## Machines & Databases
 
@@ -287,6 +291,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Machines](https://palbase.studio/docs/machines/overview)
 - [Connecting GitHub](https://palbase.studio/docs/machines/github)
 - [Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds)
+- [Pipelines](https://palbase.studio/docs/machines/pipelines)
 - [Databases](https://palbase.studio/docs/machines/databases)
 - [Sites, Previews & Domains](https://palbase.studio/docs/machines/hosting)
 - [Backups & Restore](https://palbase.studio/docs/machines/backups)

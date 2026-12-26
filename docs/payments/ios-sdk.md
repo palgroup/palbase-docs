@@ -10,10 +10,10 @@ Handle `PaymentResult.authorized` separately in exhaustive switches. It means th
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.73.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in PCI-DSS SAQ-A SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
+Add `https://github.com/palgroup/palbase-swift` (0.78.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.73.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.78.0")
 ```
 
 Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
@@ -114,7 +114,7 @@ Wallet funding needs its own approval. Query `.topUp` separately and pass `iyzic
 
 ## Drop-in SwiftUI components (`PalbasePaymentsUI`)
 
-Every component in `PalbasePaymentsUI` and `PalbaseWalletUI` is PCI-DSS SAQ-A compliant (raw PAN and CVV never enter your app) and styled with `PaymentAppearance` (`.paymentAppearance(...)`). The wallet's views — `SpendQRView`, `WalletTopUpSheet` — are `PalbaseWalletUI`'s, reading `pb.wallet` (PalbaseWallet):
+Every component in `PalbasePaymentsUI` and `PalbaseWalletUI` keeps the card number and security code out of your app: the buyer types them in a form of the provider. Your bank decides which PCI DSS self-assessment applies to you. Each is styled with `PaymentAppearance` (`.paymentAppearance(...)`). The wallet's views — `SpendQRView`, `WalletTopUpSheet` — are `PalbaseWalletUI`'s, reading `pb.wallet` (PalbaseWallet):
 
 ```swift
 import Palbase

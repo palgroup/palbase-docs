@@ -15,7 +15,7 @@ struct DeviceScreen: View {
 
     var body: some View {
         Simulator(device: id) { ask in
-            try await SimulatorScreen(pb.backend.simulators.screen(id: id, .init(version: ask.version, viewer: ask.viewer)))
+            try await SimulatorScreen(pb.backend.simulators.screen(id: id, .init(machine: ask.machine, version: ask.version, viewer: ask.viewer)))
         }
     }
 }

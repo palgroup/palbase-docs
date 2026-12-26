@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.177.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.184.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-985 commands in 46 groups.
+1013 commands in 47 groups.
 
 ## Global flags
 
@@ -1258,7 +1258,7 @@ Without --machine the environment's machines are asked which made the user; a to
 
 ### `palbase storage:buckets:list`
 
-The environment's buckets: who may read each, the largest file and the types it takes
+The environment's buckets: who may read and write each, the largest file and the types it takes
 
 ```sh
 palbase storage:buckets:list
@@ -1274,20 +1274,28 @@ palbase storage:buckets:get <bucket>
 
 ### `palbase storage:buckets:set`
 
-Make a bucket, or change one: public or private, the largest file, the content types, its renditions
+Make a bucket, or change one: who reads it, what an app's users store in it, its limits, its renditions
 
 ```sh
-palbase storage:buckets:set <bucket> [--public|--private] [--max-size <size>] [--types <a/b,c/*>] [--variants-file <path>]
+palbase storage:buckets:set <bucket> [--public|--private] [--users-read none|owner|users] [--users-write none|owner] [--user-quota <size>] [--guests yes|no] [--max-size <size>] [--types <a/b,c/*>] [--variants-file <path>] [--dry-run] [--revision <revision>]
 ```
 
-What is not given is kept as it is (a new bucket: private, the platform's size, any type, no rendition).
+What is not given is kept as it is (a new bucket: private, closed to the app's users, the platform's size, any type, no rendition).
+The change goes on the revision that was read: one made by someone else meanwhile is refused (bucket_changed), not overwritten.
+--dry-run says what would change and the revision it was worked out on; --revision holds the change to that revision.
 
 ```text
-      --public                anyone may read its files at /storage/public/
-      --private               its files are read with signed URLs and the rules
+      --public                anyone may read its files, by their address
+      --private               its files are read with links, and by the app's users as --users-read says
+      --users-read <who>      what a signed-in user reads with their own token: none, owner (their own files) or users (every file)
+      --users-write <who>     none, or owner: a signed-in user stores, replaces and deletes their own files
+      --user-quota <size>     the most one user's files take in it: 500MB, 2GiB
+      --guests <yes|no>       whether the same goes for users who did not sign up
       --max-size <size>       the largest file: 10MB, 512KiB, 1GB, bytes, or platform
       --types <list>          the content types it takes, comma-separated (image/* a family); "" for any
-      --variants-file <path>  its renditions, a JSON list of {name, width, height, fit, format, quality}
+      --variants-file <path>  its renditions, a JSON list of { name, width, height, aspect, fit, crop, focus, format, quality, motion }
+      --dry-run               say what would change, and change nothing
+      --revision <revision>   change it only if it is still at this revision (storage:buckets:get, --dry-run)
 ```
 
 ### `palbase storage:buckets:delete`
@@ -1358,6 +1366,22 @@ palbase storage:uploads:get <upload-id>
 
 Use the upload ID from @UploadedObject() or X-Upload-Id. A completed result is kept for 24 hours.
 Only an accepted, current file has a reference. A missing result leaves the decision unknown.
+
+### `palbase storage:files:get`
+
+A file as storage keeps it: its reference, its addresses, its renditions and why one was not made
+
+```sh
+palbase storage:files:get <bucket:path | object id/version>
+```
+
+### `palbase storage:capabilities`
+
+What the environment's storage serves, call by call, and the bounds it holds a request to
+
+```sh
+palbase storage:capabilities
+```
 
 ## `remote`
 
@@ -2933,11 +2957,12 @@ PalPay requires --only palpay, the preview from config:diff --out, and an idempo
 The environment's secrets by name, with their version — never their values
 
 ```sh
-palbase secrets:list [--dev]
+palbase secrets:list [--dev | --pipelines]
 ```
 
 ```text
-      --dev  the development set (what a backend on a developer's computer reads, and a machine started with it), not production — whatever the environment is named
+      --dev        the development set (what a backend on a developer's computer reads, and a machine started with it), not production — whatever the environment is named
+      --pipelines  the pipelines set: what the jobs of a connected repository's workflows are given
 ```
 
 ### `palbase secrets:set`
@@ -2945,14 +2970,34 @@ palbase secrets:list [--dev]
 Set a secret: its value is read from stdin, never from the command line
 
 ```sh
-palbase secrets:set <NAME> [--dev] < value
+palbase secrets:set <NAME> [--dev | --pipelines [--branch <pattern>]… [--tag <pattern>]…] < value
 ```
 
 An environment has two sets, production and development, whatever the environment is named: Development's machines may start with its production set. A machine starts with the set it names (machines:update --secrets), and a change of that set rolls it out with the new value; a backend run with palbase run or env:pull reads development.
 It says which of the environment's machines start with the set, and warns when none does.
+--pipelines writes the set of its own that the jobs of a connected repository's workflows are given: each job the secrets it names. No machine starts with it, and a value of it is never read back. Whoever can push a branch can write a job that names it: --branch and --tag keep it to the runs of those, and to no pull request. Setting it again without them leaves that as it is (secrets:only changes it).
 
 ```text
-      --dev  the development set (what a backend on a developer's computer reads, and a machine started with it), not production — whatever the environment is named
+      --dev               the development set (what a backend on a developer's computer reads, and a machine started with it), not production — whatever the environment is named
+      --pipelines         the pipelines set: what the jobs of a connected repository's workflows are given
+      --branch <pattern>  with --pipelines: give it to runs of this branch alone (repeat it, or a comma list; release/* is every branch under release/)
+      --tag <pattern>     with --pipelines: give it to runs of this tag alone (v*)
+```
+
+### `palbase secrets:only`
+
+Keep a pipelines secret to the runs of some branches and tags, its value as it is
+
+```sh
+palbase secrets:only <NAME> (--branch <pattern>… | --tag <pattern>… | --every-run)
+```
+
+A job that names it in a run of another branch or tag, or of a pull request, fails and says why. What you name replaces what was there: `*` is a name's part (`release/*`), `**` any name.
+
+```text
+      --branch <pattern>  with --pipelines: give it to runs of this branch alone (repeat it, or a comma list; release/* is every branch under release/)
+      --tag <pattern>     with --pipelines: give it to runs of this tag alone (v*)
+      --every-run         give it to every run again
 ```
 
 ### `palbase secrets:get`
@@ -2974,11 +3019,12 @@ A production secret's value is never read back, by anyone: only the machines tha
 Take a secret away
 
 ```sh
-palbase secrets:unset <NAME> [--dev]
+palbase secrets:unset <NAME> [--dev | --pipelines]
 ```
 
 ```text
-      --dev  the development set (what a backend on a developer's computer reads, and a machine started with it), not production — whatever the environment is named
+      --dev        the development set (what a backend on a developer's computer reads, and a machine started with it), not production — whatever the environment is named
+      --pipelines  the pipelines set: what the jobs of a connected repository's workflows are given
 ```
 
 ### `palbase secrets:versions`
@@ -2986,11 +3032,12 @@ palbase secrets:unset <NAME> [--dev]
 A secret's versions, newest first — never their values
 
 ```sh
-palbase secrets:versions <NAME> [--dev]
+palbase secrets:versions <NAME> [--dev | --pipelines]
 ```
 
 ```text
-      --dev  the development set (what a backend on a developer's computer reads, and a machine started with it), not production — whatever the environment is named
+      --dev        the development set (what a backend on a developer's computer reads, and a machine started with it), not production — whatever the environment is named
+      --pipelines  the pipelines set: what the jobs of a connected repository's workflows are given
 ```
 
 ### `palbase secrets:rollback`
@@ -2998,11 +3045,12 @@ palbase secrets:versions <NAME> [--dev]
 Put a secret back to one of its versions (a new version with that value)
 
 ```sh
-palbase secrets:rollback <NAME> --version <n> [--dev]
+palbase secrets:rollback <NAME> --version <n> [--dev | --pipelines]
 ```
 
 ```text
       --dev          the development set (what a backend on a developer's computer reads, and a machine started with it), not production — whatever the environment is named
+      --pipelines    the pipelines set: what the jobs of a connected repository's workflows are given
       --version <n>  the version to go back to
 ```
 
@@ -3011,7 +3059,7 @@ palbase secrets:rollback <NAME> --version <n> [--dev]
 Every read and write of the environment's secrets, newest first: which secret, which key did it, when — never a value
 
 ```sh
-palbase secrets:audit [--name <NAME>] [--dev | --prod] [--limit <n>]
+palbase secrets:audit [--name <NAME>] [--dev | --prod | --pipelines] [--limit <n>]
 ```
 
 A backend that reads the secrets at boot (palbase run, a machine) shows here as a read, with the key it read with: palbase keys:list names the key.
@@ -3021,6 +3069,7 @@ An encrypted column's values opened through Palbase (Studio's table, a secret ke
       --name <NAME>  only this secret's, or an encrypted field's opens (table.column)
       --dev          only the development secrets
       --prod         only the production secrets
+      --pipelines    only the pipelines secrets
       --limit <n>    how many (default 30)
 ```
 
@@ -5064,6 +5113,7 @@ palbase docs:search "<what you need>" [--limit <n>]
 
 Ask in English, the docs' language: a question finds the section it means by its meaning and by its words — say what you need, not the words of a heading.
 Each result is a section of a page: its title, its address with the section's anchor, and its text (the first 4000 characters of a longer one — the address has the rest).
+The docs teach the newest SDKs. Each result names the release it is written for, and when that `palbase` is newer than the one you run, the search says so: a name the section uses may be missing in yours.
 Anyone may search, signed in or not: 10 searches in ten seconds, 30 a minute, 300 an hour. A sign-in or PALBASE_TOKEN is sent when there is one and is counted as itself; with none, your address is. When many search at once, a search waits its turn for a few seconds, or is told to search again in a moment.
 
 ```text
@@ -5593,6 +5643,30 @@ A file names one tester a line — email, or email,First,Last — or is a JSON a
       --file <path>     the testers, one a line (- for stdin)
 ```
 
+### `palbase stores:groups:testers:add`
+
+Add one tester to a group; nobody else in it is touched
+
+```sh
+palbase stores:groups:testers:add <group id> <email> [--first-name <name>] [--last-name <name>] [--team-only]
+```
+
+A TestFlight group's tester gets Apple's invitation by mail. One of the account's App Store Connect users has each build at once; anyone else once Beta App Review passed it (--team-only refuses them instead). Those added in App Store Connect stay.
+
+```text
+      --first-name <name>  their first name
+      --last-name <name>   their last name
+      --team-only          refuse them unless they are one of the account's App Store Connect users
+```
+
+### `palbase stores:groups:testers:remove`
+
+Remove one tester from a group: they lose the builds it gave them; nobody else in it is touched
+
+```sh
+palbase stores:groups:testers:remove <group id> <email>
+```
+
 ### `palbase stores:groups:add-build`
 
 Give a group a package that TestFlight has (external testers get it after Beta App Review)
@@ -5724,6 +5798,32 @@ palbase stores:listing:plan <app id>
 ```
 
 The draft is compared with the page of the app's version that can change; a field the draft leaves empty, and a language it has not, are left as they are.
+
+### `palbase stores:testflight`
+
+An iOS app's TestFlight as App Store Connect has it: its groups, and where each build stands with the team, with everyone else and with Beta App Review
+
+```sh
+palbase stores:testflight <app id>
+```
+
+Groups made in App Store Connect and builds uploaded there are named too. The states are Apple's own words.
+
+### `palbase stores:testflight:testers`
+
+Who tests an iOS app in TestFlight, whoever invited them, and how far each came
+
+```sh
+palbase stores:testflight:testers <app id>
+```
+
+### `palbase stores:versions`
+
+An iOS app's App Store versions as App Store Connect has them: the one everyone has beside the one on its way, each with its rollout's day
+
+```sh
+palbase stores:versions <app id>
+```
 
 ### `palbase stores:version`
 
@@ -5932,6 +6032,24 @@ palbase sim:packages:delete <package id>
 ```
 
 One a device runs is refused. A build handed to the stores stays there.
+
+### `palbase sim:embed`
+
+Put the program a customer's own Mac opens simulators with into your Mac app, as Xcode builds it
+
+```sh
+palbase sim:embed [--web] [--app <Shop.app>] [--sign <identity>]
+```
+
+Run it in a Run Script phase of the Mac app's target: it takes the app and its signing identity from Xcode, and lays the program in before the app is sealed. The target's User Script Sandboxing and App Sandbox are off, and the phase's Output Files name $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Resources/simstream-host/embedded.json: with it Xcode signs the app again after a new version.
+The newest version is fetched, checked against its signature and kept on this Mac: a build without a network uses the one it has.
+The app then starts it with SimulatorMac of the Swift package PalbaseSimulators.
+
+```text
+      --web              the browser of a web device too, about 370 MB in the app
+      --app <path>       a built app, in place of the one Xcode builds; the app is signed after
+      --sign <identity>  the identity to sign the program with (the target's own, in Xcode)
+```
 
 ## `payments`
 
@@ -6532,6 +6650,80 @@ palbase palpay:describe palpay:catalog:revisions --json
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
+### `palbase palpay:catalog:stores`
+
+Compare the catalog with the stores
+
+```sh
+palbase palpay:catalog:stores
+```
+
+Lists what App Store Connect and Google Play still lack of the current catalog, step by step. It reads only what PalPay wrote before; a product made by hand is found by its ID when the step is written, and kept.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:catalog:stores --json
+
+```text
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
+```
+
+### `palbase palpay:catalog:stores:write`
+
+Write the catalog to the stores
+
+```sh
+palbase palpay:catalog:stores:write --idempotency-key <string> --file <path | ->
+```
+
+Confirms a comparison by its digest and has both stores written in the background. Some steps cannot be undone: show them to a person first. If the catalog or the connected app changed since, compare again.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:catalog:stores:write --json
+
+```text
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
+```
+
+### `palbase palpay:catalog:stores:writes`
+
+List store writes
+
+```sh
+palbase palpay:catalog:stores:writes
+```
+
+Read up to 50 writes, newest first.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:catalog:stores:writes --json
+
+```text
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
+```
+
+### `palbase palpay:catalog:stores:writes:get`
+
+Read a store write
+
+```sh
+palbase palpay:catalog:stores:writes:get <id>
+```
+
+Check what each store answered.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:catalog:stores:writes:get --json
+
+```text
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
+```
+
 ### `palbase palpay:catalog:validate`
 
 Validate a catalog
@@ -6920,6 +7112,8 @@ palbase palpay:describe palpay:connections --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -7017,6 +7211,8 @@ palbase palpay:describe palpay:connections:grant --json
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->          Read the JSON request from a file or standard input
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -7062,13 +7258,13 @@ palbase palpay:describe palpay:connections:iyzico-pwi:set --json
 
 ### `palbase palpay:connections:link`
 
-Link a test account
+Link a payment account
 
 ```sh
 palbase palpay:connections:link <id> --idempotency-key <string> --file -
 ```
 
-Choose a unique account UUID and verify a connection before routing any orders. Only credentials for that same account can replace them.
+Choose a unique account UUID and verify a connection before routing any orders. Only credentials for that same account can replace them. What belongs to the account stays unless you send another: the secret its notifications are signed with, its merchant number and its publishable key.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:connections:link --json
@@ -7077,6 +7273,8 @@ palbase palpay:describe palpay:connections:link --json
       --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
+      --sandbox                   The test payments of the environment, once real ones are open too
+      --live                      Its real payments, to set them up before they are open
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
@@ -7139,6 +7337,8 @@ palbase palpay:describe palpay:coupons --json
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --limit <integer>          Number of records to return.
       --cursor <string>          Opaque next_cursor from the previous page.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -7178,6 +7378,8 @@ palbase palpay:describe palpay:coupons:create --json
       --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
+      --sandbox                   The test payments of the environment, once real ones are open too
+      --live                      Its real payments, to set them up before they are open
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
@@ -7237,6 +7439,8 @@ palbase palpay:describe palpay:customers --json
       --limit <integer>          Number of records to return.
       --cursor <string>          Opaque next_cursor from the previous page.
       --q <string>               Exact reference or identifier.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -7358,6 +7562,25 @@ palbase palpay:describe palpay:customers:credits:grant --json
       --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
+```
+
+### `palbase palpay:customers:ensure`
+
+Name a customer
+
+```sh
+palbase palpay:customers:ensure --file <path | ->
+```
+
+Name a customer of your application: a team or an account as a company, or a person by their user id. A repeat answers the same customer. Everything else is asked by its id.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:customers:ensure --json
+
+```text
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->          Read the JSON request from a file or standard input
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:customers:get`
@@ -7637,6 +7860,25 @@ palbase palpay:describe palpay:customers:profile:set --json
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
+### `palbase palpay:customers:purchase`
+
+Read a customer's purchase
+
+```sh
+palbase palpay:customers:purchase <id> <purchase_id>
+```
+
+The purchase, with the page its customer pays on while there is one.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:customers:purchase --json
+
+```text
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
+```
+
 ### `palbase palpay:customers:retire`
 
 Retire a settled customer
@@ -7645,7 +7887,7 @@ Retire a settled customer
 palbase palpay:customers:retire <id> --idempotency-key <string>
 ```
 
-Remove the private profile, card references and customer binding. Resolve all outstanding orders, subscriptions, invoices, credit balances and holds first. Auth and Wallet remain independent. Original payment IDs remain available for refunds. An account with the same user reference starts fresh.
+Remove the private profile, card references and customer binding. Resolve all outstanding orders, subscriptions, invoices, credit balances and holds first. Auth and Wallet remain independent. Original payment IDs remain available for refunds. The same name starts fresh.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:customers:retire --json
@@ -7653,6 +7895,27 @@ palbase palpay:describe palpay:customers:retire --json
 ```text
       --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
+      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
+```
+
+### `palbase palpay:customers:sell`
+
+Sell to a customer
+
+```sh
+palbase palpay:customers:sell <id> --idempotency-key <string> --file <path | ->
+```
+
+Sell a plan or a pack to a customer from your server, and send them to redirect_url to pay. The page is made by the payment provider: where the answer has no redirect_url yet, read the purchase until it does. The simulator has no page. A customer who already has a plan of the product is answered 409 already_subscribed. A page of the same product they left unpaid is closed for this one.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+This operation requires an account or organization identity. An environment token cannot perform it.
+palbase palpay:describe palpay:customers:sell --json
+
+```text
+      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --file <path | ->           Read the JSON request from a file or standard input
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
@@ -7812,6 +8075,8 @@ palbase palpay:describe palpay:disputes --json
       --limit <integer>          Number of records to return.
       --cursor <string>          Opaque next_cursor from the previous page.
       --payment-id <string>      Only this payment.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -7882,7 +8147,7 @@ Submit evidence to the processor
 palbase palpay:disputes:respond <id> --idempotency-key <string> --file <path | ->
 ```
 
-Submit a Stripe file ID once, or in a test environment a documented evidence fixture. The case stays open pending a decision.
+Submit a Stripe file ID once, or, for a test payment, a documented evidence fixture. The case stays open pending a decision.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:disputes:respond --json
 
@@ -7967,6 +8232,8 @@ palbase palpay:describe palpay:experiments:results --json
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --window-days <integer>    Days after first exposure. Between one and ninety. Defaults to seven.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -8067,6 +8334,8 @@ palbase palpay:describe palpay:finance:comparisons --json
       --limit <integer>          Number of records to return.
       --cursor <string>          Opaque next_cursor from the previous page.
       --discrepancies            Only lines with a difference.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -8092,6 +8361,8 @@ palbase palpay:describe palpay:finance:ledger --json
       --currency <string>        Transaction currency.
       --payment-id <string>      One payment and all its movements.
       --account-ref <string>     Original account.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -8110,6 +8381,8 @@ palbase palpay:describe palpay:finance:ledger:audit --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -8133,6 +8406,8 @@ palbase palpay:describe palpay:finance:ledger:export --json
       --currency <string>        Transaction currency.
       --payment-id <string>      One payment and all its movements.
       --account-ref <string>     Original account.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -8172,6 +8447,8 @@ palbase palpay:describe palpay:finance:statement --json
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --date <string>            Report date for a card payment, YYYY-MM-DD. The date must lie between payment creation and today in the report time zone.
       --verify                   Compare a Stripe or iyzico card receipt with the ledger. No payout report is requested unless a date is also supplied.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -8192,6 +8469,8 @@ palbase palpay:describe palpay:finance:summary --json
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --from <string>            Inclusive start.
       --until <string>           Exclusive end.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -8483,13 +8762,13 @@ palbase palpay:describe palpay:links:revoke --json
 
 ### `palbase palpay:live`
 
-Change the payment state of the selected target
+Open, pause or resume real payments
 
 ```sh
 palbase palpay:live --idempotency-key <string> --file <path | ->
 ```
 
-Confirm the environment and latest live_revision. Prepare an empty target, configure its real channels and preview again to activate. Pause new sales before replacing a live channel. Resume after a new check. No action moves or deletes test data.
+Name the environment and the revision just read. Connect an account or a store app for real payments first, then activate. Test payments go on beside the real ones for the people on the test list, and nothing tested is moved or deleted. Pause new sales before replacing an account real payments use, and resume after it.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:live --json
@@ -8504,13 +8783,13 @@ palbase palpay:describe palpay:live --json
 
 ### `palbase palpay:live:preview`
 
-Inspect the target before changing real payment settings
+Read whether real payments are open
 
 ```sh
 palbase palpay:live:preview
 ```
 
-Read the current state and revision. Checks Wallet and the accounts used by real routes without changing anything or initiating a charge. No result confirms an external bank deposit.
+The state, its revision and what still stops real payments from opening. Checks the accounts that take real payments without changing anything or starting a charge. No result confirms an external bank deposit.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:live:preview --json
@@ -8774,7 +9053,7 @@ Purchase a quoted plan
 palbase palpay:me:offers:purchase --idempotency-key <string> --file <path | ->
 ```
 
-Use a unique client reference. Sales never accept a price or renewal account from a buyer. A customer who already has a plan of the offer's product, bought here or in a store app, is answered 409 already_subscribed: the plan is managed where it was bought. One still being paid is answered 409 invalid_state.
+Use a unique client reference. Sales never accept a price or renewal account from a buyer. A customer who already has a plan of the offer's product, bought here or in a store app, is answered 409 already_subscribed: the plan is managed where it was bought. A payment page of the same product they left unpaid is closed for this one. One whose payment is being checked, or whose page its provider cannot close (iyzico), is answered 409 invalid_state.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:offers:purchase --json
 
@@ -9021,7 +9300,7 @@ Prepare a native purchase
 palbase palpay:me:stores:prepare --file <path | ->
 ```
 
-Bind this account, selected store product and eligible offer to a stable reference. The native sheet uses the store price. No payment or benefit is recorded. A customer who already has a plan of the product — the same plan, one bought on the web or in another app, or one bought once — is answered 409 already_subscribed: the store changes only a subscription of its own app. A purchase still being paid is answered 409 invalid_state.
+Bind this account, selected store product and eligible offer to a stable reference. The native sheet uses the store price. No payment or benefit is recorded. A customer who already has a plan of the product — the same plan, one bought on the web or in another app, or one bought once — is answered 409 already_subscribed: the store changes only a subscription of its own app. A payment page of the same product they left unpaid on the web is closed for this purchase. One whose payment is being checked, or whose page its provider cannot close, is answered 409 invalid_state.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:stores:prepare --json
 
@@ -9040,7 +9319,7 @@ Verify a store purchase or restore
 palbase palpay:me:stores:report --file -
 ```
 
-Replay a verified receipt without repeating its benefits. Finish an Apple transaction only after a successful response. Play confirmation is handled by the server. A purchase that belongs to another account answers 409 store_other_account and gives this account nothing: on a shared store account, skip it when restoring.
+Replay a verified receipt without repeating its benefits. Finish an Apple transaction only after a successful response. Play confirmation is handled by the server. A purchase that belongs to another account answers 409 store_other_account and gives this account nothing: on a shared store account, skip it when restoring. One made before the app sold through PalPay, or in the store itself, belongs to the first account that reports it while it gives access; 409 store_product_unknown says the published catalog does not sell its product.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:stores:report --json
 
@@ -9089,6 +9368,8 @@ palbase palpay:describe palpay:merchant:application --json
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --country <string>         Business country. Supply currency with it.
       --currency <string>        Settlement currency. Supply country with it.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -9109,6 +9390,8 @@ palbase palpay:describe palpay:merchant:apply --json
       --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
+      --sandbox                   The test payments of the environment, once real ones are open too
+      --live                      Its real payments, to set them up before they are open
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
@@ -9130,6 +9413,8 @@ palbase palpay:describe palpay:merchant:connect --json
       --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
+      --sandbox                   The test payments of the environment, once real ones are open too
+      --live                      Its real payments, to set them up before they are open
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
@@ -9150,6 +9435,8 @@ palbase palpay:describe palpay:merchant:onboard --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -9169,6 +9456,8 @@ palbase palpay:describe palpay:merchant:sync --json
 ```text
       --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --sandbox                   The test payments of the environment, once real ones are open too
+      --live                      Its real payments, to set them up before they are open
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
@@ -9286,6 +9575,8 @@ palbase palpay:describe palpay:offers:stats --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -9308,6 +9599,8 @@ palbase palpay:describe palpay:payments --json
       --cursor <string>          Opaque next_cursor from the previous page.
       --payer-id <string>        Filter by customer id.
       --order-ref <string>       Exact order reference.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -9844,6 +10137,8 @@ palbase palpay:describe palpay:placements:results --json
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --window-days <integer>    Days after first exposure. Between one and ninety. Defaults to seven.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -9907,6 +10202,8 @@ palbase palpay:describe palpay:purchases --json
       --customer-id <string>     Filter by customer.
       --limit <integer>          Number of records to return.
       --cursor <string>          Opaque next_cursor from the previous page.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -9947,6 +10244,8 @@ palbase palpay:describe palpay:risk --json
       --cursor <string>          Opaque next_cursor from the previous page.
       --state <string>           Filter the current state.
       --payment-id <string>      Restrict to one sale.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -9997,13 +10296,15 @@ Read routing rules
 palbase palpay:routes
 ```
 
-The revision changes with the explicit rules. Marketplace orders inherit payment settings for the same currency unless overridden. In a test environment other unconfigured routes use simulation; a live one takes no payment on them (payment_account_required).
+The revision changes with the explicit rules. Marketplace orders inherit payment settings for the same currency unless overridden. Test payments on other unconfigured routes are simulated; no real one is taken on them (payment_account_required).
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:routes --json
 
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -10024,6 +10325,8 @@ palbase palpay:describe palpay:routes:replace --json
       --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
+      --sandbox                   The test payments of the environment, once real ones are open too
+      --live                      Its real payments, to set them up before they are open
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
@@ -10045,6 +10348,8 @@ palbase palpay:describe palpay:routes:set --json
       --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <path | ->           Read the JSON request from a file or standard input
+      --sandbox                   The test payments of the environment, once real ones are open too
+      --live                      Its real payments, to set them up before they are open
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
@@ -10187,6 +10492,8 @@ palbase palpay:describe palpay:sellers --json
       --limit <integer>          Number of records to return.
       --cursor <string>          Opaque next_cursor from the previous page.
       --reference <string>       Exact reference.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -10225,6 +10532,8 @@ palbase palpay:describe palpay:sellers:enroll --json
       --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
+      --sandbox                   The test payments of the environment, once real ones are open too
+      --live                      Its real payments, to set them up before they are open
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
@@ -10334,7 +10643,7 @@ Read the environment's payment settings
 palbase palpay:settings:get
 ```
 
-Returns the environment mode and optional PalPay brand visibility.
+Whether the environment still takes test payments alone, and whether the PalPay brand is shown.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:settings:get --json
 
@@ -10419,6 +10728,8 @@ palbase palpay:describe palpay:stores --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -10439,6 +10750,8 @@ palbase palpay:describe palpay:stores:check --json
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --channel <string>         Required. App platform.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -10540,6 +10853,8 @@ palbase palpay:describe palpay:stores:test-notification --json
       --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --file <->                  Read the private JSON request from standard input only
+      --sandbox                   The test payments of the environment, once real ones are open too
+      --live                      Its real payments, to set them up before they are open
       --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
       --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
@@ -10587,6 +10902,8 @@ palbase palpay:describe palpay:subscriptions:charts:get --json
       --revenue-type <string>    What of the money a monetary chart counts: gross (what customers paid), net_of_taxes, or proceeds (net of taxes and the store's commission); gross unless said. What the ledger does not state is estimated, and the answer says so (estimated).
       --window-days <integer>    The conversion charts' conversion timeframe and the lifetime charts' customer lifetime, in days from a customer's first day (0: that day); to now unless said.
       --cohort <string>          The cohort explorer's cohorts: new_customers (by their first day; unless said) or new_paying_customers (by their first payment).
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -10609,6 +10926,8 @@ palbase palpay:describe palpay:subscriptions:invoices --json
       --purchase-id <string>     Filter by purchase.
       --limit <integer>          Number of records to return.
       --cursor <string>          Opaque next_cursor from the previous page.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -10620,7 +10939,7 @@ Manage a web subscription
 palbase palpay:subscriptions:manage <id> --idempotency-key <string> --file <path | ->
 ```
 
-Change seats for the next period or request an allowed action from the renewal owner.
+Change the seats, or request another allowed action from the renewal owner. seats sets how many the next period is of and charges nothing now. seats_now adds seats within this period: quantity is the new total, the days left are charged to the subscription's card at once, and the seats are there once that is paid. Too little to charge, and seats in a trial, are free until the next period. A declined card adds nothing and changes nothing (402). seats_now is for subscriptions paid by card through Stripe. cancel stops the renewal and leaves the paid period; end stops the subscription and its access at once, and gives no money back: refund the payment for that.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:subscriptions:manage --json
 
@@ -10649,6 +10968,8 @@ palbase palpay:describe palpay:subscriptions:overview --json
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --revenue-type <string>    What of the money a monetary chart counts: gross (what customers paid), net_of_taxes, or proceeds (net of taxes and the store's commission); gross unless said. What the ledger does not state is estimated, and the answer says so (estimated).
       --currency <string>        The currency to report money in, for this answer: one the European Central Bank publishes a reference rate for. The project's reporting currency (settings) unless said.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -10705,6 +11026,8 @@ palbase palpay:describe palpay:web:readiness --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -10921,15 +11244,17 @@ Use palpay:stores:check to test connected store credentials. Use palpay:storekit
 Connect your own Stripe or iyzico account to take payments with
 
 ```sh
-palbase palpay:connect <stripe | iyzico> [--currency <code>…] [--renew <connection id>] [--out <new file>]
+palbase palpay:connect <stripe | iyzico> [--live | --sandbox] [--currency <code>…] [--renew <connection id>] [--out <new file>]
 ```
 
 Opens a one-time page in the browser. For Stripe it offers a new key with the permissions already chosen. The keys never pass through the terminal.
 PalPay adds its notification address to the Stripe account. For iyzico the address is shown to enter in its panel.
-An environment in test mode takes test keys, one that went live takes live keys. The sandbox needs no account of yours.
+Test payments take test keys and need no account of yours: the simulator stands in. Real payments take live keys: use --live to connect the account before they are open.
 Without a person at the terminal, use --out. The page works once, for 30 minutes.
 
 ```text
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --currency <code>          A currency the account takes, payments and subscriptions both. Repeat for more. Without it, EUR, GBP and USD go to Stripe and TRY to iyzico, unless another account takes them.
       --renew <connection id>    Enter new keys of an account that is already connected.
       --out <new file>           Write the page’s one-time address to a new private file (0600) for the person who holds the account, and do not wait.
@@ -10941,17 +11266,19 @@ Without a person at the terminal, use --out. The page works once, for 30 minutes
 Check payment routes, account permissions and optional seller balances without changing the project
 
 ```sh
-palbase palpay:merchant:status [--connection <id>] [--seller <id>]
+palbase palpay:merchant:status [--connection <id>] [--seller <id>] [--sandbox | --live]
 ```
 
 Use a signed-in developer or an authorized organization token. Reads the active connections and asks each selected provider for its current status.
-Prepared and paused targets use real credentials but do not accept new sales. Run palpay:live:preview to check the next transition.
+Real payments that are closed or paused use real credentials but take no new sale. Run palpay:live:preview to check the next transition.
 A platform account cannot confirm the permissions of a store or seller. Unknown means the provider gave no evidence.
 A payout permission does not confirm a bank payment. Seller balances are the last recorded values. See palpay:sellers:ledger for individual entries.
 
 ```text
       --connection <id>          Probe only this active connection. The report still lists all routes.
       --seller <id>              Include one marketplace seller and its recorded balances in minor units.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
@@ -11215,7 +11542,7 @@ Close test balances
 palbase wallet:test-balances:close
 ```
 
-Closes the wallets' test balances before the environment goes live: each wallet's balance and any debt of test money goes to a closed test account, with a closing line in the ledger, and the answer names what was closed, wallet by wallet. What `reset_test_balances: true` does on a live channel's connect, for a path that has none (the Stripe App, an environment token's link). Asked again, it closes nothing. Refused with `409 already_live` once the environment has gone live, and with `409 test_money_open` — its `open` lists what — while a payment, a hold, a scheduled credit or an owed credit is open. Closed to environment tokens.
+Closes the wallets' test balances before the environment goes live: each wallet's balance and any debt of test money goes to a closed test account, with a closing line in the ledger, and the answer names what was closed, wallet by wallet. What `reset_test_balances: true` does on a live channel's connect, for a path that has none (the Stripe App, an environment token's link). Asked again, it closes nothing. Refused with `409 already_live` once the environment has gone live, and with `409 test_money_open` — its `open` lists what — while a payment, a hold, a scheduled credit or an owed credit is open. Closed to environment tokens. Where the project's wallets are kept with PalPay, test balances are apart from real ones and stay when real payments open: this empties them, whenever you like.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe wallet:test-balances:close --json
@@ -11234,7 +11561,7 @@ Transfer wallet balance
 palbase wallet:transfer --idempotency-key <string> --file <path | ->
 ```
 
-Atomically transfers closed-loop wallet balance between two customers with deadlock-free ordered row locking. Backend secret-key only; requires Idempotency-Key.
+Atomically transfers closed-loop wallet balance between two customers with deadlock-free ordered row locking. Backend secret-key only; requires Idempotency-Key. Where the project's wallets are kept with PalPay, a tester's test money and another customer's real money are never exchanged: `409 different_money`.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe wallet:transfer --json
 
@@ -12907,6 +13234,177 @@ Unlink a GitHub account from the environment; its repositories are no longer bui
 
 ```sh
 palbase github:disconnect <account|installation-id>
+```
+
+## `workflows`
+
+### `palbase workflows:list`
+
+The repositories the environment listens to, each with its newest run
+
+```sh
+palbase workflows:list
+```
+
+### `palbase workflows:connect`
+
+Run a repository's workflows on its pushes, pull requests and schedules
+
+```sh
+palbase workflows:connect [owner/name]
+```
+
+A workflow is a .yml file in the repository's .palbase/workflows.
+An environment listens to a repository on its own: -E names the environment, or the one chosen for this directory is taken.
+The project's GitHub link has to reach the repository: palbase github:connect. Connecting it again reads its name and its default branch's workflows again.
+
+### `palbase workflows:disconnect`
+
+Stop listening to a repository: its runs are cancelled, and deleted with their logs
+
+```sh
+palbase workflows:disconnect [owner/name]
+```
+
+### `palbase workflows:try`
+
+Run a workflow with what is on this computer, before it is pushed
+
+```sh
+palbase workflows:try [workflow.yml] [job…] [--input <NAME=value>]… [--follow] [--repo <owner/name>]
+```
+
+A workflow is a .yml file in .palbase/workflows. Its name comes before the jobs', and can be left out where there is one alone.
+It runs the jobs you name and those they need, or every job that has no only: a release kept to tags or to main does not start by itself.
+The newest commit GitHub has is taken, and what differs here is sent with it: commits not pushed, changes not committed and new files. What .gitignore leaves out stays here. Nothing is committed, staged or pushed.
+A trial is given none of the project's secrets, uses the branch's cache without changing it, and shows nothing on the commit. PALBASE_TRIAL is true in its steps.
+An input named without a value, --input NAME, has it read from stdin and never from the command line; for more than one, stdin holds a JSON object of them: {"NAME": "value"}.
+
+```text
+      --input <NAME=value>  a value the workflow asks for under inputs (repeat it); a secret one is named alone, and its value read from stdin
+      --follow              print what the jobs do until the run ends; the command fails when the run does
+      --repo <owner/name>   the connected repository; without it, the one this directory's origin names
+```
+
+### `palbase workflows:run`
+
+Run a workflow of a branch's newest commit now
+
+```sh
+palbase workflows:run [workflow.yml] [job…] [--input <NAME=value>]… [--branch <name>] [--follow] [--repo <owner/name>]
+```
+
+A workflow is a .yml file in .palbase/workflows. Its name comes before the jobs', and can be left out where there is one alone.
+It runs the jobs you name and those they need, or what a push to the branch would run. A job with only: manual runs when it is named here.
+An input named without a value, --input NAME, has it read from stdin and never from the command line; for more than one, stdin holds a JSON object of them: {"NAME": "value"}.
+It runs what is pushed. palbase workflows:try runs what is on this computer.
+
+```text
+      --branch <name>       the branch (default: the repository's default branch)
+      --input <NAME=value>  a value the workflow asks for under inputs (repeat it); a secret one is named alone, and its value read from stdin
+      --follow              print what the jobs do until the run ends; the command fails when the run does
+      --repo <owner/name>   the connected repository; without it, the one this directory's origin names
+```
+
+### `palbase workflows:runs`
+
+A repository's runs, newest first
+
+```sh
+palbase workflows:runs [--workflow <file>] [--repo <owner/name>] [--limit <n>] [--cursor <cursor>]
+```
+
+```text
+      --workflow <file>    the workflow, by its file in .palbase/workflows, such as release.yml
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+      --limit <n>          how many, 1 to 100 (default 20)
+      --cursor <cursor>    continue from next_cursor of the answer before
+```
+
+### `palbase workflows:show`
+
+A run: its jobs, and the step that failed
+
+```sh
+palbase workflows:show <number> [--repo <owner/name>]
+```
+
+```text
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+```
+
+### `palbase workflows:logs`
+
+What the jobs of a run printed
+
+```sh
+palbase workflows:logs <number> [--job <name>] [--follow] [--repo <owner/name>]
+```
+
+The project's secrets are masked. With --json, one document holds every line; it is printed once the run ends when --follow is given.
+
+```text
+      --job <name>         only this job
+      --follow             print what the jobs do until the run ends; the command fails when the run does
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+```
+
+### `palbase workflows:cancel`
+
+Stop a run: a running job has a short time to clean up
+
+```sh
+palbase workflows:cancel <number> [--repo <owner/name>]
+```
+
+```text
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+```
+
+### `palbase workflows:retry`
+
+Run an ended run again, at the same commit
+
+```sh
+palbase workflows:retry <number> [--failed] [--follow] [--repo <owner/name>]
+```
+
+A run started with secret inputs is not run again: they are forgotten once it ends. Start another with workflows:run.
+
+```text
+      --failed             only the jobs that did not succeed, with what the others left
+      --follow             print what the jobs do until the run ends; the command fails when the run does
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+```
+
+### `palbase workflows:allow`
+
+Let a held run go: a pull request from another repository, whose change you have read
+
+```sh
+palbase workflows:allow <number> [--repo <owner/name>]
+```
+
+It runs without the project's secrets.
+
+```text
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+```
+
+### `palbase workflows:artifacts`
+
+Download the files a job left, as one tar.gz
+
+```sh
+palbase workflows:artifacts <number> [--job <name>] [--to <file>] [--repo <owner/name>]
+```
+
+Artifacts are kept for 13 days. The address needs no key: whoever has it can download the files.
+
+```text
+      --job <name>         only this job
+      --to <file>          where to save it; without it, the address it is downloaded at, good for an hour
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
 ```
 
 ## `pipelines`

@@ -154,6 +154,27 @@ await stores.confirmAction({ path: { action_id: action.id }, body: { hash: actio
 
 Ask your user before you confirm, with the plan's own summary: the hash makes sure what runs is what they read. A token without **Confirms for people** that names anyone is refused (`403 token_does_not_confirm`).
 
+## A project your customer already has
+
+A customer may bring a project of their own organization. Don't ask for their organization's access token: ask to be let into that one project, and an owner or an admin of theirs allows it in Studio. It is OAuth 2.0's authorization code with PKCE. Your platform is registered once, with its name, its site and the `https` addresses Studio may answer at: write to [support](https://palbase.studio/docs/support/overview).
+
+1. Your server makes a `state` and a `code_verifier` (43 to 128 characters), keeps both beside the person who asked, and sends their browser to Studio with the verifier's SHA-256 in base64url. `environment` is the ref of any environment of the project, as the customer's code names it:
+
+```text
+https://palbase.studio/connect?client=yourplatform&redirect_uri=https://yourplatform.example/palbase/connected&state=<state>&code_challenge=<S256 of the verifier>&environment=abcd1234efgh
+```
+
+2. Studio answers at your address with `code` and `state`, or with `error=access_denied` where they pressed Cancel. Take an answer only from the person whose `state` it is.
+
+3. Your server takes the code up within five minutes, once:
+
+```bash
+curl -s https://palbase.studio/v1/connect/token -H 'content-type: application/json' \
+  -d '{"client":"yourplatform","redirect_uri":"https://yourplatform.example/palbase/connected","code":"<code>","code_verifier":"<verifier>"}'
+```
+
+The answer has the `token` (shown this once), the project, its organization's name and its environments. Use the token as any other, `new PalbaseCloud({ token })`: it [reaches that project alone](https://palbase.studio/docs/getting-started/access-tokens#a-platform-let-into-one-project). `GET /v1/connection` reads the connection with it, `POST /v1/connection/renew` makes it last 90 days from now (the token stays the same: call it daily), and `DELETE /v1/connection` lets it go. A token that has ended answers `401`: ask again.
+
 ## Billing events to your server
 
 Register your organization's endpoint once, and each of your projects' billing events reaches it as it happens — with its `ref`, its name and the amounts:

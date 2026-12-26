@@ -16,7 +16,7 @@ curl -s -X POST "https://<ref>.palbase.studio/calls/admin/calls/$CALL_ID/transcr
 ```
 
 - Every spoken audio segment (`POST /calls/{call_id}/transcription/audio` or `POST /calls/admin/calls/{call_id}/transcription/audio`) is transcribed via Palbase AI STT (`audio.stt_seconds` billing) and emitted as **`calls.transcript.segment`** (outbox + Realtime) with the exact `speaker_user_id`.
-- When transcription is stopped (`DELETE /calls/admin/calls/{call_id}/transcription`) or the call ends, Palbase finalizes the transcript, exports `calls/transcripts/<call_id>.json` and `.txt` to project Storage (when `save_to_storage: true`), and emits **`calls.transcript.completed`**.
+- When transcription is stopped (`DELETE /calls/admin/calls/{call_id}/transcription`) or the call ends, Palbase finalizes the transcript, and emits **`calls.transcript.completed`**. With `save_to_storage: true` it also stores `<call_id>.json` and `<call_id>.txt` in the project's `call-transcripts` [bucket](https://palbase.studio/docs/backend/storage), which it makes, private, where the project has none. `storage_state` on the transcript says when they are there.
 - Read the transcript anytime with `GET /calls/{call_id}/transcription` (or `/calls/admin/calls/{call_id}/transcription`).
 
 ## Palbase AI Voice agents in a call

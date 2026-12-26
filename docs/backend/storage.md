@@ -2,48 +2,59 @@
 
 # Storage
 
-Every project has storage: **buckets** of files, read and written by your backend with the secret key. In a `palbase/backend` app the module is `Palbase.storage`; from any other server it is `createServer({ url, secretKey }).storage` — the same client, generated from the storage contract. A client app never holds the secret key, so it reaches files in two ways only: a **public** bucket's objects, which anyone may read, and **signed URLs** your backend hands out — one to read an object, or one to upload it ([Direct Uploads](https://palbase.studio/docs/backend/direct-uploads)). An AI chat message holds to the same: a client attaches only a public bucket's file, and a private one is attached by your server ([AI](https://palbase.studio/docs/backend/ai)).
+Every project has storage: **buckets** of files. A bucket says who reads its files, who puts files in it, what it takes, and which pictures are made of every picture it gets. Your app's users can upload straight into a bucket you opened to them, with no backend between. Your backend reaches every file.
+
+A stored file is the same object everywhere, in the browser, on iOS and Android, in your backend and on your server. Its `url` and the addresses in its `variants` are whole HTTPS addresses as plain strings, so you can keep them in your database as they are and show them later.
 
 ## Quick example
 
+A bucket the app's users upload to, with one rendition made of every picture:
+
+```sh
+palbase storage:buckets:set photos --public --users-read users --users-write owner --user-quota 500MB \
+  --types image/* --max-size 10MB --variants-file renditions.json
+```
+
+```json
+[{ "name": "medium", "width": 500, "height": 500, "fit": "cover", "format": "webp" }]
+```
+
+The page uploads a file of the signed-in user, and shows what came back:
+
 ```ts
-// src/modules/avatars/avatars.service.ts
-import { Injectable, Palbase } from "palbase/backend";
+// src/photos.ts
+import { createClient, picture, type StoredFile } from "palbase/web";
 
-@Injectable()
-export class AvatarsService {
-  /** Stores the picture as the user's: it goes when they are deleted. */
-  async save(userId: string, png: Blob): Promise<string> {
-    const path = `${userId}/avatar.png`;
-    await Palbase.storage.putObject({
-      path: { bucket: "avatars", path },
-      query: { owner_id: userId },
-      body: png,
-      contentType: "image/png",
-    });
-    return path;
-  }
+export const pb = createClient({ url: "https://k3xq81w4m.palbase.studio", publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5" });
 
-  /** A link that reads the object for ten minutes, by anyone holding it. */
-  async link(path: string): Promise<string> {
-    const signed = await Palbase.storage.createSignedUrl({ path: { bucket: "avatars" }, body: { path, expires_in: 600 } });
-    return signed.data.url;
-  }
+export async function addPhoto(file: File): Promise<StoredFile> {
+  return pb.storage.bucket("photos").upload(file);
+}
+
+export function show(img: HTMLImageElement, photo: StoredFile): void {
+  const { src, srcSet, width, height, placeholder } = picture(photo, { variant: "medium" });
+  if (width && height) [img.width, img.height] = [width, height]; // the page does not move as it loads
+  if (placeholder) img.style.backgroundImage = `url(${placeholder})`;
+  if (srcSet) img.srcset = srcSet;
+  if (src) img.src = src;
 }
 ```
 
+`photo.url` is the original and `photo.variants.medium` the 500 × 500 one. The same two strings come back from `pb.storage.bucket("photos").upload(data)` on [iOS](https://palbase.studio/docs/ios/storage), and on [Android](https://palbase.studio/docs/android/storage).
+
 ## Buckets
 
-A bucket is declared, and declaring it again makes it so. `PUT /storage/buckets/{bucket}` creates the bucket or changes it to what the body says:
+A bucket is declared, and declaring it again makes it so: from the CLI, in Studio's **Storage › Buckets**, or with `putBucket` from your code.
 
 | Field | Default | What it says |
 |---|---|---|
-| `public` | `false` | Anyone may read its objects at `/storage/public/{bucket}/{path}`, with no credential. |
-| `file_size_limit` | the platform's, 5 GiB | The largest object it takes, in bytes. |
+| `public` | `false` | Anyone may read its files by their address. A private bucket's files are read with links that end. |
+| `clients` | no one | What the app's signed-in users do in it with their own token ([The app's users](#the-apps-users)). |
+| `file_size_limit` | the platform's, 5 GiB | The largest file it takes, in bytes. |
 | `allowed_mime_types` | any | The content types it takes; `image/*` names a family. 64 at most. |
-| `variants` | none | The renditions made of every picture put in it (below); 16 at most. |
+| `variants` | none | The renditions made of every picture put in it ([Pictures](#pictures)); 16 at most. |
 
-A bucket's name is a lowercase letter, then lowercase letters, digits and `-`, 2 to 63 characters.
+A bucket's name is a lowercase letter, then lowercase letters, digits and `-`, 2 to 63 characters. It is an ordinary string in every SDK: there is nothing to generate before you use it.
 
 ```ts
 // src/modules/avatars/buckets.service.ts
@@ -60,6 +71,7 @@ export class BucketsService {
         public: true,
         file_size_limit: 5 * 1024 * 1024,
         allowed_mime_types: ["image/*"],
+        clients: { read: "users", write: "owner" },
         variants: [
           { name: "thumb", width: 128, height: 128, fit: "cover", format: "webp", quality: 80 },
           { name: "large", width: 1024, height: 0, fit: "inside", format: "jpeg", quality: 0 },
@@ -70,11 +82,306 @@ export class BucketsService {
 }
 ```
 
-The write carries an `Idempotency-Key` the client makes, so its own retry never declares twice; a declaration a renderer cannot honour is refused here (`400`), not at the first upload. `GET /storage/buckets` lists the project's buckets, `GET /storage/buckets/{bucket}` reads one, and `DELETE /storage/buckets/{bucket}` deletes an **empty** bucket — one that still holds objects is refused with `409 bucket_not_empty`, so no file goes by surprise.
+A declaration that cannot be honoured is refused here (`400`), not at the first upload. One that leaves `clients` out keeps the rule the bucket has.
 
-Studio's **Storage › Buckets** screen lists the buckets, deletes them, and uploads and deletes files in one.
+**Two people changing one bucket.** Every change of a bucket's rules gives it another `revision`. Send the one you read in `If-Match`, and a change someone else made meanwhile is refused (`412 bucket_changed`) rather than written over. Studio and the CLI do this by themselves, and `palbase storage:buckets:set … --dry-run` says what would change before anything does.
 
-## Writing an object
+`GET /storage/buckets` lists the project's buckets, `GET /storage/buckets/{bucket}` reads one, and `DELETE /storage/buckets/{bucket}` deletes an **empty** bucket. One that still holds files is refused with `409 bucket_not_empty`, so no file goes by surprise.
+
+## The app's users
+
+A new bucket lets no user in. `clients` opens it to the people signed in to your app:
+
+| Field | Values | What it says |
+|---|---|---|
+| `read` | `none`, `owner`, `users` | Which files a user reads with their own token: none, their own, or every file in the bucket. |
+| `write` | `none`, `owner` | With `owner` a user adds, replaces and deletes files of their own, and nobody else's. |
+| `guests` | `false`, `true` | Whether the same goes for users who have not signed up ([anonymous sign-in](https://palbase.studio/docs/auth/overview)). |
+| `max_bytes_per_user` | 1 GiB when absent | The most one user's files take in the bucket. |
+
+- **A user's files are at paths under their own ID** (`<user id>/…`). Without a path the file gets one no other has. A path under someone else's ID is refused.
+- **A user lists their own files only**, also where they may read every file.
+- **Whose a file is stays private.** A user who reads another user's file is not told its path or its owner.
+- **A user does not replace a file your backend put under their ID**, unless it was stored as theirs (`ownerId`).
+- **Each file counts as 4 KiB at least**, however small, so a quota also bounds how many there are. What a user deletes makes room at once.
+- **When a user is deleted**, their files go with them.
+
+When you need a decision for each file, use an [upload route](https://palbase.studio/docs/backend/direct-uploads#upload-routes): your code sees the file before it is kept, and can refuse it.
+
+## A stored file
+
+| Field | What it is |
+|---|---|
+| `ref` | `{ objectId, version }`: one version of a file, wherever it is moved. Keep it to ask about the file later. It opens nothing by itself. |
+| `bucket`, `path` | Where it is. |
+| `url` | Where anyone reads it, for as long as the file is there and its bucket public. `null` in a private bucket. |
+| `variants` | Where anyone reads each rendition: `variants.medium` is a string. Empty in a private bucket. |
+| `variantDetails` | What each rendition is: `width`, `height`, `size`, `contentType`. |
+| `size`, `contentType` | Its bytes, and the type they were read as. |
+| `checksum` | The bytes' SHA-256, hex. |
+| `width`, `height`, `thumbhash` | A picture's size as it is seen, and its placeholder. |
+| `ownerId` | The user it belongs to, if any. |
+| `createdAt`, `updatedAt` | When a file was first stored at the path, and when its bytes or path last changed. |
+
+A file's address names one version of it, and the bytes behind it never change. A replaced file has another address; the old one stops answering. A rendition's address names how it was made, so changing the bucket's `medium` leaves the addresses you already stored as they were.
+
+## Links to private files
+
+A private file has no address of its own. Ask for a link when somebody may see it:
+
+```ts
+// src/documents.ts
+import type { FileRef } from "palbase/web";
+import { pb } from "./photos";
+
+/** A page of documents, opened with one request: null for one that is gone, or not this user's to read. */
+export async function open(refs: FileRef[]): Promise<(string | null)[]> {
+  const links = await pb.storage.links(refs);
+  return links.map((l) => l?.url ?? null);
+}
+```
+
+- **One request opens up to 100 files**, each with its renditions, in the order you asked.
+- **A user gets links to what the bucket lets them read.** Any other file is `null`, the same as one that is not there.
+- **A link ends** an hour after it is made at the latest when a user asked for it, and 7 days when your backend did. It ends within a minute when the file is replaced, deleted, moved to another bucket or given to another user, when the bucket stops letting that user read, and when the user's session ends.
+- **`revokeLinks()`** ends every link of a file given out until now.
+- **When a link has ended** the address answers `403 link_expired`: ask for a new one with the same `ref`. It answers `404` once that version of the file is gone. An address without a link answers `404` too, as if there were no file.
+
+Whoever holds a link reads the file, so your backend asks only for the files its caller may see.
+
+## In your backend
+
+`Storage` from `palbase/backend` works on the project's files with no key in your code. Each call answers `{ data, error, status }` and never throws for the platform's sake: a refusal is its `error` (`{ code, message }`), and a platform that could not be reached is `status: 0`.
+
+| Call | What it does |
+|---|---|
+| `Storage.bucket(name).upload(path, file, { contentType?, upsert?, ownerId?, outputs? })` | Stores the file. Without `upsert` it only creates: a file already there is `409 already_exists`. |
+| `.download(path)` | The file's bytes, as a `Blob` |
+| `.list(prefix?, { limit?, offset? })` | Its files whose path starts with `prefix`, newest first (100 when no `limit`) |
+| `.remove(paths)` | Deletes each, in order; the first refusal ends it |
+| `.move(from, to)`, `.copy(from, to)` | Within the bucket |
+| `Storage.links(refs, { expiresIn? })` | Links to up to 100 files, `"1h"` when absent and `"7d"` at most |
+| `Storage.file(ref).get()` | The file, wherever it was moved |
+| `Storage.file(ref).links({ expiresIn? })`, `.revokeLinks()` | One file's links, and the end of all of them |
+| `Storage.file(ref).output(recipe)`, `.outputs()` | A picture made of it now, and those it was asked for |
+| `Storage.file(ref).delete()` | Deletes this version, and no later one |
+| `Storage.capabilities()` | What the project's storage serves, and its limits |
+
+```ts
+// src/modules/avatars/avatars.service.ts
+import { Injectable, Storage } from "palbase/backend";
+
+export interface Avatar {
+  url: string | null;
+  thumb: string | undefined;
+}
+
+@Injectable()
+export class AvatarsService {
+  /** Stores the picture as the user's: it goes when they are deleted. The addresses are plain strings, to keep as they are. */
+  async save(userId: string, png: Blob): Promise<Avatar> {
+    const { data, error } = await Storage.bucket("avatars").upload(`${userId}/avatar.png`, png, { contentType: "image/png", upsert: true, ownerId: userId });
+    if (!data) throw new Error(`the avatar was not stored: ${error?.message}`);
+    return { url: data.url, thumb: data.variants.thumb };
+  }
+}
+```
+
+`Storage.buckets.<name>` is the same bucket with its renditions' names in the type, once `palbase/palbase-env.d.ts` declares them. From any other server the calls are on `createServer({ url, secretKey }).storage` (`bucket`, `file`, `links`), and they throw a `PalbaseError` where these answer an `error`.
+
+## Pictures
+
+### Renditions of every picture
+
+A bucket's `variants` are made of every picture put in it, inside the upload, and kept beside the original:
+
+| Field | Values | When absent |
+|---|---|---|
+| `name` | a lowercase letter, then lowercase letters, digits and `_` (32 at most) | — |
+| `width`, `height` | pixels, 8192 at most; `0` derives one from the other and the picture's shape | — |
+| `fit` | `cover` fills the box and crops; `contain` and `inside` keep the whole picture inside it (`inside` never enlarges) | `inside` |
+| `aspect` | a width and a height, `"16:9"`: works out the side left out, and fills it (`cover`) | the picture's |
+| `crop` | the part used, in shares of the picture: `{ x, y, width, height }`, each 0 to 1 | all of it |
+| `focus` | what a filled box keeps in sight, `{ x, y }` in the same shares | the middle |
+| `format` | `jpeg`, `png`, `webp` | `jpeg`, or `webp` with `motion: "keep"` |
+| `quality` | 1 to 100 for jpeg and webp | the format's own |
+| `motion` | `keep`: a moving GIF or WebP keeps moving, as a WebP | its first frame, still |
+
+What comes out is upright, in the right colours, and without where it was taken: a phone's rotation is applied, a wide colour profile is converted, and location and camera data are left out. Transparency is kept in `png` and `webp`. HEIC, JPEG, PNG, GIF and WebP pictures are read.
+
+A copy carries the original's renditions with it. Changing a bucket's `variants` is for later uploads; a file already there gets the new one when you ask for it, as below.
+
+### A size nobody asked for in advance
+
+Ask a stored file for a picture, and keep using the one original. An event's poster is shown whole on its own page and square in a list. Months later a banner needs a third size, and nobody uploads anything again:
+
+```ts
+// src/poster.ts
+import type { StoredFile } from "palbase/web";
+import { pb } from "./photos";
+
+/** The poster as it is uploaded: its own shape, and a square one made with it. */
+export async function addPoster(file: File): Promise<StoredFile> {
+  return pb.storage.bucket("posters").upload(file, {
+    outputs: [{ name: "square", width: 600, aspect: "1:1", focus: { x: 0.5, y: 0.2 }, format: "webp" }],
+  });
+}
+
+/** The banner, asked for when it is first needed. */
+export async function banner(poster: StoredFile): Promise<string | null> {
+  const output = await pb.storage.file(poster.ref).output({ name: "banner", width: 1600, aspect: "16:9", format: "webp" });
+  if (output.state === "failed") throw new Error(`the banner was not made: ${output.errorCode}`);
+  return output.url;
+}
+```
+
+- **Made once.** The same recipe asked for again, by however many people at once, is the same picture at the same address. It is made and counted once.
+- **`output()` waits** up to two minutes. A picture still `preparing` after that is made all the same: `file(ref).outputs()` says when it is `ready`, or why it `failed`. Your backend gets `file.output.ready` too.
+- **With a `name`** the file's own `variants` have it from then on. `{ variant: "medium" }` asks for a rendition the bucket declares now, for a file stored before it did.
+- **An upload takes up to 8** `outputs`, and a file has up to 32 in all.
+- **Who may ask** is who may write the file: its owner where the bucket lets users write, and your backend.
+
+### Showing it
+
+`picture(file, { variant?, width?, links? })` from `palbase/web` reads the file you stored and gives an `<img>` its `src`, a `srcSet` of every size of the same shape for the browser to choose from, the `width` and `height` that keep the page still, and a `placeholder` drawn from the file's `thumbhash`. It makes no request. Give it a private file's `links`. iOS and Android have the same call.
+
+## Keeping a file in a table
+
+Keep what a file answered with: its `url` strings for a public file, its `ref` for a private one. `fileRef()` is the column that holds a reference:
+
+```ts
+// src/db/public.ts
+import { defineSchema, defineTable, fileRef, ownedByUser, policy, uuid, type TablesOf } from "palbase/backend";
+
+export const contracts = defineTable("contracts", {
+  columns: { id: uuid().primaryKey().defaultRandom(), owner: ownedByUser(), file: fileRef().notNull() },
+  policies: (p) => [policy("the owner reads").for("select").using(p.col("owner").eq(p.auth.uid()))],
+});
+
+const schema = defineSchema("public", { tables: [contracts] });
+export default schema;
+
+declare module "palbase/backend/env" {
+  interface Tables extends TablesOf<typeof schema> {}
+}
+```
+
+```ts
+// src/modules/contracts/contracts.service.ts
+import { Database, Injectable, NotFound, Storage, storageFailure } from "palbase/backend";
+
+@Injectable()
+export class ContractsService {
+  /** The row decides who sees the file; the reference alone opens nothing. */
+  async open(id: string): Promise<{ url: string; expiresAt: string | null }> {
+    const [row] = await Database.public.contracts.findMany({ where: { id }, limit: 1 });
+    if (!row) throw new NotFound("No such contract", "no_contract");
+    const links = await Storage.file(row.file).links({ expiresIn: "5m" });
+    if (storageFailure(links) === "not_found") throw new NotFound("This file was deleted or replaced", "file_gone");
+    if (!links.data) throw new Error(`the contract could not be opened: ${links.error?.message}`);
+    return { url: links.data.url, expiresAt: links.data.expiresAt };
+  }
+}
+```
+
+- **The reference names one version.** When the file is replaced, the old reference is `not_found`: it never opens what came after it.
+- **No foreign key reaches Storage.** Delete the file (`Storage.file(ref).delete()`) where you delete the row.
+
+### A file several people may open
+
+Let [Access](https://palbase.studio/docs/access/overview) say who sees the row. The service above stays as it is: whoever may not see the row gets the 404 of a contract that is not there, and Storage is never asked.
+
+```text
+// src/db/access.schema
+type contract
+  table contracts
+  relation owner: user from owner
+  relation reader: user
+  permission view = owner + reader
+```
+
+```ts
+// src/db/public.ts
+import { defineSchema, defineTable, fileRef, ownedByUser, policy, uuid } from "palbase/backend";
+
+export const contracts = defineTable("contracts", {
+  columns: { id: uuid().primaryKey().defaultRandom(), owner: ownedByUser(), file: fileRef().notNull() },
+  policies: (p) => [policy("who may view it reads").for("select").using(p.can("view"))],
+});
+
+export default defineSchema("public", { tables: [contracts] });
+```
+
+A list needs one statement and one request to Storage, however many files it has: `Storage.links(rows.map((row) => row.file))`.
+
+Whoever loses their place may still hold a link. End it with the place:
+
+```ts
+// src/modules/contracts/sharing.service.ts
+import { Database, Injectable, NotFound, Storage, storageFailure, type UserT } from "palbase/backend";
+
+@Injectable()
+export class SharingService {
+  async stop(id: string, reader: string, user: UserT): Promise<void> {
+    const [row] = await Database.public.contracts.findMany({ where: { id, owner: user.id }, limit: 1 });
+    if (!row) throw new NotFound("No such contract", "no_contract");
+    // Committed on its own, before the links end: no request can find the old place and hand out a new link.
+    await Database.$asService().$atomic((db) => db.$access.revoke({ type: "contract", id }, "reader", reader));
+    const ended = await Storage.file(row.file).revokeLinks();
+    if (ended.error && storageFailure(ended) !== "not_found") throw new Error(`the links were not ended: ${ended.error.message}`);
+  }
+}
+```
+
+- **Every link of the file ends**, the other readers' too: their screens ask for new ones.
+- **A request already under way** when the place is taken may still answer with a link. Give links the few minutes a screen needs (`expiresIn: "5m"`), and that one ends by itself.
+
+## When a call is refused
+
+`storageFailure(error)` says what a refusal means, in the same words in every SDK, so that your code need not know each code. In a backend it reads the answer: `storageFailure(answer)`.
+
+| `storageFailure` | What it means | What to do |
+|---|---|---|
+| `denied` | Signed out, a bucket that lets no one in, or a signed URL that no longer holds | Sign in, or ask your backend for another URL |
+| `expired` | A link that ended, or an upload that took too long | Ask for another |
+| `not_found` | No such file, or that version is gone | Drop it, or read it again |
+| `conflict` | Something else is there, or it changed meanwhile | Read it again and decide |
+| `too_large` | The file, the user's room or the project's plan has no place for it | Tell the user |
+| `temporary` | The same request can succeed later | Wait and send it again, an upload with its key |
+| `unsupported` | A type the bucket does not take, a picture asked of a file that is none, or a call the project's storage does not know | Tell the user, or do without |
+| `invalid` | A picture that cannot be read, or a request that is wrong as it is | Try another file, or fix the code |
+
+An upload that failed can be sent again with the same `idempotencyKey`: it is stored once, at one path, however many times it is sent. On a phone the app decides when to send it again; the SDK sends a file once.
+
+## Every way a file is read
+
+| Address | Who may read it | Where it comes from |
+|---|---|---|
+| `https://cdn.palbase.studio/<ref>/files/…` | Anyone, while its bucket is public | `url`, `variants` |
+| `https://<ref>.palbase.studio/storage/files/…?t=…` | Whoever holds the link, until it ends | `links` |
+| `https://<ref>.palbase.studio/storage/public/{bucket}/{path}` | Anyone, while its bucket is public | Nothing to make. It reads whatever is at the path now, and `?variant=thumb` a rendition. |
+| `https://cdn.palbase.studio/<ref>/signed/{bucket}/{path}?…&sig=…` | Whoever holds the URL, until it expires (7 days at most) or the file is replaced. It cannot be taken back: use `links` where it may have to be. | `createSignedUrl` |
+| `GET /storage/buckets/{bucket}/objects/{path}` | Your backend with the secret key, and a user the bucket lets read | — |
+
+Use the addresses as they are given: adding or editing a query field makes them open nothing. In a URL that names a path, the path is **one** percent-encoded segment: `a/b.jpg` is `a%2Fb.jpg`.
+
+An AI chat message holds to the same: a client attaches only a public bucket's file, and a private one is attached by your server ([AI](https://palbase.studio/docs/backend/ai)).
+
+## The CDN
+
+A public file's addresses are at `cdn.palbase.studio`: it is kept near whoever reads it, and read again there without reaching your project.
+
+- **A minute at most.** A public file is kept for 60 seconds, browsers included, and then asked for again. A file deleted or replaced, or a bucket made private, is gone from every copy within that minute, and Palbase has the CDN drop its copy sooner. A refusal is never kept.
+- **A private file's link is never kept.** What `links` gives is read from your project each time, so a link that was taken back stops opening the file everywhere. A signed download URL (`createSignedUrl`) is answered from the CDN for up to a minute, to whoever holds the whole URL.
+- **Pictures and files, not video.** A video, or a file larger than 25 MiB, is read at the project's own address (`https://<ref>.palbase.studio/storage/…`); its `url` says so.
+- **No credential.** `GET` and `HEAD` alone, and no key or token sent there is read.
+- **Counted when it reaches storage.** A read answered from the CDN's copy is not your project's traffic: it is not counted, nor slowed.
+
+## With the storage contract
+
+`Palbase.storage` is the client generated from storage's contract, for what the calls above do not cover: headers, streams, and each operation by its name. `createServer(…).storage` has the same calls. Its answers use the contract's own names (`content_type`, `created_at`).
+
+### Writing an object
 
 `putObject` stores its body at the path, replacing what is there.
 
@@ -104,20 +411,7 @@ export class ReportsService {
 
 A route of a `palbase/backend` app reads its body as JSON, a megabyte by default, so a client's file does not come through your backend to get here: the client PUTs it straight to storage at a URL your backend signed. See [Direct Uploads](https://palbase.studio/docs/backend/direct-uploads).
 
-### What an object looks like
-
-| Field | What it is |
-|---|---|
-| `ref` | The source identity. Keep `object_id` and its decimal string `version` together. A move keeps both, a copy gets a new identity and a replacement or restore advances the version. |
-| `bucket`, `path` | Where it is. |
-| `size`, `content_type` | Its bytes and the type they were sniffed as. |
-| `checksum_sha256` | The bytes' sha256, hex. |
-| `owner_id` | The user it belongs to, if any. |
-| `width`, `height`, `thumbhash` | A picture's dimensions and placeholder. |
-| `variants` | Its renditions, by name: each with its `content_type` and `size`. |
-| `created_at`, `updated_at` | When an object was first stored at the path, and when its bytes or path last changed. |
-
-## Reading an object
+### Reading an object
 
 `getObject` answers the bytes as the `Response` itself, so a large file is never read into memory unless you do so:
 
@@ -149,60 +443,7 @@ A project has room for 512 downloads and at least 70 uploads under way at the sa
 
 Past that room Storage answers `429 rate_limited` with `Retry-After`: wait that many seconds and send the request again, an upload with the same `Idempotency-Key`. A download counts until it is read to its end or its connection is closed, so cancel the ones you no longer need. The room is your project's own, so another project's transfers seldom slow yours. When Storage itself has no room left, an upload gets the same `429` and a download `503 storage_unavailable`, both with `Retry-After`.
 
-## Three ways a client reads a file
-
-| URL | Who may read it | Made by |
-|---|---|---|
-| `https://<ref>.palbase.studio/storage/public/{bucket}/{path}` | Anyone, with no credential — an `<img src>`, a CDN. A private bucket's object is `403`. | Nothing to make: the bucket is `public`. |
-| `https://cdn.palbase.studio/<ref>/signed/{bucket}/{path}?…&sig=…` (a video's, or a file's larger than 25 MiB: `https://<ref>.palbase.studio/storage/signed/…`) | Anyone holding the URL, until it expires (7 days at most). | `createSignedUrl` |
-| `GET /storage/buckets/{bucket}/objects/{path}` | Your backend, with the secret key. | — |
-
-The `{path}` in a URL is **one** percent-encoded segment: `a/b.jpg` is `a%2Fb.jpg`. For an authorized server read or a public object, `?variant=thumb` selects the rendition. Use signed links exactly as issued. Adding or editing a query field invalidates the signature.
-
-```ts
-// src/modules/avatars/urls.ts
-const PROJECT = "https://<ref>.palbase.studio";
-
-/** A public bucket's object, as an <img src> takes it. */
-export function publicUrl(bucket: string, path: string, variant?: string): string {
-  // The path is ONE segment: a/b.jpg goes as a%2Fb.jpg.
-  const [b, p] = [encodeURIComponent(bucket), encodeURIComponent(path)];
-  const url = new URL(`/storage/public/${b}/${p}`, PROJECT);
-  if (variant) url.searchParams.set("variant", variant);
-  return url.toString();
-}
-```
-
-A signed URL is absolute, at the CDN's address under the project's ref — a video's, or a file's larger than 25 MiB, at the project's own address, where it is read ([The CDN](#the-cdn)) — and opens nothing of another project's. Every parameter of it is covered by its signature: a URL changed by one character, expired, or naming another object is `403`. The object must exist when the URL is signed, and the URL names its bytes as they were: one signed after the object changed is another URL. A public object is read the same way at `https://cdn.palbase.studio/<ref>/public/{bucket}/{path}`.
-
-## The CDN
-
-`cdn.palbase.studio` is served through Palbase's global CDN: a file read there is cached near whoever reads it, and subsequent reads near them are answered from cache without reaching your project.
-
-- **A minute at most.** A public object is kept 60 seconds (`Cache-Control: public, max-age=60`), browsers included; a signed URL's object 60 seconds or until the URL expires, whichever comes first. A file deleted or replaced is gone from every copy within a minute. A refusal — `403`, `404` — is never kept.
-- **Pictures and files, not video.** A video, or a file larger than 25 MiB, is not kept: it is read at the project's own address (`https://<ref>.palbase.studio/storage/…`). A signed URL to one is made there, and is read with no redirect, by a client that follows none too; a public one asked at the CDN's address is answered `302` with the same path and query there — a client following redirects, as browsers and every SDK do, sees nothing of it.
-- **No credential.** The CDN's address reads public and signed files alone — `GET` and `HEAD` — and no key or token sent there is read: what is kept is what anyone holding the URL is given.
-- **Counted when it reaches storage.** A read answered from the CDN's copy is not your project's traffic: it is not counted, nor slowed. One that reaches storage is, as at the project's own address.
-
-The project's own address answers the same reads (`/storage/public/…`, `/storage/signed/…`), without the CDN in front.
-
-A new signed download grants access to the exact source at the signed path. A replacement, even with the same bytes, needs a new link. A cached response may remain available for the cache lifetime above.
-
-## Image renditions
-
-A bucket's `variants` are made from every picture put in it, inside the upload, and kept beside the original:
-
-| Field | Values | Default |
-|---|---|---|
-| `name` | a lowercase letter, then lowercase letters, digits and `_` (32 at most) | — |
-| `width`, `height` | pixels; `0` derives one from the other and the picture's aspect | — |
-| `fit` | `cover` fills the box and crops; `contain` and `inside` keep the whole picture inside it (`inside` never enlarges) | `contain` |
-| `format` | `jpeg`, `png`, `webp` | `jpeg` |
-| `quality` | 1 to 100 for jpeg and webp; `0` is the format's default | `0` |
-
-A rendition is read by its name (`?variant=`), and served whole — a byte range applies to the original only. A copy carries the original's renditions with it. Changing a bucket's variant settings only affects future uploads. Keep the `ETag` returned for each rendition and send it back unchanged when checking for updates.
-
-## Listing, copying, moving, deleting
+### Listing, copying, moving, deleting
 
 ```ts
 // src/modules/reports/archive.service.ts
@@ -242,7 +483,7 @@ Both move and copy refuse an existing destination (`409 object_exists`) unless y
 - **A copy** writes the original's bytes and renditions at the destination. A new destination gets its own `object_id`. An overwrite keeps the destination's `object_id` and increments its version. A copy emits `file.uploaded`.
 - **A delete** removes the object and its renditions from the API and emits `file.deleted`. A subsequent upload at that path gets a new `object_id`.
 
-### A file deleted by mistake
+## A file deleted by mistake
 
 A deleted object is gone from the API at once: no call lists, reads or serves it, and a public file's copy at the CDN lapses within 60 seconds. Palbase keeps its bytes and what it was (its bucket, path and type) for **7 days**, and within them **support can put it back** where it was: write to support with the project and the path, or the folder, and roughly when. What comes back is the latest file deleted at each path, unless a file is there now, its bucket is gone, or its bucket was private then and is public now. Any other setting of the bucket may have changed since.
 
@@ -260,67 +501,32 @@ Handle a file event with `@On("file.uploaded")` in a `palbase/backend` app ([Eve
 |---|---|
 | `file.uploaded`, `file.deleted` | `{ bucket, path, size, content_type, owner_id }` |
 | `file.moved` | `{ bucket, from, to, owner_id }` |
+| `file.output.ready` | `{ bucket, path, owner_id, output_id, names, content_type, size, width, height }`: a picture asked of a stored file can be read |
 
 The signed `event.metadata.storage.ref` identifies the affected file within the project. Compare both `object_id` and `version` with the reference you saved. Keep the version as a decimal string to preserve its precision. A delayed deletion can arrive after a new upload has taken the same path. Only clear a record that still matches the deleted reference. Moves can arrive out of order, so check the current destination before updating a saved path.
 
 Deduplicate deliveries by `event.id`. When present, `event.metadata.storage.upload_id` links an upload to the application's decision. Copies, moves and deletes have no upload attempt.
 
-## The `Storage` service
-
-A backend reaches a bucket with `Storage`: `Storage.buckets.<name>` for a bucket the project holds (its renditions in the type), `Storage.bucket(name)` for a name made while it runs. Each call answers `{ data, error, status }` and never throws for the platform's sake: a refusal is its `error` (`{ code, message }`), and a platform that could not be reached is `status: 0`.
-
-| Call | What it does |
-|---|---|
-| `upload(path, file, { contentType?, upsert? })` | Writes the object. Without `upsert` it only creates: an object already there is `409 already_exists`. |
-| `download(path)` | The object's bytes, as a `Blob` |
-| `getPublicUrl(path, { variant? })` | Its URL at the project's address — a public bucket's objects are read there by anyone; no call is made |
-| `createSignedUrl(path, { expiresIn })` | A URL that reads it until it expires: `"90s"`, `"15m"`, `"1h"`, `"7d"`, a week at most |
-| `list(prefix?, { limit?, offset? })` | Its objects whose path starts with `prefix`, newest first (100 when no `limit`) |
-| `remove(paths)` | Deletes each, in order; the first refusal ends it |
-| `move(from, to)`, `copy(from, to)` | Within the bucket |
-
-```ts
-// palbase/palbase-env.d.ts
-declare module "palbase/backend/stack" {
-  interface Buckets {
-    avatars: { variants: "thumb" | "card" };
-  }
-}
-
-export {};
-```
-
-```ts
-// src/modules/avatars/avatar-urls.service.ts
-import { Injectable, Storage } from "palbase/backend";
-
-@Injectable()
-export class AvatarUrls {
-  async save(userId: string, png: Blob): Promise<{ full: string; thumb: string } | null> {
-    const path = `${userId}/avatar.png`;
-    const { error } = await Storage.buckets.avatars.upload(path, png, { contentType: "image/png", upsert: true });
-    if (error) return null;
-    return { full: Storage.buckets.avatars.getPublicUrl(path), thumb: Storage.buckets.avatars.getPublicUrl(path, { variant: "thumb" }) };
-  }
-}
-```
-
 ## From the CLI
 
 ```sh
 palbase storage:buckets:set avatars --public --max-size 5MB --types image/*
+palbase storage:buckets:set clips --users-read owner --users-write owner --user-quota 2GiB --dry-run
 palbase storage:buckets:list
-palbase storage:cp ./avatar.png avatars:users/42/avatar.png   # up; bucket:path names an object
-palbase storage:cp avatars:users/42 ./backup -r                # down, every object under the prefix
+palbase storage:cp ./avatar.png avatars:users/42/avatar.png   # up; bucket:path names a file
+palbase storage:cp avatars:users/42 ./backup -r                # down, every file under the prefix
 palbase storage:ls avatars:users/
+palbase storage:files:get avatars:users/42/avatar.png           # its addresses, its renditions, and why one was not made
 palbase storage:url documents:invoices/7.pdf --expires 600      # a signed download URL
+palbase storage:capabilities                                    # what the project's storage serves
 palbase storage:rm avatars:tmp/ -r
 ```
 
-What `storage:buckets:set` is not given stays as it was; a new bucket is private, takes any type and has no renditions until `--variants-file` gives them. `storage:buckets:delete` removes an empty bucket only. See the [CLI reference](https://palbase.studio/docs/cli/reference#storage).
+What `storage:buckets:set` is not given stays as it was; a new bucket is private, closed to the app's users, takes any type and has no renditions until `--variants-file` gives them. The change goes onto the rules it read, so one made by someone else meanwhile is refused and not written over. With `--json` a refusal carries its `failure`, in the words of the table above. `storage:buckets:delete` removes an empty bucket only. See the [CLI reference](https://palbase.studio/docs/cli/reference#storage).
 
+## Related
 
-- [Direct Uploads](https://palbase.studio/docs/backend/direct-uploads) — signed upload URLs, and the client's `PUT`
-- [Web Uploads](https://palbase.studio/docs/web/uploads) — the browser's side of an upload URL
+- [Direct Uploads](https://palbase.studio/docs/backend/direct-uploads) — when your backend decides about each upload
+- [Web Uploads](https://palbase.studio/docs/web/uploads), [iOS](https://palbase.studio/docs/ios/storage), [Android](https://palbase.studio/docs/android/storage) — the app's side
 - [Server SDK Overview](https://palbase.studio/docs/server/overview) — calls, refusals, retries and paging
 - [Event Hooks](https://palbase.studio/docs/backend/hooks) — `@On("file.uploaded")` in your backend

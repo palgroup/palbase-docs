@@ -10,12 +10,12 @@ Include `PaymentResult.Authorized` in exhaustive `when` expressions. It means th
 
 ## Install
 
-Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optional drop-in PCI-DSS SAQ-A Jetpack Compose screens; `palbase-wallet` and `palbase-wallet-ui` when the app shows the customer's wallets:
+Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optional drop-in Jetpack Compose screens; `palbase-wallet` and `palbase-wallet-ui` when the app shows the customer's wallets:
 
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.60.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.64.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-payments")
     implementation("studio.palbase:palbase-payments-ui")
@@ -98,7 +98,7 @@ Wallet funding needs its own approval. Query `IyzicoPurpose.TOP_UP` separately a
 
 ## Drop-in Compose components (`palbase-payments-ui`, `palbase-wallet-ui`)
 
-Every component in `palbase-payments-ui` and `palbase-wallet-ui` (the wallet's `SpendQRView` and `WalletTopUpSheet`) is PCI-DSS SAQ-A compliant (raw PAN and CVV never enter your app) and styled with `PaymentAppearance` (`LocalPaymentAppearance`):
+Every component in `palbase-payments-ui` and `palbase-wallet-ui` (the wallet's `SpendQRView` and `WalletTopUpSheet`) keeps the card number and security code out of your app: the buyer types them in a form of the provider. Your bank decides which PCI DSS self-assessment applies to you. Each is styled with `PaymentAppearance` (`LocalPaymentAppearance`):
 
 ```kotlin
 import studio.palbase.payments.PaymentResult

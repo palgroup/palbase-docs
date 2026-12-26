@@ -2,11 +2,111 @@
 
 # Uploads
 
-A browser sends a file to the project's storage, never through your machine, in one of two ways, and your backend decides in both. With a **signed upload URL**, your backend asks storage for a grant of one object (its path, a size ceiling, the content types the bucket takes, the user it will belong to) and the browser `PUT`s the bytes to it. With an **upload route** of your backend, the app's call sends the file and storage asks the machine first ([An upload route](#an-upload-route)). A publishable key alone cannot write, list or delete objects: the grant, or the route's yes, always comes from your backend.
+A browser sends a file straight to the project's storage, never through your machine. Who decides about it is up to you:
+
+- **The bucket's rule.** A bucket opened to the app's users takes a signed-in user's file with `pb.storage.bucket(name).upload(file)`, and no backend is involved. This page's quick example.
+- **A signed upload URL.** Your backend grants one upload, with its path, size and owner, and the browser sends the file to it with `pb.storage.upload(file, { to: url })`. See [A URL your backend signed](#a-url-your-backend-signed).
+- **An upload route.** The app calls your backend's route with the file, storage asks the route first, and your code can refuse what arrived. See [An upload route](#an-upload-route).
+
+Whichever way it came, the file answered is the same object, and the same one [iOS](https://palbase.studio/docs/ios/storage), [Android](https://palbase.studio/docs/android/storage) and your [backend](https://palbase.studio/docs/backend/storage) have.
 
 ## Quick example
 
-The backend half, a route that grants the signed-in user one upload into the `avatars` bucket:
+Open the bucket to the app's users once, in Studio's **Storage › Buckets** or from the CLI:
+
+```sh
+palbase storage:buckets:set photos --public --users-read users --users-write owner --user-quota 500MB --types image/* --max-size 10MB
+```
+
+The browser uploads, and shows what came back:
+
+```ts
+// src/lib/palbase.ts
+import { createClient } from "palbase/web";
+
+export const pb = createClient({ url: "https://k3xq81w4m.palbase.studio", publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5" });
+```
+
+```ts
+// src/photos.ts
+import { picture, storageFailure, type StoredFile } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+export async function addPhoto(file: File): Promise<StoredFile | string> {
+  try {
+    return await pb.storage.bucket("photos").upload(file);
+  } catch (e) {
+    if (storageFailure(e) === "too_large") return "This photo is too large, or you are out of space.";
+    if (storageFailure(e) === "denied") return "Sign in to add a photo.";
+    throw e;
+  }
+}
+
+export function show(img: HTMLImageElement, photo: StoredFile): void {
+  const { src, srcSet, width, height, placeholder } = picture(photo);
+  if (width && height) [img.width, img.height] = [width, height];
+  if (placeholder) img.style.backgroundImage = `url(${placeholder})`;
+  if (srcSet) img.srcset = srcSet;
+  if (src) img.src = src;
+}
+```
+
+`photo.url` and `photo.variants.<name>` are whole HTTPS addresses, plain strings. Save them in your database with the record they belong to, and use them later as they are.
+
+## A bucket's files
+
+`pb.storage.bucket(name)` is one bucket as the signed-in user sees it. The name is any string, chosen as the page runs. What each call may do is the bucket's [`clients` rule](https://palbase.studio/docs/backend/storage#the-apps-users).
+
+| Call | What it does |
+|---|---|
+| `upload(file, options?)` | Stores a file of the user's own. A `File`, a `Blob` or bytes. |
+| `list({ prefix?, limit?, cursor? })` | The user's own files, newest first, a page at a time: `{ files, nextCursor }` |
+| `delete(path)` | Deletes the user's own file at a path |
+
+| `upload` option | What it does |
+|---|---|
+| `path` | Where it goes, under the user's own ID (`<user id>/avatar.jpg`). A file already there is replaced. Without it the file gets a path no other has. |
+| `createOnly` | Refuses to replace a file. |
+| `contentType` | Used only where the bytes cannot say what they are (HEIC). A `File` brings its own. |
+| `outputs` | Pictures to make with it, beside the bucket's renditions: 8 at most ([Pictures](https://palbase.studio/docs/backend/storage#pictures)). |
+| `idempotencyKey` | The same key for the same file sent again: it is stored once, at one path. |
+| `checksumSha256` | The bytes' SHA-256 in hex. Bytes that do not match are refused. |
+| `signal` | An `AbortSignal` that cancels it. |
+
+## One file
+
+Keep a file's `ref`, `{ objectId, version }`, to ask about it later. `pb.storage.file(ref)` is that version of it, wherever it was moved:
+
+```ts
+// src/files.ts
+import type { FileRef, StoredFile } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+/** A private file's address, for a quarter of an hour. Ask again once it ends. */
+export async function open(ref: FileRef): Promise<string> {
+  const { url } = await pb.storage.file(ref).links({ expiresIn: 900 });
+  return url;
+}
+
+/** What a list of private files shows, with one request: null for a file that is gone, or not this user's to read. */
+export async function thumbnails(refs: FileRef[]): Promise<(string | null)[]> {
+  return (await pb.storage.links(refs)).map((l) => l?.variants.thumb ?? l?.url ?? null);
+}
+
+/** A wide picture of a file that was uploaded long ago. Made once, however many ask. */
+export async function banner(photo: StoredFile): Promise<string | null> {
+  const output = await pb.storage.file(photo.ref).output({ name: "banner", width: 1600, aspect: "16:9", format: "webp" });
+  return output.url;
+}
+```
+
+Put a link in an `<img>`, or read the bytes with `pb.storage.download(url)`, which answers a `Response`. It takes a file's `url` and its `variants` too.
+
+A link opens the file for whoever holds it, for an hour at most, and ends sooner when the user signs out or its owner calls `revokeLinks()`. The address then answers `403 link_expired` (`storageFailure` says `expired`): ask for another. The link of a file that was replaced or deleted answers `404`. See [Links to private files](https://palbase.studio/docs/backend/storage#links-to-private-files).
+
+## A URL your backend signed
+
+When your code decides about each upload (its path, its size, whose it is), a route of yours grants it:
 
 ```ts
 // server/src/uploads/uploads.controller.ts
@@ -39,29 +139,16 @@ import { UploadsController } from "./uploads/uploads.controller";
 export class AppModule {}
 ```
 
-The browser half:
-
-```ts
-// src/lib/palbase.ts
-import { createClient } from "palbase/web";
-
-export const pb = createClient({ url: "https://k3xq81w4m.palbase.studio", publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5" });
-```
+The browser asks for the URL and sends the file to it:
 
 ```ts
 // src/upload.ts
+import type { StoredFile } from "palbase/web";
 import { pb } from "./lib/palbase";
 
 const BACKEND = "https://k3xq81w4m.app.palbase.studio";
 
-interface StoredObject {
-  bucket: string;
-  path: string;
-  size: number;
-  content_type: string;
-}
-
-export async function uploadAvatar(file: File): Promise<StoredObject> {
+export async function uploadAvatar(file: File): Promise<StoredFile> {
   const token = (await pb.auth.currentSession())?.accessToken ?? "";
   const asked = await fetch(`${BACKEND}/uploads/avatar`, {
     method: "POST",
@@ -70,19 +157,61 @@ export async function uploadAvatar(file: File): Promise<StoredObject> {
   });
   if (!asked.ok) throw new Error(`the backend refused the upload: ${asked.status}`);
   const { url } = (await asked.json()) as { url: string };
-
-  // The URL is at the project's address: send the bytes to it as it is.
-  const res = await fetch(url, {
-    method: "PUT",
-    headers: { "content-type": file.type || "application/octet-stream", "Idempotency-Key": crypto.randomUUID() },
-    credentials: "omit",
-    redirect: "error",
-    body: file,
-  });
-  if (!res.ok) throw new Error(`storage refused the upload: ${res.status}`);
-  return (await res.json()) as StoredObject;
+  return pb.storage.upload(file, { to: url, createOnly: true });
 }
 ```
+
+`upload` sends the file once and takes a URL of this project's alone: one that names another host is refused before anything is sent. Its other options are `contentType`, `checksumSha256`, `idempotencyKey` and `signal`, as above. `pb.storage.download(url)` reads a [download URL](https://palbase.studio/docs/backend/storage#every-way-a-file-is-read) your backend signed as it reads a link.
+
+### What the grant pins
+
+`POST /storage/buckets/{bucket}/upload-urls` takes the secret key, so it is made by your backend (`Palbase.storage.createUploadUrl` on a machine, `createServer(…).storage.createUploadUrl` anywhere else):
+
+| Field | What it pins |
+|---|---|
+| `path` | The object's path in the bucket. Your code chooses it: put the user's id in it, never a name the browser chose alone. |
+| `expires_in` | Seconds the URL works, 1 to 604800 (7 days). |
+| `max_bytes` | A ceiling below the bucket's own. |
+| `owner_id` | The user the object belongs to. It is deleted with them. |
+
+The content types are the bucket's. A bucket declared to take `image/*` refuses a PDF whatever the grant says. Declare buckets in Studio's Storage screens, or with `Palbase.storage.putBucket` from a server. See [Storage](https://palbase.studio/docs/backend/storage).
+
+What comes back is `{ url, expires_at }`. The URL is `https://<ref>.palbase.studio/storage/signed/{bucket}/{path}?…`, and every parameter in its query is covered by its signature: change one and storage answers 403. The object's path is one percent-encoded segment (`a/b.jpg` is `a%2Fb.jpg`), so pass the URL on as it is. It takes one upload: ask for a new one for every file ([Direct Uploads](https://palbase.studio/docs/backend/direct-uploads) says what a repeated `PUT` answers).
+
+### Without the client
+
+`pb.storage.upload` makes one request, and any code can make it: `PUT /storage/signed/{bucket}/{path}` needs no key: the signature is the credential. A `PUT` with a file's content type is preflighted by the browser, and the project's address answers the preflight from a page on any site, so the browser sends the bytes to the URL as it is. See [Overview](https://palbase.studio/docs/web/overview#calling-the-project-from-a-browser).
+
+| Header | Effect |
+|---|---|
+| `content-type` | What the bytes are. Storage also sniffs the type from the bytes and keeps that one. |
+| `if-none-match: *` | Create only: an object already at the path is refused with 412. |
+| `x-checksum-sha256` | The bytes' SHA-256 in hex: bytes that do not match are refused and nothing is kept. |
+
+The answer is the stored object: `201` when it was created, `200` when it replaced one. It is `{ bucket, path, size, content_type, checksum_sha256, owner_id?, width?, height?, thumbhash?, variants, created_at, updated_at, ref }`, with a picture's size, its placeholder (ThumbHash) and the renditions the bucket made of it. Keep `ref.object_id` and `ref.version` together. The version is a decimal string. An upload emits `file.uploaded` to the project's webhook, so your backend can [react to it](https://palbase.studio/docs/backend/hooks).
+
+### Progress
+
+`fetch` reports no upload progress. For a large file sent to a signed URL, `XMLHttpRequest` does:
+
+```ts
+// src/progress.ts
+export function putWithProgress(url: string, file: File, onProgress: (fraction: number) => void): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", url);
+    xhr.setRequestHeader("content-type", file.type || "application/octet-stream");
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => (xhr.status === 200 || xhr.status === 201 ? resolve(JSON.parse(xhr.responseText)) : reject(new Error(`storage answered ${xhr.status}`)));
+    xhr.onerror = () => reject(new Error("the upload did not reach storage"));
+    xhr.send(file);
+  });
+}
+```
+
+Cancel with `xhr.abort()`, or with an `AbortController`'s `signal` where a call takes one. Nothing is kept of an upload that did not finish.
 
 ## An upload route
 
@@ -160,80 +289,34 @@ export async function changeAvatar(file: File, bar: HTMLProgressElement): Promis
 
 If the connection drops, the handler may already have run. Reuse the same `Idempotency-Key` for a retry of the same upload, including after renewing a signed URL. Start a new key for each new user action. Storage keeps completed results for 24 hours and checks the caller’s permission again. A refusal rejects with a `BackendError`. The bucket returns `413` for an oversized file or `415` for a type it does not accept. See [Retrying a transfer](https://palbase.studio/docs/backend/direct-uploads#retrying-a-transfer).
 
-## The grant
-
-`POST /storage/buckets/{bucket}/upload-urls` takes the secret key, so it is made by your backend (`Palbase.storage.createUploadUrl` on a machine, `createServer(…).storage.createUploadUrl` anywhere else):
-
-| Field | What it pins |
-|---|---|
-| `path` | The object's path in the bucket. Your code chooses it: put the user's id in it, never a name the browser chose alone. |
-| `expires_in` | Seconds the URL works, 1 to 604800 (7 days). |
-| `max_bytes` | A ceiling below the bucket's own. |
-| `owner_id` | The user the object belongs to. It is deleted with them. |
-
-The content types are the bucket's. A bucket declared to take `image/*` refuses a PDF whatever the grant says. Declare buckets in Studio's Storage screens, or with `Palbase.storage.putBucket` from a server. See [Storage](https://palbase.studio/docs/backend/storage).
-
-What comes back is `{ url, expires_at }`. The URL is `https://<ref>.palbase.studio/storage/signed/{bucket}/{path}?…`, and every parameter in its query is covered by its signature: change one and storage answers 403. The object's path is one percent-encoded segment (`a/b.jpg` is `a%2Fb.jpg`), so pass the URL on as it is. It takes one upload: ask for a new one for every file ([Direct Uploads](https://palbase.studio/docs/backend/direct-uploads) says what a repeated `PUT` answers).
-
-## Sending the bytes
-
-`PUT /storage/signed/{bucket}/{path}` needs no key: the signature is the credential. A `PUT` with a file's content type is preflighted by the browser, and the project's address answers the preflight from a page on any site, so the browser sends the bytes to the URL as it is. See [Overview](https://palbase.studio/docs/web/overview#calling-the-project-from-a-browser).
-
-| Header | Effect |
-|---|---|
-| `content-type` | What the bytes are. Storage also sniffs the type from the bytes and keeps that one. |
-| `if-none-match: *` | Create only: an object already at the path is refused with 412. |
-| `x-checksum-sha256` | The bytes' SHA-256 in hex: bytes that do not match are refused and nothing is kept. |
-
-The answer is the stored object: `201` when it was created, `200` when it replaced one. It is `{ bucket, path, size, content_type, checksum_sha256, owner_id?, width?, height?, thumbhash?, variants, created_at, updated_at, ref }`, with a picture's size, its placeholder (ThumbHash) and the renditions the bucket made of it. Keep `ref.object_id` and `ref.version` together. The version is a decimal string. An upload emits `file.uploaded` to the project's webhook, so your backend can [react to it](https://palbase.studio/docs/backend/hooks).
-
-## Progress
-
-`fetch` reports no upload progress. `XMLHttpRequest` does:
-
-```ts
-// src/progress.ts
-export function putWithProgress(url: string, file: File, onProgress: (fraction: number) => void): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("content-type", file.type || "application/octet-stream");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(e.loaded / e.total);
-    };
-    xhr.onload = () => (xhr.status === 200 || xhr.status === 201 ? resolve(JSON.parse(xhr.responseText)) : reject(new Error(`storage answered ${xhr.status}`)));
-    xhr.onerror = () => reject(new Error("the upload did not reach storage"));
-    xhr.send(file);
-  });
-}
-```
-
-Cancel with `xhr.abort()`, or with an `AbortController`'s signal on `fetch`. Nothing is kept of an upload that did not finish.
-
 ## What can go wrong
+
+A refusal rejects with a `PalbaseError`. `storageFailure(error)` says what to do about it, in the same words in every SDK ([the table](https://palbase.studio/docs/backend/storage#when-a-call-is-refused)); the status and code say why:
 
 | Status | Why |
 |---|---|
-| 403 | The signature does not hold: expired, edited, another project's, or a download grant used for an upload. Ask the backend for a new one. |
-| 412 | `if-none-match: *` and an object is already at the path. |
-| 413 | Larger than the grant's `max_bytes` or the bucket's ceiling. |
+| 401 `user_required` | A bucket's upload with no one signed in. |
+| 403 `client_access_denied` | The bucket does not let this user write, or the path is not under their own ID. |
+| 403 `forbidden` | A signed URL that does not hold: expired, edited, another project's, or a download URL used for an upload. Ask the backend for a new one. |
+| 412 | `createOnly` and a file is already at the path. |
+| 413 `payload_too_large` | Larger than the bucket or the URL allows. |
+| 413 `user_quota_exceeded` | The user's files take all the room the bucket gives one user. |
 | 415 | A content type the bucket does not take. |
-| 400 `checksum_mismatch` | The bytes did not match `x-checksum-sha256`. Nothing was kept. |
+| 400 `checksum_mismatch` | The bytes did not match the checksum. Nothing was kept. |
 | 422 `unreadable_picture` | A picture storage cannot decode: truncated, or a format it does not read. |
 | 429 | The project's storage quota or request rate. Honour `Retry-After`. |
 
-Check the size and type in the browser before you ask for a grant, so the user is told at once, but the grant and the bucket are what storage enforces.
+Check the size and type in the browser first, so the user is told at once. What the bucket and the URL say is what storage enforces.
 
 ## Showing what was uploaded
 
-Reading needs no key either:
-
-- **A public bucket**: `GET /storage/public/{bucket}/{path}`, with `?variant=<name>` for a rendition. Put it in an `<img src>` straight from the project's address: an image load is not preflighted.
-- **A private bucket**: your backend signs a download URL, `Palbase.storage.createSignedUrl({ path: { bucket }, body: { path, expires_in } })`, which answers at `GET /storage/signed/{bucket}/{path}`. The same applies: an `<img src>` loads it, and a `fetch` from the page reads its bytes.
+- **A public bucket's file:** `file.url` and `file.variants.<name>`, in an `<img src>` or anywhere a URL goes. They come from [the CDN](https://palbase.studio/docs/backend/storage#the-cdn).
+- **A private bucket's file:** ask for `links` when the page is shown, and give them to `picture(file, { links })` for an image.
+- **`picture(file, { variant?, width?, links? })`** makes no request. It answers `src`, a `srcSet` of the sizes that have the same shape, the `width` and `height` to reserve, and a `placeholder` to show until the picture is there. `width` is how wide you draw it, in CSS pixels.
 
 ## Related
 
-- [Storage](https://palbase.studio/docs/backend/storage) — buckets, objects, signed URLs and renditions from the server
+- [Storage](https://palbase.studio/docs/backend/storage) — buckets, who reads and writes them, renditions, links and the CDN
 - [Direct Uploads](https://palbase.studio/docs/backend/direct-uploads) — the grant and upload routes, in full
 - [Calling Your Backend](https://palbase.studio/docs/web/backend-calls) — the generated module, and the call that asks for the grant
 - [Overview](https://palbase.studio/docs/web/overview) — what the project's address answers a browser

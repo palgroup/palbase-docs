@@ -54,6 +54,7 @@ Every member of the organization reads it ([Organizations](https://palbase.studi
 | `edge.egress` | **Response traffic**: what the environment's answers sent its clients, its modules' and its machines' alike |
 | `machines.builds.seconds` | **Build hours** |
 | `machines.runs.seconds` | **Test and migration runs**: how long a machine's test, migration and contract runs ran, billed as build minutes |
+| `pipelines.seconds.<runner>` | **Pipelines minutes**: how long the jobs of the project's workflows ran, by the [runner](https://palbase.studio/docs/machines/pipelines) they asked for, counted to the second; waiting for a machine is not counted |
 | `machines.images.bytes`, `machines.logs.bytes` | **Machine images** kept, the month's largest, and **Machine logs** kept |
 | `machines.domains` | **Custom domains** of the machines and sites, and the environments' own [sign-in domains](https://palbase.studio/docs/auth/providers#your-own-sign-in-domain), the month's most |
 | `machines.tasks` | **Tasks** put on the machines' queues |
@@ -113,6 +114,7 @@ A project is free while it is on the Free plan — every project starts on it �
 - **Calls.** 25 GB of call data a month. Past it, until the month ends, no call starts (`429 quota_exceeded`); calls going on go on to their end ([Calls](https://palbase.studio/docs/calls/overview#what-it-costs)).
 - **Machines run one copy each.** Asking for more is `403 copies_not_available`; a machine of a project that is free again runs one copy until it pays.
 - **Builds.** 500 build minutes a month, its machines' builds, its sites' builds and its test and migration runs together. Past them, until the month ends, no build starts: opening a machine, a deploy, a preview or a site's build is `429 quota_exceeded`, and a push is not built (its check says why). What runs goes on running.
+- **Workflows' jobs.** 500 minutes a month on the `linux` runner and 100 on `mac`, 2 jobs at a time. Past a runner's minutes, until the month ends, a job that asks for it fails before it starts and says why; one that is running goes on to its end. The larger runners are for projects on Pay as you go, which run up to 20 jobs at a time.
 - **Logs and images.** 1 GiB of machine logs a month: past it, until the month ends, no new line of its machines is kept; they run on. 1 GiB of images: past it, its sites' build caches and then its machines' older images are taken back — never the image a machine runs, nor its newest.
 - **Free databases** are awake 400 hours a month at most, every free and preview database of the project's environments together — one deleted and opened again starts no new hours; several awake at once spend them faster — and read and write 100 GB of their disk. Past either they all sleep until the month ends, refusing connections, with their data kept; from then their next connection wakes them. A database's backups are kept 7 days at most (`backup_days` past it is `403 backup_days_not_available`).
 - **A free database asleep a week is archived**: what it holds is kept in its backups and its disk is let go. Its next connection brings it back — the same data, as it was — in a few minutes rather than seconds; the client is told to connect again if it waits longer ([Databases](https://palbase.studio/docs/machines/databases#sizes)).
@@ -148,6 +150,11 @@ Each item's free quota is the project's, its environments together.
 | Item | Free each month | Past it, on Pay as you go |
 |---|---|---|
 | Build minutes: machines' and sites' builds, test and migration runs | 500 minutes | $0.021 a minute |
+| Workflows' jobs on `linux`: 2 vCPU, 8 GB | 500 minutes | $0.006 a minute |
+| Workflows' jobs on `linux-4`: 4 vCPU, 16 GB | — | $0.012 a minute |
+| Workflows' jobs on `linux-8`: 8 vCPU, 24 GB | — | $0.022 a minute |
+| Workflows' jobs on `linux-16`: 16 vCPU, 56 GB | — | $0.042 a minute |
+| Workflows' jobs on `mac`: 6 cores of an M4 Pro, 12 GB | 100 minutes | $0.062 a minute |
 | Traffic out: machines, responses, database clients and sites together | 5 GB | $0.126 a GiB |
 | Machine images and sites' build caches | 1 GiB | $0.2625 a GiB-month |
 | Machine logs | 1 GiB | $0.525 a GiB |
