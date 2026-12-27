@@ -88,6 +88,7 @@ struct OwnMac: View {
             case .starting: ProgressView("Getting this Mac ready")
             case .on(let machine): Text("Devices open on this Mac (\(machine))")
             case .ended: Button("Start again") { Task { await start() } }
+            @unknown default: EmptyView()
             }
         }
         .task(id: person) { await start() }

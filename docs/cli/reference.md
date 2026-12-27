@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.184.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.185.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-1013 commands in 47 groups.
+1018 commands in 48 groups.
 
 ## Global flags
 
@@ -360,7 +360,7 @@ palbase orgs:billing:charges [--period <YYYY-MM>] [--csv] [--org <org>]
 
 ### `palbase orgs:billing:invoices`
 
-The invoices of an organization's payment account — each month's charge, and each charge at its threshold: Stripe makes one of each, and emails it
+The invoices of an organization's payment account — each month's charge, each charge at its threshold and each domain name bought: Stripe makes one of each, and emails it
 
 ```sh
 palbase orgs:billing:invoices [--org <org>]
@@ -6867,7 +6867,7 @@ Finalize a standalone invoice
 palbase palpay:companies:invoices:issue <company> --idempotency-key <string> --file <path | ->
 ```
 
-Issue an itemized invoice through the selected connection. Reuse the same key and reference to resume after a network error.
+Issue an itemized invoice through the selected connection. Save the customer’s profile first: without one the answer is 422 `profile_required`. Reuse the same key and reference to resume after a network error.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:companies:invoices:issue --json
@@ -6966,7 +6966,7 @@ Open the customer portal
 palbase palpay:companies:portal <company> --file <path | ->
 ```
 
-The URL grants temporary access to a private page. Do not log or share it.
+The URL grants temporary access to a private page. Do not log or share it. The page is a subscription's when `purchase` names it: its card, its invoices and its cancellation at the end of the period. By `channel` it is the one the buyer needs: that of a subscription whose payment failed, or of the saved cards, or of the newest subscription. A buyer with neither at Stripe is answered 404. What the buyer changes there comes back to PalPay: `palpay.customer.changed` follows for the saved cards and the billing details (`palpay.method.saved` when a company saves a card), `palpay.purchase.changed` for a subscription.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:companies:portal --json
@@ -7429,7 +7429,7 @@ Find customers
 palbase palpay:customers
 ```
 
-Search using an exact customer, order or payment identifier.
+Search with exactly what a person writing in or your records have: a customer's reference or ID; your reference of an order or a purchase; a payment, purchase or invoice ID; a Google Play order ID; Apple's original transaction ID; a customer or subscription ID at your own Stripe or iyzico account. A guest who got an account is found as that account.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers --json
 
@@ -7438,7 +7438,7 @@ palbase palpay:describe palpay:customers --json
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --limit <integer>          Number of records to return.
       --cursor <string>          Opaque next_cursor from the previous page.
-      --q <string>               Exact reference or identifier.
+      --q <string>               Exact reference or identifier: of a customer, or of what they bought.
       --sandbox                  The test payments of the environment, once real ones are open too
       --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
@@ -7591,7 +7591,7 @@ Inspect customer history
 palbase palpay:customers:get <id>
 ```
 
-Each page contains sales paid by this customer and refunds for those sales.
+Each page contains sales paid by this customer, also as the guest they were before they had an account, and refunds for those sales.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:get --json
 
@@ -7632,7 +7632,7 @@ Finalize a standalone invoice
 palbase palpay:customers:invoices:issue <id> --idempotency-key <string> --file <path | ->
 ```
 
-Issue an itemized invoice through the selected connection. Reuse the same key and reference to resume after a network error.
+Issue an itemized invoice through the selected connection. Save the customer’s profile first: without one the answer is 422 `profile_required`. Reuse the same key and reference to resume after a network error.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:customers:invoices:issue --json
@@ -7789,7 +7789,7 @@ Open the customer portal
 palbase palpay:customers:portal <id> --file <path | ->
 ```
 
-The URL grants temporary access to a private page. Do not log or share it.
+The URL grants temporary access to a private page. Do not log or share it. The page is a subscription's when `purchase` names it: its card, its invoices and its cancellation at the end of the period. By `channel` it is the one the buyer needs: that of a subscription whose payment failed, or of the saved cards, or of the newest subscription. A buyer with neither at Stripe is answered 404. What the buyer changes there comes back to PalPay: `palpay.customer.changed` follows for the saved cards and the billing details (`palpay.method.saved` when a company saves a card), `palpay.purchase.changed` for a subscription.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:customers:portal --json
@@ -7907,7 +7907,7 @@ Sell to a customer
 palbase palpay:customers:sell <id> --idempotency-key <string> --file <path | ->
 ```
 
-Sell a plan or a pack to a customer from your server, and send them to redirect_url to pay. The page is made by the payment provider: where the answer has no redirect_url yet, read the purchase until it does. The simulator has no page. A customer who already has a plan of the product is answered 409 already_subscribed. A page of the same product they left unpaid is closed for this one.
+Sell a plan or a pack to a customer from your server, and send them to redirect_url to pay. The page is made by the payment provider: where the answer has no redirect_url yet, read the purchase until it does. The simulator has no page. A customer who already has a plan of the product is answered 409 already_subscribed. More seats than the plan is sold by are answered 409 quantity_unavailable. A page of the same product they left unpaid is closed for this one.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:customers:sell --json
@@ -8808,7 +8808,7 @@ Activate a code
 palbase palpay:me:coupons:redeem --idempotency-key <string> --file <path | ->
 ```
 
-Bind an eligible code to your account and refresh offering prices.
+Bind an eligible code to your account and refresh offering prices. The same code again answers the same state until it is used; a used one is refused with offer_unavailable.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:coupons:redeem --json
 
@@ -8960,7 +8960,7 @@ Start card setup
 palbase palpay:me:methods:add --idempotency-key <string> --file <path | ->
 ```
 
-Open the returned private secure page to save a card without a charge. Wait for a verified method before using it.
+Open the returned private secure page to save a card without a charge. Wait for a verified method before using it. An address of no registered app is answered 400 return_url_not_allowed.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:methods:add --json
 
@@ -9053,7 +9053,7 @@ Purchase a quoted plan
 palbase palpay:me:offers:purchase --idempotency-key <string> --file <path | ->
 ```
 
-Use a unique client reference. Sales never accept a price or renewal account from a buyer. A customer who already has a plan of the offer's product, bought here or in a store app, is answered 409 already_subscribed: the plan is managed where it was bought. A payment page of the same product they left unpaid is closed for this one. One whose payment is being checked, or whose page its provider cannot close (iyzico), is answered 409 invalid_state.
+Use a unique client reference. Sales never accept a price or renewal account from a buyer. A customer who already has a plan of the offer's product, bought here or in a store app, is answered 409 already_subscribed: the plan is managed where it was bought. A payment page of the same product they left unpaid is closed for this one. One whose payment is being checked, or whose page its provider cannot close (iyzico), is answered 409 invalid_state. An address of no registered app is answered 400 return_url_not_allowed.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:offers:purchase --json
 
@@ -9093,7 +9093,7 @@ Open the customer portal
 palbase palpay:me:portal --file <path | ->
 ```
 
-The URL grants temporary access to a private page. Do not log or share it.
+The URL grants temporary access to a private page. Do not log or share it. The page is a subscription's when `purchase` names it: its card, its invoices and its cancellation at the end of the period. By `currency` it is the one the buyer needs: that of a subscription whose payment failed, or of the saved cards, or of the newest subscription. A buyer with neither at Stripe is answered 404. What the buyer changes there comes back to PalPay: `palpay.customer.changed` follows for the saved cards and the billing details (`palpay.method.saved` when a company saves a card), `palpay.purchase.changed` for a subscription. An address of no registered app is answered 400 return_url_not_allowed.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:portal --json
 
@@ -9708,7 +9708,7 @@ Reserve a refund
 palbase palpay:payments:refund <id> --idempotency-key <string> --file <path | ->
 ```
 
-The reference identifies this refund for the life of the sale. A pending refund reserves the amount until settlement. Simulation outcomes apply only to simulator payments.
+The reference identifies this refund for the life of the sale. A pending refund reserves the amount until settlement. Simulation outcomes apply only to simulator payments. Money that the buyer's bank holds for a dispute is refused with 409 payment_disputed.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:payments:refund --json
 
@@ -10316,7 +10316,7 @@ Replace routing rules atomically
 palbase palpay:routes:replace --idempotency-key <string> --file <path | ->
 ```
 
-Send the current revision and all explicit overrides. Omitted routes revert to their defaults. Stale edits, duplicate destinations and unavailable accounts leave the current rules intact.
+Send the current revision and all explicit overrides. Omitted routes revert to their defaults. Stale edits, duplicate destinations and unavailable accounts leave the current rules intact. So does an iyzico account given subscriptions without iyzico's subscription service (subscriptions_unavailable).
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:routes:replace --json
@@ -10681,7 +10681,7 @@ Decide on a seller share
 palbase palpay:splits:decide <id> --idempotency-key <string> --file <path | ->
 ```
 
-Block or unblock a seller share. For payments created directly in PalPay, release its remaining amount here. A Commerce order must be released through its store order after delivery and the hold period. Use palpay:splits:release-order with the order line's payments_split_id on 409 commerce_release_required. iyzico approves a whole item without an amount. A partial refund or chargeback before approval returns 409 seller_share_changed. Check the split, review and verified statement. Retrying or unblocking cannot change the original approval amount. The buyer can still receive the remaining refund while the share is held. For an explicit processor refusal, correct the cause before sending a new release. Resume reconciles the original Stripe instruction and can replay its key during the safe period after a negative search. Accepted instructions can still be processing.
+Block or unblock a seller share. For payments created directly in PalPay, release its remaining amount here. A Commerce order must be released through its store order after delivery and the hold period. Use palpay:splits:release-order with the order line's payments_split_id on 409 commerce_release_required. iyzico approves a whole item without an amount. A partial refund or chargeback before approval returns 409 seller_share_changed. Check the split, review and verified statement. Retrying or unblocking cannot change the original approval amount. While the payment is disputed a release returns 409 payment_disputed. The buyer can still receive the remaining refund while the share is held. For an explicit processor refusal, correct the cause before sending a new release. Resume reconciles the original Stripe instruction and can replay its key during the safe period after a negative search. Accepted instructions can still be processing.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:splits:decide --json
 
@@ -10763,7 +10763,7 @@ Connect a store app
 palbase palpay:stores:connect --idempotency-key <string> --file -
 ```
 
-Use revision zero for a new app. Rotation keeps the app identity and cannot change an existing callback at the provider. A Google Play app needs no credentials: connect Google Play for the project, invite its account in Play Console with access to the app and its financial data, then enter the returned notification_topic there. app_not_registered: the project has no Android app with this package. play_not_invited: Play does not let the account read the app yet. google_unavailable: Google Play cannot be reached for this app yet. Try again later.
+Use revision zero for a new app. Rotation keeps the app identity and cannot change an existing callback at the provider. A Google Play app needs no credentials: connect Google Play for the project, invite its account in Play Console with access to the app, its financial data and its orders and subscriptions, then enter the returned notification_topic there. app_not_registered: the project has no Android app with this package. play_not_invited: Play does not let the account read the app yet. google_unavailable: Google Play cannot be reached for this app yet. Try again later.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:stores:connect --json
@@ -10933,13 +10933,21 @@ palbase palpay:describe palpay:subscriptions:invoices --json
 
 ### `palbase palpay:subscriptions:manage`
 
-Manage a web subscription
+Manage a subscription
 
 ```sh
 palbase palpay:subscriptions:manage <id> --idempotency-key <string> --file <path | ->
 ```
 
-Change the seats, or request another allowed action from the renewal owner. seats sets how many the next period is of and charges nothing now. seats_now adds seats within this period: quantity is the new total, the days left are charged to the subscription's card at once, and the seats are there once that is paid. Too little to charge, and seats in a trial, are free until the next period. A declined card adds nothing and changes nothing (402). seats_now is for subscriptions paid by card through Stripe. cancel stops the renewal and leaves the paid period; end stops the subscription and its access at once, and gives no money back: refund the payment for that.
+Change the seats, or request another allowed action from the renewal owner. The purchase's detail lists what may be asked now. seats sets how many the next period is of and charges nothing now. seats_now adds seats within this period: quantity is the new total, the days left are charged to the subscription's card at once, and the seats are there once that is paid. Too little to charge, and seats in a trial, are free until the next period. A declined card adds nothing and changes nothing (402). seats_now is for subscriptions paid by card through Stripe. What cannot be changed answers 409 with the reason: quantity_unavailable (the plan is not sold by so many seats), seats_only_added (seats_now of no more seats than there are), subscription_ending (resume it first), iyzico_only_stops.
+
+plan and plan_now move a web subscription to another plan of its group that is on sale in its currency: product and plan name it. It stays the same purchase, and each invoice keeps the plan it was for. plan begins it with the next period and charges nothing now: next_plan says what is to come, and asking for the plan the subscription is on takes the change back. plan_now begins a full period of it at once: the card is charged its price less what is left of the period it cuts short (the invoice's credit), and what the earlier plan gave ends. It ends a running discount too. A declined card changes nothing (402). What the subscription cannot move to answers 409: same_plan, plan_unavailable, quantity_unavailable, subscription_ending, discount_running (plan, while the next periods are discounted), and for plan_now also plan_change_waiting (take the waiting change back first), plan_costs_less (what is left of the period covers the new plan: use plan), period_refunded (a payment of this period is disputed or was given back) and test_clock_not_moved (a test clock stands where the period began: advance it first). The payment whose rest plan_now took off pays for the new period too: given back in full, or lost in a dispute, it ends the subscription. While a change waits, seats, seats_now and extend answer plan_change_waiting. Stripe takes nothing off for a paid period that was extended, or that a change to a plan of another period was taken back in: plan_now answers plan_refused until it ends, and seats_now is refused too. With iyzico only plan is possible, between plans of the same period (iyzico_only_stops, iyzico_keeps_period). With Stripe the connection's key needs the permission Prices, write (price_write_permission_required).
+
+extend makes the period the subscription is in longer by days, for nothing: what it gives stays, and the next payment is taken at the new end. While a paid period is extended seats_now and plan_now are refused; use seats and plan, which begin with the next period. A subscription whose next periods are still discounted is not extended (discount_running). iyzico extends none. cancel stops the renewal and leaves the paid period; end stops the subscription and its access at once, and gives no money back: refund the payment for that.
+
+A subscription bought in a store is managed as far as its store lets an app. App Store: extend, by 1 to 90 days, at most twice a year and not in a free trial; Apple decides refunds, and only the customer cancels. Google Play: extend, cancel, and refund, which gives back the latest payment (mode full) or what is left of its period (mode prorated) and ends the subscription at once. The connected Google Play account needs Manage orders and subscriptions for the app. The other actions answer 409 with whose word it is: store_decides_refunds, customer_cancels, customer_resumes, customer_changes_plan, store_ends_by_refund, trial_not_extended, store_not_connected.
+
+seats_now, plan, plan_now, extend and every action at a store are answered once the provider or the store did them. One it refused answers 409 and changed nothing, except store_unreachable, which may still have been taken: period_changed, store_permission, store_refused, store_ended, store_not_connected, store_unreachable, plan_refused, provider_refused.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:subscriptions:manage --json
 
@@ -14672,6 +14680,97 @@ The site is the project's: the command acts in the environment it is bound to. -
 
 ```text
       --site <name>  the site (default: web — that of the environment chosen here or -E's, refused when it is bound elsewhere; with neither, the project's)
+```
+
+## `domains`
+
+### `palbase domains:search`
+
+Whether a domain name is free, what its first year and each year after it cost, and names near one that is taken
+
+```sh
+palbase domains:search <name> [--org <org>]
+```
+
+Takes a whole name (example.com) or a word (example). It takes no project and no card, and changes nothing.
+A price is before tax: domains:buy shows the whole of it before anything is charged.
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase domains:buy`
+
+Buy a domain name for a year and connect it to a site or a machine: the whole offer is shown first, and a person's yes alone charges
+
+```sh
+palbase domains:buy <name> [--site <name> | --machine <name> | --org <org>] [--primary www|apex | --only] [--dry-run]
+```
+
+The offer says what the name connects to, whom it is registered to, which account and card pay, the price with its tax, what renewing it costs, the DNS it writes and what its hosts add to the project's bill. Then each thing it asks is asked by itself, no being the answer to an empty line: the purchase, the registration terms, renewing it each year, and — for a Free project — moving to Pay as you go.
+A card or a registrant that is missing is given on its page in Studio, which is opened: neither is typed here.
+Nobody but a person at the terminal buys. With --yes, --non-interactive or no terminal the order is made and waits for a person in Studio: the command ends with approval_required, the order's id and its page (exit 1).
+It follows the order until the name is registered. Ctrl-C ends the following, not the purchase: domains:resume goes on with it, from any computer.
+
+Examples:
+palbase domains:buy example.com                                       for the only site or machine of this directory's project
+palbase domains:buy example.com -P shop --site web                    for one named
+palbase domains:buy example.com --org acme                            for the organization, connected to nothing yet
+palbase domains:buy example.com -P shop --site web --dry-run --json   the offer alone
+palbase domains:buy example.com -P shop --site web --yes --json       for a script or an agent: a person approves it in Studio
+
+```text
+      --site <name>         the site it leads to (default: the only site or machine there is)
+      --machine <name>      the machine it leads to
+      --org <org>           the organization (name or id) to buy it for, connected to nothing yet
+      --primary <www|apex>  the address visitors end up at, the other redirecting to it (default: www)
+      --only                connect the name alone: no www, no redirect
+      --dry-run             show the offer: order nothing, change nothing
+```
+
+### `palbase domains:orders`
+
+An organization's domain purchases, the newest first: what became of the money, the registration and the connection of each
+
+```sh
+palbase domains:orders [--org <org>]
+```
+
+With -P, those for that project alone.
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase domains:resume`
+
+Go on with a purchase, from any computer: approve the order that waits for it, or follow the one under way until the name is registered
+
+```sh
+palbase domains:resume <order> [--org <org>]
+```
+
+An order nobody approved yet is shown its offer as it is now, and asked about as domains:buy asks.
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase domains:status`
+
+Where a domain name or its order stands: the payment, the registration, the registrant's e-mail address, the DNS and the HTTPS of each host, each by itself
+
+```sh
+palbase domains:status (<name> | --order <order>) [--wait] [--org <org>]
+```
+
+It looks once and ends with 0, whatever is still on its way. --wait looks until the name answers over HTTPS — or, leading to nothing, is registered — for 30 minutes at most, and ends with 0 for that alone.
+Ctrl-C ends the looking, not what is looked at.
+
+```text
+      --order <order>  an order, by its id, in place of a name
+      --wait           look until it is over
+      --org <org>      the organization (name or id; the one of the project chosen here, or your only one)
 ```
 
 ## `databases`

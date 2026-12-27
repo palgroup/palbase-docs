@@ -235,7 +235,9 @@ In Studio: **Preview access** on the site's page. The pass rides in the address 
 
 ## Your own domain
 
-A site or a machine answers at a domain of your own too:
+A site or a machine answers at a domain of your own too. A name you have elsewhere is added here; one you do not have yet is [bought at Palbase](https://palbase.studio/docs/machines/domains), its records written for you.
+
+To add one you have:
 
 ```sh
 palbase hosting:domains:add example.com              # the site "web": example.com and www.example.com, example.com redirecting to www

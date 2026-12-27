@@ -170,6 +170,8 @@ For new keys of the same account, open the account in Studio and choose **Enter 
 
 The page asks Stripe for a restricted key with these permissions. If you make the key yourself, open **Developers → API keys → Create secret key**, choose **Sharing with a third-party service** and then **Custom permissions**. Grant the permissions for the features you use and leave unrelated permissions at None. A key can connect even if a feature has insufficient access. Stripe then refuses the call that needs it when a buyer pays, a period renews or a dispute is answered. The purchase's history shows that work waiting with `reason: account_unavailable`.
 
+Work the provider refused is not lost. PalPay asks for it again by itself, at least every 15 minutes, and at once when you enter new keys. Subscribers keep what they paid for meanwhile. A checkout the provider never opened ends after 30 minutes. `refused_requests` on the connection counts the payments, refunds and subscriptions that wait.
+
 | Permission | Access | Stripe resource | What PalPay does with it |
 | --- | --- | --- | --- |
 | `connected_account_read` | read | Accounts | Read which account a live key is of, its country and its currency, when it is connected. A live key does not connect without it. |
@@ -183,6 +185,7 @@ The page asks Stripe for a restricted key with these permissions. If you make th
 | `balance_read` | read | Balance | Read the fee and net of a payment. |
 | `dispute_write` | write | Payment Disputes | Read a payment's disputes and submit evidence. |
 | `subscription_write` | write | Subscriptions | Read, change and cancel a subscription. |
+| `plan_write` | write | Prices | Make the price of the plan a subscriber moves to. |
 | `tax_settings_read` | read | Tax Settings | Optional. Check whether Stripe Tax setup is pending after Stripe rejects an automatic-tax invoice. |
 | `invoice_write` | write | Invoices | Read a subscription's periods and issue, pay or void a company's invoice. |
 | `coupon_write` | write | Coupons | Make the coupon an offer's discount is. |
@@ -295,7 +298,9 @@ In this catalog the `pro` product grants the `pro` entitlement. Only offer a new
 
 The view can display a verified entitlement even when a different device bought it. A pending transaction, a signed-out session or a read error must never trigger a second purchase. Enforce the same entitlement on the server. A refund withdraws rights from its own purchase. Another valid grant can still keep access active.
 
-On the web, subscribe to `pb.palpay.monetization.offerings("upgrade")`. Present the returned plans with their current prices and terms. On confirmation, pass the selected plan to `pb.palpay.monetization.purchase(plan, { reference })`. Keep that reference for retries. If a coupon expires or the selected offer changes, stop and ask the buyer to review the new price. A mobile store purchase stays under its store's renewal and refund rules.
+A provider collects a renewal after the new period has begun, Stripe about an hour later. Until it says how that went, the customer keeps their access, their limits and what is left of their credits, so a grant can end some hours after the period does, three days at most. If the payment fails or the subscription does not renew, they end at once. Meanwhile the subscription takes `cancel`, `resume` and `end`. Other changes answer 409 until the renewal is settled.
+
+On the web, subscribe to `pb.palpay.monetization.offerings("upgrade")`. Present the returned plans with their current prices and terms. On confirmation, pass the selected plan to `pb.palpay.monetization.purchase(plan, { reference })`. Keep that reference for retries. If the payment page opens in your app's own tab, add `returnUrl` and `cancelUrl`: the buyer comes back there once they paid, or when they turned back. Each is a page of a web app registered in the project. Coming back proves nothing, so read the access from PalPay. If a coupon expires or the selected offer changes, stop and ask the buyer to review the new price. A mobile store purchase stays under its store's renewal and refund rules.
 
 Keep the subscription active while the view is visible. Signing in can change which offers a customer sees. Publishing a catalog, editing a placement or publishing a [purchase screen](https://palbase.studio/docs/palpay/purchase-screens#update-an-open-screen) can also refresh a view. Only customer state confirms access.
 
@@ -325,6 +330,45 @@ export async function giveDays(palpay: PalPayServer, id: string, days: number, e
 - **The App Store** takes a reason: `customer_satisfaction`, `service_issue` or `other`. Apple extends one customer's subscription at most twice a year.
 - **A refund at Google Play** gives back the whole latest payment with `mode: "full"`, or the rest of the period with `mode: "prorated"`. Either ends the subscription at once. The account your Play Console invited needs **View financial data** and **Manage orders and subscriptions**.
 - **The answer** is 200 once the provider or the store has done it. A 202 means that it was asked and has not answered yet: read the purchase until the entry in its `history` is no longer `pending`. A 409 says who can do it instead, or what the store refused.
+
+### Move a subscriber to another plan
+
+Your server can move a web subscription to another plan of the same product group. The buyer does not check out again, and the subscription keeps its ID. Two actions do it:
+
+| | `plan` | `plan_now` |
+| --- | --- | --- |
+| Begins | With the next period | At once, with a full new period |
+| Charges | Nothing now | The new plan's price, less what is left of the current period |
+| Until then | The customer keeps the current plan. `next_plan` names the one to come | |
+| Fits | A cheaper plan, or another period length | A dearer plan |
+| Provider | Stripe and iyzico | Stripe |
+
+```ts
+import type { PalPayServer } from "palbase/server";
+
+type Plan = { product: string; plan: string; quantity?: number };
+
+export async function movePlan(palpay: PalPayServer, id: string, to: Plan, event: string) {
+  const { purchase } = await palpay.monetization.purchase(id);
+  return palpay.monetization.manage(id, {
+    action: "plan_now", ...to, version: purchase.version, event_ref: event,
+  }, { idempotencyKey: event });
+}
+```
+
+Ask the customer first and show them both prices: `plan_now` charges the card the subscription is paid with.
+
+- **To take a waiting change back,** send `plan` with the plan the subscription is on. While a change waits, seats, extensions and `plan_now` are refused with `plan_change_waiting`.
+- **A declined card** answers 402 with `plan_payment_failed` or `plan_payment_requires_action`, and nothing changes.
+- **`plan_now` needs a plan that costs more** than what is left of the period. A cheaper one answers `plan_costs_less`: send `plan`.
+- **`plan_now` answers `plan_refused`** in a period you extended, or in which a change to a plan of another period was taken back. Stripe takes nothing off for what is left of it. Send `plan`, or wait for the next period.
+- **What the earlier plan gave** ends with it: its access, limits and unused credits. Credits with `rollover: "all"` stay, but for those of the period `plan_now` cuts short: its rest is given back. Its invoices stay, and each names the `plan` it was for.
+- **The earlier payment** pays for the new period too when `plan_now` took its rest off. Refund it in full, or lose a dispute over it, and the subscription ends. `plan_now` answers `period_refunded` while a payment of the current period is disputed or was given back.
+- **A running discount** ends with `plan_now`. With `plan` the answer is `discount_running` until the discounted periods are over.
+- **iyzico** moves a subscription only with its next period, and only to a plan of the same length.
+- **Stripe** needs **Prices: write** on the connection's key. PalPay makes one price for each plan a subscriber moves to, so the plan appears among the products of your Stripe account. Without the permission the answer is `price_write_permission_required`: add it to the key in Stripe and ask again.
+
+In the App Store and Google Play the customer changes plans in your app or in the store.
 
 ## Apply a referral discount
 
@@ -402,3 +446,5 @@ When a user is deleted in auth, PalPay does the following:
 - It deletes the customer it made for them in your Stripe account, with their contact and cards. A payment still under way or a running subscription is waited for first.
 
 Orders, refunds and invoices stay under a customer ID that no longer leads to the person, so your books still add up. What Stripe and iyzico keep about past payments stays in your account with them. Subscriptions bought in the App Store or Google Play are canceled by the customer in the store. For a customer without an account, use `palpay:customers:retire`.
+
+Deleting an environment ends none of its subscriptions: those at your own Stripe or iyzico account go on charging, because you may be moving them elsewhere. If you aren't, end them first with `palpay:subscriptions:manage`. For 7 days Studio's **Environments** page can restore the environment with its payments; after that PalPay's records are gone, and your account with the provider has the only ones.

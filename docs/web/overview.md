@@ -48,7 +48,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.184.0"
+    "palbase": "^0.185.0"
   }
 }
 ```
@@ -97,6 +97,7 @@ What comes back:
 |---|---|
 | `pb.auth` | Sign-up, sign-in, the session, second factors, passkeys, magic links, phone codes, password and email flows. Every client operation of the auth contract is also there, typed, as `pb.auth.api`. See [Auth](https://palbase.studio/docs/web/auth). |
 | `pb.config` | The project's flags and remote configuration, resolved for this app and whoever is signed in, kept current as they change. See [Remote Config](https://palbase.studio/docs/web/flags). |
+| `pb.storage` | The signed-in person's files in the buckets opened to them: `bucket(name).upload`, `list`, `delete`, a stored file's links and pictures (`file(ref)`), and an address read or written (`download`, `upload`). See [Uploads](https://palbase.studio/docs/web/uploads). |
 | `pb.analytics` | Events the app captures, page views, the person's properties, and the browser's own measures once started. See [Analytics](https://palbase.studio/docs/web/analytics). |
 | `pb.consent` | What the person allowed, key by key: their choices, kept in the browser and sent to the project. See [Consent](https://palbase.studio/docs/web/consent). |
 | `pb.notify` | This browser's pushes (`push`), the signed-in person's inbox (`inbox`) and the project's in-app campaigns (`inApp`). See [Notifications](https://palbase.studio/docs/web/notifications). |
@@ -159,7 +160,7 @@ await pb.transport.send({
 });
 ```
 
-[Notifications](https://palbase.studio/docs/web/notifications#preferences-and-topics) shows them in full, beside the person's preferences (`pb.notify.preferences()`). In Storage a user reaches their own files in the buckets [opened to them](https://palbase.studio/docs/backend/storage#the-apps-users), with `pb.storage` ([Uploads](https://palbase.studio/docs/web/uploads)). Buckets themselves are the secret key's, and so is everything that changes a module's settings. Those calls are made from a server, with [`palbase/server`](https://palbase.studio/docs/server/overview) or from your machine as `Palbase.<module>`. A browser uploads through your backend: to its upload route, or to a URL it signed. See [Uploads](https://palbase.studio/docs/web/uploads).
+[Notifications](https://palbase.studio/docs/web/notifications#preferences-and-topics) shows them in full, beside the person's preferences (`pb.notify.preferences()`). In Storage a user reaches their own files in the buckets [opened to them](https://palbase.studio/docs/backend/storage#the-apps-users), with `pb.storage` ([Uploads](https://palbase.studio/docs/web/uploads)). Buckets themselves are the secret key's, and so is everything that changes a module's settings. Those calls are made from a server, with [`palbase/server`](https://palbase.studio/docs/server/overview) or from your machine as `Palbase.<module>`. Where your code decides about each file, a browser uploads to your backend's upload route or to a URL it signed ([Uploads](https://palbase.studio/docs/web/uploads)).
 
 ## Sessions and storage
 

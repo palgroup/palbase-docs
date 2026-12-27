@@ -56,7 +56,7 @@ curl -X PATCH "https://palbase.studio/v1/environments/$REF/traffic" \
 
 Both are written to the organization's audit log.
 
-An admin deletes an environment under its **Settings › Danger zone**, or with `palbase envs:delete <slug>`; deleting a project, under its **Settings › Delete project** or with `palbase projects:delete <project>`, deletes every environment of it. An environment's users, files, flags, keys and secrets go with it, and its machines and databases are deleted too.
+An admin deletes an environment under its **Settings › Danger zone**, or with `palbase envs:delete <slug>`; deleting a project, under its **Settings › Delete project** or with `palbase projects:delete <project>`, deletes every environment of it. An environment's users, files, flags, keys and secrets go with it, and its machines and databases are deleted too. Subscriptions you sell through your own Stripe or iyzico account go on charging: [end them first](https://palbase.studio/docs/palpay/overview#a-customers-own-data).
 
 ## Members and invitations
 

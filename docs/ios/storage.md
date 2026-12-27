@@ -43,7 +43,7 @@ A `StoredFile` is the same object everywhere, with the same names in its JSON: `
 |---|---|
 | `upload(_:path:options:)` | Stores `Data` as a file of the user's own |
 | `upload(contentsOf:path:options:)` | Stores a file on the device, streamed from the disk |
-| `list(prefix:limit:cursor:)` | The user's own files, newest first, a page at a time: `files` and `nextCursor` |
+| `list(prefix:limit:cursor:)` | The user's own files, newest first, a page at a time: `files` and `nextCursor`, which the last page lacks. `prefix` is matched from the start of the path, the user's ID included |
 | `delete(path:)` | Deletes the user's own file at a path |
 
 `path` is under the user's own ID (`"\(userId)/avatar.jpg"`), and a file already there is replaced. Without it the file gets a path no other has. `UploadOptions` takes:
@@ -136,7 +136,7 @@ func banner(_ photo: StoredFile) async throws -> URL? {
 | Method | What it does |
 |---|---|
 | `get()` | The file as it is now |
-| `links(expiresIn:)` | Where the file and its renditions are read, for an hour at most. `pb.storage.links(_:)` asks for up to 100 files at once. |
+| `links(expiresIn:)` | Where the file and its renditions are read, for an hour at most. `expiresIn` is the longest they live, in seconds: they may end up to a quarter of it sooner, and `expiresAt` says when. `pb.storage.links(_:)` asks for up to 100 files at once. |
 | `revokeLinks()` | Ends every link of the file given out until now |
 | `output(_:wait:)`, `outputs()` | A picture made of the file now, and the ones it was asked for |
 | `delete()` | Deletes this version, and no later one |

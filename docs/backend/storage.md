@@ -143,8 +143,10 @@ export async function open(refs: FileRef[]): Promise<(string | null)[]> {
 
 - **One request opens up to 100 files**, each with its renditions, in the order you asked.
 - **A user gets links to what the bucket lets them read.** Any other file is `null`, the same as one that is not there.
-- **A link ends** an hour after it is made at the latest when a user asked for it, and 7 days when your backend did. It ends within a minute when the file is replaced, deleted, moved to another bucket or given to another user, when the bucket stops letting that user read, and when the user's session ends.
+- **`expiresIn` is the longest a link lives**, an hour at most when a user asked for it and 7 days when your backend did. It may end up to a quarter of that sooner: links the same reader asks for within the same quarter end together and are the same address. Asked for 300 seconds, a link lives between 225 and 300. `expiresAt` says when.
+- **A link ends early**, within a minute, when the file is replaced, deleted, moved to another bucket or given to another user, when the bucket stops letting that user read, and when the user's session ends.
 - **`revokeLinks()`** ends every link of a file given out until now.
+- **A file that is not there and one the caller may not have get the same answer**, `404 object_not_found` (`storageFailure` says `not_found`): a user learns nothing about another's files.
 - **When a link has ended** the address answers `403 link_expired`: ask for a new one with the same `ref`. It answers `404` once that version of the file is gone. An address without a link answers `404` too, as if there were no file.
 
 Whoever holds a link reads the file, so your backend asks only for the files its caller may see.
@@ -344,23 +346,23 @@ export class SharingService {
 |---|---|---|
 | `denied` | Signed out, a bucket that lets no one in, or a signed URL that no longer holds | Sign in, or ask your backend for another URL |
 | `expired` | A link that ended, or an upload that took too long | Ask for another |
-| `not_found` | No such file, or that version is gone | Drop it, or read it again |
+| `not_found` | No such file, that version is gone, or it is not this user's to have | Drop it, or read it again |
 | `conflict` | Something else is there, or it changed meanwhile | Read it again and decide |
 | `too_large` | The file, the user's room or the project's plan has no place for it | Tell the user |
 | `temporary` | The same request can succeed later | Wait and send it again, an upload with its key |
 | `unsupported` | A type the bucket does not take, a picture asked of a file that is none, or a call the project's storage does not know | Tell the user, or do without |
 | `invalid` | A picture that cannot be read, or a request that is wrong as it is | Try another file, or fix the code |
 
-An upload that failed can be sent again with the same `idempotencyKey`: it is stored once, at one path, however many times it is sent. On a phone the app decides when to send it again; the SDK sends a file once.
+An upload that failed can be sent again with the same `idempotencyKey`: it is stored once, at one path, however many times it is sent. In a browser and on a server `bucket(name).upload` sends it again by itself, up to three times in all, when storage was busy or the connection dropped, and a file read from a stream is sent once. On a phone the app decides when to send it again: the SDK sends a file once.
 
 ## Every way a file is read
 
 | Address | Who may read it | Where it comes from |
 |---|---|---|
-| `https://cdn.palbase.studio/<ref>/files/…` | Anyone, while its bucket is public | `url`, `variants` |
-| `https://<ref>.palbase.studio/storage/files/…?t=…` | Whoever holds the link, until it ends | `links` |
+| `https://cdn.palbase.studio/<ref>/files/…` | Anyone, while its bucket is public. A video's, or a file's over 25 MiB, ends in `?t=public` | `url`, `variants` |
+| `https://cdn.palbase.studio/<ref>/files/…?t=…` | Whoever holds the link, until it ends | `links` |
 | `https://<ref>.palbase.studio/storage/public/{bucket}/{path}` | Anyone, while its bucket is public | Nothing to make. It reads whatever is at the path now, and `?variant=thumb` a rendition. |
-| `https://cdn.palbase.studio/<ref>/signed/{bucket}/{path}?…&sig=…` | Whoever holds the URL, until it expires (7 days at most) or the file is replaced. It cannot be taken back: use `links` where it may have to be. | `createSignedUrl` |
+| `https://cdn.palbase.studio/<ref>/signed/{bucket}/{path}?…&sig=…` | Whoever holds the URL, until it expires (7 days at most) or the file is replaced. It cannot be taken back: use `links` where it may have to be. A video's, or a file's over 25 MiB, has the shape of the row above. | `createSignedUrl` |
 | `GET /storage/buckets/{bucket}/objects/{path}` | Your backend with the secret key, and a user the bucket lets read | — |
 
 Use the addresses as they are given: adding or editing a query field makes them open nothing. In a URL that names a path, the path is **one** percent-encoded segment: `a/b.jpg` is `a%2Fb.jpg`.
@@ -369,13 +371,14 @@ An AI chat message holds to the same: a client attaches only a public bucket's f
 
 ## The CDN
 
-A public file's addresses are at `cdn.palbase.studio`: it is kept near whoever reads it, and read again there without reaching your project.
+Every file is read at `cdn.palbase.studio`, a public one and a private one's link alike, whatever its size: a picture, a PDF, a film of several gigabytes. Its bytes are kept near whoever reads it and read again there, and a player that jumps into a film is sent the part it jumps to.
 
-- **A minute at most.** A public file is kept for 60 seconds, browsers included, and then asked for again. A file deleted or replaced, or a bucket made private, is gone from every copy within that minute, and Palbase has the CDN drop its copy sooner. A refusal is never kept.
-- **A private file's link is never kept.** What `links` gives is read from your project each time, so a link that was taken back stops opening the file everywhere. A signed download URL (`createSignedUrl`) is answered from the CDN for up to a minute, to whoever holds the whole URL.
-- **Pictures and files, not video.** A video, or a file larger than 25 MiB, is read at the project's own address (`https://<ref>.palbase.studio/storage/…`); its `url` says so.
+- **Who may read is asked every time.** A private file's bytes may be near the reader, but its link opens them only while your project says so. A link that ends or is taken back, a file deleted or replaced and a bucket made private stop opening within a minute, and a download under way is cut off within that minute too.
+- **A long download outlasts its link.** One that began while the link was good goes on to its end after the link's time has passed. Taking the link back does stop it.
+- **A public file is kept for 60 seconds**, browsers included, and then asked for again. Palbase has the CDN drop its copy sooner when the file changes. A refusal is never kept.
+- **A video read by its path is redirected.** `/storage/public/…` and a signed URL at a domain of your own answer a video, or a file over 25 MiB, with a `302` to its address at the CDN. The addresses `url`, `variants`, `links` and `createSignedUrl` give are read with no redirect.
 - **No credential.** `GET` and `HEAD` alone, and no key or token sent there is read.
-- **Counted when it reaches storage.** A read answered from the CDN's copy is not your project's traffic: it is not counted, nor slowed.
+- **What is counted.** A private file, a video and a file over 25 MiB count in full each time they are read, as [files through the CDN](https://palbase.studio/docs/getting-started/usage-and-limits#what-is-metered). Any other public file counts only when the CDN asks your project for it: a read answered from its copy is free.
 
 ## With the storage contract
 

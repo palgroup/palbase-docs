@@ -125,6 +125,31 @@ A verified purchase removes its request. StoreKit may not report a declined one,
 
 On a shared device, the App Store account may hold purchases for more than one Palbase user. If all the receipts belong to another user, `restore()` throws a `PalbaseError` with code `store_other_account`. Ask the buyer to sign in with the account they used for the purchase. When a restore also verifies this user's receipts, it returns their updated state. A verification or network failure still reaches the caller.
 
+## Sell on the web from a Mac or an iPhone app
+
+`openWebCheckout` opens a web plan's payment page in the browser for the signed-in buyer. Apple decides where an app may do that. An App Store app may in the United States storefront, beside In-App Purchase ([App Review Guideline 3.1.1(a)](https://developer.apple.com/app-store/review/guidelines/#in-app-purchase)). A Mac app you hand out yourself may everywhere. Show the button only while `canOpenWebCheckout()` is true.
+
+```swift
+import Palbase
+import PalbasePalPay
+
+@MainActor
+func webPlans(_ client: PalbaseClient) async throws -> [PalPayAPI.OfferingPlan] {
+    let sales = client.palpay.monetization
+    guard await sales.canOpenWebCheckout() else { return [] }
+    return try await sales.offerings("upgrade", currency: "EUR", channel: .web).refresh().plans
+}
+
+@MainActor
+func buyOnTheWeb(_ plan: PalPayAPI.OfferingPlan, reference: String, client: PalbaseClient) async throws {
+    try await client.palpay.monetization.openWebCheckout(plan, reference: reference)
+}
+```
+
+The browser brings the buyer back at `<bundle>://palbase/checkout?result=success`, or `result=canceled` when they turned back. Add the app's bundle id as a URL scheme in Xcode, and register the app in the project. Coming back proves nothing: the view above shows the access as soon as PalPay has confirmed the payment, whether or not the buyer returns.
+
+Keep one reference for an attempt and its retries. A sale of the simulator has no page: confirm it from the [terminal](https://palbase.studio/docs/palpay/cli#try-a-membership-in-the-simulator). To let buyers change their cards or billing details, open the address of `client.palpay.payments.portal(currency: "EUR", returnURL:)` and name an address of the same scheme there.
+
 ## List the customer's invoices
 
 `invoices` reads one page, newest first. Pass the page's `nextCursor` as `cursor` for the next one, until it is `nil`. Add `purchaseId` to read a single subscription's invoices. An invoice's `mode` tells a live sale from a store test.

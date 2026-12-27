@@ -101,11 +101,11 @@ try {
 |---|---|
 | `package` | A device on its home screen, or a browser on your site. Say `platform` then |
 | `model`, `os` | The newest phone. For a site, a browser of a desktop's size |
-| `idleMinutes` | 10 minutes without use, then it closes |
+| `idleMinutes` | 10 minutes without use, then it closes. A phone in the cloud stays longer while another is free |
 | `maxMinutes` | 60 minutes at most |
 | `giveBackAfterSeconds` | A person who takes the device from an agent holds it until they give it back |
 
-A device ends when you close it, nobody uses it, or its longest time passes: `end_reason` says which. One that went wrong is `failed`, and `failure` says why. Nothing a person did on it is kept: the next device starts clean.
+A device ends when you close it, nobody uses it, or its longest time passes: `end_reason` says which. A phone or a tablet in the cloud that nobody uses is kept past `idleMinutes`, up to `maxMinutes`, while another is free for whoever asks next: come back before then and it is as you left it. One whose owner has limits, or that was opened through a shared link, is not kept. One that went wrong is `failed`, and `failure` says why. Nothing a person did on it is kept: the next device starts clean.
 
 ## Open a web site
 

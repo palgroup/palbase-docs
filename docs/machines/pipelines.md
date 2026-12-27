@@ -102,6 +102,27 @@ A trial takes `--input` as a run does. It is given **none of the project's secre
 
 `newest_only: pull_request` stops a pull request's older runs when it is pushed to again. `push` does the same for each branch; name both as a list.
 
+`lock` beside `jobs` lets a workflow's runs go **one at a time**, each from its first job to its last. A release that has begun is finished, and never stopped halfway:
+
+```yaml
+on:
+  push: { branches: [main] }
+
+lock: release
+
+jobs:
+  build:
+    runner: mac
+    steps: [./scripts/build.sh]
+    artifacts: [build/Notes.dmg]
+  publish:
+    runner: linux
+    needs: [build]
+    steps: [./scripts/publish.sh]
+```
+
+The runs of every workflow of the repository that names the same lock take turns, in their order. Of the pushes that wait only the newest is run: a later push to the branch takes the place of the one that has not begun. A run of a tag or one started by hand waits its turn and gives it up to nobody.
+
 ### Starting a run by hand
 
 ```sh
@@ -181,13 +202,13 @@ At most three runs follow one another, and a trial is not followed. A workflow t
 | Field | What it is |
 |---|---|
 | `runner` | The machine, by its size: `linux`, `linux-4`, `linux-8`, `linux-16` or `mac`. [The machine](#the-machine) says what each has and costs. |
-| `steps` | What runs, in order. A step is a command, or `run` with `name`, `dir`, `env` and `when`. |
+| `steps` | What runs, in order. A step is a command, or `run` with `name`, `dir`, `env`, `secrets` and `when`. |
 | `needs` | The jobs that come before it. Jobs that do not need each other run side by side. |
 | `when` | What the jobs it needs came to: `success` (the default), `failure` or `always`. |
 | `if` | A [condition](#a-job-that-depends-on-what-came-before) on their values, the inputs and the event. |
 | `only` | The runs this job is in: [What starts a run](#what-starts-a-run). |
 | `env` | Variables of its steps. The workflow has an `env` of its own, for every job. |
-| `secrets` | The names of the secrets its steps are given. |
+| `secrets` | The names of the secrets its steps are given. [A step can have its own](#a-secret-for-one-step). |
 | `inputs` | The names of the values it takes from a [run started by hand](#starting-a-run-by-hand). |
 | `permissions` | What its steps may do in the repository: [A token for the repository](#a-token-for-the-repository). |
 | `image` | A container image its steps run in, in place of the machine itself. On Linux only. |
@@ -197,7 +218,7 @@ At most three runs follow one another, and a trial is not followed. A workflow t
 | `outputs` | The names of the values it leaves to the jobs that need it. |
 | `artifacts` | Files kept when the job ends, and given to the jobs that need it. |
 | `timeout` | From `1m` to `6h`; an hour when left out. |
-| `lock` | A name shared by jobs that must never run at the same time, in any run. |
+| `lock` | A name shared by jobs that must never run at the same time, in any run. For whole runs, name it [beside `jobs`](#what-starts-a-run). |
 | `history` | `true` checks out every commit, branch and tag, and not the run's commit alone. |
 
 ### The machine
@@ -374,6 +395,8 @@ upload:
 
 Download them with `palbase workflows:artifacts <run> --job build --to dist.tar.gz`. In the archive, the repository's files are under `repository/` and those of the home folder (`~/`) under `home/`. They are kept for 13 days.
 
+The job that needs them takes what is named under `artifacts` and nothing else: an archive that holds another file is refused, and so is one whose files are reached through a link: name them by the folder it leads to. A job that builds with other people's code can therefore not write over the scripts or the settings of the one that has your keys.
+
 A `cache` only saves time, and a run never depends on it. Its `key` names the files that decide what it holds, such as a lockfile. While they are unchanged the cache is used as it is; once they change, the newest one is brought and a new one is kept when the job succeeds. A branch reads its own caches and the default branch's.
 
 One archive holds 4 GiB at most, compressed. A project keeps 50 GB of artifacts and caches, and the oldest go first.
@@ -385,6 +408,22 @@ The jobs read a set of their own, `pipelines`, apart from the ones your machines
 - **They are never read back.** Not by a person, nor by a key: a value is changed by setting it again.
 - **They are masked in the log**, wherever a step prints one.
 - **A stranger's pull request is given none.** A pull request from a fork waits until one of you reads it and lets it go with `palbase workflows:allow <run>`. It then runs without secrets and without the repository's caches.
+
+### A secret for one step
+
+A build runs other people's code: its packages, and their scripts. Name a secret on the step that needs it, and no other step has it:
+
+```yaml
+release:
+  runner: mac
+  steps:
+    - ./scripts/build-mac-app.sh
+    - name: Notarize
+      secrets: [NOTARY_KEY, NOTARY_KEY_ID, NOTARY_ISSUER]
+      run: ./scripts/notarize.sh
+```
+
+It is masked in the whole job's log. The steps share one machine all the same, so what must never meet the build belongs in a job of its own, which takes the build's `artifacts`.
 
 ### A secret for some branches alone
 

@@ -13,7 +13,7 @@
 > is the deploy; the CLI (`npx palbase`) does the rest — client apps, payment
 > channels, the IAP catalog, environments, tokens.
 
-SDKs these pages teach: palbase 0.184.0, palbase-android 0.64.0, palbase-swift 0.78.0
+SDKs these pages teach: palbase 0.185.0, palbase-android 0.64.0, palbase-swift 0.79.0
 
 
 
@@ -190,7 +190,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.184.0",
+    "palbase": "^0.185.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -318,7 +318,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.184.0"
+    "palbase": "^0.185.0"
   }
 }
 ```
@@ -607,7 +607,7 @@ curl -X PATCH "https://palbase.studio/v1/environments/$REF/traffic" \
 
 Both are written to the organization's audit log.
 
-An admin deletes an environment under its **Settings › Danger zone**, or with `palbase envs:delete <slug>`; deleting a project, under its **Settings › Delete project** or with `palbase projects:delete <project>`, deletes every environment of it. An environment's users, files, flags, keys and secrets go with it, and its machines and databases are deleted too.
+An admin deletes an environment under its **Settings › Danger zone**, or with `palbase envs:delete <slug>`; deleting a project, under its **Settings › Delete project** or with `palbase projects:delete <project>`, deletes every environment of it. An environment's users, files, flags, keys and secrets go with it, and its machines and databases are deleted too. Subscriptions you sell through your own Stripe or iyzico account go on charging: [end them first](/docs/palpay/overview#a-customers-own-data).
 
 ## Members and invitations
 
@@ -1080,7 +1080,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.184.0"
+    "palbase": "^0.185.0"
   }
 }
 ```
@@ -1494,6 +1494,7 @@ Every member of the organization reads it ([Organizations](/docs/getting-started
 | `notify.sms.shared` | **Verification codes through Palbase's shared channel**, in nano-dollars at carrier cost: each code's text at the country rate, plus $0.05 for each code approved. An environment with no SMS provider or verification service of its own sends its codes (phone sign-in, SMS second factor, `/notify/verifications`) this way: its texts identify your project when the environment has paid rights, and Palbase otherwise. Billed at carrier cost plus 10%, with the first $4 of a month free; a free environment past that quota sends no more until the month ends (`429 quota_exceeded`) |
 | `storage.bytes` | **Stored data**: the objects and their renditions, the month's largest |
 | `storage.egress` | **Download traffic**: what storage sent, a part of response traffic |
+| `storage.delivered` | **Files through the CDN**: what the CDN sent of the environment's private files, videos and files over 25 MiB, from its own copy or not, a download its reader left included as far as it was sent. Beside response traffic, not in it, and at the same price ([The CDN](/docs/backend/storage#the-cdn)) |
 | `storage.operations` | The requests storage served |
 | `storage.transforms` | **Image transformations**: a picture made over from an original (resized, cropped, re-encoded); one answered from what was made before is not one |
 | `cache.bytes`, `cache.egress` | **Cache memory**, the month's largest, and **Cache reads**, a part of response traffic ([Cache](/docs/backend/cache)) |
@@ -1565,7 +1566,7 @@ A limit that counts refuses nothing: the use goes on and is metered.
 A project is free while it is on the Free plan — every project starts on it — while the payment account that pays for it holds it (a charge unpaid, or a payment disputed with the card's bank), and while its month is at its monthly limit ([Billing](/docs/getting-started/billing)). Everything below is the project's, all its environments together, once: a project with a production, a staging and a preview environment gets what a project of one environment gets, and its environments share it. Deleting an environment gives none of it back. Each project's limit is its own: one at its limit holds no other.
 
 - **Sizes.** Its machines are of the `shared-256` size, the one free machine size, and its databases of the `free` size — as many as it opens, three of any size in each environment at most; they share their free hours (below) ([Databases](/docs/machines/databases#sizes)). Every other size is paid for: opening a machine or a database of one, or moving one to it, is `403 size_not_available`. `palbase machines:sizes` and `palbase databases:sizes` list the sizes and which of them the environment may open now ([Machines](/docs/machines/overview#sizes)).
-- **Traffic.** It sends 5 GB a month at full speed: its machines' internet traffic, its response traffic, its databases' client traffic and its sites' traffic together. Past it, until the month ends, its machines' traffic and answers, the files its storage hands out, its databases' clients on the internet and its sites go at about 256 kbit/s; nothing is stopped, and the API's other answers are not slowed. A slowed project's downloads are paced, and one more than it may have under way at once is `429 rate_limited` with `Retry-After`. A file the CDN answers from its own copy never reaches the project, and is neither counted nor slowed ([The CDN](/docs/backend/storage#the-cdn)). See [Reaching the internet](/docs/machines/overview#reaching-the-internet).
+- **Traffic.** It sends 5 GB a month at full speed: its machines' internet traffic, its response traffic, its files through the CDN, its databases' client traffic and its sites' traffic together. Past it, until the month ends, its machines' traffic and answers, the files its storage hands out, its databases' clients on the internet and its sites go at about 256 kbit/s; nothing is stopped, and the API's other answers are not slowed. A slowed project's downloads are paced, and one more than it may have under way at once is `429 rate_limited` with `Retry-After`. A public picture or small file the CDN answers from its own copy never reaches the project, and is neither counted nor slowed ([The CDN](/docs/backend/storage#the-cdn)). See [Reaching the internet](/docs/machines/overview#reaching-the-internet).
 - **Chat messages.** 1 million messages a month, and 1 GiB of them kept. Past either, until the month ends, the project's messages go at about one a second, all its people and its server together: a send waits its turn, 10 seconds at the most, and one whose turn is further off is `429 slowed` with `Retry-After` — the SDKs keep it in their outbox and send it again. No message is lost, and reading, syncing and everything else go on at full speed. What is kept counts at its month's largest, so a project that keeps more than 1 GiB is slowed again early each month: remove old messages, or set the project's retention ([Messaging](/docs/messaging/overview#the-projects-settings)), to stay under it.
 - **Calls.** 25 GB of call data a month. Past it, until the month ends, no call starts (`429 quota_exceeded`); calls going on go on to their end ([Calls](/docs/calls/overview#what-it-costs)).
 - **Machines run one copy each.** Asking for more is `403 copies_not_available`; a machine of a project that is free again runs one copy until it pays.
@@ -2161,9 +2162,9 @@ See [Remote Config](/docs/cli/remote-config) or the [command reference](/docs/cl
 
 # CLI reference
 
-Every command of `palbase` 0.184.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.185.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-1013 commands in 47 groups.
+1018 commands in 48 groups.
 
 ## Global flags
 
@@ -2519,7 +2520,7 @@ palbase orgs:billing:charges [--period <YYYY-MM>] [--csv] [--org <org>]
 
 ### `palbase orgs:billing:invoices`
 
-The invoices of an organization's payment account — each month's charge, and each charge at its threshold: Stripe makes one of each, and emails it
+The invoices of an organization's payment account — each month's charge, each charge at its threshold and each domain name bought: Stripe makes one of each, and emails it
 
 ```sh
 palbase orgs:billing:invoices [--org <org>]
@@ -9026,7 +9027,7 @@ Finalize a standalone invoice
 palbase palpay:companies:invoices:issue <company> --idempotency-key <string> --file <path | ->
 ```
 
-Issue an itemized invoice through the selected connection. Reuse the same key and reference to resume after a network error.
+Issue an itemized invoice through the selected connection. Save the customer’s profile first: without one the answer is 422 `profile_required`. Reuse the same key and reference to resume after a network error.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:companies:invoices:issue --json
@@ -9125,7 +9126,7 @@ Open the customer portal
 palbase palpay:companies:portal <company> --file <path | ->
 ```
 
-The URL grants temporary access to a private page. Do not log or share it.
+The URL grants temporary access to a private page. Do not log or share it. The page is a subscription's when `purchase` names it: its card, its invoices and its cancellation at the end of the period. By `channel` it is the one the buyer needs: that of a subscription whose payment failed, or of the saved cards, or of the newest subscription. A buyer with neither at Stripe is answered 404. What the buyer changes there comes back to PalPay: `palpay.customer.changed` follows for the saved cards and the billing details (`palpay.method.saved` when a company saves a card), `palpay.purchase.changed` for a subscription.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:companies:portal --json
@@ -9588,7 +9589,7 @@ Find customers
 palbase palpay:customers
 ```
 
-Search using an exact customer, order or payment identifier.
+Search with exactly what a person writing in or your records have: a customer's reference or ID; your reference of an order or a purchase; a payment, purchase or invoice ID; a Google Play order ID; Apple's original transaction ID; a customer or subscription ID at your own Stripe or iyzico account. A guest who got an account is found as that account.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers --json
 
@@ -9597,7 +9598,7 @@ palbase palpay:describe palpay:customers --json
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
       --limit <integer>          Number of records to return.
       --cursor <string>          Opaque next_cursor from the previous page.
-      --q <string>               Exact reference or identifier.
+      --q <string>               Exact reference or identifier: of a customer, or of what they bought.
       --sandbox                  The test payments of the environment, once real ones are open too
       --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
@@ -9750,7 +9751,7 @@ Inspect customer history
 palbase palpay:customers:get <id>
 ```
 
-Each page contains sales paid by this customer and refunds for those sales.
+Each page contains sales paid by this customer, also as the guest they were before they had an account, and refunds for those sales.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:customers:get --json
 
@@ -9791,7 +9792,7 @@ Finalize a standalone invoice
 palbase palpay:customers:invoices:issue <id> --idempotency-key <string> --file <path | ->
 ```
 
-Issue an itemized invoice through the selected connection. Reuse the same key and reference to resume after a network error.
+Issue an itemized invoice through the selected connection. Save the customer’s profile first: without one the answer is 422 `profile_required`. Reuse the same key and reference to resume after a network error.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:customers:invoices:issue --json
@@ -9948,7 +9949,7 @@ Open the customer portal
 palbase palpay:customers:portal <id> --file <path | ->
 ```
 
-The URL grants temporary access to a private page. Do not log or share it.
+The URL grants temporary access to a private page. Do not log or share it. The page is a subscription's when `purchase` names it: its card, its invoices and its cancellation at the end of the period. By `channel` it is the one the buyer needs: that of a subscription whose payment failed, or of the saved cards, or of the newest subscription. A buyer with neither at Stripe is answered 404. What the buyer changes there comes back to PalPay: `palpay.customer.changed` follows for the saved cards and the billing details (`palpay.method.saved` when a company saves a card), `palpay.purchase.changed` for a subscription.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:customers:portal --json
@@ -10066,7 +10067,7 @@ Sell to a customer
 palbase palpay:customers:sell <id> --idempotency-key <string> --file <path | ->
 ```
 
-Sell a plan or a pack to a customer from your server, and send them to redirect_url to pay. The page is made by the payment provider: where the answer has no redirect_url yet, read the purchase until it does. The simulator has no page. A customer who already has a plan of the product is answered 409 already_subscribed. A page of the same product they left unpaid is closed for this one.
+Sell a plan or a pack to a customer from your server, and send them to redirect_url to pay. The page is made by the payment provider: where the answer has no redirect_url yet, read the purchase until it does. The simulator has no page. A customer who already has a plan of the product is answered 409 already_subscribed. More seats than the plan is sold by are answered 409 quantity_unavailable. A page of the same product they left unpaid is closed for this one.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:customers:sell --json
@@ -10967,7 +10968,7 @@ Activate a code
 palbase palpay:me:coupons:redeem --idempotency-key <string> --file <path | ->
 ```
 
-Bind an eligible code to your account and refresh offering prices.
+Bind an eligible code to your account and refresh offering prices. The same code again answers the same state until it is used; a used one is refused with offer_unavailable.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:coupons:redeem --json
 
@@ -11119,7 +11120,7 @@ Start card setup
 palbase palpay:me:methods:add --idempotency-key <string> --file <path | ->
 ```
 
-Open the returned private secure page to save a card without a charge. Wait for a verified method before using it.
+Open the returned private secure page to save a card without a charge. Wait for a verified method before using it. An address of no registered app is answered 400 return_url_not_allowed.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:methods:add --json
 
@@ -11212,7 +11213,7 @@ Purchase a quoted plan
 palbase palpay:me:offers:purchase --idempotency-key <string> --file <path | ->
 ```
 
-Use a unique client reference. Sales never accept a price or renewal account from a buyer. A customer who already has a plan of the offer's product, bought here or in a store app, is answered 409 already_subscribed: the plan is managed where it was bought. A payment page of the same product they left unpaid is closed for this one. One whose payment is being checked, or whose page its provider cannot close (iyzico), is answered 409 invalid_state.
+Use a unique client reference. Sales never accept a price or renewal account from a buyer. A customer who already has a plan of the offer's product, bought here or in a store app, is answered 409 already_subscribed: the plan is managed where it was bought. A payment page of the same product they left unpaid is closed for this one. One whose payment is being checked, or whose page its provider cannot close (iyzico), is answered 409 invalid_state. An address of no registered app is answered 400 return_url_not_allowed.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:offers:purchase --json
 
@@ -11252,7 +11253,7 @@ Open the customer portal
 palbase palpay:me:portal --file <path | ->
 ```
 
-The URL grants temporary access to a private page. Do not log or share it.
+The URL grants temporary access to a private page. Do not log or share it. The page is a subscription's when `purchase` names it: its card, its invoices and its cancellation at the end of the period. By `currency` it is the one the buyer needs: that of a subscription whose payment failed, or of the saved cards, or of the newest subscription. A buyer with neither at Stripe is answered 404. What the buyer changes there comes back to PalPay: `palpay.customer.changed` follows for the saved cards and the billing details (`palpay.method.saved` when a company saves a card), `palpay.purchase.changed` for a subscription. An address of no registered app is answered 400 return_url_not_allowed.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:portal --json
 
@@ -11867,7 +11868,7 @@ Reserve a refund
 palbase palpay:payments:refund <id> --idempotency-key <string> --file <path | ->
 ```
 
-The reference identifies this refund for the life of the sale. A pending refund reserves the amount until settlement. Simulation outcomes apply only to simulator payments.
+The reference identifies this refund for the life of the sale. A pending refund reserves the amount until settlement. Simulation outcomes apply only to simulator payments. Money that the buyer's bank holds for a dispute is refused with 409 payment_disputed.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:payments:refund --json
 
@@ -12475,7 +12476,7 @@ Replace routing rules atomically
 palbase palpay:routes:replace --idempotency-key <string> --file <path | ->
 ```
 
-Send the current revision and all explicit overrides. Omitted routes revert to their defaults. Stale edits, duplicate destinations and unavailable accounts leave the current rules intact.
+Send the current revision and all explicit overrides. Omitted routes revert to their defaults. Stale edits, duplicate destinations and unavailable accounts leave the current rules intact. So does an iyzico account given subscriptions without iyzico's subscription service (subscriptions_unavailable).
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:routes:replace --json
@@ -12840,7 +12841,7 @@ Decide on a seller share
 palbase palpay:splits:decide <id> --idempotency-key <string> --file <path | ->
 ```
 
-Block or unblock a seller share. For payments created directly in PalPay, release its remaining amount here. A Commerce order must be released through its store order after delivery and the hold period. Use palpay:splits:release-order with the order line's payments_split_id on 409 commerce_release_required. iyzico approves a whole item without an amount. A partial refund or chargeback before approval returns 409 seller_share_changed. Check the split, review and verified statement. Retrying or unblocking cannot change the original approval amount. The buyer can still receive the remaining refund while the share is held. For an explicit processor refusal, correct the cause before sending a new release. Resume reconciles the original Stripe instruction and can replay its key during the safe period after a negative search. Accepted instructions can still be processing.
+Block or unblock a seller share. For payments created directly in PalPay, release its remaining amount here. A Commerce order must be released through its store order after delivery and the hold period. Use palpay:splits:release-order with the order line's payments_split_id on 409 commerce_release_required. iyzico approves a whole item without an amount. A partial refund or chargeback before approval returns 409 seller_share_changed. Check the split, review and verified statement. Retrying or unblocking cannot change the original approval amount. While the payment is disputed a release returns 409 payment_disputed. The buyer can still receive the remaining refund while the share is held. For an explicit processor refusal, correct the cause before sending a new release. Resume reconciles the original Stripe instruction and can replay its key during the safe period after a negative search. Accepted instructions can still be processing.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:splits:decide --json
 
@@ -12922,7 +12923,7 @@ Connect a store app
 palbase palpay:stores:connect --idempotency-key <string> --file -
 ```
 
-Use revision zero for a new app. Rotation keeps the app identity and cannot change an existing callback at the provider. A Google Play app needs no credentials: connect Google Play for the project, invite its account in Play Console with access to the app and its financial data, then enter the returned notification_topic there. app_not_registered: the project has no Android app with this package. play_not_invited: Play does not let the account read the app yet. google_unavailable: Google Play cannot be reached for this app yet. Try again later.
+Use revision zero for a new app. Rotation keeps the app identity and cannot change an existing callback at the provider. A Google Play app needs no credentials: connect Google Play for the project, invite its account in Play Console with access to the app, its financial data and its orders and subscriptions, then enter the returned notification_topic there. app_not_registered: the project has no Android app with this package. play_not_invited: Play does not let the account read the app yet. google_unavailable: Google Play cannot be reached for this app yet. Try again later.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:stores:connect --json
@@ -13092,13 +13093,21 @@ palbase palpay:describe palpay:subscriptions:invoices --json
 
 ### `palbase palpay:subscriptions:manage`
 
-Manage a web subscription
+Manage a subscription
 
 ```sh
 palbase palpay:subscriptions:manage <id> --idempotency-key <string> --file <path | ->
 ```
 
-Change the seats, or request another allowed action from the renewal owner. seats sets how many the next period is of and charges nothing now. seats_now adds seats within this period: quantity is the new total, the days left are charged to the subscription's card at once, and the seats are there once that is paid. Too little to charge, and seats in a trial, are free until the next period. A declined card adds nothing and changes nothing (402). seats_now is for subscriptions paid by card through Stripe. cancel stops the renewal and leaves the paid period; end stops the subscription and its access at once, and gives no money back: refund the payment for that.
+Change the seats, or request another allowed action from the renewal owner. The purchase's detail lists what may be asked now. seats sets how many the next period is of and charges nothing now. seats_now adds seats within this period: quantity is the new total, the days left are charged to the subscription's card at once, and the seats are there once that is paid. Too little to charge, and seats in a trial, are free until the next period. A declined card adds nothing and changes nothing (402). seats_now is for subscriptions paid by card through Stripe. What cannot be changed answers 409 with the reason: quantity_unavailable (the plan is not sold by so many seats), seats_only_added (seats_now of no more seats than there are), subscription_ending (resume it first), iyzico_only_stops.
+
+plan and plan_now move a web subscription to another plan of its group that is on sale in its currency: product and plan name it. It stays the same purchase, and each invoice keeps the plan it was for. plan begins it with the next period and charges nothing now: next_plan says what is to come, and asking for the plan the subscription is on takes the change back. plan_now begins a full period of it at once: the card is charged its price less what is left of the period it cuts short (the invoice's credit), and what the earlier plan gave ends. It ends a running discount too. A declined card changes nothing (402). What the subscription cannot move to answers 409: same_plan, plan_unavailable, quantity_unavailable, subscription_ending, discount_running (plan, while the next periods are discounted), and for plan_now also plan_change_waiting (take the waiting change back first), plan_costs_less (what is left of the period covers the new plan: use plan), period_refunded (a payment of this period is disputed or was given back) and test_clock_not_moved (a test clock stands where the period began: advance it first). The payment whose rest plan_now took off pays for the new period too: given back in full, or lost in a dispute, it ends the subscription. While a change waits, seats, seats_now and extend answer plan_change_waiting. Stripe takes nothing off for a paid period that was extended, or that a change to a plan of another period was taken back in: plan_now answers plan_refused until it ends, and seats_now is refused too. With iyzico only plan is possible, between plans of the same period (iyzico_only_stops, iyzico_keeps_period). With Stripe the connection's key needs the permission Prices, write (price_write_permission_required).
+
+extend makes the period the subscription is in longer by days, for nothing: what it gives stays, and the next payment is taken at the new end. While a paid period is extended seats_now and plan_now are refused; use seats and plan, which begin with the next period. A subscription whose next periods are still discounted is not extended (discount_running). iyzico extends none. cancel stops the renewal and leaves the paid period; end stops the subscription and its access at once, and gives no money back: refund the payment for that.
+
+A subscription bought in a store is managed as far as its store lets an app. App Store: extend, by 1 to 90 days, at most twice a year and not in a free trial; Apple decides refunds, and only the customer cancels. Google Play: extend, cancel, and refund, which gives back the latest payment (mode full) or what is left of its period (mode prorated) and ends the subscription at once. The connected Google Play account needs Manage orders and subscriptions for the app. The other actions answer 409 with whose word it is: store_decides_refunds, customer_cancels, customer_resumes, customer_changes_plan, store_ends_by_refund, trial_not_extended, store_not_connected.
+
+seats_now, plan, plan_now, extend and every action at a store are answered once the provider or the store did them. One it refused answers 409 and changed nothing, except store_unreachable, which may still have been taken: period_changed, store_permission, store_refused, store_ended, store_not_connected, store_unreachable, plan_refused, provider_refused.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:subscriptions:manage --json
 
@@ -16831,6 +16840,97 @@ The site is the project's: the command acts in the environment it is bound to. -
 
 ```text
       --site <name>  the site (default: web — that of the environment chosen here or -E's, refused when it is bound elsewhere; with neither, the project's)
+```
+
+## `domains`
+
+### `palbase domains:search`
+
+Whether a domain name is free, what its first year and each year after it cost, and names near one that is taken
+
+```sh
+palbase domains:search <name> [--org <org>]
+```
+
+Takes a whole name (example.com) or a word (example). It takes no project and no card, and changes nothing.
+A price is before tax: domains:buy shows the whole of it before anything is charged.
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase domains:buy`
+
+Buy a domain name for a year and connect it to a site or a machine: the whole offer is shown first, and a person's yes alone charges
+
+```sh
+palbase domains:buy <name> [--site <name> | --machine <name> | --org <org>] [--primary www|apex | --only] [--dry-run]
+```
+
+The offer says what the name connects to, whom it is registered to, which account and card pay, the price with its tax, what renewing it costs, the DNS it writes and what its hosts add to the project's bill. Then each thing it asks is asked by itself, no being the answer to an empty line: the purchase, the registration terms, renewing it each year, and — for a Free project — moving to Pay as you go.
+A card or a registrant that is missing is given on its page in Studio, which is opened: neither is typed here.
+Nobody but a person at the terminal buys. With --yes, --non-interactive or no terminal the order is made and waits for a person in Studio: the command ends with approval_required, the order's id and its page (exit 1).
+It follows the order until the name is registered. Ctrl-C ends the following, not the purchase: domains:resume goes on with it, from any computer.
+
+Examples:
+palbase domains:buy example.com                                       for the only site or machine of this directory's project
+palbase domains:buy example.com -P shop --site web                    for one named
+palbase domains:buy example.com --org acme                            for the organization, connected to nothing yet
+palbase domains:buy example.com -P shop --site web --dry-run --json   the offer alone
+palbase domains:buy example.com -P shop --site web --yes --json       for a script or an agent: a person approves it in Studio
+
+```text
+      --site <name>         the site it leads to (default: the only site or machine there is)
+      --machine <name>      the machine it leads to
+      --org <org>           the organization (name or id) to buy it for, connected to nothing yet
+      --primary <www|apex>  the address visitors end up at, the other redirecting to it (default: www)
+      --only                connect the name alone: no www, no redirect
+      --dry-run             show the offer: order nothing, change nothing
+```
+
+### `palbase domains:orders`
+
+An organization's domain purchases, the newest first: what became of the money, the registration and the connection of each
+
+```sh
+palbase domains:orders [--org <org>]
+```
+
+With -P, those for that project alone.
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase domains:resume`
+
+Go on with a purchase, from any computer: approve the order that waits for it, or follow the one under way until the name is registered
+
+```sh
+palbase domains:resume <order> [--org <org>]
+```
+
+An order nobody approved yet is shown its offer as it is now, and asked about as domains:buy asks.
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase domains:status`
+
+Where a domain name or its order stands: the payment, the registration, the registrant's e-mail address, the DNS and the HTTPS of each host, each by itself
+
+```sh
+palbase domains:status (<name> | --order <order>) [--wait] [--org <org>]
+```
+
+It looks once and ends with 0, whatever is still on its way. --wait looks until the name answers over HTTPS — or, leading to nothing, is registered — for 30 minutes at most, and ends with 0 for that alone.
+Ctrl-C ends the looking, not what is looked at.
+
+```text
+      --order <order>  an order, by its id, in place of a name
+      --wait           look until it is over
+      --org <org>      the organization (name or id; the one of the project chosen here, or your only one)
 ```
 
 ## `databases`
@@ -21318,8 +21418,10 @@ export async function open(refs: FileRef[]): Promise<(string | null)[]> {
 
 - **One request opens up to 100 files**, each with its renditions, in the order you asked.
 - **A user gets links to what the bucket lets them read.** Any other file is `null`, the same as one that is not there.
-- **A link ends** an hour after it is made at the latest when a user asked for it, and 7 days when your backend did. It ends within a minute when the file is replaced, deleted, moved to another bucket or given to another user, when the bucket stops letting that user read, and when the user's session ends.
+- **`expiresIn` is the longest a link lives**, an hour at most when a user asked for it and 7 days when your backend did. It may end up to a quarter of that sooner: links the same reader asks for within the same quarter end together and are the same address. Asked for 300 seconds, a link lives between 225 and 300. `expiresAt` says when.
+- **A link ends early**, within a minute, when the file is replaced, deleted, moved to another bucket or given to another user, when the bucket stops letting that user read, and when the user's session ends.
 - **`revokeLinks()`** ends every link of a file given out until now.
+- **A file that is not there and one the caller may not have get the same answer**, `404 object_not_found` (`storageFailure` says `not_found`): a user learns nothing about another's files.
 - **When a link has ended** the address answers `403 link_expired`: ask for a new one with the same `ref`. It answers `404` once that version of the file is gone. An address without a link answers `404` too, as if there were no file.
 
 Whoever holds a link reads the file, so your backend asks only for the files its caller may see.
@@ -21519,23 +21621,23 @@ export class SharingService {
 |---|---|---|
 | `denied` | Signed out, a bucket that lets no one in, or a signed URL that no longer holds | Sign in, or ask your backend for another URL |
 | `expired` | A link that ended, or an upload that took too long | Ask for another |
-| `not_found` | No such file, or that version is gone | Drop it, or read it again |
+| `not_found` | No such file, that version is gone, or it is not this user's to have | Drop it, or read it again |
 | `conflict` | Something else is there, or it changed meanwhile | Read it again and decide |
 | `too_large` | The file, the user's room or the project's plan has no place for it | Tell the user |
 | `temporary` | The same request can succeed later | Wait and send it again, an upload with its key |
 | `unsupported` | A type the bucket does not take, a picture asked of a file that is none, or a call the project's storage does not know | Tell the user, or do without |
 | `invalid` | A picture that cannot be read, or a request that is wrong as it is | Try another file, or fix the code |
 
-An upload that failed can be sent again with the same `idempotencyKey`: it is stored once, at one path, however many times it is sent. On a phone the app decides when to send it again; the SDK sends a file once.
+An upload that failed can be sent again with the same `idempotencyKey`: it is stored once, at one path, however many times it is sent. In a browser and on a server `bucket(name).upload` sends it again by itself, up to three times in all, when storage was busy or the connection dropped, and a file read from a stream is sent once. On a phone the app decides when to send it again: the SDK sends a file once.
 
 ## Every way a file is read
 
 | Address | Who may read it | Where it comes from |
 |---|---|---|
-| `https://cdn.palbase.studio/<ref>/files/…` | Anyone, while its bucket is public | `url`, `variants` |
-| `https://<ref>.palbase.studio/storage/files/…?t=…` | Whoever holds the link, until it ends | `links` |
+| `https://cdn.palbase.studio/<ref>/files/…` | Anyone, while its bucket is public. A video's, or a file's over 25 MiB, ends in `?t=public` | `url`, `variants` |
+| `https://cdn.palbase.studio/<ref>/files/…?t=…` | Whoever holds the link, until it ends | `links` |
 | `https://<ref>.palbase.studio/storage/public/{bucket}/{path}` | Anyone, while its bucket is public | Nothing to make. It reads whatever is at the path now, and `?variant=thumb` a rendition. |
-| `https://cdn.palbase.studio/<ref>/signed/{bucket}/{path}?…&sig=…` | Whoever holds the URL, until it expires (7 days at most) or the file is replaced. It cannot be taken back: use `links` where it may have to be. | `createSignedUrl` |
+| `https://cdn.palbase.studio/<ref>/signed/{bucket}/{path}?…&sig=…` | Whoever holds the URL, until it expires (7 days at most) or the file is replaced. It cannot be taken back: use `links` where it may have to be. A video's, or a file's over 25 MiB, has the shape of the row above. | `createSignedUrl` |
 | `GET /storage/buckets/{bucket}/objects/{path}` | Your backend with the secret key, and a user the bucket lets read | — |
 
 Use the addresses as they are given: adding or editing a query field makes them open nothing. In a URL that names a path, the path is **one** percent-encoded segment: `a/b.jpg` is `a%2Fb.jpg`.
@@ -21544,13 +21646,14 @@ An AI chat message holds to the same: a client attaches only a public bucket's f
 
 ## The CDN
 
-A public file's addresses are at `cdn.palbase.studio`: it is kept near whoever reads it, and read again there without reaching your project.
+Every file is read at `cdn.palbase.studio`, a public one and a private one's link alike, whatever its size: a picture, a PDF, a film of several gigabytes. Its bytes are kept near whoever reads it and read again there, and a player that jumps into a film is sent the part it jumps to.
 
-- **A minute at most.** A public file is kept for 60 seconds, browsers included, and then asked for again. A file deleted or replaced, or a bucket made private, is gone from every copy within that minute, and Palbase has the CDN drop its copy sooner. A refusal is never kept.
-- **A private file's link is never kept.** What `links` gives is read from your project each time, so a link that was taken back stops opening the file everywhere. A signed download URL (`createSignedUrl`) is answered from the CDN for up to a minute, to whoever holds the whole URL.
-- **Pictures and files, not video.** A video, or a file larger than 25 MiB, is read at the project's own address (`https://<ref>.palbase.studio/storage/…`); its `url` says so.
+- **Who may read is asked every time.** A private file's bytes may be near the reader, but its link opens them only while your project says so. A link that ends or is taken back, a file deleted or replaced and a bucket made private stop opening within a minute, and a download under way is cut off within that minute too.
+- **A long download outlasts its link.** One that began while the link was good goes on to its end after the link's time has passed. Taking the link back does stop it.
+- **A public file is kept for 60 seconds**, browsers included, and then asked for again. Palbase has the CDN drop its copy sooner when the file changes. A refusal is never kept.
+- **A video read by its path is redirected.** `/storage/public/…` and a signed URL at a domain of your own answer a video, or a file over 25 MiB, with a `302` to its address at the CDN. The addresses `url`, `variants`, `links` and `createSignedUrl` give are read with no redirect.
 - **No credential.** `GET` and `HEAD` alone, and no key or token sent there is read.
-- **Counted when it reaches storage.** A read answered from the CDN's copy is not your project's traffic: it is not counted, nor slowed.
+- **What is counted.** A private file, a video and a file over 25 MiB count in full each time they are read, as [files through the CDN](/docs/getting-started/usage-and-limits#what-is-metered). Any other public file counts only when the CDN asks your project for it: a read answered from its copy is free.
 
 ## With the storage contract
 
@@ -27963,7 +28066,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.184.0"
+    "palbase": "^0.185.0"
   }
 }
 ```
@@ -28012,6 +28115,7 @@ What comes back:
 |---|---|
 | `pb.auth` | Sign-up, sign-in, the session, second factors, passkeys, magic links, phone codes, password and email flows. Every client operation of the auth contract is also there, typed, as `pb.auth.api`. See [Auth](/docs/web/auth). |
 | `pb.config` | The project's flags and remote configuration, resolved for this app and whoever is signed in, kept current as they change. See [Remote Config](/docs/web/flags). |
+| `pb.storage` | The signed-in person's files in the buckets opened to them: `bucket(name).upload`, `list`, `delete`, a stored file's links and pictures (`file(ref)`), and an address read or written (`download`, `upload`). See [Uploads](/docs/web/uploads). |
 | `pb.analytics` | Events the app captures, page views, the person's properties, and the browser's own measures once started. See [Analytics](/docs/web/analytics). |
 | `pb.consent` | What the person allowed, key by key: their choices, kept in the browser and sent to the project. See [Consent](/docs/web/consent). |
 | `pb.notify` | This browser's pushes (`push`), the signed-in person's inbox (`inbox`) and the project's in-app campaigns (`inApp`). See [Notifications](/docs/web/notifications). |
@@ -28074,7 +28178,7 @@ await pb.transport.send({
 });
 ```
 
-[Notifications](/docs/web/notifications#preferences-and-topics) shows them in full, beside the person's preferences (`pb.notify.preferences()`). In Storage a user reaches their own files in the buckets [opened to them](/docs/backend/storage#the-apps-users), with `pb.storage` ([Uploads](/docs/web/uploads)). Buckets themselves are the secret key's, and so is everything that changes a module's settings. Those calls are made from a server, with [`palbase/server`](/docs/server/overview) or from your machine as `Palbase.<module>`. A browser uploads through your backend: to its upload route, or to a URL it signed. See [Uploads](/docs/web/uploads).
+[Notifications](/docs/web/notifications#preferences-and-topics) shows them in full, beside the person's preferences (`pb.notify.preferences()`). In Storage a user reaches their own files in the buckets [opened to them](/docs/backend/storage#the-apps-users), with `pb.storage` ([Uploads](/docs/web/uploads)). Buckets themselves are the secret key's, and so is everything that changes a module's settings. Those calls are made from a server, with [`palbase/server`](/docs/server/overview) or from your machine as `Palbase.<module>`. Where your code decides about each file, a browser uploads to your backend's upload route or to a URL it signed ([Uploads](/docs/web/uploads)).
 
 ## Sessions and storage
 
@@ -28979,7 +29083,7 @@ export const pb = createClient({
 });
 ```
 
-`{ attempts: 1 }` turns retries off. A call you abort is not retried.
+`{ attempts: 1, maxWaitSeconds: 0 }` turns retries off. A call you abort is not retried.
 
 ## A refused token
 
@@ -29095,7 +29199,7 @@ export function show(img: HTMLImageElement, photo: StoredFile): void {
 | Call | What it does |
 |---|---|
 | `upload(file, options?)` | Stores a file of the user's own. A `File`, a `Blob` or bytes. |
-| `list({ prefix?, limit?, cursor? })` | The user's own files, newest first, a page at a time: `{ files, nextCursor }` |
+| `list({ prefix?, limit?, cursor? })` | The user's own files, newest first, a page at a time: `{ files, nextCursor }`. The last page has no `nextCursor`. `prefix` is matched from the start of the path, the user's ID included (`<user id>/2026/`). |
 | `delete(path)` | Deletes the user's own file at a path |
 
 | `upload` option | What it does |
@@ -29108,6 +29212,24 @@ export function show(img: HTMLImageElement, photo: StoredFile): void {
 | `checksumSha256` | The bytes' SHA-256 in hex. Bytes that do not match are refused. |
 | `signal` | An `AbortSignal` that cancels it. |
 
+`upload` sends the file again by itself, up to three times in all, when storage was busy or the connection dropped, and it is stored once. It does not tell how much of the file went: `onProgress` is an [upload route](#an-upload-route)'s, and a signed URL has [its own way](#progress).
+
+```ts
+// src/library.ts
+import type { StoredFile } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+/** Every file the user has in the bucket, a page at a time. */
+export async function* library(bucket: string): AsyncGenerator<StoredFile[]> {
+  let cursor: string | undefined;
+  do {
+    const page = await pb.storage.bucket(bucket).list({ limit: 50, ...(cursor ? { cursor } : {}) });
+    yield page.files;
+    cursor = page.nextCursor;
+  } while (cursor);
+}
+```
+
 ## One file
 
 Keep a file's `ref`, `{ objectId, version }`, to ask about it later. `pb.storage.file(ref)` is that version of it, wherever it was moved:
@@ -29117,10 +29239,15 @@ Keep a file's `ref`, `{ objectId, version }`, to ask about it later. `pb.storage
 import type { FileRef, StoredFile } from "palbase/web";
 import { pb } from "./lib/palbase";
 
-/** A private file's address, for a quarter of an hour. Ask again once it ends. */
+/** A private file's address, for a quarter of an hour at most. Ask again once it ends. */
 export async function open(ref: FileRef): Promise<string> {
   const { url } = await pb.storage.file(ref).links({ expiresIn: 900 });
   return url;
+}
+
+/** Ends every link of the file given out until now. The file stays, and its owner may ask for another link. */
+export async function stopSharing(ref: FileRef): Promise<void> {
+  await pb.storage.file(ref).revokeLinks();
 }
 
 /** What a list of private files shows, with one request: null for a file that is gone, or not this user's to read. */
@@ -29137,7 +29264,7 @@ export async function banner(photo: StoredFile): Promise<string | null> {
 
 Put a link in an `<img>`, or read the bytes with `pb.storage.download(url)`, which answers a `Response`. It takes a file's `url` and its `variants` too.
 
-A link opens the file for whoever holds it, for an hour at most, and ends sooner when the user signs out or its owner calls `revokeLinks()`. The address then answers `403 link_expired` (`storageFailure` says `expired`): ask for another. The link of a file that was replaced or deleted answers `404`. See [Links to private files](/docs/backend/storage#links-to-private-files).
+A link opens the file for whoever holds it, for an hour at most. `expiresIn` is the longest it lives and it may end up to a quarter of that sooner: `expiresAt` says when, as an ISO 8601 string. It ends early when the user signs out or its owner calls `revokeLinks()`. The address then answers `403 link_expired` (`storageFailure` says `expired`): ask for another. The link of a file that was replaced or deleted answers `404`. See [Links to private files](/docs/backend/storage#links-to-private-files).
 
 ## A URL your backend signed
 
@@ -32270,7 +32397,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.78.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.79.0")
 ```
 
 | Product | What it is |
@@ -33728,7 +33855,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.78.0 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.79.0 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -34091,10 +34218,10 @@ Use the call's screen sharing control only after an explicit choice. For optiona
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.78.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.79.0")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.78.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.79.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -35134,7 +35261,7 @@ A `StoredFile` is the same object everywhere, with the same names in its JSON: `
 |---|---|
 | `upload(_:path:options:)` | Stores `Data` as a file of the user's own |
 | `upload(contentsOf:path:options:)` | Stores a file on the device, streamed from the disk |
-| `list(prefix:limit:cursor:)` | The user's own files, newest first, a page at a time: `files` and `nextCursor` |
+| `list(prefix:limit:cursor:)` | The user's own files, newest first, a page at a time: `files` and `nextCursor`, which the last page lacks. `prefix` is matched from the start of the path, the user's ID included |
 | `delete(path:)` | Deletes the user's own file at a path |
 
 `path` is under the user's own ID (`"\(userId)/avatar.jpg"`), and a file already there is replaced. Without it the file gets a path no other has. `UploadOptions` takes:
@@ -35227,7 +35354,7 @@ func banner(_ photo: StoredFile) async throws -> URL? {
 | Method | What it does |
 |---|---|
 | `get()` | The file as it is now |
-| `links(expiresIn:)` | Where the file and its renditions are read, for an hour at most. `pb.storage.links(_:)` asks for up to 100 files at once. |
+| `links(expiresIn:)` | Where the file and its renditions are read, for an hour at most. `expiresIn` is the longest they live, in seconds: they may end up to a quarter of it sooner, and `expiresAt` says when. `pb.storage.links(_:)` asks for up to 100 files at once. |
 | `revokeLinks()` | Ends every link of the file given out until now |
 | `output(_:wait:)`, `outputs()` | A picture made of the file now, and the ones it was asked for |
 | `delete()` | Deletes this version, and no later one |
@@ -35439,6 +35566,31 @@ struct WaitingPurchases: View {
 A verified purchase removes its request. StoreKit may not report a declined one, so let the buyer dismiss the message. Dismissing it cancels nothing: a later approval is still delivered. The list never proves a purchase and does not block a new attempt.
 
 On a shared device, the App Store account may hold purchases for more than one Palbase user. If all the receipts belong to another user, `restore()` throws a `PalbaseError` with code `store_other_account`. Ask the buyer to sign in with the account they used for the purchase. When a restore also verifies this user's receipts, it returns their updated state. A verification or network failure still reaches the caller.
+
+## Sell on the web from a Mac or an iPhone app
+
+`openWebCheckout` opens a web plan's payment page in the browser for the signed-in buyer. Apple decides where an app may do that. An App Store app may in the United States storefront, beside In-App Purchase ([App Review Guideline 3.1.1(a)](https://developer.apple.com/app-store/review/guidelines/#in-app-purchase)). A Mac app you hand out yourself may everywhere. Show the button only while `canOpenWebCheckout()` is true.
+
+```swift
+import Palbase
+import PalbasePalPay
+
+@MainActor
+func webPlans(_ client: PalbaseClient) async throws -> [PalPayAPI.OfferingPlan] {
+    let sales = client.palpay.monetization
+    guard await sales.canOpenWebCheckout() else { return [] }
+    return try await sales.offerings("upgrade", currency: "EUR", channel: .web).refresh().plans
+}
+
+@MainActor
+func buyOnTheWeb(_ plan: PalPayAPI.OfferingPlan, reference: String, client: PalbaseClient) async throws {
+    try await client.palpay.monetization.openWebCheckout(plan, reference: reference)
+}
+```
+
+The browser brings the buyer back at `<bundle>://palbase/checkout?result=success`, or `result=canceled` when they turned back. Add the app's bundle id as a URL scheme in Xcode, and register the app in the project. Coming back proves nothing: the view above shows the access as soon as PalPay has confirmed the payment, whether or not the buyer returns.
+
+Keep one reference for an attempt and its retries. A sale of the simulator has no page: confirm it from the [terminal](/docs/palpay/cli#try-a-membership-in-the-simulator). To let buyers change their cards or billing details, open the address of `client.palpay.payments.portal(currency: "EUR", returnURL:)` and name an address of the same scheme there.
 
 ## List the customer's invoices
 
@@ -35718,7 +35870,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.78.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.79.0")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -38524,7 +38676,7 @@ A `StoredFile` is the same object everywhere, with the same names in its JSON: `
 |---|---|
 | `upload(uri, path, options)` | Stores what a content `Uri` names, as a file of the user's own |
 | `upload(file, path, options)`, `upload(data, path, options)` | The same for a `File` and a `ByteArray` |
-| `list(prefix, limit, cursor)` | The user's own files, newest first, a page at a time: `files` and `nextCursor` |
+| `list(prefix, limit, cursor)` | The user's own files, newest first, a page at a time: `files` and `nextCursor`, which the last page lacks. `prefix` is matched from the start of the path, the user's ID included |
 | `delete(path)` | Deletes the user's own file at a path |
 
 `path` is under the user's own ID (`"$userId/avatar.jpg"`), and a file already there is replaced. Without it the file gets a path no other has. `UploadOptions` takes:
@@ -38599,7 +38751,7 @@ suspend fun banner(photo: StoredFile): String? {
 | Function | What it does |
 |---|---|
 | `get()` | The file as it is now |
-| `links(expiresIn)` | Where the file and its renditions are read, for an hour at most. `pb.storage.links(refs)` asks for up to 100 files at once. |
+| `links(expiresIn)` | Where the file and its renditions are read, for an hour at most. `expiresIn` is the longest they live, in seconds: they may end up to a quarter of it sooner, and `expiresAt` says when. `pb.storage.links(refs)` asks for up to 100 files at once. |
 | `revokeLinks()` | Ends every link of the file given out until now |
 | `output(request, wait)`, `outputs()` | A picture made of the file now, and the ones it was asked for |
 | `delete()` | Deletes this version, and no later one |
@@ -40478,7 +40630,7 @@ A domain of the environment can serve its whole address, not its sign-in alone: 
 At the domain:
 
 - **Sessions.** A session begun at the domain names it as its issuer (`iss`), and its tokens open the environment's APIs at either address. A machine is told the environment's other issuers in `PALBASE_ISSUERS` — its domains, comma-separated `https://` addresses, unset while it has none: a backend that checks a user's token takes one whose `iss` is `PALBASE_URL` or one of those, and whose `aud` names that same `iss`; the keys are the environment's, read at `PALBASE_URL`.
-- **Storage.** A public file's `url` names [the CDN's address](/docs/backend/storage#the-cdn) wherever it is read. A signed upload URL asked for at the domain names the domain; one asked for at the environment's own address names that one. A signed download URL names [the CDN's address](/docs/backend/storage#the-cdn) wherever it is asked for. A signature is the environment's, not an address's: with the same path after `/signed/` and the same query, it reads at `/storage/signed/…` at the domain and at the environment's own address too. A video's, or a file's over 25 MiB, signed download URL names the environment's own address wherever it is asked for, as it is read there; read with a public or signed URL at the domain, such a file is redirected (`302`) to the same URL at the environment's own address.
+- **Storage.** A public file's `url` names [the CDN's address](/docs/backend/storage#the-cdn) wherever it is read. A signed upload URL asked for at the domain names the domain; one asked for at the environment's own address names that one. A signed download URL names [the CDN's address](/docs/backend/storage#the-cdn) wherever it is asked for. A signature is the environment's, not an address's: with the same path after `/signed/` and the same query, it reads at `/storage/signed/…` at the domain and at the environment's own address too. A video, or a file over 25 MiB, read at the domain with a public or signed URL is redirected (`302`) to its address at the CDN.
 - **Realtime.** The socket opens at `wss://api.example.com/realtime/v1/websocket`, as at the own address.
 - **What keeps the own address.** The addresses Palbase gives a provider, or hands out to be called later — payment providers' webhooks and payers' return pages, store notifications, an AI trigger's hook, install and connect links — name `https://<ref>.palbase.studio`, which answers whatever the domain does.
 - **Limits.** A request to the domain goes through the CDN in front of it: its body is 100 MB at most, and an answer not begun within 125 seconds is cut.
@@ -43692,6 +43844,8 @@ For new keys of the same account, open the account in Studio and choose **Enter 
 
 The page asks Stripe for a restricted key with these permissions. If you make the key yourself, open **Developers → API keys → Create secret key**, choose **Sharing with a third-party service** and then **Custom permissions**. Grant the permissions for the features you use and leave unrelated permissions at None. A key can connect even if a feature has insufficient access. Stripe then refuses the call that needs it when a buyer pays, a period renews or a dispute is answered. The purchase's history shows that work waiting with `reason: account_unavailable`.
 
+Work the provider refused is not lost. PalPay asks for it again by itself, at least every 15 minutes, and at once when you enter new keys. Subscribers keep what they paid for meanwhile. A checkout the provider never opened ends after 30 minutes. `refused_requests` on the connection counts the payments, refunds and subscriptions that wait.
+
 | Permission | Access | Stripe resource | What PalPay does with it |
 | --- | --- | --- | --- |
 | `connected_account_read` | read | Accounts | Read which account a live key is of, its country and its currency, when it is connected. A live key does not connect without it. |
@@ -43705,6 +43859,7 @@ The page asks Stripe for a restricted key with these permissions. If you make th
 | `balance_read` | read | Balance | Read the fee and net of a payment. |
 | `dispute_write` | write | Payment Disputes | Read a payment's disputes and submit evidence. |
 | `subscription_write` | write | Subscriptions | Read, change and cancel a subscription. |
+| `plan_write` | write | Prices | Make the price of the plan a subscriber moves to. |
 | `tax_settings_read` | read | Tax Settings | Optional. Check whether Stripe Tax setup is pending after Stripe rejects an automatic-tax invoice. |
 | `invoice_write` | write | Invoices | Read a subscription's periods and issue, pay or void a company's invoice. |
 | `coupon_write` | write | Coupons | Make the coupon an offer's discount is. |
@@ -43817,7 +43972,9 @@ In this catalog the `pro` product grants the `pro` entitlement. Only offer a new
 
 The view can display a verified entitlement even when a different device bought it. A pending transaction, a signed-out session or a read error must never trigger a second purchase. Enforce the same entitlement on the server. A refund withdraws rights from its own purchase. Another valid grant can still keep access active.
 
-On the web, subscribe to `pb.palpay.monetization.offerings("upgrade")`. Present the returned plans with their current prices and terms. On confirmation, pass the selected plan to `pb.palpay.monetization.purchase(plan, { reference })`. Keep that reference for retries. If a coupon expires or the selected offer changes, stop and ask the buyer to review the new price. A mobile store purchase stays under its store's renewal and refund rules.
+A provider collects a renewal after the new period has begun, Stripe about an hour later. Until it says how that went, the customer keeps their access, their limits and what is left of their credits, so a grant can end some hours after the period does, three days at most. If the payment fails or the subscription does not renew, they end at once. Meanwhile the subscription takes `cancel`, `resume` and `end`. Other changes answer 409 until the renewal is settled.
+
+On the web, subscribe to `pb.palpay.monetization.offerings("upgrade")`. Present the returned plans with their current prices and terms. On confirmation, pass the selected plan to `pb.palpay.monetization.purchase(plan, { reference })`. Keep that reference for retries. If the payment page opens in your app's own tab, add `returnUrl` and `cancelUrl`: the buyer comes back there once they paid, or when they turned back. Each is a page of a web app registered in the project. Coming back proves nothing, so read the access from PalPay. If a coupon expires or the selected offer changes, stop and ask the buyer to review the new price. A mobile store purchase stays under its store's renewal and refund rules.
 
 Keep the subscription active while the view is visible. Signing in can change which offers a customer sees. Publishing a catalog, editing a placement or publishing a [purchase screen](/docs/palpay/purchase-screens#update-an-open-screen) can also refresh a view. Only customer state confirms access.
 
@@ -43847,6 +44004,45 @@ export async function giveDays(palpay: PalPayServer, id: string, days: number, e
 - **The App Store** takes a reason: `customer_satisfaction`, `service_issue` or `other`. Apple extends one customer's subscription at most twice a year.
 - **A refund at Google Play** gives back the whole latest payment with `mode: "full"`, or the rest of the period with `mode: "prorated"`. Either ends the subscription at once. The account your Play Console invited needs **View financial data** and **Manage orders and subscriptions**.
 - **The answer** is 200 once the provider or the store has done it. A 202 means that it was asked and has not answered yet: read the purchase until the entry in its `history` is no longer `pending`. A 409 says who can do it instead, or what the store refused.
+
+### Move a subscriber to another plan
+
+Your server can move a web subscription to another plan of the same product group. The buyer does not check out again, and the subscription keeps its ID. Two actions do it:
+
+| | `plan` | `plan_now` |
+| --- | --- | --- |
+| Begins | With the next period | At once, with a full new period |
+| Charges | Nothing now | The new plan's price, less what is left of the current period |
+| Until then | The customer keeps the current plan. `next_plan` names the one to come | |
+| Fits | A cheaper plan, or another period length | A dearer plan |
+| Provider | Stripe and iyzico | Stripe |
+
+```ts
+import type { PalPayServer } from "palbase/server";
+
+type Plan = { product: string; plan: string; quantity?: number };
+
+export async function movePlan(palpay: PalPayServer, id: string, to: Plan, event: string) {
+  const { purchase } = await palpay.monetization.purchase(id);
+  return palpay.monetization.manage(id, {
+    action: "plan_now", ...to, version: purchase.version, event_ref: event,
+  }, { idempotencyKey: event });
+}
+```
+
+Ask the customer first and show them both prices: `plan_now` charges the card the subscription is paid with.
+
+- **To take a waiting change back,** send `plan` with the plan the subscription is on. While a change waits, seats, extensions and `plan_now` are refused with `plan_change_waiting`.
+- **A declined card** answers 402 with `plan_payment_failed` or `plan_payment_requires_action`, and nothing changes.
+- **`plan_now` needs a plan that costs more** than what is left of the period. A cheaper one answers `plan_costs_less`: send `plan`.
+- **`plan_now` answers `plan_refused`** in a period you extended, or in which a change to a plan of another period was taken back. Stripe takes nothing off for what is left of it. Send `plan`, or wait for the next period.
+- **What the earlier plan gave** ends with it: its access, limits and unused credits. Credits with `rollover: "all"` stay, but for those of the period `plan_now` cuts short: its rest is given back. Its invoices stay, and each names the `plan` it was for.
+- **The earlier payment** pays for the new period too when `plan_now` took its rest off. Refund it in full, or lose a dispute over it, and the subscription ends. `plan_now` answers `period_refunded` while a payment of the current period is disputed or was given back.
+- **A running discount** ends with `plan_now`. With `plan` the answer is `discount_running` until the discounted periods are over.
+- **iyzico** moves a subscription only with its next period, and only to a plan of the same length.
+- **Stripe** needs **Prices: write** on the connection's key. PalPay makes one price for each plan a subscriber moves to, so the plan appears among the products of your Stripe account. Without the permission the answer is `price_write_permission_required`: add it to the key in Stripe and ask again.
+
+In the App Store and Google Play the customer changes plans in your app or in the store.
 
 ## Apply a referral discount
 
@@ -43924,6 +44120,8 @@ When a user is deleted in auth, PalPay does the following:
 - It deletes the customer it made for them in your Stripe account, with their contact and cards. A payment still under way or a running subscription is waited for first.
 
 Orders, refunds and invoices stay under a customer ID that no longer leads to the person, so your books still add up. What Stripe and iyzico keep about past payments stays in your account with them. Subscriptions bought in the App Store or Google Play are canceled by the customer in the store. For a customer without an account, use `palpay:customers:retire`.
+
+Deleting an environment ends none of its subscriptions: those at your own Stripe or iyzico account go on charging, because you may be moving them elsewhere. If you aren't, end them first with `palpay:subscriptions:manage`. For 7 days Studio's **Environments** page can restore the environment with its payments; after that PalPay's records are gone, and your account with the provider has the only ones.
 
 
 
@@ -44691,9 +44889,10 @@ export async function sellToTeam(team: string, order: string) {
 | With Billing | With PalPay |
 | --- | --- |
 | `getCustomer`, `isEntitled` | `customers.state(id)` and its `grants` |
-| `searchCustomers` | `customers.list` |
+| `searchCustomers` | `customers.list` with `q`. It takes a purchase or invoice ID too, but not an email address, and of Apple's transactions only the original one. |
 | `createCheckout` | `customers.sell` |
 | `changeSubscriptionQuantity` | `monetization.manage(id, { action: "seats", quantity })`, or `seats_now` to add seats within the period |
+| None | `monetization.manage(id, { action: "plan", product, plan })`, or `plan_now` to begin at once, [moves a web subscription to another plan](/docs/palpay/overview#move-a-subscriber-to-another-plan) |
 | `cancelSubscription` | `monetization.manage(id, { action: "cancel" })`, or `end` to end it at once |
 | `extendSubscription` | `monetization.manage(id, { action: "extend", days })`, with a `reason` for the App Store |
 | `refundSubscription` | On Google Play `monetization.manage(id, { action: "refund", mode })`. On the web `payments.refund` of the period's payment, then `manage` with `end`. [What each allows](/docs/palpay/overview#help-a-subscriber) |
@@ -44704,7 +44903,10 @@ export async function sellToTeam(team: string, order: string) {
 | `saveCatalog` | `monetization.publish` |
 | `planCatalog`, `confirmCatalogPlan` | `monetization.stores.lacking`, `monetization.stores.write` |
 | `createCoupon`, `revokeCoupon`, `listCouponCodes` | `monetization.coupons.create`, `revoke`, `codes` |
+| `startExperiment`, `getExperimentResults`, `stopExperiment`, `declareExperimentWinner` | `monetization.experiments.start`, `results`, `stop`, `choose` |
 | `getChart`, `getChartsOverview` | `monetization.reports.chart`, `overview` |
+| `connectAppleKey`, `connectGoogle` | `monetization.stores.connect`, or `stores.delegate` for a page where the key's owner enters it. A Google Play app needs no key once [Google Play is connected](/docs/palpay/cli#connect-a-new-app) to the environment. |
+| `payments.createStripeAppGrant` | `connections.delegate`: a one-time page where the account's owner enters a restricted key. PalPay does not connect through the Stripe App. |
 | `deleteCustomer` | `customers.retire` |
 
 Each write takes an `idempotencyKey` you keep for its retries. `manage` also takes the subscription's current `version` and an `event_ref` of yours, so that two people changing one subscription at once cannot undo each other.
@@ -44716,8 +44918,8 @@ Each write takes an `idempotencyKey` you keep for its retries. `manage` also tak
 | `billing.me()`, `onCustomerInfo` | `palpay.snapshot`, `palpay.subscribe`. `palpay.access("pro")` answers for one entitlement. |
 | `billing.offerings()` | `palpay.monetization.offerings(placement)` |
 | `billing.paywall(placement)` | `palpay.monetization.placement(placement)` |
-| `billing.checkout()` | `palpay.monetization.purchase(plan)` |
-| `billing.portal()` | `palpay.payments.portal(currency)` |
+| `billing.checkout({ successUrl, cancelUrl })` | `palpay.monetization.purchase(plan, { returnUrl, cancelUrl })`, then open the `redirect_url` or the order's page |
+| `billing.portal(returnUrl)` | `palpay.payments.portal(currency, { returnUrl })` |
 | `billing.cancelSubscription(id)` | `palpay.monetization.manage(purchase, "cancel")` |
 | `billing.offers()`, `offerShown`, `claimOffer`, `redeemCoupon` | `palpay.monetization.offers()`, `view`, `claim`, `redeem` |
 | `billing.redemptionLink()`, `redeem` | `palpay.monetization.prepareRedemption()`, `redeemPurchase` |
@@ -44732,20 +44934,25 @@ Each write takes an `idempotencyKey` you keep for its retries. `manage` also tak
 
 They can also cancel a subscription there at the end of its period. PalPay makes the page's settings itself, so there is nothing to save in Stripe's dashboard, and your own settings for that page do not apply to it. What the buyer changes comes back to PalPay: `palpay.customer.changed` follows for saved cards and billing details, and `palpay.purchase.changed` when a subscription is paid or canceled. A buyer with neither at Stripe is answered 404, and a guest 403 `account_required`: they sign in first. It is the same for a company's page your backend opens.
 
+The payment page and this one lead back to your app when you name an address. It has to be a page of a web app registered in the project, or a native app's own scheme. PalPay refuses any other with `return_url_not_allowed`.
+
+In a Mac or an iPhone app, `billing.openWebCheckout(product:plan:)` is `palpay.monetization.openWebCheckout(plan)`, with a plan of `offerings(placement, channel: .web)`. A Mac app you hand out yourself may open it in every country. [Sell on the web from a Mac or an iPhone app](/docs/ios/palpay#sell-on-the-web-from-a-mac-or-an-iphone-app) shows it.
+
 The [iOS](/docs/ios/palpay) and [Android](/docs/android/palpay) SDKs use the same names. A release calls one of the two: remove Billing's client in the release that starts PalPay's, so that a purchase is reported once.
 
 ## Listen to PalPay's events
 
 | With Billing | With PalPay |
 | --- | --- |
-| `billing.customer.changed` | `palpay.customer.changed` |
-| `billing.entitlement.changed` | `palpay.access.changed` |
+| `billing.customer.changed`, `billing.entitlement.changed`, `billing.customer.merged`, `billing.customer.erased` | `palpay.customer.changed`. It names the customer and not the entitlement, so read `customers.state` again. `palpay.access.changed` is about access your server gives or takes back by hand, and nothing else. |
 | `billing.purchase.completed`, `billing.subscription.changed` | `palpay.purchase.changed` |
 | `billing.refund.changed` | `palpay.refund.created`, `palpay.refund.succeeded`, `palpay.refund.failed` |
 | `billing.credits.low`, `billing.credits.depleted` | `palpay.credits.low`, `palpay.credits.depleted` |
 | `billing.quota.threshold`, `billing.quota.exhausted` | `palpay.quota.threshold`, `palpay.quota.exhausted` |
 | `billing.coupon.redeemed`, `billing.offer.redeemed` | `palpay.coupon.activated`, `palpay.offer.used` |
 | `billing.catalog.changed`, `billing.paywall.published`, `billing.store.changed` | `palpay.catalog.published`, `palpay.paywall.published`, `palpay.store.changed` |
+| `billing.catalog.applied` | None. `monetization.stores.writeResult` answers what each store said. |
+| `billing.ownership.transferred` | None. A store subscription stays with the first person who reported it. |
 
 Listen to both until no customer is left with Billing. A journey or a campaign that starts at a Billing event needs a second one for PalPay's.
 
@@ -45929,10 +46136,10 @@ Handle `PaymentResult.authorized` separately in exhaustive switches. It means th
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.78.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
+Add `https://github.com/palgroup/palbase-swift` (0.79.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.78.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.79.0")
 ```
 
 Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
@@ -52412,11 +52619,11 @@ try {
 |---|---|
 | `package` | A device on its home screen, or a browser on your site. Say `platform` then |
 | `model`, `os` | The newest phone. For a site, a browser of a desktop's size |
-| `idleMinutes` | 10 minutes without use, then it closes |
+| `idleMinutes` | 10 minutes without use, then it closes. A phone in the cloud stays longer while another is free |
 | `maxMinutes` | 60 minutes at most |
 | `giveBackAfterSeconds` | A person who takes the device from an agent holds it until they give it back |
 
-A device ends when you close it, nobody uses it, or its longest time passes: `end_reason` says which. One that went wrong is `failed`, and `failure` says why. Nothing a person did on it is kept: the next device starts clean.
+A device ends when you close it, nobody uses it, or its longest time passes: `end_reason` says which. A phone or a tablet in the cloud that nobody uses is kept past `idleMinutes`, up to `maxMinutes`, while another is free for whoever asks next: come back before then and it is as you left it. One whose owner has limits, or that was opened through a shared link, is not kept. One that went wrong is `failed`, and `failure` says why. Nothing a person did on it is kept: the next device starts clean.
 
 ## Open a web site
 
@@ -52830,6 +53037,7 @@ struct OwnMac: View {
             case .starting: ProgressView("Getting this Mac ready")
             case .on(let machine): Text("Devices open on this Mac (\(machine))")
             case .ended: Button("Start again") { Task { await start() } }
+            @unknown default: EmptyView()
             }
         }
         .task(id: person) { await start() }
@@ -53231,9 +53439,9 @@ What the platform keeps of them, with the secret key:
 
 A machine reaches the internet as any server does — a payment provider's API, a webhook of yours, a package registry — on any port but 25: send mail through a provider's API or its submission port (587). It reaches nothing of the platform's own network: not another project's machine and not the platform's services, except at the platform's public address, as any client of it does.
 
-What a project's machines send to the internet is counted, in bytes, as **Machine internet traffic** on the project's usage page (`machines.egress`). What they send to the platform at its public address, what goes to their databases, and what they take from the internet is not. What the project's answers send its clients — its machines' answers, its modules' (files storage hands out among them) — is counted as **Response traffic** (`edge.egress`), in bytes on the wire.
+What a project's machines send to the internet is counted, in bytes, as **Machine internet traffic** on the project's usage page (`machines.egress`). What they send to the platform at its public address, what goes to their databases, and what they take from the internet is not. What the project's answers send its clients — its machines' answers, its modules' (files storage hands out among them) — is counted as **Response traffic** (`edge.egress`), in bytes on the wire. Private files, videos and files over 25 MiB are sent by the CDN and counted as **Files through the CDN** (`storage.delivered`).
 
-A free project sends 5 GB a month at full speed: its machines' internet traffic and its response traffic together. Past it, until the month ends (UTC), it is slowed, never stopped — every byte still goes:
+A free project sends 5 GB a month at full speed: its machines' internet traffic, its response traffic, its files through the CDN, its databases' client traffic and its sites' traffic together. Past it, until the month ends (UTC), it is slowed, never stopped — every byte still goes:
 - its machines send to the internet at about 256 kbit/s between them — each copy of a machine its share; requests still go out, connections open at once and downloads keep going; what they send takes longer;
 - its machines' answers to their clients go at about 256 kbit/s between them, as do the files its storage hands out (about 256 kbit/s for the project); its other answers — the API's JSON, realtime — are counted but not slowed.
 
@@ -53262,7 +53470,7 @@ Every machine reaches the internet from one small range of addresses, the platfo
 | Logs kept | 7 days, up to 1,200 lines a minute per machine; on Free, 1 GiB a month, then no new line kept until the month ends |
 | Images kept | On Free, 1 GiB: past it the sites' build caches, then the machines' older images are taken back — never the image a machine runs, nor its newest; on Pay as you go $0.2625 a GiB-month past it |
 | Tasks put on the queues | 1 million a month free; past it, on Free no task is put until the month ends (`429 quota_exceeded`), on Pay as you go $0.40 a million |
-| Traffic, free project | 5 GB a month at full speed, machine internet traffic, response traffic, database client traffic and site traffic together; then all of them, and storage's files, at about 256 kbit/s until the month ends (UTC); see [Reaching the internet](#reaching-the-internet) |
+| Traffic, free project | 5 GB a month at full speed, machine internet traffic, response traffic, files through the CDN, database client traffic and site traffic together; then all of them, and storage's files, at about 256 kbit/s until the month ends (UTC); see [Reaching the internet](#reaching-the-internet) |
 | Connections to the internet open at once | Per copy of a machine, by its memory: 4,096 for 256 MiB, twice that for each doubling — 8,192 (`starter`), 32,768 (`standard-1x`, `dedicated-1x` and larger). One more is refused at once (`connection refused` / a reset). Connections to the platform, to your databases and DNS queries are not counted. Close connections you no longer use, and pool those you reuse |
 
 ## Related
@@ -53845,6 +54053,27 @@ A trial takes `--input` as a run does. It is given **none of the project's secre
 
 `newest_only: pull_request` stops a pull request's older runs when it is pushed to again. `push` does the same for each branch; name both as a list.
 
+`lock` beside `jobs` lets a workflow's runs go **one at a time**, each from its first job to its last. A release that has begun is finished, and never stopped halfway:
+
+```yaml
+on:
+  push: { branches: [main] }
+
+lock: release
+
+jobs:
+  build:
+    runner: mac
+    steps: [./scripts/build.sh]
+    artifacts: [build/Notes.dmg]
+  publish:
+    runner: linux
+    needs: [build]
+    steps: [./scripts/publish.sh]
+```
+
+The runs of every workflow of the repository that names the same lock take turns, in their order. Of the pushes that wait only the newest is run: a later push to the branch takes the place of the one that has not begun. A run of a tag or one started by hand waits its turn and gives it up to nobody.
+
 ### Starting a run by hand
 
 ```sh
@@ -53924,13 +54153,13 @@ At most three runs follow one another, and a trial is not followed. A workflow t
 | Field | What it is |
 |---|---|
 | `runner` | The machine, by its size: `linux`, `linux-4`, `linux-8`, `linux-16` or `mac`. [The machine](#the-machine) says what each has and costs. |
-| `steps` | What runs, in order. A step is a command, or `run` with `name`, `dir`, `env` and `when`. |
+| `steps` | What runs, in order. A step is a command, or `run` with `name`, `dir`, `env`, `secrets` and `when`. |
 | `needs` | The jobs that come before it. Jobs that do not need each other run side by side. |
 | `when` | What the jobs it needs came to: `success` (the default), `failure` or `always`. |
 | `if` | A [condition](#a-job-that-depends-on-what-came-before) on their values, the inputs and the event. |
 | `only` | The runs this job is in: [What starts a run](#what-starts-a-run). |
 | `env` | Variables of its steps. The workflow has an `env` of its own, for every job. |
-| `secrets` | The names of the secrets its steps are given. |
+| `secrets` | The names of the secrets its steps are given. [A step can have its own](#a-secret-for-one-step). |
 | `inputs` | The names of the values it takes from a [run started by hand](#starting-a-run-by-hand). |
 | `permissions` | What its steps may do in the repository: [A token for the repository](#a-token-for-the-repository). |
 | `image` | A container image its steps run in, in place of the machine itself. On Linux only. |
@@ -53940,7 +54169,7 @@ At most three runs follow one another, and a trial is not followed. A workflow t
 | `outputs` | The names of the values it leaves to the jobs that need it. |
 | `artifacts` | Files kept when the job ends, and given to the jobs that need it. |
 | `timeout` | From `1m` to `6h`; an hour when left out. |
-| `lock` | A name shared by jobs that must never run at the same time, in any run. |
+| `lock` | A name shared by jobs that must never run at the same time, in any run. For whole runs, name it [beside `jobs`](#what-starts-a-run). |
 | `history` | `true` checks out every commit, branch and tag, and not the run's commit alone. |
 
 ### The machine
@@ -54117,6 +54346,8 @@ upload:
 
 Download them with `palbase workflows:artifacts <run> --job build --to dist.tar.gz`. In the archive, the repository's files are under `repository/` and those of the home folder (`~/`) under `home/`. They are kept for 13 days.
 
+The job that needs them takes what is named under `artifacts` and nothing else: an archive that holds another file is refused, and so is one whose files are reached through a link: name them by the folder it leads to. A job that builds with other people's code can therefore not write over the scripts or the settings of the one that has your keys.
+
 A `cache` only saves time, and a run never depends on it. Its `key` names the files that decide what it holds, such as a lockfile. While they are unchanged the cache is used as it is; once they change, the newest one is brought and a new one is kept when the job succeeds. A branch reads its own caches and the default branch's.
 
 One archive holds 4 GiB at most, compressed. A project keeps 50 GB of artifacts and caches, and the oldest go first.
@@ -54128,6 +54359,22 @@ The jobs read a set of their own, `pipelines`, apart from the ones your machines
 - **They are never read back.** Not by a person, nor by a key: a value is changed by setting it again.
 - **They are masked in the log**, wherever a step prints one.
 - **A stranger's pull request is given none.** A pull request from a fork waits until one of you reads it and lets it go with `palbase workflows:allow <run>`. It then runs without secrets and without the repository's caches.
+
+### A secret for one step
+
+A build runs other people's code: its packages, and their scripts. Name a secret on the step that needs it, and no other step has it:
+
+```yaml
+release:
+  runner: mac
+  steps:
+    - ./scripts/build-mac-app.sh
+    - name: Notarize
+      secrets: [NOTARY_KEY, NOTARY_KEY_ID, NOTARY_ISSUER]
+      run: ./scripts/notarize.sh
+```
+
+It is masked in the whole job's log. The steps share one machine all the same, so what must never meet the build belongs in a job of its own, which takes the build's `artifacts`.
 
 ### A secret for some branches alone
 
@@ -54682,7 +54929,9 @@ In Studio: **Preview access** on the site's page. The pass rides in the address 
 
 ## Your own domain
 
-A site or a machine answers at a domain of your own too:
+A site or a machine answers at a domain of your own too. A name you have elsewhere is added here; one you do not have yet is [bought at Palbase](/docs/machines/domains), its records written for you.
+
+To add one you have:
 
 ```sh
 palbase hosting:domains:add example.com              # the site "web": example.com and www.example.com, example.com redirecting to www
@@ -54727,6 +54976,105 @@ A machine of a shared size sleeps when it has had no request for 15 minutes, and
 ## Abuse
 
 A site that breaks the [terms of use](/legal/terms) — phishing, malware, content that is not yours to publish — is taken down by the platform: its addresses answer with a page saying so, and the owners and admins of its organization are mailed why. Report one to **abuse@palbase.app**.
+
+
+
+<!-- ===== machines/domains ===== -->
+
+# Buying a Domain
+
+Palbase sells domain names: a `.com` name, for a year at a time, connected to a site or a machine of yours with its DNS and its certificate written for you. A name you have elsewhere needs none of this: [add it to its site or machine](/docs/machines/hosting#your-own-domain).
+
+> Sales open organization by organization. Where **Domains** in Studio shows no **Buy a domain**, they have not opened for yours yet.
+
+## Look a name up
+
+```sh
+palbase domains:search getkora.com
+```
+
+It says whether the name is free, what its first year costs and what each year after it costs, before tax. When it is taken, a few names near it are offered. In Studio: the organization's **Domains › Buy a domain**.
+
+## Buy it
+
+```sh
+palbase domains:buy getkora.com                       # the project's only site or machine
+palbase domains:buy getkora.com --site web            # a site of the environment
+palbase domains:buy getkora.com --machine api
+palbase domains:buy getkora.com --primary apex        # getkora.com answers, www.getkora.com redirects to it
+palbase domains:buy getkora.com --only                # getkora.com alone
+palbase domains:buy getkora.com --org "Kora"          # kept for later, connected to nothing
+palbase domains:buy getkora.com --dry-run             # the offer alone, nothing is ordered
+```
+
+The whole offer is shown before anything is charged: whom the name is registered to, which account and card pay, the price with its tax, what a year after costs, and what the project's plan becomes. Each consent is asked for by itself. An offer holds for 15 minutes.
+
+What the order still needs is done on its page in Studio: the registrant's details, a card, your bank's approval. The terminal opens that page, waits, and goes on by itself.
+
+A name bought for a site or a machine moves its project to Pay as you go, whose terms are on the offer. A name bought for the organization alone changes no plan.
+
+### What happens with the money
+
+The card is charged first, then the name is registered. When the registry refuses the name, all of the payment is given back to the same card. When the registry does not answer, the order is looked up and never sent twice. A registered name cannot be cancelled or refunded: that is the registry's rule for every `.com`.
+
+### A purchase goes on without the terminal
+
+```sh
+palbase domains:orders                    # the organization's purchases
+palbase domains:resume <order>            # from any computer
+palbase domains:status getkora.com        # payment, registration, address check, DNS and HTTPS, each by itself
+palbase domains:status --order <order> --wait
+```
+
+## The registrant
+
+A name belongs to its registrant, the person or company it is registered to. Their details have to be true. The registrar mails them a link to confirm their address, and a name whose address is not confirmed within 14 days is suspended until it is. **Domains** in Studio says so, and sends the mail again.
+
+The details are kept once for the organization, by an owner or an admin, and used for the names it buys next. They are not published with the name.
+
+A mistake in the details of a name you have is corrected on its own page: **Domains › the name › Correct details**. The registrar takes the new details, and a new address is mailed a link to confirm. Whom your next names are registered to does not change with it. Another person or company cannot be put in their place there; write to support for that.
+
+## DNS
+
+A name bought here has its DNS here. Palbase writes the records its site or machine needs, and changes them when you connect the name elsewhere. Add your own beside them, for mail or for a check another service asks for: **Domains › the name › Add record**. A record Palbase wrote cannot be removed by hand; a `CAA` record that would keep our certificate from being issued is refused while the name answers for something here.
+
+## Renewal
+
+A name is bought for a year and is not renewed unless you say so, at the purchase or later: **Domains › the name › Renew every year**. You agree to the most a year may cost, and more than that is never charged. Without renewal the name ends on its day, and its site stops answering there.
+
+## Who may do what
+
+| | Owner, admin | Member | Access token |
+|---|---|---|---|
+| Look a name up, see the names and orders | yes | yes | yes |
+| Buy, turn renewal on or off | yes | no | no |
+| DNS, where it leads, the registrant | yes | no | an admin's |
+
+Where another organization pays for yours, its owners and admins approve the purchase. A script or an agent never buys: with `--yes`, `--non-interactive` or an access token the command makes the offer, charges nothing and ends with `approval_required` and the page a person approves it on.
+
+## From your server
+
+`palbase/cloud` reads and manages the names of an organization:
+
+```ts
+// domains.ts
+import { PalbaseCloud } from "palbase/cloud";
+
+const cloud = new PalbaseCloud({ token: process.env.PALBASE_ORG_TOKEN! });
+const id = process.env.PALBASE_ORG_ID!;
+
+const { data: found } = await cloud.domains.search({ path: { id }, query: { q: "getkora" } });
+for (const one of found.names) console.log(one.name, one.status, one.registration_minor);
+
+// The names the organization has, and a record of your own beside Palbase's.
+const { data: mine } = await cloud.domains.list({ path: { id } });
+const domain = mine.domains[0].registration_id;
+const { data: dns } = await cloud.domains.dns({ path: { id, domain } });
+await cloud.domains.changeDns({
+  path: { id, domain },
+  body: { version: dns.version, add: [{ type: "TXT", host: "getkora.com", value: "v=spf1 -all", ttl: 3600 }], remove: [] },
+});
+```
 
 
 

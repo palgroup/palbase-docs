@@ -86,7 +86,7 @@ export const pb = createClient({
 });
 ```
 
-`{ attempts: 1 }` turns retries off. A call you abort is not retried.
+`{ attempts: 1, maxWaitSeconds: 0 }` turns retries off. A call you abort is not retried.
 
 ## A refused token
 

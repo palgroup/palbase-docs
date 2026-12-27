@@ -13,7 +13,7 @@
 > is the deploy; the CLI (`npx palbase`) does the rest — client apps, payment
 > channels, the IAP catalog, environments, tokens.
 
-SDKs these pages teach: palbase 0.184.0, palbase-android 0.64.0, palbase-swift 0.78.0
+SDKs these pages teach: palbase 0.185.0, palbase-android 0.64.0, palbase-swift 0.79.0
 
 Every page is named below. What each one covers is in its section's index — the first link of each section — one fetch further.
 
@@ -294,6 +294,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Pipelines](https://palbase.studio/docs/machines/pipelines)
 - [Databases](https://palbase.studio/docs/machines/databases)
 - [Sites, Previews & Domains](https://palbase.studio/docs/machines/hosting)
+- [Buying a Domain](https://palbase.studio/docs/machines/domains)
 - [Backups & Restore](https://palbase.studio/docs/machines/backups)
 
 ## Optional

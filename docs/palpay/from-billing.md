@@ -74,9 +74,10 @@ export async function sellToTeam(team: string, order: string) {
 | With Billing | With PalPay |
 | --- | --- |
 | `getCustomer`, `isEntitled` | `customers.state(id)` and its `grants` |
-| `searchCustomers` | `customers.list` |
+| `searchCustomers` | `customers.list` with `q`. It takes a purchase or invoice ID too, but not an email address, and of Apple's transactions only the original one. |
 | `createCheckout` | `customers.sell` |
 | `changeSubscriptionQuantity` | `monetization.manage(id, { action: "seats", quantity })`, or `seats_now` to add seats within the period |
+| None | `monetization.manage(id, { action: "plan", product, plan })`, or `plan_now` to begin at once, [moves a web subscription to another plan](https://palbase.studio/docs/palpay/overview#move-a-subscriber-to-another-plan) |
 | `cancelSubscription` | `monetization.manage(id, { action: "cancel" })`, or `end` to end it at once |
 | `extendSubscription` | `monetization.manage(id, { action: "extend", days })`, with a `reason` for the App Store |
 | `refundSubscription` | On Google Play `monetization.manage(id, { action: "refund", mode })`. On the web `payments.refund` of the period's payment, then `manage` with `end`. [What each allows](https://palbase.studio/docs/palpay/overview#help-a-subscriber) |
@@ -87,7 +88,10 @@ export async function sellToTeam(team: string, order: string) {
 | `saveCatalog` | `monetization.publish` |
 | `planCatalog`, `confirmCatalogPlan` | `monetization.stores.lacking`, `monetization.stores.write` |
 | `createCoupon`, `revokeCoupon`, `listCouponCodes` | `monetization.coupons.create`, `revoke`, `codes` |
+| `startExperiment`, `getExperimentResults`, `stopExperiment`, `declareExperimentWinner` | `monetization.experiments.start`, `results`, `stop`, `choose` |
 | `getChart`, `getChartsOverview` | `monetization.reports.chart`, `overview` |
+| `connectAppleKey`, `connectGoogle` | `monetization.stores.connect`, or `stores.delegate` for a page where the key's owner enters it. A Google Play app needs no key once [Google Play is connected](https://palbase.studio/docs/palpay/cli#connect-a-new-app) to the environment. |
+| `payments.createStripeAppGrant` | `connections.delegate`: a one-time page where the account's owner enters a restricted key. PalPay does not connect through the Stripe App. |
 | `deleteCustomer` | `customers.retire` |
 
 Each write takes an `idempotencyKey` you keep for its retries. `manage` also takes the subscription's current `version` and an `event_ref` of yours, so that two people changing one subscription at once cannot undo each other.
@@ -99,8 +103,8 @@ Each write takes an `idempotencyKey` you keep for its retries. `manage` also tak
 | `billing.me()`, `onCustomerInfo` | `palpay.snapshot`, `palpay.subscribe`. `palpay.access("pro")` answers for one entitlement. |
 | `billing.offerings()` | `palpay.monetization.offerings(placement)` |
 | `billing.paywall(placement)` | `palpay.monetization.placement(placement)` |
-| `billing.checkout()` | `palpay.monetization.purchase(plan)` |
-| `billing.portal()` | `palpay.payments.portal(currency)` |
+| `billing.checkout({ successUrl, cancelUrl })` | `palpay.monetization.purchase(plan, { returnUrl, cancelUrl })`, then open the `redirect_url` or the order's page |
+| `billing.portal(returnUrl)` | `palpay.payments.portal(currency, { returnUrl })` |
 | `billing.cancelSubscription(id)` | `palpay.monetization.manage(purchase, "cancel")` |
 | `billing.offers()`, `offerShown`, `claimOffer`, `redeemCoupon` | `palpay.monetization.offers()`, `view`, `claim`, `redeem` |
 | `billing.redemptionLink()`, `redeem` | `palpay.monetization.prepareRedemption()`, `redeemPurchase` |
@@ -115,20 +119,25 @@ Each write takes an `idempotencyKey` you keep for its retries. `manage` also tak
 
 They can also cancel a subscription there at the end of its period. PalPay makes the page's settings itself, so there is nothing to save in Stripe's dashboard, and your own settings for that page do not apply to it. What the buyer changes comes back to PalPay: `palpay.customer.changed` follows for saved cards and billing details, and `palpay.purchase.changed` when a subscription is paid or canceled. A buyer with neither at Stripe is answered 404, and a guest 403 `account_required`: they sign in first. It is the same for a company's page your backend opens.
 
+The payment page and this one lead back to your app when you name an address. It has to be a page of a web app registered in the project, or a native app's own scheme. PalPay refuses any other with `return_url_not_allowed`.
+
+In a Mac or an iPhone app, `billing.openWebCheckout(product:plan:)` is `palpay.monetization.openWebCheckout(plan)`, with a plan of `offerings(placement, channel: .web)`. A Mac app you hand out yourself may open it in every country. [Sell on the web from a Mac or an iPhone app](https://palbase.studio/docs/ios/palpay#sell-on-the-web-from-a-mac-or-an-iphone-app) shows it.
+
 The [iOS](https://palbase.studio/docs/ios/palpay) and [Android](https://palbase.studio/docs/android/palpay) SDKs use the same names. A release calls one of the two: remove Billing's client in the release that starts PalPay's, so that a purchase is reported once.
 
 ## Listen to PalPay's events
 
 | With Billing | With PalPay |
 | --- | --- |
-| `billing.customer.changed` | `palpay.customer.changed` |
-| `billing.entitlement.changed` | `palpay.access.changed` |
+| `billing.customer.changed`, `billing.entitlement.changed`, `billing.customer.merged`, `billing.customer.erased` | `palpay.customer.changed`. It names the customer and not the entitlement, so read `customers.state` again. `palpay.access.changed` is about access your server gives or takes back by hand, and nothing else. |
 | `billing.purchase.completed`, `billing.subscription.changed` | `palpay.purchase.changed` |
 | `billing.refund.changed` | `palpay.refund.created`, `palpay.refund.succeeded`, `palpay.refund.failed` |
 | `billing.credits.low`, `billing.credits.depleted` | `palpay.credits.low`, `palpay.credits.depleted` |
 | `billing.quota.threshold`, `billing.quota.exhausted` | `palpay.quota.threshold`, `palpay.quota.exhausted` |
 | `billing.coupon.redeemed`, `billing.offer.redeemed` | `palpay.coupon.activated`, `palpay.offer.used` |
 | `billing.catalog.changed`, `billing.paywall.published`, `billing.store.changed` | `palpay.catalog.published`, `palpay.paywall.published`, `palpay.store.changed` |
+| `billing.catalog.applied` | None. `monetization.stores.writeResult` answers what each store said. |
+| `billing.ownership.transferred` | None. A store subscription stays with the first person who reported it. |
 
 Listen to both until no customer is left with Billing. A journey or a campaign that starts at a Billing event needs a second one for PalPay's.
 

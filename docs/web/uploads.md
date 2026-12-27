@@ -60,7 +60,7 @@ export function show(img: HTMLImageElement, photo: StoredFile): void {
 | Call | What it does |
 |---|---|
 | `upload(file, options?)` | Stores a file of the user's own. A `File`, a `Blob` or bytes. |
-| `list({ prefix?, limit?, cursor? })` | The user's own files, newest first, a page at a time: `{ files, nextCursor }` |
+| `list({ prefix?, limit?, cursor? })` | The user's own files, newest first, a page at a time: `{ files, nextCursor }`. The last page has no `nextCursor`. `prefix` is matched from the start of the path, the user's ID included (`<user id>/2026/`). |
 | `delete(path)` | Deletes the user's own file at a path |
 
 | `upload` option | What it does |
@@ -73,6 +73,24 @@ export function show(img: HTMLImageElement, photo: StoredFile): void {
 | `checksumSha256` | The bytes' SHA-256 in hex. Bytes that do not match are refused. |
 | `signal` | An `AbortSignal` that cancels it. |
 
+`upload` sends the file again by itself, up to three times in all, when storage was busy or the connection dropped, and it is stored once. It does not tell how much of the file went: `onProgress` is an [upload route](#an-upload-route)'s, and a signed URL has [its own way](#progress).
+
+```ts
+// src/library.ts
+import type { StoredFile } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+/** Every file the user has in the bucket, a page at a time. */
+export async function* library(bucket: string): AsyncGenerator<StoredFile[]> {
+  let cursor: string | undefined;
+  do {
+    const page = await pb.storage.bucket(bucket).list({ limit: 50, ...(cursor ? { cursor } : {}) });
+    yield page.files;
+    cursor = page.nextCursor;
+  } while (cursor);
+}
+```
+
 ## One file
 
 Keep a file's `ref`, `{ objectId, version }`, to ask about it later. `pb.storage.file(ref)` is that version of it, wherever it was moved:
@@ -82,10 +100,15 @@ Keep a file's `ref`, `{ objectId, version }`, to ask about it later. `pb.storage
 import type { FileRef, StoredFile } from "palbase/web";
 import { pb } from "./lib/palbase";
 
-/** A private file's address, for a quarter of an hour. Ask again once it ends. */
+/** A private file's address, for a quarter of an hour at most. Ask again once it ends. */
 export async function open(ref: FileRef): Promise<string> {
   const { url } = await pb.storage.file(ref).links({ expiresIn: 900 });
   return url;
+}
+
+/** Ends every link of the file given out until now. The file stays, and its owner may ask for another link. */
+export async function stopSharing(ref: FileRef): Promise<void> {
+  await pb.storage.file(ref).revokeLinks();
 }
 
 /** What a list of private files shows, with one request: null for a file that is gone, or not this user's to read. */
@@ -102,7 +125,7 @@ export async function banner(photo: StoredFile): Promise<string | null> {
 
 Put a link in an `<img>`, or read the bytes with `pb.storage.download(url)`, which answers a `Response`. It takes a file's `url` and its `variants` too.
 
-A link opens the file for whoever holds it, for an hour at most, and ends sooner when the user signs out or its owner calls `revokeLinks()`. The address then answers `403 link_expired` (`storageFailure` says `expired`): ask for another. The link of a file that was replaced or deleted answers `404`. See [Links to private files](https://palbase.studio/docs/backend/storage#links-to-private-files).
+A link opens the file for whoever holds it, for an hour at most. `expiresIn` is the longest it lives and it may end up to a quarter of that sooner: `expiresAt` says when, as an ISO 8601 string. It ends early when the user signs out or its owner calls `revokeLinks()`. The address then answers `403 link_expired` (`storageFailure` says `expired`): ask for another. The link of a file that was replaced or deleted answers `404`. See [Links to private files](https://palbase.studio/docs/backend/storage#links-to-private-files).
 
 ## A URL your backend signed
 
