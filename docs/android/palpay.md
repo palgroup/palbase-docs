@@ -75,7 +75,7 @@ class PlayOrders(client: PalbaseClient) {
 
 A plan change that Google Play applies at the renewal returns `Scheduled`: the current plan keeps its access until then, and the purchase's `nextPlan` names the coming one. Pass the current activity only on a buyer action. Keep one reference for the attempt across retries. Disable the button while `activityState.value.isPresenting` is true. Show a retry or restore action for a delivery error. A pending payment alone never grants access. The server verifies a completed purchase and records the grant before acknowledging or consuming it.
 
-Collect `sales.pendingPurchases` to show the checkouts of this sign-in that still wait for Google Play or PalPay. Each one has its `reference`, `product` and `plan`. A checkout leaves the list when Play finishes or cancels it, so read access from `client.palpay.snapshot` and never from the list.
+Collect `sales.pendingPurchases` to show the checkouts of this sign-in that still wait for Google Play or PalPay. Each one has its `reference`, `product` and `plan`. A checkout leaves the list when Play finishes or cancels it, so read access from `client.palpay.snapshot` and never from the list. `sales.dismissPendingPurchase(reference)` hides one the buyer has seen: it is still theirs if it is approved.
 
 The restore action checks owned purchases. Your server keeps the balance for consumable packs that Play has already consumed. A repeated report of the same purchase cannot issue a second credit.
 

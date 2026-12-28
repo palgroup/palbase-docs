@@ -14,7 +14,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.64.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -142,7 +142,7 @@ What only you set: the SHA-256 of the certificates your releases are signed with
 
 ## Uploads
 
-When the backend declares an [`@Upload` route](https://palbase.studio/docs/backend/direct-uploads#upload-routes), the app sends the input and file directly to Storage in a single multipart request. Storage keeps the bytes private until the handler accepts them. The generated function takes the bytes, a file name, an optional content type and a progress callback.
+When the backend declares an [`@Upload` route](https://palbase.studio/docs/backend/direct-uploads#upload-routes), the app sends the input and the file straight to Storage, a file over 16 MiB [in parts](https://palbase.studio/docs/android/storage#large-files). Storage keeps the bytes private until the handler accepts them. The generated function takes the file as a `ByteArray`, a `File` or a `Uri`, a file name, an optional content type and a progress callback.
 
 <!-- given: bytes: ByteArray, var progress: Double -->
 
@@ -158,7 +158,9 @@ val avatar = pb.backend.profile.avatar(
 
 A route with path parameters, a body or a query string takes them first, in that order, as any generated call does, and then the file.
 
-`UploadProgress.phase` starts in `UPLOADING`. The byte counts include part headers and any JSON input, so `totalBytes` can exceed the file size. Progress stays monotonic through transport retries. At `PROCESSING`, `fraction` is 1 and the request body has been sent. Wait for the call to return the handler's result (`ProfileAvatarResponse` here) before showing the new file.
+`UploadProgress.phase` starts in `UPLOADING`. The byte counts of a file of 16 MiB or less include part headers and any JSON input, so `totalBytes` can exceed the file size. Progress never goes back, whatever is sent again. At `PROCESSING`, `fraction` is 1 and everything has been sent. Wait for the call to return the handler's result (`ProfileAvatarResponse` here) before showing the new file.
+
+`control` takes an `UploadControl` that pauses, resumes or cancels the upload, and `background = false` keeps a large file to the time the app is open. `compress = VideoCompression()` has a [video made smaller](https://palbase.studio/docs/android/storage#smaller-videos) on the device first: the route gets the MP4. `coverAt = 2.5` chooses the moment a video's [cover](https://palbase.studio/docs/android/storage#videos) shows.
 
 If you omit the content type, the SDK checks the bytes and then the file name's extension. If the backend already provided a signed upload URL, use [Storage](https://palbase.studio/docs/android/storage).
 

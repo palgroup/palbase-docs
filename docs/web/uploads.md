@@ -69,11 +69,47 @@ export function show(img: HTMLImageElement, photo: StoredFile): void {
 | `createOnly` | Refuses to replace a file. |
 | `contentType` | Used only where the bytes cannot say what they are (HEIC). A `File` brings its own. |
 | `outputs` | Pictures to make with it, beside the bucket's renditions: 8 at most ([Pictures](https://palbase.studio/docs/backend/storage#pictures)). |
+| `coverAt` | The second of a video its cover shows ([Videos](https://palbase.studio/docs/backend/videos)). |
 | `idempotencyKey` | The same key for the same file sent again: it is stored once, at one path. |
 | `checksumSha256` | The bytes' SHA-256 in hex. Bytes that do not match are refused. |
-| `signal` | An `AbortSignal` that cancels it. |
+| `onProgress` | Told `{ loaded, total }` as the bytes go: from zero, and only more. |
+| `control` | An `UploadControl` that pauses, resumes or cancels it. |
+| `signal` | An `AbortSignal` that stops it. What was sent of a [large file](#large-files) stays for the next try. |
 
-`upload` sends the file again by itself, up to three times in all, when storage was busy or the connection dropped, and it is stored once. It does not tell how much of the file went: `onProgress` is an [upload route](#an-upload-route)'s, and a signed URL has [its own way](#progress).
+`upload` sends the file again by itself, up to three times in all, when storage was busy or the connection dropped, and it is stored once.
+
+## Large files
+
+A file over 16 MiB goes in parts, with nothing to change in your code. A connection that breaks costs one part, and the same file sent again goes on from what was sent: after an error, and also when the page was closed and the person picked the file again, for six days.
+
+Follow it and steer it with two options, which a [signed URL](#a-url-your-backend-signed) and an [upload route](#an-upload-route) take too:
+
+```ts
+// src/video.ts
+import { storageFailure, UploadControl, type StoredFile } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+/** One is for one upload: the page's buttons call its pause(), resume() and cancel(). */
+export const control = new UploadControl();
+
+/** null: not now. Offer to send it again: it goes on from where it stopped. */
+export async function addVideo(video: File, bar: HTMLProgressElement): Promise<StoredFile | null> {
+  try {
+    return await pb.storage.bucket("videos").upload(video, {
+      control,
+      onProgress: ({ loaded, total }) => { bar.value = loaded / total; },
+    });
+  } catch (e) {
+    if (control.cancelled || storageFailure(e) === "temporary") return null;
+    throw e;
+  }
+}
+```
+
+- **`cancel()` leaves nothing behind.** What was sent is deleted, and `upload` rejects with the code `upload_cancelled`. A `signal` only stops waiting: the next try goes on.
+- **A file of 16 MiB or less goes in one request.** `pause()` does not hold it once it is on its way; `cancel()` ends it.
+- **A page with a `Content-Security-Policy` of its own** adds `https://cdn.palbase.studio` to `connect-src`: the parts go there.
+- **The bucket says how large.** Without a size limit it takes 5 GiB, and up to 256 GiB when it names one ([Large files](https://palbase.studio/docs/backend/storage#large-files)).
 
 ```ts
 // src/library.ts
@@ -184,7 +220,7 @@ export async function uploadAvatar(file: File): Promise<StoredFile> {
 }
 ```
 
-`upload` sends the file once and takes a URL of this project's alone: one that names another host is refused before anything is sent. Its other options are `contentType`, `checksumSha256`, `idempotencyKey` and `signal`, as above. `pb.storage.download(url)` reads a [download URL](https://palbase.studio/docs/backend/storage#every-way-a-file-is-read) your backend signed as it reads a link.
+`upload` takes a URL of this project's alone: one that names another host is refused before anything is sent. A file of 16 MiB or less is sent once. A [larger one](#large-files) goes on by itself, also with a URL your backend signed anew for the same path. Its other options are `contentType`, `checksumSha256`, `idempotencyKey`, `onProgress`, `control` and `signal`, as above. `pb.storage.download(url)` reads a [download URL](https://palbase.studio/docs/backend/storage#every-way-a-file-is-read) your backend signed as it reads a link.
 
 ### What the grant pins
 
@@ -203,7 +239,7 @@ What comes back is `{ url, expires_at }`. The URL is `https://<ref>.palbase.stud
 
 ### Without the client
 
-`pb.storage.upload` makes one request, and any code can make it: `PUT /storage/signed/{bucket}/{path}` needs no key: the signature is the credential. A `PUT` with a file's content type is preflighted by the browser, and the project's address answers the preflight from a page on any site, so the browser sends the bytes to the URL as it is. See [Overview](https://palbase.studio/docs/web/overview#calling-the-project-from-a-browser).
+Any code can make the request `pb.storage.upload` makes for a small file, up to 5 GiB: `PUT /storage/signed/{bucket}/{path}` needs no key, the signature is the credential. A `PUT` with a file's content type is preflighted by the browser, and the project's address answers the preflight from a page on any site, so the browser sends the bytes to the URL as it is. See [Overview](https://palbase.studio/docs/web/overview#calling-the-project-from-a-browser).
 
 | Header | Effect |
 |---|---|
@@ -212,29 +248,6 @@ What comes back is `{ url, expires_at }`. The URL is `https://<ref>.palbase.stud
 | `x-checksum-sha256` | The bytes' SHA-256 in hex: bytes that do not match are refused and nothing is kept. |
 
 The answer is the stored object: `201` when it was created, `200` when it replaced one. It is `{ bucket, path, size, content_type, checksum_sha256, owner_id?, width?, height?, thumbhash?, variants, created_at, updated_at, ref }`, with a picture's size, its placeholder (ThumbHash) and the renditions the bucket made of it. Keep `ref.object_id` and `ref.version` together. The version is a decimal string. An upload emits `file.uploaded` to the project's webhook, so your backend can [react to it](https://palbase.studio/docs/backend/hooks).
-
-### Progress
-
-`fetch` reports no upload progress. For a large file sent to a signed URL, `XMLHttpRequest` does:
-
-```ts
-// src/progress.ts
-export function putWithProgress(url: string, file: File, onProgress: (fraction: number) => void): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("content-type", file.type || "application/octet-stream");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(e.loaded / e.total);
-    };
-    xhr.onload = () => (xhr.status === 200 || xhr.status === 201 ? resolve(JSON.parse(xhr.responseText)) : reject(new Error(`storage answered ${xhr.status}`)));
-    xhr.onerror = () => reject(new Error("the upload did not reach storage"));
-    xhr.send(file);
-  });
-}
-```
-
-Cancel with `xhr.abort()`, or with an `AbortController`'s `signal` where a call takes one. Nothing is kept of an upload that did not finish.
 
 ## An upload route
 
@@ -308,7 +321,9 @@ export async function changeAvatar(file: File, bar: HTMLProgressElement): Promis
 | path parameters, input | As the route takes them ([Calling Your Backend](https://palbase.studio/docs/web/backend-calls#the-generated-module)). The input goes as JSON beside the file. |
 | `file` | A `Blob`; a `File` is one, and its name is the template's `{filename}`. |
 | `onProgress` | Told `{ loaded, total }` as the bytes go out, through `XMLHttpRequest` where the page has one. |
-| `signal` | An `AbortSignal` that cancels the upload. |
+| `control` | An `UploadControl` that pauses, resumes or cancels the upload ([Large files](#large-files)). |
+| `idempotencyKey` | The same key for the same file sent again: your handler runs once. |
+| `signal` | An `AbortSignal` that stops the upload. |
 
 If the connection drops, the handler may already have run. Reuse the same `Idempotency-Key` for a retry of the same upload, including after renewing a signed URL. Start a new key for each new user action. Storage keeps completed results for 24 hours and checks the caller’s permission again. A refusal rejects with a `BackendError`. The bucket returns `413` for an oversized file or `415` for a type it does not accept. See [Retrying a transfer](https://palbase.studio/docs/backend/direct-uploads#retrying-a-transfer).
 
@@ -336,6 +351,10 @@ Check the size and type in the browser first, so the user is told at once. What 
 - **A public bucket's file:** `file.url` and `file.variants.<name>`, in an `<img src>` or anywhere a URL goes. They come from [the CDN](https://palbase.studio/docs/backend/storage#the-cdn).
 - **A private bucket's file:** ask for `links` when the page is shown, and give them to `picture(file, { links })` for an image.
 - **`picture(file, { variant?, width?, links? })`** makes no request. It answers `src`, a `srcSet` of the sizes that have the same shape, the `width` and `height` to reserve, and a `placeholder` to show until the picture is there. `width` is how wide you draw it, in CSS pixels.
+
+## Playing a video
+
+A bucket that has [videos made ready to play](https://palbase.studio/docs/backend/videos) gives each one a `file.video`, and `palbase/web` has a [player for it](https://palbase.studio/docs/web/videos): `<Video client={pb} file={clip} />`. It waits for one that is still being made ready.
 
 ## Related
 

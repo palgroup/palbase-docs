@@ -13,7 +13,7 @@
 > is the deploy; the CLI (`npx palbase`) does the rest — client apps, payment
 > channels, the IAP catalog, environments, tokens.
 
-SDKs these pages teach: palbase 0.185.0, palbase-android 0.64.0, palbase-swift 0.79.0
+SDKs these pages teach: palbase 0.188.0, palbase-android 0.68.1, palbase-swift 0.84.1
 
 Every page is named below. What each one covers is in its section's index — the first link of each section — one fetch further.
 
@@ -55,6 +55,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Schema changes](https://palbase.studio/docs/backend/migrations)
 - [Storage](https://palbase.studio/docs/backend/storage)
 - [Direct Uploads](https://palbase.studio/docs/backend/direct-uploads)
+- [Videos](https://palbase.studio/docs/backend/videos)
 - [Workspaces](https://palbase.studio/docs/backend/workspaces)
 - [Secrets](https://palbase.studio/docs/backend/secrets)
 - [Remote Config](https://palbase.studio/docs/backend/flags)
@@ -83,6 +84,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Calling Your Backend](https://palbase.studio/docs/web/backend-calls)
 - [Error Handling](https://palbase.studio/docs/web/errors)
 - [Uploads](https://palbase.studio/docs/web/uploads)
+- [Videos](https://palbase.studio/docs/web/videos)
 - [Remote Config](https://palbase.studio/docs/web/flags)
 - [Realtime](https://palbase.studio/docs/web/realtime)
 - [Messaging](https://palbase.studio/docs/web/messaging)
@@ -90,6 +92,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Calls](https://palbase.studio/docs/web/calls)
 - [Gateways](https://palbase.studio/docs/web/gateways)
 - [A person's chats](https://palbase.studio/docs/web/chats)
+- [Ads](https://palbase.studio/docs/web/ads)
 - [Simulators](https://palbase.studio/docs/web/simulators)
 - [Analytics](https://palbase.studio/docs/web/analytics)
 - [Consent](https://palbase.studio/docs/web/consent)
@@ -108,11 +111,13 @@ Every page is named below. What each one covers is in its section's index — th
 - [Support](https://palbase.studio/docs/ios/support)
 - [Calls](https://palbase.studio/docs/ios/calls)
 - [Remote Config](https://palbase.studio/docs/ios/flags)
+- [Ads](https://palbase.studio/docs/ios/ads)
 - [Simulators](https://palbase.studio/docs/ios/simulators)
 - [Analytics](https://palbase.studio/docs/ios/analytics)
 - [Consent](https://palbase.studio/docs/ios/consent)
 - [Notifications](https://palbase.studio/docs/ios/notifications)
 - [Storage](https://palbase.studio/docs/ios/storage)
+- [Videos](https://palbase.studio/docs/ios/videos)
 - [PalPay](https://palbase.studio/docs/ios/palpay)
 - [Billing](https://palbase.studio/docs/ios/billing)
 - [Voice](https://palbase.studio/docs/ios/voice)
@@ -130,10 +135,12 @@ Every page is named below. What each one covers is in its section's index — th
 - [Support](https://palbase.studio/docs/android/support)
 - [Calls](https://palbase.studio/docs/android/calls)
 - [Remote Config](https://palbase.studio/docs/android/flags)
+- [Ads](https://palbase.studio/docs/android/ads)
 - [Simulators](https://palbase.studio/docs/android/simulators)
 - [Analytics](https://palbase.studio/docs/android/analytics)
 - [Notifications](https://palbase.studio/docs/android/notifications)
 - [Storage](https://palbase.studio/docs/android/storage)
+- [Videos](https://palbase.studio/docs/android/videos)
 - [PalPay](https://palbase.studio/docs/android/palpay)
 - [Billing](https://palbase.studio/docs/android/billing)
 - [AI Chats](https://palbase.studio/docs/android/ai)
@@ -276,6 +283,12 @@ Every page is named below. What each one covers is in its section's index — th
 - [App Store](https://palbase.studio/docs/distribution/app-store)
 - [Google Play](https://palbase.studio/docs/distribution/google-play)
 - [App Health](https://palbase.studio/docs/distribution/health)
+
+## Ads
+
+- [Ads: what each page covers](https://palbase.studio/llms/ads.txt)
+- [Ads](https://palbase.studio/docs/ads/overview)
+- [Ad Rewards](https://palbase.studio/docs/ads/rewards)
 
 ## Simulators
 

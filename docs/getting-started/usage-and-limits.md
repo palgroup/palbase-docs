@@ -41,6 +41,7 @@ Every member of the organization reads it ([Organizations](https://palbase.studi
 | `storage.delivered` | **Files through the CDN**: what the CDN sent of the environment's private files, videos and files over 25 MiB, from its own copy or not, a download its reader left included as far as it was sent. Beside response traffic, not in it, and at the same price ([The CDN](https://palbase.studio/docs/backend/storage#the-cdn)) |
 | `storage.operations` | The requests storage served |
 | `storage.transforms` | **Image transformations**: a picture made over from an original (resized, cropped, re-encoded); one answered from what was made before is not one |
+| `storage.video_seconds` | **Videos made ready to play**: how long the video plays, once however many qualities are made of it. A video of a minute is a minute ([Videos](https://palbase.studio/docs/backend/videos)) |
 | `cache.bytes`, `cache.egress` | **Cache memory**, the month's largest, and **Cache reads**, a part of response traffic ([Cache](https://palbase.studio/docs/backend/cache)) |
 | `realtime.messages` | **Realtime messages**: each one delivered — a broadcast to ten subscribers is ten. What Palbase itself tells a signed-in user about their own chats and machines (`ai:sessions:<user id>`, `ai_machines:<ref>:<user id>`) is not counted, and keeps reaching apps already connected when your quota is used up; anything else on those channels is counted |
 | `realtime.connections` | Realtime connections open at once, the month's largest |
@@ -50,6 +51,7 @@ Every member of the organization reads it ([Organizations](https://palbase.studi
 | `flags.reads` | The flag reads clients made, answered in full or not modified |
 | `analytics.events` | **Analytics events**: captures, identifies, aliases, screens and page views (setting a person's properties is not counted) |
 | `analytics.perf`, `analytics.traces`, `analytics.console` | Performance samples kept, request traces taken, console records kept ([Analytics](https://palbase.studio/docs/analytics/overview)) |
+| `ads.shown` | **Ads shown**: each ad that came on a person's screen, test ads too ([Ads](https://palbase.studio/docs/ads/overview)) |
 | `machines.seconds` | **Machine hours**: how long the machines were awake, each copy counted; `machines.seconds.<size>` the same by size |
 | `machines.egress` | **Machine internet traffic**: what the machines sent to the internet |
 | `edge.egress` | **Response traffic**: what the environment's answers sent its clients, its modules' and its machines' alike |
@@ -69,7 +71,7 @@ Every member of the organization reads it ([Organizations](https://palbase.studi
 | `databases.egress` | **Database client traffic**: what the databases sent clients that connect to them over their own addresses (`psql`, a backend on your computer) |
 | `ai.tokens.<provider>.<model>.<kind>` | **AI tokens** with Palbase's provider keys, by model and kind: `input`, `image_input`, `output`, `cache_read`, `cache_write`. A model used with the project's own provider key is the provider's to count |
 | `ai.images.<provider>.<model>` | **AI images** made, by model |
-| `ai.machines.seconds`, `ai.voice.seconds`, `ai.web_search.calls` | **AI workspace hours**, **AI voice hours** (of a voice model billed by the minute; one billed by the token is in the cost of its turns) and **AI web searches** |
+| `ai.machines.seconds`, `ai.own_machines.seconds`, `ai.voice.seconds`, `ai.web_search.calls` | **AI workspace hours**, **AI workspaces' own machine hours**, **AI voice hours** (of a voice model billed by the minute; one billed by the token is in the cost of its turns) and **AI web searches** |
 
 A metric that is "the month's largest" is a level, not a sum: what the environment held at its most during the month.
 
@@ -96,6 +98,7 @@ When a limit that refuses is reached, that use is refused until the month ends, 
 | Monthly active users | New sign-ups: `403 signups_closed`. Sign-ins go on: the people already counted keep their accounts |
 | Email, push, SMS or WhatsApp | Sending on that channel: `429 quota_exceeded` |
 | Stored data | Writing to storage: `429 quota_exceeded`. Reads go on |
+| Videos made ready to play | Making new videos ready: the file is kept and plays as it was sent, and its video says `video_quota_exceeded`. Those on their way are finished ([Videos](https://palbase.studio/docs/backend/videos#what-is-not-made-ready)) |
 | Realtime messages or connections | A new socket: `429 quota_exceeded`, with `Retry-After: 3600` (an hour, not the month's end); and a server's broadcast: `429 quota_exceeded` |
 | Flag reads | Reading the flags: `429 quota_exceeded` |
 | Chat messages, or what they weigh | Sending a message, a person's or the server's: `429 quota_exceeded` |
@@ -111,7 +114,9 @@ A project is free while it is on the Free plan — every project starts on it �
 
 - **Sizes.** Its machines are of the `shared-256` size, the one free machine size, and its databases of the `free` size — as many as it opens, three of any size in each environment at most; they share their free hours (below) ([Databases](https://palbase.studio/docs/machines/databases#sizes)). Every other size is paid for: opening a machine or a database of one, or moving one to it, is `403 size_not_available`. `palbase machines:sizes` and `palbase databases:sizes` list the sizes and which of them the environment may open now ([Machines](https://palbase.studio/docs/machines/overview#sizes)).
 - **Traffic.** It sends 5 GB a month at full speed: its machines' internet traffic, its response traffic, its files through the CDN, its databases' client traffic and its sites' traffic together. Past it, until the month ends, its machines' traffic and answers, the files its storage hands out, its databases' clients on the internet and its sites go at about 256 kbit/s; nothing is stopped, and the API's other answers are not slowed. A slowed project's downloads are paced, and one more than it may have under way at once is `429 rate_limited` with `Retry-After`. A public picture or small file the CDN answers from its own copy never reaches the project, and is neither counted nor slowed ([The CDN](https://palbase.studio/docs/backend/storage#the-cdn)). See [Reaching the internet](https://palbase.studio/docs/machines/overview#reaching-the-internet).
+- **Files.** 1 GiB in storage, what is made of them and what is being uploaded among them. A large file it has no room for is refused before it is sent, a copy before it is made, and past the 1 GiB nothing more is written until the month ends: `429 quota_exceeded`. What is there stays, and is read as ever.
 - **Chat messages.** 1 million messages a month, and 1 GiB of them kept. Past either, until the month ends, the project's messages go at about one a second, all its people and its server together: a send waits its turn, 10 seconds at the most, and one whose turn is further off is `429 slowed` with `Retry-After` — the SDKs keep it in their outbox and send it again. No message is lost, and reading, syncing and everything else go on at full speed. What is kept counts at its month's largest, so a project that keeps more than 1 GiB is slowed again early each month: remove old messages, or set the project's retention ([Messaging](https://palbase.studio/docs/messaging/overview#the-projects-settings)), to stay under it.
+- **Videos.** 60 minutes of video a month made ready to play. Past them, until the month ends, a new one stays as it was sent (`video_quota_exceeded`) ([Videos](https://palbase.studio/docs/backend/videos)).
 - **Calls.** 25 GB of call data a month. Past it, until the month ends, no call starts (`429 quota_exceeded`); calls going on go on to their end ([Calls](https://palbase.studio/docs/calls/overview#what-it-costs)).
 - **Machines run one copy each.** Asking for more is `403 copies_not_available`; a machine of a project that is free again runs one copy until it pays.
 - **Builds.** 500 build minutes a month, its machines' builds, its sites' builds and its test and migration runs together. Past them, until the month ends, no build starts: opening a machine, a deploy, a preview or a site's build is `429 quota_exceeded`, and a push is not built (its check says why). What runs goes on running.
@@ -157,6 +162,7 @@ Each item's free quota is the project's, its environments together.
 | Workflows' jobs on `linux-16`: 16 vCPU, 56 GB | — | $0.042 a minute |
 | Workflows' jobs on `mac`: 6 cores of an M4 Pro, 12 GB | 100 minutes | $0.062 a minute |
 | Traffic out: machines, responses, database clients and sites together | 5 GB | $0.126 a GiB |
+| Videos made ready to play, by how long they play | 60 minutes | $0.0315 a minute |
 | Machine images and sites' build caches | 1 GiB | $0.2625 a GiB-month |
 | Machine logs | 1 GiB | $0.525 a GiB |
 | `shared-256` machine hours, each copy counted | 750 hours | $0.0096 an hour ($7 a month) |
@@ -172,7 +178,7 @@ Each item's free quota is the project's, its environments together.
 
 | Module | Limits |
 |---|---|
-| Storage | 5 GiB an object unless the bucket says less; a signed URL lives 7 days at most ([Storage](https://palbase.studio/docs/backend/storage)) |
+| Storage | 5 GiB a file unless the bucket says otherwise, 256 GiB at most; 10,000 unfinished uploads at once, 100 of them one user's; a signed URL lives 7 days at most ([Storage](https://palbase.studio/docs/backend/storage)) |
 | Cache | 25 MiB of entries, the ones nearest their end dropped to make room; 512 KiB a value ([Cache](https://palbase.studio/docs/backend/cache)) |
 | Tasks | 100,000 tasks not yet done, or 256 MiB of what they carry ([Tasks](https://palbase.studio/docs/backend/tasks)) |
 | Machines | 5 machines, one copy each and 2 vCPU and 4 GiB between them and the databases in each environment of a project on Free; on Pay as you go as many as you like, up to 100 copies each; 50 builds a day, logs kept 7 days; 20 custom domains a project on Free, 100 on Pay as you go ([Machines](https://palbase.studio/docs/machines/overview#limits)) |

@@ -85,6 +85,8 @@ Changing the bucket's rules ends the URLs signed before the change: their `PUT` 
 
 ## The `PUT`
 
+An SDK's `upload` takes the URL as it is, and sends a file over 16 MiB [in parts](https://palbase.studio/docs/backend/storage#large-files). Without an SDK one `PUT` carries a file of up to 5 GiB.
+
 | Header | What it does |
 |---|---|
 | `Content-Type` | Used only when the bytes cannot say what they are (HEIC): the type is sniffed from the bytes. |
@@ -177,6 +179,8 @@ The handler receives the proposed object through `@UploadedObject()`, and what a
 1. **The client's call.** `POST /storage/upload/<machine>/<route>` at the project's address, with the publishable key and the user's token when someone is signed in. `<route>` is the route's path as one percent-encoded segment (`profile%2Favatar`), and the request's query is the route's. The body is `multipart/form-data`: a JSON `body` part of 1 MiB at most (the route's input), then the `file`.
 2. **The machine authorizes it**, within 30 seconds. The route's `auth` and `rateLimit` are held as a request of the caller's would meet them, its `@Resolve` parameters and guards run, its query and the `body` are checked against their schemas, and `pathTemplate` is made into the path. A refusal is the client's answer, as the app gave it, and no byte is written.
 3. **Storage reserves the path and stages the bytes.** It checks the size and type, computes a checksum and prepares any image variants. Listing, signing and reading the new object must wait until publication. Your handler can inspect the metadata, including the dimensions. Fetching the original or a variant from its URL inside the handler will fail.
+A file over 16 MiB comes [in parts](https://palbase.studio/docs/backend/storage#large-files). The machine authorizes it before the first part, and the rest happens once, after the last.
+
 4. **Your handler decides within two minutes.** A refusal or timeout leaves the file unpublished. On success Storage commits the object, the upload result and a single `file.uploaded` event together. The client then receives the handler’s response. The signed-in user owns the object.
 
 ### Inspecting staged bytes
@@ -189,7 +193,7 @@ Check the declared size before buffering large responses. Defer publishing appli
 
 ### Retrying a transfer
 
-Upgrade the Storage service before enabling retries in a self-hosted installation. A previous server can ignore the key. The SDK makes a single transfer attempt for a signed PUT or an application upload. Your app chooses when to resend it. A handler can return an error after recording work, so check the upload status when you have the ID.
+Upgrade the Storage service before enabling retries in a self-hosted installation. A previous server can ignore the key. For a file of 16 MiB or less the SDK makes a single transfer attempt for a signed PUT or an application upload, and your app chooses when to resend it. A larger one goes on by itself while the connection comes back, and from what was sent when the app sends the same file again. A handler can return an error after recording work, so check the upload status when you have the ID.
 
 Send one `Idempotency-Key` per user action. Keep it when renewing a signed PUT URL or rebuilding a multipart request after losing a response. Send the same bytes, destination and options. Storage checks permission again, including a renewed signature or the route’s authorization. Successful keyed uploads return `X-Upload-Id`. Results are retained for 24 hours after completion. A new action needs its own key.
 
@@ -218,7 +222,7 @@ What the client can be answered besides the route's own:
 | `412 object_exists` | An object is already at the path the template made. |
 | `413` | Larger than the bucket takes. |
 | `415` | A type the bucket does not take. |
-| `429` | The route's `rateLimit` for this caller (`Retry-After`), the project's storage used up under its quota, its machine calls all under way, or too many uploads under way ([Many transfers at once](https://palbase.studio/docs/backend/storage#many-transfers-at-once)). |
+| `429` | The route's `rateLimit` for this caller (`Retry-After`), `too_many_uploads` when too many are unfinished, the project's storage used up under its quota, its machine calls all under way, or too many uploads under way ([Many transfers at once](https://palbase.studio/docs/backend/storage#many-transfers-at-once)). |
 | `502` | The app did not answer, or its authorize named no bucket and path an object can have. |
 | `503` | The machine is waking or building. Retry with the original key. |
 

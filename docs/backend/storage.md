@@ -50,9 +50,10 @@ A bucket is declared, and declaring it again makes it so: from the CLI, in Studi
 |---|---|---|
 | `public` | `false` | Anyone may read its files by their address. A private bucket's files are read with links that end. |
 | `clients` | no one | What the app's signed-in users do in it with their own token ([The app's users](#the-apps-users)). |
-| `file_size_limit` | the platform's, 5 GiB | The largest file it takes, in bytes. |
+| `file_size_limit` | 5 GiB | The largest file it takes, in bytes: 256 GiB at most. |
 | `allowed_mime_types` | any | The content types it takes; `image/*` names a family. 64 at most. |
 | `variants` | none | The renditions made of every picture put in it ([Pictures](#pictures)); 16 at most. |
+| `video` | none | Has every video put in it made ready to play, up to `max_resolution` ([Videos](#videos)). |
 
 A bucket's name is a lowercase letter, then lowercase letters, digits and `-`, 2 to 63 characters. It is an ordinary string in every SDK: there is nothing to generate before you use it.
 
@@ -82,7 +83,7 @@ export class BucketsService {
 }
 ```
 
-A declaration that cannot be honoured is refused here (`400`), not at the first upload. One that leaves `clients` out keeps the rule the bucket has.
+A declaration that cannot be honoured is refused here (`400`), not at the first upload. One that leaves `clients`, `video` or `moderation` out keeps what the bucket has.
 
 **Two people changing one bucket.** Every change of a bucket's rules gives it another `revision`. Send the one you read in `If-Match`, and a change someone else made meanwhile is refused (`412 bucket_changed`) rather than written over. Studio and the CLI do this by themselves, and `palbase storage:buckets:set … --dry-run` says what would change before anything does.
 
@@ -120,10 +121,29 @@ When you need a decision for each file, use an [upload route](https://palbase.st
 | `size`, `contentType` | Its bytes, and the type they were read as. |
 | `checksum` | The bytes' SHA-256, hex. |
 | `width`, `height`, `thumbhash` | A picture's size as it is seen, and its placeholder. |
+| `video` | How far a video is made ready to play, and where it plays ([Videos](#videos)). Absent for what is no video. |
 | `ownerId` | The user it belongs to, if any. |
 | `createdAt`, `updatedAt` | When a file was first stored at the path, and when its bytes or path last changed. |
 
 A file's address names one version of it, and the bytes behind it never change. A replaced file has another address; the old one stops answering. A rendition's address names how it was made, so changing the bucket's `medium` leaves the addresses you already stored as they were.
+
+## Large files
+
+Every SDK sends a file over 16 MiB in parts, with the `upload` you already call: from the app, from your backend, to a signed URL, to an `@Upload` route and with `palbase storage:cp`.
+
+| When | What happens |
+|---|---|
+| The connection breaks or changes | It costs the part that was on its way. The upload waits and goes on by itself. It gives up when nothing could be sent for five minutes. |
+| The same file is sent again | It goes on from what was sent, for six days. |
+| The app was closed | An iPhone or Android app goes on by itself once it is opened. In a browser the person picks the file again. |
+| The last answer was lost | Nothing is stored twice: one file, one [event](#reacting-to-storage-events), charged once. |
+| Nobody comes back to it | What was sent is deleted after six days. It is never charged. |
+
+`onProgress` says how much was sent, and an `UploadControl` pauses, resumes or cancels an upload: on [the web](https://palbase.studio/docs/web/uploads#large-files), [iOS](https://palbase.studio/docs/ios/storage#large-files) and [Android](https://palbase.studio/docs/android/storage#large-files).
+
+- **Say how large a file may be.** A bucket takes 5 GiB when it does not say, and up to 256 GiB when it does: `file_size_limit`, or `--max-size 20GB` from the CLI. What a user may keep in it is `max_bytes_per_user`.
+- **An unfinished upload takes room** in the user's quota until it is done, cancelled or given up. One user has at most 100 unfinished uploads at once, of 256 GiB together, and a visitor who did not sign in as many. A project has at most 10,000. The next one answers `429 too_many_uploads`.
+- **A page with a `Content-Security-Policy`** adds `https://cdn.palbase.studio` to `connect-src`: the parts go there.
 
 ## Links to private files
 
@@ -166,6 +186,8 @@ Whoever holds a link reads the file, so your backend asks only for the files its
 | `Storage.file(ref).get()` | The file, wherever it was moved |
 | `Storage.file(ref).links({ expiresIn? })`, `.revokeLinks()` | One file's links, and the end of all of them |
 | `Storage.file(ref).output(recipe)`, `.outputs()` | A picture made of it now, and those it was asked for |
+| `Storage.file(ref).prepareVideo()`, `.setCaptions(language, webvtt)`, `.plays()` | A [video](https://palbase.studio/docs/backend/videos) made ready, its captions, and how it played |
+| `Storage.file(ref).block({ reason? })`, `.unblock()`, `.dismissReports()`, `Storage.reports()` | [What people reported](https://palbase.studio/docs/backend/videos#reports-and-closing-a-file), and closing a file |
 | `Storage.file(ref).delete()` | Deletes this version, and no later one |
 | `Storage.capabilities()` | What the project's storage serves, and its limits |
 
@@ -246,6 +268,16 @@ export async function banner(poster: StoredFile): Promise<string | null> {
 ### Showing it
 
 `picture(file, { variant?, width?, links? })` from `palbase/web` reads the file you stored and gives an `<img>` its `src`, a `srcSet` of every size of the same shape for the browser to choose from, the `width` and `height` that keep the page still, and a `placeholder` drawn from the file's `thumbhash`. It makes no request. Give it a private file's `links`. iOS and Android have the same call.
+
+## Videos
+
+A video from a phone is large, in a format some players do not read, and one size for every connection. Tell the bucket once, and every video put in it from then on is made ready to play:
+
+```sh
+palbase storage:buckets:set clips --public --users-read users --users-write owner --video 1080
+```
+
+It is uploaded as any other file, and its `video` says how far it is, where it plays and which MP4 to download. Its cover is among the file's `variants`, as `cover`. There is a player for it on the web, iOS and Android, with captions, a feed and videos kept on the phone: [Videos](https://palbase.studio/docs/backend/videos).
 
 ## Keeping a file in a table
 
@@ -371,7 +403,7 @@ An AI chat message holds to the same: a client attaches only a public bucket's f
 
 ## The CDN
 
-Every file is read at `cdn.palbase.studio`, a public one and a private one's link alike, whatever its size: a picture, a PDF, a film of several gigabytes. Its bytes are kept near whoever reads it and read again there, and a player that jumps into a film is sent the part it jumps to.
+Every file is read at `cdn.palbase.studio`, a public one and a private one's link alike, whatever its size: a picture, a PDF, a video of several gigabytes. Its bytes are kept near whoever reads it and read again there, and a player that jumps into a video is sent the part it jumps to.
 
 - **Who may read is asked every time.** A private file's bytes may be near the reader, but its link opens them only while your project says so. A link that ends or is taken back, a file deleted or replaced and a bucket made private stop opening within a minute, and a download under way is cut off within that minute too.
 - **A long download outlasts its link.** One that began while the link was good goes on to its end after the link's time has passed. Taking the link back does stop it.
@@ -504,7 +536,12 @@ Handle a file event with `@On("file.uploaded")` in a `palbase/backend` app ([Eve
 |---|---|
 | `file.uploaded`, `file.deleted` | `{ bucket, path, size, content_type, owner_id }` |
 | `file.moved` | `{ bucket, from, to, owner_id }` |
-| `file.output.ready` | `{ bucket, path, owner_id, output_id, names, content_type, size, width, height }`: a picture asked of a stored file can be read |
+| `file.output.ready` | `{ bucket, path, owner_id, output_id, names, content_type, size, width, height }`: a picture asked of a stored file can be read, or a video's cover moved |
+| `file.video.playable`, `file.video.ready` | `{ bucket, path, owner_id, duration, width, height, has_audio }`: a [video](#videos) plays, and then has all its qualities and its MP4 |
+| `file.video.failed` | `{ bucket, path, owner_id, error_code, playable }`: a video will not play, or with `playable` stays in the one quality it has |
+| `file.video.transcribed` | `{ bucket, path, owner_id, language, error_code }`: what is said in a video is [written down](https://palbase.studio/docs/backend/videos#captions-by-themselves) in `language`, `null` where nothing is said, or is not, and `error_code` says why |
+| `file.reported` | `{ bucket, path, owner_id, reason, reports }`: a person [reported a file](https://palbase.studio/docs/backend/videos#reports-and-closing-a-file), one of `reports` who did |
+| `file.blocked`, `file.unblocked` | `{ bucket, path, owner_id }`: a file was closed to everybody, with the `reason` that was given, and opened again |
 
 The signed `event.metadata.storage.ref` identifies the affected file within the project. Compare both `object_id` and `version` with the reference you saved. Keep the version as a decimal string to preserve its precision. A delayed deletion can arrive after a new upload has taken the same path. Only clear a record that still matches the deleted reference. Moves can arrive out of order, so check the current destination before updating a saved path.
 
@@ -515,17 +552,23 @@ Deduplicate deliveries by `event.id`. When present, `event.metadata.storage.uplo
 ```sh
 palbase storage:buckets:set avatars --public --max-size 5MB --types image/*
 palbase storage:buckets:set clips --users-read owner --users-write owner --user-quota 2GiB --dry-run
+palbase storage:buckets:set clips --video 1080                  # every video put in it is made ready to play
+palbase storage:buckets:set clips --moderation report           # and looked at: what is found waits for you
 palbase storage:buckets:list
 palbase storage:cp ./avatar.png avatars:users/42/avatar.png   # up; bucket:path names a file
 palbase storage:cp avatars:users/42 ./backup -r                # down, every file under the prefix
 palbase storage:ls avatars:users/
 palbase storage:files:get avatars:users/42/avatar.png           # its addresses, its renditions, and why one was not made
+palbase storage:files:video clips:users/42/tatil.mov --cover-at 2.5 # one that was there before, or another cover
+palbase storage:plays clips --days 7                            # how its videos played
+palbase storage:reports                                         # what was reported, and nobody has decided on
+palbase storage:files:block clips:users/42/tatil.mov            # closed to everybody at once; storage:files:unblock opens it
 palbase storage:url documents:invoices/7.pdf --expires 600      # a signed download URL
 palbase storage:capabilities                                    # what the project's storage serves
 palbase storage:rm avatars:tmp/ -r
 ```
 
-What `storage:buckets:set` is not given stays as it was; a new bucket is private, closed to the app's users, takes any type and has no renditions until `--variants-file` gives them. The change goes onto the rules it read, so one made by someone else meanwhile is refused and not written over. With `--json` a refusal carries its `failure`, in the words of the table above. `storage:buckets:delete` removes an empty bucket only. See the [CLI reference](https://palbase.studio/docs/cli/reference#storage).
+What `storage:buckets:set` is not given stays as it was; a new bucket is private, closed to the app's users, takes any type, keeps its videos as they are (`--video off`), has nobody look at its files (`--moderation off`) and has no renditions until `--variants-file` gives them. The change goes onto the rules it read, so one made by someone else meanwhile is refused and not written over. With `--json` a refusal carries its `failure`, in the words of the table above. `storage:buckets:delete` removes an empty bucket only. See the [CLI reference](https://palbase.studio/docs/cli/reference#storage).
 
 ## Related
 

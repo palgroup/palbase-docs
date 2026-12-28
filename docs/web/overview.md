@@ -48,7 +48,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.185.0"
+    "palbase": "^0.188.0"
   }
 }
 ```
@@ -97,6 +97,7 @@ What comes back:
 |---|---|
 | `pb.auth` | Sign-up, sign-in, the session, second factors, passkeys, magic links, phone codes, password and email flows. Every client operation of the auth contract is also there, typed, as `pb.auth.api`. See [Auth](https://palbase.studio/docs/web/auth). |
 | `pb.config` | The project's flags and remote configuration, resolved for this app and whoever is signed in, kept current as they change. See [Remote Config](https://palbase.studio/docs/web/flags). |
+| `pb.ads` | Ads that Palbase brings, at the placements you name: a full screen (`show`), one made ready beforehand (`load`), a banner in an element (`banner`). See [Ads](https://palbase.studio/docs/web/ads). |
 | `pb.storage` | The signed-in person's files in the buckets opened to them: `bucket(name).upload`, `list`, `delete`, a stored file's links and pictures (`file(ref)`), and an address read or written (`download`, `upload`). See [Uploads](https://palbase.studio/docs/web/uploads). |
 | `pb.analytics` | Events the app captures, page views, the person's properties, and the browser's own measures once started. See [Analytics](https://palbase.studio/docs/web/analytics). |
 | `pb.consent` | What the person allowed, key by key: their choices, kept in the browser and sent to the project. See [Consent](https://palbase.studio/docs/web/consent). |

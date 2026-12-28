@@ -65,6 +65,7 @@ Push it to its branch, and the machine builds it and rolls it out beside the ver
 | **notify** | Email, push, SMS and WhatsApp; templates, topics, preferences | a user's devices, preferences and topics | [Notifications](https://palbase.studio/docs/backend/notifications) |
 | **secrets** | The project's secrets, versioned, in three sets | — | [Secrets](https://palbase.studio/docs/backend/secrets) |
 | **analytics** | Events, identifies, page views; summaries, funnels and retention | [Web Analytics](https://palbase.studio/docs/web/analytics) | [Analytics](https://palbase.studio/docs/analytics/overview), [Reading Analytics](https://palbase.studio/docs/analytics/reading) |
+| **ads** | Ads in an app, given by Palbase: banners, full-screen ads, ads for a reward; none for subscribers | [Web Ads](https://palbase.studio/docs/web/ads), [iOS Ads](https://palbase.studio/docs/ios/ads), [Android Ads](https://palbase.studio/docs/android/ads) | [Rewards](https://palbase.studio/docs/ads/rewards) |
 | **ai** | The platform's models: answers, tools, agents, and chats with the members a backend names | Through a backend's gateway: a chat's members join it ([Web Gateways](https://palbase.studio/docs/web/gateways#chat-gateways)) | [AI](https://palbase.studio/docs/backend/ai) |
 
 Each module answers at the project's address, under a path of its own (`/auth/…`, `/storage/…`, `/flags/…`), and each has a contract — the OpenAPI document the SDK's clients are generated from. The SDKs are a convenience over those paths, not a requirement: anything that speaks HTTPS can call them.

@@ -30,7 +30,7 @@ val stored = pb.storage.bucket("photos").upload(photo)
 println("${stored.url}: ${stored.width} x ${stored.height}")
 ```
 
-A `StoredFile` is the same object everywhere, with the same names in its JSON: `url` and `variants["medium"]` are whole HTTPS addresses to keep in your database and show later, on any platform. [Its fields](https://palbase.studio/docs/backend/storage#a-stored-file) are the backend's: `ref`, `bucket`, `path`, `url`, `variants`, `variantDetails`, `size`, `contentType`, `checksum`, `width`, `height`, `thumbhash`, `ownerId`, `createdAt`, `updatedAt`. It is `@Serializable`, so your own backend's answers can carry one.
+A `StoredFile` is the same object everywhere, with the same names in its JSON: `url` and `variants["medium"]` are whole HTTPS addresses to keep in your database and show later, on any platform. [Its fields](https://palbase.studio/docs/backend/storage#a-stored-file) are the backend's: `ref`, `bucket`, `path`, `url`, `variants`, `variantDetails`, `size`, `contentType`, `checksum`, `width`, `height`, `thumbhash`, `video`, `ownerId`, `createdAt`, `updatedAt`. It is `@Serializable`, so your own backend's answers can carry one.
 
 ## A bucket's files
 
@@ -50,10 +50,15 @@ A `StoredFile` is the same object everywhere, with the same names in its JSON: `
 | `contentType` | Used only where the bytes cannot say what they are (HEIC). A `Uri` brings its own. |
 | `createOnly` | Refuses to replace a file |
 | `outputs` | Pictures to make with it, beside the bucket's renditions: 8 at most ([Pictures](https://palbase.studio/docs/backend/storage#pictures)) |
+| `coverAt` | The second of a video its [cover](#videos) shows |
 | `checksumSha256` | The bytes' SHA-256 in hex: bytes that do not match are refused |
 | `idempotencyKey` | The same key for the same file sent again: it is stored once, at one path |
+| `onProgress` | Told how much has gone, as an `UploadProgress`: `loaded`, `total`, `fraction` |
+| `compress` | `VideoCompression()` has a [video made smaller](#smaller-videos) on the device before it is sent |
+| `control` | An `UploadControl` that pauses, resumes or cancels it |
+| `background` | Whether a [large file](#large-files) goes on while the app is in the background and after it was closed: `true` unless you say otherwise |
 
-A file is sent once, and the app decides when to send it again. Keep an `idempotencyKey` with the file until the upload is answered, and give the same one on the next try:
+A file of 16 MiB or less is sent once, and the app decides when to send it again. Keep an `idempotencyKey` with the file until the upload is answered, and give the same one on the next try:
 
 ```kotlin
 import studio.palbase.runtime.PalbaseError
@@ -69,6 +74,75 @@ suspend fun send(photo: Uri, key: String): StoredFile? = try {
     if (e.storageFailure == StorageFailure.TEMPORARY) null else throw e
 }
 ```
+
+## Large files
+
+A file over 16 MiB goes in parts, with nothing to change in your code. A connection that breaks costs one part, and the upload goes on by itself when the network is back. It goes on:
+
+- **while the app is in the background**, and after the system closed it, when Android gives the app its next turn. No service, permission or notification is needed;
+- **once the app is opened again**, from what was sent;
+- **after an error**, when the app sends the same file again within six days, with a URL signed anew too.
+
+Follow it and steer it with two options, which a [signed URL](#a-url-your-backend-signed) and an [upload route](https://palbase.studio/docs/android/backend-calls#uploads) take too:
+
+```kotlin
+import kotlinx.coroutines.flow.MutableStateFlow
+import studio.palbase.UploadControl
+
+class VideoUpload {
+    val fraction = MutableStateFlow(0.0)
+
+    /** The screen's buttons call its pause(), resume() and cancel(). */
+    val control = UploadControl()
+
+    /** The same video to the same path goes on with an upload the app's last run left, or answers at once when it is done. */
+    suspend fun send(video: Uri, path: String): StoredFile =
+        pb.storage.bucket("videos").upload(video, path, UploadOptions(control = control, onProgress = { fraction.value = it.fraction }))
+}
+```
+
+- **`cancel()` leaves nothing behind.** What was sent is deleted, and `upload` throws a `PalbaseError` with the code `upload_cancelled`. Cancelling the coroutine only stops waiting: the next try goes on.
+- **A file of 16 MiB or less goes in one request.** `pause()` does not hold it once it is on its way; `cancel()` ends it.
+- **The file has to be there until the upload is done.** The SDK reads a `File` where it is. What a `Uri` names it goes on reading when its keeper allows that (the photo picker and the file picker do), and copies otherwise when the device has the room.
+- **What a person sends stays theirs.** When they sign out, or somebody else signs in, their unfinished uploads end and nothing of their files stays with the SDK. One whose session merely ran out finds them when they sign in again.
+- **The bucket says how large.** Without a size limit it takes 5 GiB, and up to 256 GiB when it names one ([Large files](https://palbase.studio/docs/backend/storage#large-files)).
+
+## Smaller videos
+
+A minute a phone takes in 4K is some 300 MB. `compress` makes a smaller video of it on the device and sends that, about 50 MB. It is an artifact of its own, so an app without videos does not carry it:
+
+```kotlin title="app/build.gradle.kts"
+dependencies {
+    implementation("studio.palbase:palbase-video")
+}
+```
+
+```kotlin
+import studio.palbase.video.VideoCompression
+
+suspend fun post(video: Uri): StoredFile = pb.storage.bucket("videos").upload(
+    video,
+    options = UploadOptions(
+        compress = VideoCompression { made -> println("Preparing: ${(made * 100).toInt()}%") },
+        onProgress = { sent -> println("Sending: ${(sent.fraction * 100).toInt()}%") },
+    ),
+)
+```
+
+- **What is made** is an MP4 with H.264 video and AAC sound, which every screen plays. Its shorter side is 1080 pixels at most, and `VideoCompression(maxResolution = 720)` makes it smaller still. An HDR video is turned into the colours every screen shows (Android 10 and later). Where and when it was taken is not sent.
+- **What goes as it is:** a file that is no video, one that would not get at least a fifth smaller, and one the device could not make smaller. Nothing fails because of `compress`. Such a file keeps what the camera wrote in it, where it was taken included.
+- **It is made while the app runs.** When the app is closed before it was ready, nothing was sent yet, and the app sends the video again. From then on it is sent like any [large file](#large-files), in the background too, and it is not made a second time when the upload goes on.
+- **The stored file is the smaller one.** Its type is `video/mp4`, and a path the SDK gave it ends in `.mp4`. A `path` you name is kept as you wrote it, so name one that ends in `.mp4`. `checksumSha256` says what your file is, and is not used for the smaller one.
+
+Leave `compress` out where the original matters, as in an editing app.
+
+## Videos
+
+A bucket that has [videos made ready to play](https://palbase.studio/docs/backend/videos) gives each one a `video`, and `studio.palbase:palbase-video-ui` has a [player for it](https://palbase.studio/docs/android/videos): `VideoView(pb, clip)`. It waits for one that is still being made ready.
+
+- **Its cover is a picture like any other:** `clip.picture("cover", width = 540)`, and the bucket's own renditions are made of it.
+- **`video.downloadUrl`** is one MP4 to keep or share, once the state is `READY`.
+- **`pb.storage.file(ref).prepareVideo()`** has a video made ready that was there before the bucket's setting, and `prepareVideo(coverAt = 12.0)` moves its cover.
 
 ## Showing a picture
 
@@ -118,6 +192,9 @@ suspend fun banner(photo: StoredFile): String? {
 | `links(expiresIn)` | Where the file and its renditions are read, for an hour at most. `expiresIn` is the longest they live, in seconds: they may end up to a quarter of it sooner, and `expiresAt` says when. `pb.storage.links(refs)` asks for up to 100 files at once. |
 | `revokeLinks()` | Ends every link of the file given out until now |
 | `output(request, wait)`, `outputs()` | A picture made of the file now, and the ones it was asked for |
+| `prepareVideo(coverAt)` | Has its video made ready to play, and answers how far it is ([Videos](#videos)) |
+| `setCaptions(language, webVTT, label)`, `removeCaptions(language)` | Its video's captions in one language ([Captions](https://palbase.studio/docs/backend/videos#captions)) |
+| `report(reason, note)` | Says that something is wrong with the file ([Reports](https://palbase.studio/docs/backend/videos#reports-and-closing-a-file)) |
 | `delete()` | Deletes this version, and no later one |
 
 Give a link to your image loader, or read the bytes with `pb.storage.download(url)`. It takes a file's `url` and its `variants` too.
@@ -135,6 +212,8 @@ When your code decides about each upload, a route of your backend signs a URL fo
 val avatar = pb.storage.upload(bytes, signedUrl = grantUrl, contentType = "image/jpeg")
 println("${avatar.bucket}: ${avatar.size} bytes, ${avatar.contentType}")
 ```
+
+`upload` takes a `File` and a `Uri` the same way, and `coverAt`, `compress`, `control`, `background` and `onProgress` as a bucket's does.
 
 The URL's conditions (the bucket, the path, the expiry, the ceiling, the types, the owner) are all covered by its signature, so a URL changed on the device opens nothing.
 

@@ -75,9 +75,10 @@ Each module's contract names what it emits. Among them:
 | Event | From |
 |---|---|
 | `user.deleted` | auth: `data` is `{ user_id }` |
-| `file.uploaded`, `file.deleted`, `file.moved` | storage |
+| `file.uploaded`, `file.deleted`, `file.moved`, `file.output.ready`, `file.video.playable`, `file.video.ready`, `file.video.failed`, `file.video.transcribed` | storage |
 | `secret.changed` | secrets (its name, never its value) |
 | `notification.sent`, `notification.failed` | notify |
+| `ads.reward.granted` | [ads](https://palbase.studio/docs/ads/rewards): a person watched a rewarded ad to its end |
 | `machine.created`, `machine.updated`, `machine.deleted`, `machine.restarted` | machines |
 | `database.created`, `database.deleted`, `database.password_changed`, `database.out_of_memory`, … | machines |
 

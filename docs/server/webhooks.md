@@ -88,6 +88,12 @@ The platform waits **10 seconds** for an answer, follows no redirect, and tries 
 | `file.uploaded` | An object is written: a `PUT`, a copy, an upload through a signed URL. | `{ bucket, path, size, content_type, owner_id }` |
 | `file.deleted` | An object is deleted. | the same fields |
 | `file.moved` | An object is given another path. | the same fields |
+| `file.output.ready` | A picture asked of a stored file can be read, or a video's cover moved. | `{ bucket, path, owner_id, output_id, names, content_type, size, width, height }` |
+| `file.video.playable` / `file.video.ready` | A [video](https://palbase.studio/docs/backend/videos) plays in its first quality, and then has all of them and its MP4. | `{ bucket, path, owner_id, duration, width, height, has_audio }` |
+| `file.video.failed` | A video will not play, or with `playable` stays in the one quality it has. | `{ bucket, path, owner_id, error_code, playable }` |
+| `file.video.transcribed` | What is said in a video is [written down](https://palbase.studio/docs/backend/videos#captions-by-themselves) as its captions, or is not: `error_code` says why. | `{ bucket, path, owner_id, language, error_code }` |
+| `file.reported` | A person [reported a file](https://palbase.studio/docs/backend/videos#reports-and-closing-a-file), one of `reports` who did. | `{ bucket, path, owner_id, reason, reports }` |
+| `file.blocked` / `file.unblocked` | A file was closed to everybody, or opened again. | `{ bucket, path, owner_id }`, and the `reason` it was closed for |
 | `secret.changed` | A secret is written, rolled back or deleted. The value is never in the event. | `{ environment, name, version, change }` |
 | `notification.sent` / `notification.failed` | A message ended sent, or failed. | `{ message_id, channel, rail, template, … }` |
 | `notification.received` | A user sent a WhatsApp message to the project's number. | the message |

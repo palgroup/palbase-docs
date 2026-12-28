@@ -147,7 +147,7 @@ What only you set: Xcode's **App Attest** capability on the app target. It write
 
 ## Files
 
-When the backend declares an [`@Upload` route](https://palbase.studio/docs/backend/direct-uploads#upload-routes), its generated method takes a `PBFileSource`, the route's input and an optional `onProgress` closure. The app sends the input and file directly to Storage in a single multipart request. Storage keeps the bytes private until the handler accepts them. Await the method to get the handler's response.
+When the backend declares an [`@Upload` route](https://palbase.studio/docs/backend/direct-uploads#upload-routes), its generated method takes a `PBFileSource`, the route's input and an optional `onProgress` closure. The app sends the input and the file straight to Storage, a file over 16 MiB [in parts](https://palbase.studio/docs/ios/storage#large-files). Storage keeps the bytes private until the handler accepts them. Await the method to get the handler's response.
 
 ```swift
 import Foundation
@@ -167,9 +167,11 @@ func setAvatar(_ png: Data) async throws {
 }
 ```
 
+`control:` takes an `UploadControl` that pauses, resumes or cancels the upload, and `background: false` keeps a large file to the time the app is open. `compress: VideoCompression()` has a [video made smaller](https://palbase.studio/docs/ios/storage#smaller-videos) on the device first: the route gets the MP4. `coverAt: 2.5` chooses the moment a video's [cover](https://palbase.studio/docs/ios/storage#videos) shows.
+
 Use `PBFileSource.url(_:filename:contentType:)` for a file on disk and `.data(_:filename:contentType:)` for bytes in memory. If you omit the type, the SDK checks the bytes. The bucket's type and size limits apply.
 
-`BackendUploadProgress` starts in `.uploading`. The byte counts include part headers and any JSON input, so `totalBytes` can exceed the file size. Progress stays monotonic through transport retries. At `.processing`, `fraction` is 1 and the request body has been sent. Wait for the result before showing the new file.
+`BackendUploadProgress` starts in `.uploading`. The byte counts of a file of 16 MiB or less include part headers and any JSON input, so `totalBytes` can exceed the file size. Progress never goes back, whatever is sent again. At `.processing`, `fraction` is 1 and everything has been sent. Wait for the result before showing the new file.
 
 To store a file the app has without a route of its own for it, see [Storage](https://palbase.studio/docs/ios/storage).
 

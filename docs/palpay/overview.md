@@ -135,6 +135,8 @@ Who buys decides it. Everybody pays with real money once it is open, except the 
 1. In Studio open **PalPay → Settings** and choose **Real payments** at the top of the page. [Connect a live account](#connect-your-own-account) there and choose the currencies it takes. An App Store or Google Play app you [connected](https://palbase.studio/docs/palpay/cli#connect-a-new-app) serves both already.
 2. Under **Real payments** choose **Start accepting payments**. PalPay asks each live account whether it can take payments first and says what is missing.
 
+The same place says what Palbase takes of your real sales, if anything. It is a line on the project's Palbase bill: nothing comes out of a sale, and what you give back to a buyer takes its part of the commission with it. A sale owes the rate of the moment it is paid, on what the buyer paid with tax. Stripe's, iyzico's and the stores' own fees are separate. While a rate applies, the organization's payment account needs a card: without one, or once a Palbase charge has been unpaid for 7 days, no new real order or subscription starts, and renewals go on.
+
 Nothing you tested is moved or deleted, and your catalog, purchase screens, offers, settings and store apps serve both. What you change in them changes for both at once.
 
 - Reports, payments and customers show the real ones once those are open. Choose **Test payments** at the top of a page to see the others. A server that lists or reports takes `sandbox: true` or `sandbox: false` for the same choice.
@@ -162,7 +164,7 @@ Both open a page that works once, for 30 minutes. Only the page sees the keys. I
 
 EUR, GBP and USD go to Stripe and TRY to iyzico unless you choose otherwise. A currency another account already takes stays there until you choose to move it. Orders and subscriptions that are already open always finish on the account they started with.
 
-With your own account you are the seller. The money, the provider's fees, refunds and disputes are between you and the provider, and Palbase takes no share of a sale.
+With your own account you are the seller. The money, the provider's fees, refunds and disputes are between you and the provider, and all of a sale is yours. A commission of Palbase's, where your project has one, is on its [Palbase bill](#take-real-payments).
 
 For new keys of the same account, open the account in Studio and choose **Enter new keys**, or run `palbase palpay:connect stripe --renew <connection id>`. The notification setup and the currencies stay. An account you archived comes back when you connect it again.
 
@@ -203,17 +205,12 @@ After correcting the account, run `palbase palpay:invoices:sync <invoice-id> --i
 
 ### Stripe Connect permissions
 
-For a [direct charge](https://docs.stripe.com/connect/direct-charges), Stripe records the sale on the connected shop. Set each permission in the indicated column of the restricted key. Enable only the operations you use. A key can open a checkout yet lack access to the resulting refunds or disputes.
+A marketplace pays its sellers' shares out of its own Stripe account. Set each permission in the indicated column of the restricted key. Enable only the operations you use.
 
 | Stripe column | Permission | Access | Resource | Operation |
 |---|---|---|---|---|
-| In connected accounts | `checkout_session_write` | write | Checkout Sessions | Open and verify the shop's checkout. |
-| In connected accounts | `charge_write` | write | Charges and Refunds | Read the charge and its refunds, then issue a refund when requested. |
-| In connected accounts | `dispute_write` | write | Payment Disputes | Read a case and submit evidence. Read access alone only lets you inspect it. |
-| In connected accounts | `payment_intent_write` | write | PaymentIntents | Capture or cancel a held payment. |
-| In your account | `connected_account_write` | write | Accounts | Register a shop or seller and read its permissions. |
+| In your account | `connected_account_write` | write | Accounts | Register a seller and read its permissions. |
 | In your account | `account_link_write` | write | Account Links | Open hosted onboarding. |
-| In your account | `application_fee_write` | write | Application Fees | Verify a direct charge's platform fee and handle fee refunds. |
 | In your account | `transfer_write` | write | Transfers | Pay a marketplace seller and reverse a transfer on a refund. |
 | In connected accounts | `payout_read` | read | Payouts | Read the seller's payouts. |
 | In connected accounts | `balance_read` | read | Balance | Match a transfer to a payout through the seller's balance transactions. |

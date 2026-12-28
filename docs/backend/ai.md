@@ -812,7 +812,7 @@ Managed Linux workspace sessions include Node 24, Python 3, git, a C toolchain, 
 
 ### What the workspace's machine costs
 
-A workspace's machine is `ai.workspaces` on the bill: $0.09681 an hour of the time a turn holds it, by the second, with no free hours, beside the models' tokens. The turns of one chat on one machine at once — an agent and its subagents — are counted once. A parked machine costs nothing, and so does a machine of your own. Its metric is `ai.machines.seconds` ([Usage and limits](https://palbase.studio/docs/getting-started/usage-and-limits)), its price on the [billing terms](https://palbase.studio/legal/billing).
+A workspace's machine is `ai.workspaces` on the bill: $0.09681 an hour of the time a turn holds it, by the second, with no free hours, beside the models' tokens. The turns of one chat on one machine at once — an agent and its subagents — are counted once. A workspace of a `linux-vm` environment has a machine of its own, `ai.machines` on the bill: $0.2376 an hour of the time it is awake, by the second, from its first command until it sleeps after its idle timeout, a turn on it or not. In `GET /ai/usage` its time is a use of its chat at most an hour long (`machine_seconds`). A sleeping machine costs nothing, and so does a machine of your own. Their metrics are `ai.machines.seconds` and `ai.own_machines.seconds` ([Usage and limits](https://palbase.studio/docs/getting-started/usage-and-limits)), their prices on the [billing terms](https://palbase.studio/legal/billing).
 
 From your backend, `Palbase.ai.decide` asks it, and `palbase ai:decide --input <text|json> --questions '<json>' [--model <model>]` from a terminal:
 

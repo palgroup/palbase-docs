@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.185.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.188.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-1018 commands in 48 groups.
+1035 commands in 49 groups.
 
 ## Global flags
 
@@ -167,6 +167,14 @@ List the environment's multi-channel broadcast campaigns
 
 ```sh
 palbase campaigns
+```
+
+### `palbase ads`
+
+The placements the environment's apps show ads at, with their last seven days
+
+```sh
+palbase ads
 ```
 
 ### `palbase journeys`
@@ -1277,10 +1285,13 @@ palbase storage:buckets:get <bucket>
 Make a bucket, or change one: who reads it, what an app's users store in it, its limits, its renditions
 
 ```sh
-palbase storage:buckets:set <bucket> [--public|--private] [--users-read none|owner|users] [--users-write none|owner] [--user-quota <size>] [--guests yes|no] [--max-size <size>] [--types <a/b,c/*>] [--variants-file <path>] [--dry-run] [--revision <revision>]
+palbase storage:buckets:set <bucket> [--public|--private] [--users-read none|owner|users] [--users-write none|owner] [--user-quota <size>] [--guests yes|no] [--max-size <size>] [--types <a/b,c/*>] [--variants-file <path>] [--video 360|540|720|1080|off] [--transcribe on|off] [--moderation report|block|off] [--dry-run] [--revision <revision>]
 ```
 
-What is not given is kept as it is (a new bucket: private, closed to the app's users, the platform's size, any type, no rendition).
+What is not given is kept as it is (a new bucket: private, closed to the app's users, the platform's size, any type, no rendition, videos off, captions as given, looked at by nobody).
+--video goes for the videos put in it from then on: palbase storage:files:video has one made ready that was there before.
+--transcribe goes for the videos the bucket makes ready (--video), from then on: their sound is sent to an AI provider, and its length is billed to the AI usage of the project. palbase storage:files:video has one written down that was there before.
+--moderation goes for the pictures and videos put in it from then on, which are sent to an AI provider to be looked at. What is found waits at palbase storage:reports.
 The change goes on the revision that was read: one made by someone else meanwhile is refused (bucket_changed), not overwritten.
 --dry-run says what would change and the revision it was worked out on; --revision holds the change to that revision.
 
@@ -1294,6 +1305,9 @@ The change goes on the revision that was read: one made by someone else meanwhil
       --max-size <size>       the largest file: 10MB, 512KiB, 1GB, bytes, or platform
       --types <list>          the content types it takes, comma-separated (image/* a family); "" for any
       --variants-file <path>  its renditions, a JSON list of { name, width, height, aspect, fit, crop, focus, format, quality, motion }
+      --video <pixels>        have every video made ready to play: qualities up to this many pixels on its shorter side, a cover and an MP4; off for none
+      --transcribe <on|off>   have what is said in every video written down as its captions, in the language it is said in
+      --moderation <what>     have every picture and video looked at for nudity, violence and self-harm: report has what is found wait for your decision, block closes it until then too; off for no look
       --dry-run               say what would change, and change nothing
       --revision <revision>   change it only if it is still at this revision (storage:buckets:get, --dry-run)
 ```
@@ -1325,6 +1339,7 @@ palbase storage:cp <from> <to> [-r] [--owner <user id>] [--idempotency-key <key>
 bucket:path names an object of the environment; anything else is a path on this computer.
 Up: a file to bucket:path (a path ending in / keeps the file name); with -r, a folder to bucket:prefix, its paths kept.
 Down: bucket:path to a file; with -r, every object under bucket:prefix into a folder.
+A file over 16 MiB goes up in parts. One that was stopped goes on from what was sent when the command is run again within six days with the key it named.
 
 ```text
   -r, --recursive              a folder (up) or a prefix (down), whole
@@ -1349,11 +1364,12 @@ palbase storage:rm <bucket:path> [-r]
 A signed download URL for one object
 
 ```sh
-palbase storage:url <bucket:path> [--expires <seconds>]
+palbase storage:url <bucket:path> [--expires <seconds>] [--include-blocked]
 ```
 
 ```text
       --expires <seconds>  how long it works (default 3600, at most 604800)
+      --include-blocked    also for a file that was closed (storage:files:block): whoever has the URL reads it
 ```
 
 ### `palbase storage:uploads:get`
@@ -1373,6 +1389,93 @@ A file as storage keeps it: its reference, its addresses, its renditions and why
 
 ```sh
 palbase storage:files:get <bucket:path | object id/version>
+```
+
+### `palbase storage:files:video`
+
+Have a video made ready to play that was there before its bucket had videos made, or move its cover
+
+```sh
+palbase storage:files:video <bucket:path | object id/version> [--cover-at <seconds>]
+```
+
+It answers at once: palbase storage:files:get says how far the video is.
+
+```text
+      --cover-at <seconds>  the moment its cover shows, from its start: 2.5
+```
+
+### `palbase storage:files:captions`
+
+Give a video captions in one language, in place of the ones it had in it, or take them back
+
+```sh
+palbase storage:files:captions <bucket:path | object id/version> <language> <file.vtt | --remove> [--label <name>]
+```
+
+The file is WebVTT, up to 1 MiB. The language is as a browser names it: en, tr, pt-BR.
+The video's address is another from then on: one that is playing goes on without the change.
+
+```text
+      --label <name>  what a player's menu calls them (default: the language's own name)
+      --remove        take the captions of this language back
+```
+
+### `palbase storage:files:block`
+
+Close a file to everybody at once: only the secret key reads it
+
+```sh
+palbase storage:files:block <bucket:path | object id/version> [--reason <why>]
+```
+
+Every link and address it has stops within a minute. Its owner sees that it is closed and may delete it. palbase storage:files:unblock opens it again.
+
+```text
+      --reason <why>  why, kept with the file; its owner reads it too
+```
+
+### `palbase storage:files:unblock`
+
+Open a closed file again to whom the bucket's rule lets
+
+```sh
+palbase storage:files:unblock <bucket:path | object id/version>
+```
+
+The links it had before it was closed stay closed.
+
+### `palbase storage:plays`
+
+How a bucket's videos, or one of them, played: how many, how fast they began, what was waited for and what failed
+
+```sh
+palbase storage:plays <bucket | bucket:path | object id/version> [--days <1-90>]
+```
+
+The players of palbase tell it, a player of your own by reportPlay. Days are UTC, today included.
+
+```text
+      --days <1-90>  the last this many days (default 30)
+```
+
+### `palbase storage:reports`
+
+The files that were reported and nobody has decided on, the last reported first
+
+```sh
+palbase storage:reports [bucket]
+```
+
+palbase storage:files:block closes one to everybody, palbase storage:files:unblock opens one, and palbase storage:reports:dismiss leaves it as it is: each takes it off the list.
+People report a file; so does a look at it, in a bucket set with --moderation.
+
+### `palbase storage:reports:dismiss`
+
+Leave a reported file as it is: its reports are done with
+
+```sh
+palbase storage:reports:dismiss <bucket:path | object id/version>
 ```
 
 ### `palbase storage:capabilities`
@@ -12911,6 +13014,119 @@ palbase campaigns:links:create [--file <path>]
 ```text
       --file <path>  JSON file with tracking link payload
 ```
+
+## `ads`
+
+### `palbase ads:create`
+
+Make a placement: a spot of the app where an ad shows
+
+```sh
+palbase ads:create <name> --format banner|interstitial|rewarded
+```
+
+Your app asks for the ad by the name, which does not change: pb.ads.show("extra_minutes").
+A rewarded ad gives a PalPay credit (--credit voice --amount 5) or something of your app's own (--reward "1 hint").
+Until live ads are on, every ad is a test ad.
+
+```text
+      --format <format>  banner, interstitial or rewarded
+      --refresh <span>   a banner: how often the next ad comes (30s to 10m; 30s unless given)
+      --apart <span>     an interstitial: the least time between two ads one person sees (30s to 1d; 1m unless given)
+      --per-day <n>      a rewarded ad: how many one person sees a day (1 to 100; 10 unless given)
+      --credit <key>     a rewarded ad: the PalPay credit it gives, by the catalog's key
+      --amount <n>       with --credit: how much of it an ad gives
+      --reward <text>    a rewarded ad: what your own app gives, as the person reads it ("1 hint")
+```
+
+### `palbase ads:change`
+
+Change how often a placement shows ads, or what it gives
+
+```sh
+palbase ads:change <name>
+```
+
+```text
+      --refresh <span>  a banner: how often the next ad comes (30s to 10m; 30s unless given)
+      --apart <span>    an interstitial: the least time between two ads one person sees (30s to 1d; 1m unless given)
+      --per-day <n>     a rewarded ad: how many one person sees a day (1 to 100; 10 unless given)
+      --credit <key>    a rewarded ad: the PalPay credit it gives, by the catalog's key
+      --amount <n>      with --credit: how much of it an ad gives
+      --reward <text>   a rewarded ad: what your own app gives, as the person reads it ("1 hint")
+```
+
+### `palbase ads:pause`
+
+Show no ads at a placement for now
+
+```sh
+palbase ads:pause <name>
+```
+
+Every placement at once: palbase ads:settings:set show_ads=false
+
+### `palbase ads:resume`
+
+Show ads at a paused placement again
+
+```sh
+palbase ads:resume <name>
+```
+
+### `palbase ads:delete`
+
+Delete a placement and its counts; the rewards it gave stay
+
+```sh
+palbase ads:delete <name>
+```
+
+### `palbase ads:settings:get`
+
+Whether the environment shows ads, and who sees none
+
+```sh
+palbase ads:settings:get
+```
+
+### `palbase ads:settings:set`
+
+Pause every ad, or say who sees none: key=value
+
+```sh
+palbase ads:settings:set <key=value>…
+```
+
+show_ads=false pauses every ad.
+hide_from_subscribers=true shows none to who has an entitlement in PalPay; entitlements='["pro"]' says which ones, [] is any.
+
+### `palbase ads:rewards`
+
+The rewards people were given for watching ads, the newest first
+
+```sh
+palbase ads:rewards [--user <id>] [--state waiting|given|refused]
+```
+
+```text
+      --user <id>        one person's alone
+      --state <state>    waiting (PalPay has not answered yet), given or refused
+      --limit <n>        how many (1 to 100; 50 unless given)
+      --cursor <cursor>  the page after another's next_cursor
+```
+
+### `palbase ads:setup`
+
+Name Palbase's ad networks in the iPhone app's Info.plist
+
+```sh
+palbase ads:setup [folder or Info.plist]
+```
+
+Run it once in the app's folder, and again when Studio says a network was added: Apple tells an advertiser of an install only for the networks the app names.
+It adds what is missing under SKAdNetworkItems and AdNetworkIdentifiers and changes nothing else. A project with no Info.plist gets one.
+Android and web apps need nothing.
 
 ## `journeys`
 

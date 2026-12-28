@@ -11,7 +11,7 @@ It is the `development` channel of [App Distribution](https://palbase.studio/doc
 | The build | The unsigned `.ipa` | The app's APK |
 | Signed with | The Apple account's development certificate, for the phones of the people invited | The app's upload key |
 | A tester's phone | Registers itself once, from the link | Registers nowhere |
-| Needs | An App Store Connect key connected ([TestFlight](https://palbase.studio/docs/distribution/testflight#connect-app-store-connect)) and a paid Apple Developer membership | The app linked ([Google Play](https://palbase.studio/docs/distribution/google-play#link-the-app)); no Play connection |
+| Needs | The app linked, an App Store Connect key connected ([TestFlight](https://palbase.studio/docs/distribution/testflight#connect-app-store-connect)) and a paid Apple Developer membership; no App Store Connect record | The app linked ([Google Play](https://palbase.studio/docs/distribution/google-play#link-the-app)); no Play connection |
 
 ## Send a build
 

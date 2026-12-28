@@ -13,7 +13,7 @@
 > is the deploy; the CLI (`npx palbase`) does the rest — client apps, payment
 > channels, the IAP catalog, environments, tokens.
 
-SDKs these pages teach: palbase 0.185.0, palbase-android 0.64.0, palbase-swift 0.79.0
+SDKs these pages teach: palbase 0.188.0, palbase-android 0.68.1, palbase-swift 0.84.1
 
 
 
@@ -84,6 +84,7 @@ Push it to its branch, and the machine builds it and rolls it out beside the ver
 | **notify** | Email, push, SMS and WhatsApp; templates, topics, preferences | a user's devices, preferences and topics | [Notifications](/docs/backend/notifications) |
 | **secrets** | The project's secrets, versioned, in three sets | — | [Secrets](/docs/backend/secrets) |
 | **analytics** | Events, identifies, page views; summaries, funnels and retention | [Web Analytics](/docs/web/analytics) | [Analytics](/docs/analytics/overview), [Reading Analytics](/docs/analytics/reading) |
+| **ads** | Ads in an app, given by Palbase: banners, full-screen ads, ads for a reward; none for subscribers | [Web Ads](/docs/web/ads), [iOS Ads](/docs/ios/ads), [Android Ads](/docs/android/ads) | [Rewards](/docs/ads/rewards) |
 | **ai** | The platform's models: answers, tools, agents, and chats with the members a backend names | Through a backend's gateway: a chat's members join it ([Web Gateways](/docs/web/gateways#chat-gateways)) | [AI](/docs/backend/ai) |
 
 Each module answers at the project's address, under a path of its own (`/auth/…`, `/storage/…`, `/flags/…`), and each has a contract — the OpenAPI document the SDK's clients are generated from. The SDKs are a convenience over those paths, not a requirement: anything that speaks HTTPS can call them.
@@ -190,7 +191,7 @@ Start a Next.js app and give it the web SDK:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.185.0",
+    "palbase": "^0.188.0",
     "next": "^16.3.4",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"
@@ -318,7 +319,7 @@ notes-backend/
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.185.0"
+    "palbase": "^0.188.0"
   }
 }
 ```
@@ -1080,7 +1081,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.185.0"
+    "palbase": "^0.188.0"
   }
 }
 ```
@@ -1258,7 +1259,7 @@ Outside its environment it does nothing. Another environment of the project answ
 **A full token of the admin role, or one minted with the secret key, is, in what it can reach, an admin of its environment.** It deploys machines, and the code it deploys runs with a secret key of the environment (`PALBASE_SECRET_KEY`, which the platform gives every machine) and reads the environment's secrets. What that code takes, it keeps after the token has ended. So:
 
 - give a full token only to an agent you would trust as an admin of that environment;
-- for narrow work, mint a token with [`scopes`](#narrowing-it): read, log, sync, test-user, secret-name and support scopes deploy nothing; the deploy scopes (`machines:deploy`, `sites:deploy`) are limited to non-production environments and deploy existing machines or sites without creating, editing or deleting resources;
+- for narrow work, mint a token with [`scopes`](#narrowing-it): read, log, sync, test-user, secret-name and support scopes deploy nothing; the deploy scopes (`machines:deploy`, `sites:deploy`, `stores:deploy`) are limited to non-production environments and deploy existing machines, sites or apps without creating, editing or deleting resources;
 - the closed list below closes the routes that make or show a credential in their own answer, not what deployed code can do.
 
 ### What no environment token can do
@@ -1316,12 +1317,19 @@ An app's roles are the token's in any environment but a production one: in a dev
 | `machines:previews` | A machine's pull request preview opened again (`palbase machines:previews:open`): what a push to the pull request would build anyway — never a commit the token's holder chooses |
 | `machines:deploy` | **Non-production environments only.** Deploying and rolling back existing machines (starting or canceling builds, reading build logs, rolling back) and reading existing databases' connection info and schema metadata (`GET /databases/{name}/credentials`, `GET /databases/{name}/schema`; never passwords or SQL). Never creates, updates or deletes machines or databases, or runs `exec`, hooks, tasks, domains or GitHub routes |
 | `sites:deploy` | **Non-production environments only.** Deploying and rolling back existing sites (creating releases, uploading content-addressed files by 64-character hex digest, finishing releases, starting or canceling builds, rolling back, listing previews). Never creates, updates or deletes sites, moves them, or touches hooks, preview passes, links, authorizations or domains |
+| `stores:deploy` | **Non-production environments only.** An app's package made, uploaded and sent to its testers (TestFlight, a Google Play track, the app's groups), its delivery followed, and what to test said. Never a store's listing, a version's review or release, a tester, a group, or a store's account |
+| `storage:read` | The buckets and their files: listed, read, and a link to a file, which ends with the token |
+| `storage:write` | What `storage:read` reaches, and files put, copied, moved and deleted. Never a bucket made, changed or deleted |
+| `workspaces:read` | The project's [workspaces](/docs/backend/workspaces) and their files, listed and read, and a key that follows one into a folder (`POST /workspaces/{id}/tokens` with `kind: sync` and `access: ro`), which ends with the token |
+| `workspaces:write` | What `workspaces:read` reaches, and a workspace made, its files put and deleted, its locks, and a key that writes it. Never a workspace deleted, or where its bytes are kept changed |
 | `secrets:read-names` | Listing secret key names in the development or production secret set (`GET /secrets/{environment}` for `development` and `production` only) — never values, individual secrets, writes, audit logs, fields or transit. Allowed in any environment |
 | `apps:sync` | What `palbase apps:sync` reads: the project's apps as they are in this environment, their client settings, the machines' contracts |
 | `auth:test-users` | The environment's test users: made with their sign-ins, listed, deleted, their kept mail and texts read (`palbase auth:test-users:messages`), a sign-up address made (`palbase auth:test-users:address`). Not other users |
 | `support` | A question to Palbase's support line (`palbase support:ask`, `POST /ai/support-questions`): an agent asks Palbase what it cannot find out, not the person it works for |
 
-`machines:deploy` and `sites:deploy` are refused on production environments (`main`) both when minting a token (`400 invalid_request`) and at the edge (`403 token_out_of_scope`), and a token capped to the `member` role can only make their `GET` reads (`POST` and `PUT` writes answer `403`). `secrets:read-names` works in any environment and at the `member` role.
+`machines:deploy`, `sites:deploy` and `stores:deploy` are refused on production environments (`main`) both when minting a token (`400 invalid_request`) and at the edge (`403 token_out_of_scope`), and a token capped to the `member` role can only make their `GET` reads (`POST` and `PUT` writes answer `403`). `secrets:read-names` works in any environment and at the `member` role.
+
+A job of a [workflow](/docs/machines/pipelines#a-key-to-the-project) needs no token of yours: it is given one of its own for the scopes its file names, in production too, and it ends with the job.
 
 ### Auth settings: no scope reaches them
 
@@ -1497,6 +1505,7 @@ Every member of the organization reads it ([Organizations](/docs/getting-started
 | `storage.delivered` | **Files through the CDN**: what the CDN sent of the environment's private files, videos and files over 25 MiB, from its own copy or not, a download its reader left included as far as it was sent. Beside response traffic, not in it, and at the same price ([The CDN](/docs/backend/storage#the-cdn)) |
 | `storage.operations` | The requests storage served |
 | `storage.transforms` | **Image transformations**: a picture made over from an original (resized, cropped, re-encoded); one answered from what was made before is not one |
+| `storage.video_seconds` | **Videos made ready to play**: how long the video plays, once however many qualities are made of it. A video of a minute is a minute ([Videos](/docs/backend/videos)) |
 | `cache.bytes`, `cache.egress` | **Cache memory**, the month's largest, and **Cache reads**, a part of response traffic ([Cache](/docs/backend/cache)) |
 | `realtime.messages` | **Realtime messages**: each one delivered — a broadcast to ten subscribers is ten. What Palbase itself tells a signed-in user about their own chats and machines (`ai:sessions:<user id>`, `ai_machines:<ref>:<user id>`) is not counted, and keeps reaching apps already connected when your quota is used up; anything else on those channels is counted |
 | `realtime.connections` | Realtime connections open at once, the month's largest |
@@ -1506,6 +1515,7 @@ Every member of the organization reads it ([Organizations](/docs/getting-started
 | `flags.reads` | The flag reads clients made, answered in full or not modified |
 | `analytics.events` | **Analytics events**: captures, identifies, aliases, screens and page views (setting a person's properties is not counted) |
 | `analytics.perf`, `analytics.traces`, `analytics.console` | Performance samples kept, request traces taken, console records kept ([Analytics](/docs/analytics/overview)) |
+| `ads.shown` | **Ads shown**: each ad that came on a person's screen, test ads too ([Ads](/docs/ads/overview)) |
 | `machines.seconds` | **Machine hours**: how long the machines were awake, each copy counted; `machines.seconds.<size>` the same by size |
 | `machines.egress` | **Machine internet traffic**: what the machines sent to the internet |
 | `edge.egress` | **Response traffic**: what the environment's answers sent its clients, its modules' and its machines' alike |
@@ -1525,7 +1535,7 @@ Every member of the organization reads it ([Organizations](/docs/getting-started
 | `databases.egress` | **Database client traffic**: what the databases sent clients that connect to them over their own addresses (`psql`, a backend on your computer) |
 | `ai.tokens.<provider>.<model>.<kind>` | **AI tokens** with Palbase's provider keys, by model and kind: `input`, `image_input`, `output`, `cache_read`, `cache_write`. A model used with the project's own provider key is the provider's to count |
 | `ai.images.<provider>.<model>` | **AI images** made, by model |
-| `ai.machines.seconds`, `ai.voice.seconds`, `ai.web_search.calls` | **AI workspace hours**, **AI voice hours** (of a voice model billed by the minute; one billed by the token is in the cost of its turns) and **AI web searches** |
+| `ai.machines.seconds`, `ai.own_machines.seconds`, `ai.voice.seconds`, `ai.web_search.calls` | **AI workspace hours**, **AI workspaces' own machine hours**, **AI voice hours** (of a voice model billed by the minute; one billed by the token is in the cost of its turns) and **AI web searches** |
 
 A metric that is "the month's largest" is a level, not a sum: what the environment held at its most during the month.
 
@@ -1552,6 +1562,7 @@ When a limit that refuses is reached, that use is refused until the month ends, 
 | Monthly active users | New sign-ups: `403 signups_closed`. Sign-ins go on: the people already counted keep their accounts |
 | Email, push, SMS or WhatsApp | Sending on that channel: `429 quota_exceeded` |
 | Stored data | Writing to storage: `429 quota_exceeded`. Reads go on |
+| Videos made ready to play | Making new videos ready: the file is kept and plays as it was sent, and its video says `video_quota_exceeded`. Those on their way are finished ([Videos](/docs/backend/videos#what-is-not-made-ready)) |
 | Realtime messages or connections | A new socket: `429 quota_exceeded`, with `Retry-After: 3600` (an hour, not the month's end); and a server's broadcast: `429 quota_exceeded` |
 | Flag reads | Reading the flags: `429 quota_exceeded` |
 | Chat messages, or what they weigh | Sending a message, a person's or the server's: `429 quota_exceeded` |
@@ -1567,7 +1578,9 @@ A project is free while it is on the Free plan — every project starts on it �
 
 - **Sizes.** Its machines are of the `shared-256` size, the one free machine size, and its databases of the `free` size — as many as it opens, three of any size in each environment at most; they share their free hours (below) ([Databases](/docs/machines/databases#sizes)). Every other size is paid for: opening a machine or a database of one, or moving one to it, is `403 size_not_available`. `palbase machines:sizes` and `palbase databases:sizes` list the sizes and which of them the environment may open now ([Machines](/docs/machines/overview#sizes)).
 - **Traffic.** It sends 5 GB a month at full speed: its machines' internet traffic, its response traffic, its files through the CDN, its databases' client traffic and its sites' traffic together. Past it, until the month ends, its machines' traffic and answers, the files its storage hands out, its databases' clients on the internet and its sites go at about 256 kbit/s; nothing is stopped, and the API's other answers are not slowed. A slowed project's downloads are paced, and one more than it may have under way at once is `429 rate_limited` with `Retry-After`. A public picture or small file the CDN answers from its own copy never reaches the project, and is neither counted nor slowed ([The CDN](/docs/backend/storage#the-cdn)). See [Reaching the internet](/docs/machines/overview#reaching-the-internet).
+- **Files.** 1 GiB in storage, what is made of them and what is being uploaded among them. A large file it has no room for is refused before it is sent, a copy before it is made, and past the 1 GiB nothing more is written until the month ends: `429 quota_exceeded`. What is there stays, and is read as ever.
 - **Chat messages.** 1 million messages a month, and 1 GiB of them kept. Past either, until the month ends, the project's messages go at about one a second, all its people and its server together: a send waits its turn, 10 seconds at the most, and one whose turn is further off is `429 slowed` with `Retry-After` — the SDKs keep it in their outbox and send it again. No message is lost, and reading, syncing and everything else go on at full speed. What is kept counts at its month's largest, so a project that keeps more than 1 GiB is slowed again early each month: remove old messages, or set the project's retention ([Messaging](/docs/messaging/overview#the-projects-settings)), to stay under it.
+- **Videos.** 60 minutes of video a month made ready to play. Past them, until the month ends, a new one stays as it was sent (`video_quota_exceeded`) ([Videos](/docs/backend/videos)).
 - **Calls.** 25 GB of call data a month. Past it, until the month ends, no call starts (`429 quota_exceeded`); calls going on go on to their end ([Calls](/docs/calls/overview#what-it-costs)).
 - **Machines run one copy each.** Asking for more is `403 copies_not_available`; a machine of a project that is free again runs one copy until it pays.
 - **Builds.** 500 build minutes a month, its machines' builds, its sites' builds and its test and migration runs together. Past them, until the month ends, no build starts: opening a machine, a deploy, a preview or a site's build is `429 quota_exceeded`, and a push is not built (its check says why). What runs goes on running.
@@ -1613,6 +1626,7 @@ Each item's free quota is the project's, its environments together.
 | Workflows' jobs on `linux-16`: 16 vCPU, 56 GB | — | $0.042 a minute |
 | Workflows' jobs on `mac`: 6 cores of an M4 Pro, 12 GB | 100 minutes | $0.062 a minute |
 | Traffic out: machines, responses, database clients and sites together | 5 GB | $0.126 a GiB |
+| Videos made ready to play, by how long they play | 60 minutes | $0.0315 a minute |
 | Machine images and sites' build caches | 1 GiB | $0.2625 a GiB-month |
 | Machine logs | 1 GiB | $0.525 a GiB |
 | `shared-256` machine hours, each copy counted | 750 hours | $0.0096 an hour ($7 a month) |
@@ -1628,7 +1642,7 @@ Each item's free quota is the project's, its environments together.
 
 | Module | Limits |
 |---|---|
-| Storage | 5 GiB an object unless the bucket says less; a signed URL lives 7 days at most ([Storage](/docs/backend/storage)) |
+| Storage | 5 GiB a file unless the bucket says otherwise, 256 GiB at most; 10,000 unfinished uploads at once, 100 of them one user's; a signed URL lives 7 days at most ([Storage](/docs/backend/storage)) |
 | Cache | 25 MiB of entries, the ones nearest their end dropped to make room; 512 KiB a value ([Cache](/docs/backend/cache)) |
 | Tasks | 100,000 tasks not yet done, or 256 MiB of what they carry ([Tasks](/docs/backend/tasks)) |
 | Machines | 5 machines, one copy each and 2 vCPU and 4 GiB between them and the databases in each environment of a project on Free; on Pay as you go as many as you like, up to 100 copies each; 50 builds a day, logs kept 7 days; 20 custom domains a project on Free, 100 on Pay as you go ([Machines](/docs/machines/overview#limits)) |
@@ -2162,9 +2176,9 @@ See [Remote Config](/docs/cli/remote-config) or the [command reference](/docs/cl
 
 # CLI reference
 
-Every command of `palbase` 0.185.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.188.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-1018 commands in 48 groups.
+1035 commands in 49 groups.
 
 ## Global flags
 
@@ -2327,6 +2341,14 @@ List the environment's multi-channel broadcast campaigns
 
 ```sh
 palbase campaigns
+```
+
+### `palbase ads`
+
+The placements the environment's apps show ads at, with their last seven days
+
+```sh
+palbase ads
 ```
 
 ### `palbase journeys`
@@ -3437,10 +3459,13 @@ palbase storage:buckets:get <bucket>
 Make a bucket, or change one: who reads it, what an app's users store in it, its limits, its renditions
 
 ```sh
-palbase storage:buckets:set <bucket> [--public|--private] [--users-read none|owner|users] [--users-write none|owner] [--user-quota <size>] [--guests yes|no] [--max-size <size>] [--types <a/b,c/*>] [--variants-file <path>] [--dry-run] [--revision <revision>]
+palbase storage:buckets:set <bucket> [--public|--private] [--users-read none|owner|users] [--users-write none|owner] [--user-quota <size>] [--guests yes|no] [--max-size <size>] [--types <a/b,c/*>] [--variants-file <path>] [--video 360|540|720|1080|off] [--transcribe on|off] [--moderation report|block|off] [--dry-run] [--revision <revision>]
 ```
 
-What is not given is kept as it is (a new bucket: private, closed to the app's users, the platform's size, any type, no rendition).
+What is not given is kept as it is (a new bucket: private, closed to the app's users, the platform's size, any type, no rendition, videos off, captions as given, looked at by nobody).
+--video goes for the videos put in it from then on: palbase storage:files:video has one made ready that was there before.
+--transcribe goes for the videos the bucket makes ready (--video), from then on: their sound is sent to an AI provider, and its length is billed to the AI usage of the project. palbase storage:files:video has one written down that was there before.
+--moderation goes for the pictures and videos put in it from then on, which are sent to an AI provider to be looked at. What is found waits at palbase storage:reports.
 The change goes on the revision that was read: one made by someone else meanwhile is refused (bucket_changed), not overwritten.
 --dry-run says what would change and the revision it was worked out on; --revision holds the change to that revision.
 
@@ -3454,6 +3479,9 @@ The change goes on the revision that was read: one made by someone else meanwhil
       --max-size <size>       the largest file: 10MB, 512KiB, 1GB, bytes, or platform
       --types <list>          the content types it takes, comma-separated (image/* a family); "" for any
       --variants-file <path>  its renditions, a JSON list of { name, width, height, aspect, fit, crop, focus, format, quality, motion }
+      --video <pixels>        have every video made ready to play: qualities up to this many pixels on its shorter side, a cover and an MP4; off for none
+      --transcribe <on|off>   have what is said in every video written down as its captions, in the language it is said in
+      --moderation <what>     have every picture and video looked at for nudity, violence and self-harm: report has what is found wait for your decision, block closes it until then too; off for no look
       --dry-run               say what would change, and change nothing
       --revision <revision>   change it only if it is still at this revision (storage:buckets:get, --dry-run)
 ```
@@ -3485,6 +3513,7 @@ palbase storage:cp <from> <to> [-r] [--owner <user id>] [--idempotency-key <key>
 bucket:path names an object of the environment; anything else is a path on this computer.
 Up: a file to bucket:path (a path ending in / keeps the file name); with -r, a folder to bucket:prefix, its paths kept.
 Down: bucket:path to a file; with -r, every object under bucket:prefix into a folder.
+A file over 16 MiB goes up in parts. One that was stopped goes on from what was sent when the command is run again within six days with the key it named.
 
 ```text
   -r, --recursive              a folder (up) or a prefix (down), whole
@@ -3509,11 +3538,12 @@ palbase storage:rm <bucket:path> [-r]
 A signed download URL for one object
 
 ```sh
-palbase storage:url <bucket:path> [--expires <seconds>]
+palbase storage:url <bucket:path> [--expires <seconds>] [--include-blocked]
 ```
 
 ```text
       --expires <seconds>  how long it works (default 3600, at most 604800)
+      --include-blocked    also for a file that was closed (storage:files:block): whoever has the URL reads it
 ```
 
 ### `palbase storage:uploads:get`
@@ -3533,6 +3563,93 @@ A file as storage keeps it: its reference, its addresses, its renditions and why
 
 ```sh
 palbase storage:files:get <bucket:path | object id/version>
+```
+
+### `palbase storage:files:video`
+
+Have a video made ready to play that was there before its bucket had videos made, or move its cover
+
+```sh
+palbase storage:files:video <bucket:path | object id/version> [--cover-at <seconds>]
+```
+
+It answers at once: palbase storage:files:get says how far the video is.
+
+```text
+      --cover-at <seconds>  the moment its cover shows, from its start: 2.5
+```
+
+### `palbase storage:files:captions`
+
+Give a video captions in one language, in place of the ones it had in it, or take them back
+
+```sh
+palbase storage:files:captions <bucket:path | object id/version> <language> <file.vtt | --remove> [--label <name>]
+```
+
+The file is WebVTT, up to 1 MiB. The language is as a browser names it: en, tr, pt-BR.
+The video's address is another from then on: one that is playing goes on without the change.
+
+```text
+      --label <name>  what a player's menu calls them (default: the language's own name)
+      --remove        take the captions of this language back
+```
+
+### `palbase storage:files:block`
+
+Close a file to everybody at once: only the secret key reads it
+
+```sh
+palbase storage:files:block <bucket:path | object id/version> [--reason <why>]
+```
+
+Every link and address it has stops within a minute. Its owner sees that it is closed and may delete it. palbase storage:files:unblock opens it again.
+
+```text
+      --reason <why>  why, kept with the file; its owner reads it too
+```
+
+### `palbase storage:files:unblock`
+
+Open a closed file again to whom the bucket's rule lets
+
+```sh
+palbase storage:files:unblock <bucket:path | object id/version>
+```
+
+The links it had before it was closed stay closed.
+
+### `palbase storage:plays`
+
+How a bucket's videos, or one of them, played: how many, how fast they began, what was waited for and what failed
+
+```sh
+palbase storage:plays <bucket | bucket:path | object id/version> [--days <1-90>]
+```
+
+The players of palbase tell it, a player of your own by reportPlay. Days are UTC, today included.
+
+```text
+      --days <1-90>  the last this many days (default 30)
+```
+
+### `palbase storage:reports`
+
+The files that were reported and nobody has decided on, the last reported first
+
+```sh
+palbase storage:reports [bucket]
+```
+
+palbase storage:files:block closes one to everybody, palbase storage:files:unblock opens one, and palbase storage:reports:dismiss leaves it as it is: each takes it off the list.
+People report a file; so does a look at it, in a bucket set with --moderation.
+
+### `palbase storage:reports:dismiss`
+
+Leave a reported file as it is: its reports are done with
+
+```sh
+palbase storage:reports:dismiss <bucket:path | object id/version>
 ```
 
 ### `palbase storage:capabilities`
@@ -15072,6 +15189,119 @@ palbase campaigns:links:create [--file <path>]
       --file <path>  JSON file with tracking link payload
 ```
 
+## `ads`
+
+### `palbase ads:create`
+
+Make a placement: a spot of the app where an ad shows
+
+```sh
+palbase ads:create <name> --format banner|interstitial|rewarded
+```
+
+Your app asks for the ad by the name, which does not change: pb.ads.show("extra_minutes").
+A rewarded ad gives a PalPay credit (--credit voice --amount 5) or something of your app's own (--reward "1 hint").
+Until live ads are on, every ad is a test ad.
+
+```text
+      --format <format>  banner, interstitial or rewarded
+      --refresh <span>   a banner: how often the next ad comes (30s to 10m; 30s unless given)
+      --apart <span>     an interstitial: the least time between two ads one person sees (30s to 1d; 1m unless given)
+      --per-day <n>      a rewarded ad: how many one person sees a day (1 to 100; 10 unless given)
+      --credit <key>     a rewarded ad: the PalPay credit it gives, by the catalog's key
+      --amount <n>       with --credit: how much of it an ad gives
+      --reward <text>    a rewarded ad: what your own app gives, as the person reads it ("1 hint")
+```
+
+### `palbase ads:change`
+
+Change how often a placement shows ads, or what it gives
+
+```sh
+palbase ads:change <name>
+```
+
+```text
+      --refresh <span>  a banner: how often the next ad comes (30s to 10m; 30s unless given)
+      --apart <span>    an interstitial: the least time between two ads one person sees (30s to 1d; 1m unless given)
+      --per-day <n>     a rewarded ad: how many one person sees a day (1 to 100; 10 unless given)
+      --credit <key>    a rewarded ad: the PalPay credit it gives, by the catalog's key
+      --amount <n>      with --credit: how much of it an ad gives
+      --reward <text>   a rewarded ad: what your own app gives, as the person reads it ("1 hint")
+```
+
+### `palbase ads:pause`
+
+Show no ads at a placement for now
+
+```sh
+palbase ads:pause <name>
+```
+
+Every placement at once: palbase ads:settings:set show_ads=false
+
+### `palbase ads:resume`
+
+Show ads at a paused placement again
+
+```sh
+palbase ads:resume <name>
+```
+
+### `palbase ads:delete`
+
+Delete a placement and its counts; the rewards it gave stay
+
+```sh
+palbase ads:delete <name>
+```
+
+### `palbase ads:settings:get`
+
+Whether the environment shows ads, and who sees none
+
+```sh
+palbase ads:settings:get
+```
+
+### `palbase ads:settings:set`
+
+Pause every ad, or say who sees none: key=value
+
+```sh
+palbase ads:settings:set <key=value>…
+```
+
+show_ads=false pauses every ad.
+hide_from_subscribers=true shows none to who has an entitlement in PalPay; entitlements='["pro"]' says which ones, [] is any.
+
+### `palbase ads:rewards`
+
+The rewards people were given for watching ads, the newest first
+
+```sh
+palbase ads:rewards [--user <id>] [--state waiting|given|refused]
+```
+
+```text
+      --user <id>        one person's alone
+      --state <state>    waiting (PalPay has not answered yet), given or refused
+      --limit <n>        how many (1 to 100; 50 unless given)
+      --cursor <cursor>  the page after another's next_cursor
+```
+
+### `palbase ads:setup`
+
+Name Palbase's ad networks in the iPhone app's Info.plist
+
+```sh
+palbase ads:setup [folder or Info.plist]
+```
+
+Run it once in the app's folder, and again when Studio says a network was added: Apple tells an advertiser of an install only for the networks the app names.
+It adds what is missing under SKAdNetworkItems and AdNetworkIdentifiers and changes nothing else. A project with no Info.plist gets one.
+Android and web apps need nothing.
+
 ## `journeys`
 
 ### `palbase journeys:get`
@@ -21325,9 +21555,10 @@ A bucket is declared, and declaring it again makes it so: from the CLI, in Studi
 |---|---|---|
 | `public` | `false` | Anyone may read its files by their address. A private bucket's files are read with links that end. |
 | `clients` | no one | What the app's signed-in users do in it with their own token ([The app's users](#the-apps-users)). |
-| `file_size_limit` | the platform's, 5 GiB | The largest file it takes, in bytes. |
+| `file_size_limit` | 5 GiB | The largest file it takes, in bytes: 256 GiB at most. |
 | `allowed_mime_types` | any | The content types it takes; `image/*` names a family. 64 at most. |
 | `variants` | none | The renditions made of every picture put in it ([Pictures](#pictures)); 16 at most. |
+| `video` | none | Has every video put in it made ready to play, up to `max_resolution` ([Videos](#videos)). |
 
 A bucket's name is a lowercase letter, then lowercase letters, digits and `-`, 2 to 63 characters. It is an ordinary string in every SDK: there is nothing to generate before you use it.
 
@@ -21357,7 +21588,7 @@ export class BucketsService {
 }
 ```
 
-A declaration that cannot be honoured is refused here (`400`), not at the first upload. One that leaves `clients` out keeps the rule the bucket has.
+A declaration that cannot be honoured is refused here (`400`), not at the first upload. One that leaves `clients`, `video` or `moderation` out keeps what the bucket has.
 
 **Two people changing one bucket.** Every change of a bucket's rules gives it another `revision`. Send the one you read in `If-Match`, and a change someone else made meanwhile is refused (`412 bucket_changed`) rather than written over. Studio and the CLI do this by themselves, and `palbase storage:buckets:set … --dry-run` says what would change before anything does.
 
@@ -21395,10 +21626,29 @@ When you need a decision for each file, use an [upload route](/docs/backend/dire
 | `size`, `contentType` | Its bytes, and the type they were read as. |
 | `checksum` | The bytes' SHA-256, hex. |
 | `width`, `height`, `thumbhash` | A picture's size as it is seen, and its placeholder. |
+| `video` | How far a video is made ready to play, and where it plays ([Videos](#videos)). Absent for what is no video. |
 | `ownerId` | The user it belongs to, if any. |
 | `createdAt`, `updatedAt` | When a file was first stored at the path, and when its bytes or path last changed. |
 
 A file's address names one version of it, and the bytes behind it never change. A replaced file has another address; the old one stops answering. A rendition's address names how it was made, so changing the bucket's `medium` leaves the addresses you already stored as they were.
+
+## Large files
+
+Every SDK sends a file over 16 MiB in parts, with the `upload` you already call: from the app, from your backend, to a signed URL, to an `@Upload` route and with `palbase storage:cp`.
+
+| When | What happens |
+|---|---|
+| The connection breaks or changes | It costs the part that was on its way. The upload waits and goes on by itself. It gives up when nothing could be sent for five minutes. |
+| The same file is sent again | It goes on from what was sent, for six days. |
+| The app was closed | An iPhone or Android app goes on by itself once it is opened. In a browser the person picks the file again. |
+| The last answer was lost | Nothing is stored twice: one file, one [event](#reacting-to-storage-events), charged once. |
+| Nobody comes back to it | What was sent is deleted after six days. It is never charged. |
+
+`onProgress` says how much was sent, and an `UploadControl` pauses, resumes or cancels an upload: on [the web](/docs/web/uploads#large-files), [iOS](/docs/ios/storage#large-files) and [Android](/docs/android/storage#large-files).
+
+- **Say how large a file may be.** A bucket takes 5 GiB when it does not say, and up to 256 GiB when it does: `file_size_limit`, or `--max-size 20GB` from the CLI. What a user may keep in it is `max_bytes_per_user`.
+- **An unfinished upload takes room** in the user's quota until it is done, cancelled or given up. One user has at most 100 unfinished uploads at once, of 256 GiB together, and a visitor who did not sign in as many. A project has at most 10,000. The next one answers `429 too_many_uploads`.
+- **A page with a `Content-Security-Policy`** adds `https://cdn.palbase.studio` to `connect-src`: the parts go there.
 
 ## Links to private files
 
@@ -21441,6 +21691,8 @@ Whoever holds a link reads the file, so your backend asks only for the files its
 | `Storage.file(ref).get()` | The file, wherever it was moved |
 | `Storage.file(ref).links({ expiresIn? })`, `.revokeLinks()` | One file's links, and the end of all of them |
 | `Storage.file(ref).output(recipe)`, `.outputs()` | A picture made of it now, and those it was asked for |
+| `Storage.file(ref).prepareVideo()`, `.setCaptions(language, webvtt)`, `.plays()` | A [video](/docs/backend/videos) made ready, its captions, and how it played |
+| `Storage.file(ref).block({ reason? })`, `.unblock()`, `.dismissReports()`, `Storage.reports()` | [What people reported](/docs/backend/videos#reports-and-closing-a-file), and closing a file |
 | `Storage.file(ref).delete()` | Deletes this version, and no later one |
 | `Storage.capabilities()` | What the project's storage serves, and its limits |
 
@@ -21521,6 +21773,16 @@ export async function banner(poster: StoredFile): Promise<string | null> {
 ### Showing it
 
 `picture(file, { variant?, width?, links? })` from `palbase/web` reads the file you stored and gives an `<img>` its `src`, a `srcSet` of every size of the same shape for the browser to choose from, the `width` and `height` that keep the page still, and a `placeholder` drawn from the file's `thumbhash`. It makes no request. Give it a private file's `links`. iOS and Android have the same call.
+
+## Videos
+
+A video from a phone is large, in a format some players do not read, and one size for every connection. Tell the bucket once, and every video put in it from then on is made ready to play:
+
+```sh
+palbase storage:buckets:set clips --public --users-read users --users-write owner --video 1080
+```
+
+It is uploaded as any other file, and its `video` says how far it is, where it plays and which MP4 to download. Its cover is among the file's `variants`, as `cover`. There is a player for it on the web, iOS and Android, with captions, a feed and videos kept on the phone: [Videos](/docs/backend/videos).
 
 ## Keeping a file in a table
 
@@ -21646,7 +21908,7 @@ An AI chat message holds to the same: a client attaches only a public bucket's f
 
 ## The CDN
 
-Every file is read at `cdn.palbase.studio`, a public one and a private one's link alike, whatever its size: a picture, a PDF, a film of several gigabytes. Its bytes are kept near whoever reads it and read again there, and a player that jumps into a film is sent the part it jumps to.
+Every file is read at `cdn.palbase.studio`, a public one and a private one's link alike, whatever its size: a picture, a PDF, a video of several gigabytes. Its bytes are kept near whoever reads it and read again there, and a player that jumps into a video is sent the part it jumps to.
 
 - **Who may read is asked every time.** A private file's bytes may be near the reader, but its link opens them only while your project says so. A link that ends or is taken back, a file deleted or replaced and a bucket made private stop opening within a minute, and a download under way is cut off within that minute too.
 - **A long download outlasts its link.** One that began while the link was good goes on to its end after the link's time has passed. Taking the link back does stop it.
@@ -21779,7 +22041,12 @@ Handle a file event with `@On("file.uploaded")` in a `palbase/backend` app ([Eve
 |---|---|
 | `file.uploaded`, `file.deleted` | `{ bucket, path, size, content_type, owner_id }` |
 | `file.moved` | `{ bucket, from, to, owner_id }` |
-| `file.output.ready` | `{ bucket, path, owner_id, output_id, names, content_type, size, width, height }`: a picture asked of a stored file can be read |
+| `file.output.ready` | `{ bucket, path, owner_id, output_id, names, content_type, size, width, height }`: a picture asked of a stored file can be read, or a video's cover moved |
+| `file.video.playable`, `file.video.ready` | `{ bucket, path, owner_id, duration, width, height, has_audio }`: a [video](#videos) plays, and then has all its qualities and its MP4 |
+| `file.video.failed` | `{ bucket, path, owner_id, error_code, playable }`: a video will not play, or with `playable` stays in the one quality it has |
+| `file.video.transcribed` | `{ bucket, path, owner_id, language, error_code }`: what is said in a video is [written down](/docs/backend/videos#captions-by-themselves) in `language`, `null` where nothing is said, or is not, and `error_code` says why |
+| `file.reported` | `{ bucket, path, owner_id, reason, reports }`: a person [reported a file](/docs/backend/videos#reports-and-closing-a-file), one of `reports` who did |
+| `file.blocked`, `file.unblocked` | `{ bucket, path, owner_id }`: a file was closed to everybody, with the `reason` that was given, and opened again |
 
 The signed `event.metadata.storage.ref` identifies the affected file within the project. Compare both `object_id` and `version` with the reference you saved. Keep the version as a decimal string to preserve its precision. A delayed deletion can arrive after a new upload has taken the same path. Only clear a record that still matches the deleted reference. Moves can arrive out of order, so check the current destination before updating a saved path.
 
@@ -21790,17 +22057,23 @@ Deduplicate deliveries by `event.id`. When present, `event.metadata.storage.uplo
 ```sh
 palbase storage:buckets:set avatars --public --max-size 5MB --types image/*
 palbase storage:buckets:set clips --users-read owner --users-write owner --user-quota 2GiB --dry-run
+palbase storage:buckets:set clips --video 1080                  # every video put in it is made ready to play
+palbase storage:buckets:set clips --moderation report           # and looked at: what is found waits for you
 palbase storage:buckets:list
 palbase storage:cp ./avatar.png avatars:users/42/avatar.png   # up; bucket:path names a file
 palbase storage:cp avatars:users/42 ./backup -r                # down, every file under the prefix
 palbase storage:ls avatars:users/
 palbase storage:files:get avatars:users/42/avatar.png           # its addresses, its renditions, and why one was not made
+palbase storage:files:video clips:users/42/tatil.mov --cover-at 2.5 # one that was there before, or another cover
+palbase storage:plays clips --days 7                            # how its videos played
+palbase storage:reports                                         # what was reported, and nobody has decided on
+palbase storage:files:block clips:users/42/tatil.mov            # closed to everybody at once; storage:files:unblock opens it
 palbase storage:url documents:invoices/7.pdf --expires 600      # a signed download URL
 palbase storage:capabilities                                    # what the project's storage serves
 palbase storage:rm avatars:tmp/ -r
 ```
 
-What `storage:buckets:set` is not given stays as it was; a new bucket is private, closed to the app's users, takes any type and has no renditions until `--variants-file` gives them. The change goes onto the rules it read, so one made by someone else meanwhile is refused and not written over. With `--json` a refusal carries its `failure`, in the words of the table above. `storage:buckets:delete` removes an empty bucket only. See the [CLI reference](/docs/cli/reference#storage).
+What `storage:buckets:set` is not given stays as it was; a new bucket is private, closed to the app's users, takes any type, keeps its videos as they are (`--video off`), has nobody look at its files (`--moderation off`) and has no renditions until `--variants-file` gives them. The change goes onto the rules it read, so one made by someone else meanwhile is refused and not written over. With `--json` a refusal carries its `failure`, in the words of the table above. `storage:buckets:delete` removes an empty bucket only. See the [CLI reference](/docs/cli/reference#storage).
 
 ## Related
 
@@ -21898,6 +22171,8 @@ Changing the bucket's rules ends the URLs signed before the change: their `PUT` 
 
 ## The `PUT`
 
+An SDK's `upload` takes the URL as it is, and sends a file over 16 MiB [in parts](/docs/backend/storage#large-files). Without an SDK one `PUT` carries a file of up to 5 GiB.
+
 | Header | What it does |
 |---|---|
 | `Content-Type` | Used only when the bytes cannot say what they are (HEIC): the type is sniffed from the bytes. |
@@ -21990,6 +22265,8 @@ The handler receives the proposed object through `@UploadedObject()`, and what a
 1. **The client's call.** `POST /storage/upload/<machine>/<route>` at the project's address, with the publishable key and the user's token when someone is signed in. `<route>` is the route's path as one percent-encoded segment (`profile%2Favatar`), and the request's query is the route's. The body is `multipart/form-data`: a JSON `body` part of 1 MiB at most (the route's input), then the `file`.
 2. **The machine authorizes it**, within 30 seconds. The route's `auth` and `rateLimit` are held as a request of the caller's would meet them, its `@Resolve` parameters and guards run, its query and the `body` are checked against their schemas, and `pathTemplate` is made into the path. A refusal is the client's answer, as the app gave it, and no byte is written.
 3. **Storage reserves the path and stages the bytes.** It checks the size and type, computes a checksum and prepares any image variants. Listing, signing and reading the new object must wait until publication. Your handler can inspect the metadata, including the dimensions. Fetching the original or a variant from its URL inside the handler will fail.
+A file over 16 MiB comes [in parts](/docs/backend/storage#large-files). The machine authorizes it before the first part, and the rest happens once, after the last.
+
 4. **Your handler decides within two minutes.** A refusal or timeout leaves the file unpublished. On success Storage commits the object, the upload result and a single `file.uploaded` event together. The client then receives the handler’s response. The signed-in user owns the object.
 
 ### Inspecting staged bytes
@@ -22002,7 +22279,7 @@ Check the declared size before buffering large responses. Defer publishing appli
 
 ### Retrying a transfer
 
-Upgrade the Storage service before enabling retries in a self-hosted installation. A previous server can ignore the key. The SDK makes a single transfer attempt for a signed PUT or an application upload. Your app chooses when to resend it. A handler can return an error after recording work, so check the upload status when you have the ID.
+Upgrade the Storage service before enabling retries in a self-hosted installation. A previous server can ignore the key. For a file of 16 MiB or less the SDK makes a single transfer attempt for a signed PUT or an application upload, and your app chooses when to resend it. A larger one goes on by itself while the connection comes back, and from what was sent when the app sends the same file again. A handler can return an error after recording work, so check the upload status when you have the ID.
 
 Send one `Idempotency-Key` per user action. Keep it when renewing a signed PUT URL or rebuilding a multipart request after losing a response. Send the same bytes, destination and options. Storage checks permission again, including a renewed signature or the route’s authorization. Successful keyed uploads return `X-Upload-Id`. Results are retained for 24 hours after completion. A new action needs its own key.
 
@@ -22031,7 +22308,7 @@ What the client can be answered besides the route's own:
 | `412 object_exists` | An object is already at the path the template made. |
 | `413` | Larger than the bucket takes. |
 | `415` | A type the bucket does not take. |
-| `429` | The route's `rateLimit` for this caller (`Retry-After`), the project's storage used up under its quota, its machine calls all under way, or too many uploads under way ([Many transfers at once](/docs/backend/storage#many-transfers-at-once)). |
+| `429` | The route's `rateLimit` for this caller (`Retry-After`), `too_many_uploads` when too many are unfinished, the project's storage used up under its quota, its machine calls all under way, or too many uploads under way ([Many transfers at once](/docs/backend/storage#many-transfers-at-once)). |
 | `502` | The app did not answer, or its authorize named no bucket and path an object can have. |
 | `503` | The machine is waking or building. Retry with the original key. |
 
@@ -22054,6 +22331,327 @@ When the bytes are already on your server — a generated report, a file fetched
 - [Web Uploads](/docs/web/uploads) — the browser's side, for a signed URL and for an upload route
 - [Event Hooks](/docs/backend/hooks) — acting on `file.uploaded`
 - [Controllers & Routing](/docs/backend/controllers) — the grant's route and its `rateLimit`
+
+
+
+<!-- ===== backend/videos ===== -->
+
+# Videos
+
+A video from a phone is large, in a format some players do not read, and one size for every connection. Tell a bucket once, and every video put in it from then on is made ready to play. The app uploads it as any other file and hands the answer to a player that is already written, on the web, iOS and Android.
+
+## Quick example
+
+Open a bucket for clips the app's users upload and everybody signed in may watch:
+
+```sh
+palbase storage:buckets:set clips --users-read users --users-write owner --user-quota 5GB \
+  --types video/* --max-size 2GB --video 1080
+```
+
+The page uploads one and plays it, with no backend between:
+
+```ts
+// src/palbase.ts
+import { createClient } from "palbase/web";
+
+export const pb = createClient({ url: "https://k3xq81w4m.palbase.studio", publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5" });
+```
+
+```tsx
+// src/new-clip.tsx
+import { useState } from "react";
+import type { StoredFile } from "palbase/web";
+import { Video } from "palbase/web/react";
+import { pb } from "./palbase";
+
+export function NewClip() {
+  const [clip, setClip] = useState<StoredFile>();
+  if (clip) return <Video client={pb} file={clip} />;
+  return <input type="file" accept="video/*" onChange={async (e) => setClip(await pb.storage.bucket("clips").upload(e.target.files![0]!))} />;
+}
+```
+
+The answer comes as soon as the file is kept. The player says that the video is being made ready, and opens by itself once its first quality plays: a clip of half a minute takes seconds. The players in full: [Web](/docs/web/videos), [iOS](/docs/ios/videos), [Android](/docs/android/videos).
+
+What is made of a video:
+
+- **Qualities a player goes between** as the connection changes: 360, 540, 720 and 1080 pixels on the shorter side, up to the one the bucket names. A video is never enlarged.
+- **A cover**, among the file's `variants` as `cover`, and every rendition the bucket declares, made of that cover. A grid of videos needs no code of its own: `picture(clip, { variant: "cover" })` shows one.
+- **One MP4** to keep or share.
+
+It plays the same on every phone and browser: H.264 and AAC, upright, in ordinary colours also when it was recorded in HDR. The place and the device it was recorded with are left out. The original stays as it was sent, and is what the file's `url` reads: show people the video, not the original, where a location in it matters.
+
+## How far it is
+
+Keep a clip's `ref` in your table, and ask for the file when you show it. `file.video` says how far it is:
+
+| Field | What it is |
+|---|---|
+| `state` | `preparing`: nothing plays yet. `playable`: the first quality plays, and the others are being made. `ready`: all of it is there. `failed`: it will not play. |
+| `url` | What a player of your own is given (HLS, an `.m3u8`). `null` until it plays, and in a private bucket. A video that is `ready` has another `url` than it had while it was `playable`, and a player that began by the first goes on. |
+| `downloadUrl`, `downloadSize` | The MP4. `null` until the video is `ready`, and in a private bucket. |
+| `duration`, `width`, `height`, `hasAudio` | What it is, once it plays. |
+| `captions` | The languages it has [captions](#captions) in, each `{ language, label, automatic }`. |
+| `transcription` | How far what is said in it is [written down](#captions-by-themselves): `{ state, errorCode }`, in a bucket that has it done. |
+| `errorCode` | Why it failed, or why it stays in the one quality it has. |
+
+Show a clip to others as soon as it is `playable`. Your backend is told of each step, and needs to ask nothing:
+
+```ts
+// src/modules/clips/clip-events.ts
+import { Injectable, Log, On, type PlatformEvent } from "palbase/backend";
+
+@Injectable()
+export class ClipEvents {
+  @On("file.video.playable", { bucket: "clips" })
+  plays(event: PlatformEvent<"file.video.playable">): void {
+    // Show the clip to others now: write it to your own table, or tell its followers.
+    Log.info("a clip plays", { path: event.data.path, seconds: event.data.duration });
+  }
+}
+```
+
+## Who may watch
+
+The bucket's rule says it, as of any file ([The app's users](/docs/backend/storage#the-apps-users)). The players ask for a private video's address by themselves, and have it go on for as long as the person may see it. Taking the file's links back, moving it out of their reach or ending their session stops it within a minute, also for someone already watching.
+
+Where your own server decides, somebody who bought the course for instance, keep the bucket closed (`--users-read none`) and answer with links:
+
+```ts
+// src/modules/lessons/lessons.controller.ts
+import { Controller, Param, Post, Storage, User, type UserT } from "palbase/backend";
+import { LessonsService } from "./lessons.service";
+
+@Controller("lessons")
+export class LessonsController {
+  constructor(private readonly lessons: LessonsService) {}
+
+  /** What the player is given, asked again as it ends. */
+  @Post(":id/links")
+  async links(@Param("id") id: string, @User() user: UserT) {
+    const { data, error } = await Storage.file(await this.lessons.bought(id, user.id)).links({ expiresIn: "10m" });
+    if (!data) throw new Error(`the lesson could not be opened: ${error?.message}`);
+    return data;
+  }
+}
+```
+
+```ts
+// src/modules/lessons/lessons.service.ts
+import { Injectable, NotFound, type PalbaseFileRef } from "palbase/backend";
+
+@Injectable()
+export class LessonsService {
+  /** The lesson's file, for who bought it. */
+  async bought(id: string, userId: string): Promise<PalbaseFileRef> {
+    // Your own table says it.
+    throw new NotFound(`no lesson ${id} of ${userId}`);
+  }
+}
+```
+
+The players take such an answer in place of a file: `links` on the [web](/docs/web/videos#where-your-server-decides), [iOS](/docs/ios/videos#where-your-server-decides) and [Android](/docs/android/videos#where-your-server-decides).
+
+## The cover
+
+One is chosen for it: the most telling picture of its first seconds. To choose the moment yourself, say it in seconds with the upload, or later:
+
+```ts
+// src/clip-cover.ts
+import type { StoredFile } from "palbase/web";
+import { pb } from "./palbase";
+
+export const addWithCover = (video: File, seconds: number) => pb.storage.bucket("clips").upload(video, { coverAt: seconds });
+
+export const moveCover = (clip: StoredFile, seconds: number) => pb.storage.file(clip.ref).prepareVideo({ coverAt: seconds });
+```
+
+A cover that moves has another address, and the one before it answers until the new one is there. `file.output.ready` tells your backend.
+
+## Captions
+
+Give a video captions in up to 32 languages, each a WebVTT file of 1 MiB at most, from the file's panel in Studio, the terminal or your code. Every player offers them in its menu:
+
+```sh
+palbase storage:files:captions clips:users/42/tatil.mov tr ./tatil.vtt
+palbase storage:files:captions clips:users/42/tatil.mov tr --remove
+```
+
+```ts
+// src/captions.ts
+import type { StoredFile } from "palbase/web";
+import { pb } from "./palbase";
+
+export const addCaptions = (clip: StoredFile, language: string, webvtt: string, label?: string) =>
+  pb.storage.file(clip.ref).setCaptions(language, webvtt, { label });
+```
+
+- **The language** is as a browser names it: `en`, `tr`, `pt-BR`. `label` is what the menu calls it, the language's own name when absent.
+- **Who may** is who may write the file, and your backend.
+- **The video has another address from then on.** One that is playing goes on without the change.
+- **A copy of the file has none.** Give them to it again.
+
+### Captions by themselves
+
+A bucket has what is said in its videos written down, in the language it is said in:
+
+```sh
+palbase storage:buckets:set clips --video 1080 --transcribe on
+```
+
+It goes for every video put in the bucket from then on that has sound. The video plays as soon as it always did, and its captions come some minutes later: ten minutes of speech take about one. Nothing changes in your app, for every player offers them.
+
+- **They are `automatic`** among the video's `captions`: nobody has read them. Names and words spoken over loud music or noise come out wrong. Correct them by giving the video captions in that language yourself: yours take their place, and what is heard never takes the place of yours.
+- **`video.transcription`** is `preparing`, `ready` or `failed`. `ready` with no automatic captions: nothing is said in the video. `file.video.transcribed` tells your backend, with the `language`, or with the `error_code`.
+- **What it costs:** the length of the sound, at the price of speech to text on your project's [AI usage](/docs/backend/ai). A video is written down once, however often it is asked for; a copy of it is a video of its own.
+- **A video that has an owner is taken from that user's AI allowance**, however it got into the bucket: the allowance their chats share ([Whose work it is](/docs/backend/ai#whose-work-it-is)). Give your users a daily amount, and nobody runs up your bill by uploading.
+- **`ai_limit_reached`** is your project's AI limit or balance, `user_ai_limit_reached` the owner's. `prepareVideo()` goes on from where it stopped: asked by the owner, once there is room; asked by your backend or by `palbase storage:files:video`, at your project's cost and not the user's. The same asks for a video that was there before you turned it on.
+- **Why it failed** is told to the video's owner and to your backend. Anybody else who may watch it sees `failed` alone.
+- **Off again, it stops** where it is, also for the videos on their way. A video you [close](#reports-and-closing-a-file) stops too, and goes on once you open it.
+- **The sound goes to an AI provider**, and the pictures do not. Say so in your app's privacy policy where people send videos of themselves.
+
+## How it plays
+
+The players say when the first picture came, how long the video was watched, how long it was waited for and what failed. Studio draws it, under **Plays** in the bucket and in each file's panel. Read it by bucket or by file, in all, by platform and by day:
+
+```sh
+palbase storage:plays clips --days 7
+palbase storage:plays clips:users/42/tatil.mov
+```
+
+```ts
+// src/modules/clips/clip-plays.ts
+import { Injectable, Log, Storage } from "palbase/backend";
+
+@Injectable()
+export class ClipPlays {
+  async week(): Promise<void> {
+    const { data } = await Storage.bucket("clips").plays({ days: 7 });
+    if (!data) return;
+    const { plays, watchedSeconds, stalledSeconds, firstPictureP95Ms, failures } = data.totals;
+    Log.info("clips this week", { plays, watchedSeconds, stalled: stalledSeconds / Math.max(watchedSeconds, 1), firstPictureP95Ms, failures });
+  }
+}
+```
+
+Days are UTC, today included, 90 at most. Nothing says who watched: it is counted by file, platform and day.
+
+## Reports, and closing a file
+
+Let people say that something is wrong with a file, and decide on it in your backend. This goes for every file, a picture too:
+
+```ts
+// src/report.ts
+import type { FileReportReason, StoredFile } from "palbase/web";
+import { pb } from "./palbase";
+
+export const report = (clip: StoredFile, reason: FileReportReason, note?: string) => pb.storage.file(clip.ref).report({ reason, note });
+```
+
+`reason` is `nudity`, `violence`, `hate`, `harassment`, `self_harm`, `child_safety`, `spam`, `copyright` or `other`. One person counts once for a file, and can say it better by reporting it again. Your backend hears of each, with how many reports of the file wait so far:
+
+```ts
+// src/modules/moderation/moderation.ts
+import { Injectable, On, Storage, type PlatformEvent } from "palbase/backend";
+
+@Injectable()
+export class Moderation {
+  /** Closes what three people reported, until somebody has looked at it. */
+  @On("file.reported", { bucket: "clips" })
+  async reported(event: PlatformEvent<"file.reported">): Promise<void> {
+    const file = event.metadata?.storage?.ref;
+    if (!file || event.data.reports < 3) return;
+    const { error } = await Storage.file({ objectId: file.object_id, version: file.version }).block({ reason: "reported by several people" });
+    if (error) throw new Error(`the file could not be closed: ${error.message}`);
+  }
+}
+```
+
+- **`block()`** closes the file to everybody at once: every address and link it has stops within a minute, a public one's too. Its owner sees that it is closed (`file.blocked`), and may delete it. What is written in its place is another file, and open.
+- **Your backend still opens a closed file**, for the person who decides about it: `Storage.file(ref).links({ includeBlocked: true })`. Whoever has such a link reads the file until it ends or you close the file once more. Asked without it, the answer is `file_blocked`.
+- **`unblock()`** opens it again. The links it had before stay closed.
+- **`Storage.reports()`** lists what waits for a decision, the last reported first: the file, how many reports, their reasons and last notes. Studio lists the same under **Storage › Reports**, where a person closes a file or dismisses what was said of it.
+- **`dismissReports()`** leaves the file as it is: it is off the list, and the same people cannot bring it up again.
+- **`file.blocked` and `file.unblocked`** tell your backend of a decision made elsewhere, in Studio or from the terminal:
+
+```sh
+palbase storage:reports clips
+palbase storage:files:block clips:users/42/tatil.mov --reason "not ours to show"
+palbase storage:reports:dismiss clips:users/42/tatil.mov
+```
+
+## Have files checked
+
+A bucket can have every picture and video put in it looked at for nudity, violence and self-harm. It is off unless you turn it on, in the bucket's settings in Studio (**Automatic check**) or from the terminal:
+
+```sh
+palbase storage:buckets:set clips --moderation report    # what is found waits for you
+palbase storage:buckets:set clips --moderation block     # and is closed until you decide
+palbase storage:buckets:set clips --moderation off
+```
+
+What is found is one more report of the file: it comes to `file.reported`, `Storage.reports()` and **Storage › Reports** beside what people said, with `automatic: true`, the reason, and for a video the moment it was seen at. A bucket set to `block` closes the file as well (`file.blocked`, also `automatic`), and it stays closed until you open it with `unblock()` or leave it so with `dismissReports()`. Either way the file is not brought up again.
+
+What to know before you turn it on:
+
+- **The pictures leave Palbase.** Each is made small and sent to an AI provider, which looks at it. Say so in your privacy policy.
+- **It goes for what is uploaded from then on**, and looks a few seconds after the upload. Until then the file opens as any other. If nobody can look at that moment, the file waits and is looked at later.
+- **A video is looked at in 4 to 30 of its pictures**: the first, and one from each equal part of its length. Its cover is looked at each time it has another. A moving picture (GIF, WebP) is looked at in up to 16 of its frames, the first and the last among them. Something short can fall between two of them. Sound and text are not looked at. What a file is, its bytes say, not the type it was sent with.
+- **It makes mistakes, both ways.** Keep the button that lets people report a file.
+- **It is not a search for child abuse material.** Where the law asks you to look for that, this does not do it.
+
+What cannot be looked at comes to the same list with the reason `other`, and is never closed by itself: a damaged file or one that is [too large](#what-is-not-made-ready), an SVG or an animated PNG, and a video that holds a second one beside the one that plays.
+
+## A video that was there before
+
+Turning `video` on goes for what is uploaded from then on. Ask for one that is already there, from your code or the CLI. The same call tries again one that failed with `unavailable`:
+
+```ts
+// src/older-clip.ts
+import type { StoredFile } from "palbase/web";
+import { pb } from "./palbase";
+
+/** How far it is right after the ask: "preparing", most often. */
+export async function makePlayable(clip: StoredFile): Promise<string> {
+  return (await pb.storage.file(clip.ref).prepareVideo()).state;
+}
+```
+
+```sh
+palbase storage:files:video clips:users/42/tatil.mov
+```
+
+Who may ask is who may write the file.
+
+## What is not made ready
+
+The file is kept in each case, and `video.errorCode` says why it does not play:
+
+| `errorCode` | Why |
+|---|---|
+| `video_too_long` | It is longer than 15 minutes |
+| `video_too_large` | It is over 4 GiB, 4096 pixels on its longer side, or 4K at 120 frames a second |
+| `unreadable_video` | There is no picture in it that can be read |
+| `video_quota_exceeded` | The project has used its free minutes of the month. Ask again with `prepareVideo()` once the month turns, or on Pro |
+| `user_quota_exceeded` | What is made of it has no room in its user's quota |
+| `client_access_denied` | Its user may no longer upload to the bucket |
+| `unavailable` | Something on Palbase's side stopped it: ask again with `prepareVideo()` |
+
+A `playable` video with an `errorCode` goes on in the one quality it has.
+
+What is made of a video is counted as [stored data](/docs/getting-started/usage-and-limits#what-is-metered) and in its user's quota, as a picture's renditions are, and its length once, however many qualities are made of it.
+
+## A player of your own
+
+`video.url` is an HLS address: Safari, `AVPlayer`, ExoPlayer and `hls.js` read it as it is. A private video's is `links()`'s `video.url`, and it ends as every link does. `pb.storage.renewVideo(url)` has the same address go on, for whom it was made and while they may read the file, so that the player need not begin again. `pb.storage.reportPlay(url, …)` counts its plays with the others.
+
+## Related
+
+- [Web player](/docs/web/videos), [iOS player](/docs/ios/videos), [Android player](/docs/android/videos)
+- [Storage](/docs/backend/storage) — buckets, who reads and writes them, links and the CDN
+- [Large files](/docs/backend/storage#large-files) — an upload that goes on after the connection broke
+- [Event Hooks](/docs/backend/hooks) — `@On("file.video.ready")` in your backend
 
 
 
@@ -24998,7 +25596,7 @@ Managed Linux workspace sessions include Node 24, Python 3, git, a C toolchain, 
 
 ### What the workspace's machine costs
 
-A workspace's machine is `ai.workspaces` on the bill: $0.09681 an hour of the time a turn holds it, by the second, with no free hours, beside the models' tokens. The turns of one chat on one machine at once — an agent and its subagents — are counted once. A parked machine costs nothing, and so does a machine of your own. Its metric is `ai.machines.seconds` ([Usage and limits](/docs/getting-started/usage-and-limits)), its price on the [billing terms](https://palbase.studio/legal/billing).
+A workspace's machine is `ai.workspaces` on the bill: $0.09681 an hour of the time a turn holds it, by the second, with no free hours, beside the models' tokens. The turns of one chat on one machine at once — an agent and its subagents — are counted once. A workspace of a `linux-vm` environment has a machine of its own, `ai.machines` on the bill: $0.2376 an hour of the time it is awake, by the second, from its first command until it sleeps after its idle timeout, a turn on it or not. In `GET /ai/usage` its time is a use of its chat at most an hour long (`machine_seconds`). A sleeping machine costs nothing, and so does a machine of your own. Their metrics are `ai.machines.seconds` and `ai.own_machines.seconds` ([Usage and limits](/docs/getting-started/usage-and-limits)), their prices on the [billing terms](https://palbase.studio/legal/billing).
 
 From your backend, `Palbase.ai.decide` asks it, and `palbase ai:decide --input <text|json> --questions '<json>' [--model <model>]` from a terminal:
 
@@ -26522,9 +27120,10 @@ Each module's contract names what it emits. Among them:
 | Event | From |
 |---|---|
 | `user.deleted` | auth: `data` is `{ user_id }` |
-| `file.uploaded`, `file.deleted`, `file.moved` | storage |
+| `file.uploaded`, `file.deleted`, `file.moved`, `file.output.ready`, `file.video.playable`, `file.video.ready`, `file.video.failed`, `file.video.transcribed` | storage |
 | `secret.changed` | secrets (its name, never its value) |
 | `notification.sent`, `notification.failed` | notify |
+| `ads.reward.granted` | [ads](/docs/ads/rewards): a person watched a rewarded ad to its end |
 | `machine.created`, `machine.updated`, `machine.deleted`, `machine.restarted` | machines |
 | `database.created`, `database.deleted`, `database.password_changed`, `database.out_of_memory`, … | machines |
 
@@ -26726,7 +27325,7 @@ Renaming the cron starts a new one: the old name's runs stay under it. Two crons
 1. **Due.** The platform calls the cron at its minute, waking the machine if it is asleep, on one of its copies. One run of a cron is open at a time: a cron due again while its last run is still going is skipped for that minute. While the machine is held at the call, it is not put to sleep.
 2. **Signed.** The call is `POST /_palbase/crons/<name>`, signed with the machine's `PALBASE_PLATFORM_SECRET` in `Palbase-Signature`, as the platform's other calls into a machine are. Anything not signed by the platform is `401`, and nothing runs. A request for these paths from the internet never reaches the machine: its edge answers `404`.
 3. **One transaction, as the service role.** `run` runs in a database transaction of its own, given its `CronMeta`. A cron has no caller, so its transaction is the **service role's**: every row is in reach and no policy filters it. That differs from a [delivery](/docs/backend/hooks), which runs as `anon`.
-4. **Done or failed.** `run` returned: the run succeeded (`204`). It threw — anything, a `NotFound` too: the transaction is rolled back, the error is logged with the cron's name, the run and the attempt, and the attempt failed (`500`). It ran past its `timeout`: the platform hangs up, and what the attempt wrote is rolled back even if it returns later. A failed attempt is tried again after 10 s, 20 s, 40 s, … five minutes at most, until `retry` is spent.
+4. **Done or failed.** `run` returned: the run succeeded (`204`). It threw — anything, a `NotFound` too: the transaction is rolled back, the error is logged with the cron's name, the run and the attempt, and the attempt failed (`500`). It ran past its `timeout`: the platform hangs up, and what the attempt wrote is rolled back even if it returns later. A failed attempt is tried again after 10 s, 20 s, 40 s, … five minutes at most, until `retry` is spent. An attempt the platform itself cut short, replaced by one of its releases while it held the call open, is made again at once and is not counted against `retry`.
 5. **Once.** An attempt that ended is answered `204` if the same call comes again; one still running is answered `409` and is not run beside itself.
 
 A cron this version no longer has is answered `404`: the platform skips the run and does not try it again. A project whose machine time for the period is used up runs no cron: its runs are skipped until the time comes back.
@@ -26918,6 +27517,7 @@ A machine has at most 50 task types; two of one name are refused at boot.
    - `run` returned: the task succeeded.
    - What it carries is not what `payload` takes, or `run` threw a `TaskFailure`: the task **failed** at once and is not tried again — no attempt would do better.
    - `run` threw anything else, or ran past its `timeout`: the attempt failed and its transaction is rolled back. The next one is made after 10 s, then 20 s, 40 s, … an hour apart at most, until `retry` is spent; then the task **failed**.
+   - The platform itself was replaced while it held the call open (one of its releases): the attempt is cut short, its transaction is rolled back, and the next is made at once. It is not counted against `retry`.
 
 A task that succeeded lets go of what it carried; only a task that may be tried again keeps it.
 
@@ -28066,7 +28666,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.185.0"
+    "palbase": "^0.188.0"
   }
 }
 ```
@@ -28115,6 +28715,7 @@ What comes back:
 |---|---|
 | `pb.auth` | Sign-up, sign-in, the session, second factors, passkeys, magic links, phone codes, password and email flows. Every client operation of the auth contract is also there, typed, as `pb.auth.api`. See [Auth](/docs/web/auth). |
 | `pb.config` | The project's flags and remote configuration, resolved for this app and whoever is signed in, kept current as they change. See [Remote Config](/docs/web/flags). |
+| `pb.ads` | Ads that Palbase brings, at the placements you name: a full screen (`show`), one made ready beforehand (`load`), a banner in an element (`banner`). See [Ads](/docs/web/ads). |
 | `pb.storage` | The signed-in person's files in the buckets opened to them: `bucket(name).upload`, `list`, `delete`, a stored file's links and pictures (`file(ref)`), and an address read or written (`download`, `upload`). See [Uploads](/docs/web/uploads). |
 | `pb.analytics` | Events the app captures, page views, the person's properties, and the browser's own measures once started. See [Analytics](/docs/web/analytics). |
 | `pb.consent` | What the person allowed, key by key: their choices, kept in the browser and sent to the project. See [Consent](/docs/web/consent). |
@@ -29208,11 +29809,47 @@ export function show(img: HTMLImageElement, photo: StoredFile): void {
 | `createOnly` | Refuses to replace a file. |
 | `contentType` | Used only where the bytes cannot say what they are (HEIC). A `File` brings its own. |
 | `outputs` | Pictures to make with it, beside the bucket's renditions: 8 at most ([Pictures](/docs/backend/storage#pictures)). |
+| `coverAt` | The second of a video its cover shows ([Videos](/docs/backend/videos)). |
 | `idempotencyKey` | The same key for the same file sent again: it is stored once, at one path. |
 | `checksumSha256` | The bytes' SHA-256 in hex. Bytes that do not match are refused. |
-| `signal` | An `AbortSignal` that cancels it. |
+| `onProgress` | Told `{ loaded, total }` as the bytes go: from zero, and only more. |
+| `control` | An `UploadControl` that pauses, resumes or cancels it. |
+| `signal` | An `AbortSignal` that stops it. What was sent of a [large file](#large-files) stays for the next try. |
 
-`upload` sends the file again by itself, up to three times in all, when storage was busy or the connection dropped, and it is stored once. It does not tell how much of the file went: `onProgress` is an [upload route](#an-upload-route)'s, and a signed URL has [its own way](#progress).
+`upload` sends the file again by itself, up to three times in all, when storage was busy or the connection dropped, and it is stored once.
+
+## Large files
+
+A file over 16 MiB goes in parts, with nothing to change in your code. A connection that breaks costs one part, and the same file sent again goes on from what was sent: after an error, and also when the page was closed and the person picked the file again, for six days.
+
+Follow it and steer it with two options, which a [signed URL](#a-url-your-backend-signed) and an [upload route](#an-upload-route) take too:
+
+```ts
+// src/video.ts
+import { storageFailure, UploadControl, type StoredFile } from "palbase/web";
+import { pb } from "./lib/palbase";
+
+/** One is for one upload: the page's buttons call its pause(), resume() and cancel(). */
+export const control = new UploadControl();
+
+/** null: not now. Offer to send it again: it goes on from where it stopped. */
+export async function addVideo(video: File, bar: HTMLProgressElement): Promise<StoredFile | null> {
+  try {
+    return await pb.storage.bucket("videos").upload(video, {
+      control,
+      onProgress: ({ loaded, total }) => { bar.value = loaded / total; },
+    });
+  } catch (e) {
+    if (control.cancelled || storageFailure(e) === "temporary") return null;
+    throw e;
+  }
+}
+```
+
+- **`cancel()` leaves nothing behind.** What was sent is deleted, and `upload` rejects with the code `upload_cancelled`. A `signal` only stops waiting: the next try goes on.
+- **A file of 16 MiB or less goes in one request.** `pause()` does not hold it once it is on its way; `cancel()` ends it.
+- **A page with a `Content-Security-Policy` of its own** adds `https://cdn.palbase.studio` to `connect-src`: the parts go there.
+- **The bucket says how large.** Without a size limit it takes 5 GiB, and up to 256 GiB when it names one ([Large files](/docs/backend/storage#large-files)).
 
 ```ts
 // src/library.ts
@@ -29323,7 +29960,7 @@ export async function uploadAvatar(file: File): Promise<StoredFile> {
 }
 ```
 
-`upload` sends the file once and takes a URL of this project's alone: one that names another host is refused before anything is sent. Its other options are `contentType`, `checksumSha256`, `idempotencyKey` and `signal`, as above. `pb.storage.download(url)` reads a [download URL](/docs/backend/storage#every-way-a-file-is-read) your backend signed as it reads a link.
+`upload` takes a URL of this project's alone: one that names another host is refused before anything is sent. A file of 16 MiB or less is sent once. A [larger one](#large-files) goes on by itself, also with a URL your backend signed anew for the same path. Its other options are `contentType`, `checksumSha256`, `idempotencyKey`, `onProgress`, `control` and `signal`, as above. `pb.storage.download(url)` reads a [download URL](/docs/backend/storage#every-way-a-file-is-read) your backend signed as it reads a link.
 
 ### What the grant pins
 
@@ -29342,7 +29979,7 @@ What comes back is `{ url, expires_at }`. The URL is `https://<ref>.palbase.stud
 
 ### Without the client
 
-`pb.storage.upload` makes one request, and any code can make it: `PUT /storage/signed/{bucket}/{path}` needs no key: the signature is the credential. A `PUT` with a file's content type is preflighted by the browser, and the project's address answers the preflight from a page on any site, so the browser sends the bytes to the URL as it is. See [Overview](/docs/web/overview#calling-the-project-from-a-browser).
+Any code can make the request `pb.storage.upload` makes for a small file, up to 5 GiB: `PUT /storage/signed/{bucket}/{path}` needs no key, the signature is the credential. A `PUT` with a file's content type is preflighted by the browser, and the project's address answers the preflight from a page on any site, so the browser sends the bytes to the URL as it is. See [Overview](/docs/web/overview#calling-the-project-from-a-browser).
 
 | Header | Effect |
 |---|---|
@@ -29351,29 +29988,6 @@ What comes back is `{ url, expires_at }`. The URL is `https://<ref>.palbase.stud
 | `x-checksum-sha256` | The bytes' SHA-256 in hex: bytes that do not match are refused and nothing is kept. |
 
 The answer is the stored object: `201` when it was created, `200` when it replaced one. It is `{ bucket, path, size, content_type, checksum_sha256, owner_id?, width?, height?, thumbhash?, variants, created_at, updated_at, ref }`, with a picture's size, its placeholder (ThumbHash) and the renditions the bucket made of it. Keep `ref.object_id` and `ref.version` together. The version is a decimal string. An upload emits `file.uploaded` to the project's webhook, so your backend can [react to it](/docs/backend/hooks).
-
-### Progress
-
-`fetch` reports no upload progress. For a large file sent to a signed URL, `XMLHttpRequest` does:
-
-```ts
-// src/progress.ts
-export function putWithProgress(url: string, file: File, onProgress: (fraction: number) => void): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", url);
-    xhr.setRequestHeader("content-type", file.type || "application/octet-stream");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress(e.loaded / e.total);
-    };
-    xhr.onload = () => (xhr.status === 200 || xhr.status === 201 ? resolve(JSON.parse(xhr.responseText)) : reject(new Error(`storage answered ${xhr.status}`)));
-    xhr.onerror = () => reject(new Error("the upload did not reach storage"));
-    xhr.send(file);
-  });
-}
-```
-
-Cancel with `xhr.abort()`, or with an `AbortController`'s `signal` where a call takes one. Nothing is kept of an upload that did not finish.
 
 ## An upload route
 
@@ -29447,7 +30061,9 @@ export async function changeAvatar(file: File, bar: HTMLProgressElement): Promis
 | path parameters, input | As the route takes them ([Calling Your Backend](/docs/web/backend-calls#the-generated-module)). The input goes as JSON beside the file. |
 | `file` | A `Blob`; a `File` is one, and its name is the template's `{filename}`. |
 | `onProgress` | Told `{ loaded, total }` as the bytes go out, through `XMLHttpRequest` where the page has one. |
-| `signal` | An `AbortSignal` that cancels the upload. |
+| `control` | An `UploadControl` that pauses, resumes or cancels the upload ([Large files](#large-files)). |
+| `idempotencyKey` | The same key for the same file sent again: your handler runs once. |
+| `signal` | An `AbortSignal` that stops the upload. |
 
 If the connection drops, the handler may already have run. Reuse the same `Idempotency-Key` for a retry of the same upload, including after renewing a signed URL. Start a new key for each new user action. Storage keeps completed results for 24 hours and checks the caller’s permission again. A refusal rejects with a `BackendError`. The bucket returns `413` for an oversized file or `415` for a type it does not accept. See [Retrying a transfer](/docs/backend/direct-uploads#retrying-a-transfer).
 
@@ -29476,12 +30092,168 @@ Check the size and type in the browser first, so the user is told at once. What 
 - **A private bucket's file:** ask for `links` when the page is shown, and give them to `picture(file, { links })` for an image.
 - **`picture(file, { variant?, width?, links? })`** makes no request. It answers `src`, a `srcSet` of the sizes that have the same shape, the `width` and `height` to reserve, and a `placeholder` to show until the picture is there. `width` is how wide you draw it, in CSS pixels.
 
+## Playing a video
+
+A bucket that has [videos made ready to play](/docs/backend/videos) gives each one a `file.video`, and `palbase/web` has a [player for it](/docs/web/videos): `<Video client={pb} file={clip} />`. It waits for one that is still being made ready.
+
 ## Related
 
 - [Storage](/docs/backend/storage) — buckets, who reads and writes them, renditions, links and the CDN
 - [Direct Uploads](/docs/backend/direct-uploads) — the grant and upload routes, in full
 - [Calling Your Backend](/docs/web/backend-calls) — the generated module, and the call that asks for the grant
 - [Overview](/docs/web/overview) — what the project's address answers a browser
+
+
+
+<!-- ===== web/videos ===== -->
+
+# Videos
+
+A player for the videos of a bucket that has them [made ready to play](/docs/backend/videos). It shows the cover, then the picture with the browser's own controls, in the quality the connection carries, with its captions. In React it is a component, and on any other page one function.
+
+## Quick example
+
+```ts
+// src/palbase.ts
+import { createClient } from "palbase/web";
+
+export const pb = createClient({ url: "https://k3xq81w4m.palbase.studio", publishableKey: "pb_k3xq81w4m_cZ8yX7wV6uT5" });
+```
+
+```tsx
+// src/clip.tsx
+import type { StoredFile } from "palbase/web";
+import { Video } from "palbase/web/react";
+import { pb } from "./palbase";
+
+export const Clip = ({ clip }: { clip: StoredFile }) => <Video client={pb} file={clip} title="Cappadocia at dawn" />;
+```
+
+Without React, `mountVideo` puts the same player in an element of yours, and `destroy()` takes it away:
+
+```ts
+// src/plain.ts
+import type { StoredFile } from "palbase/web";
+import { mountVideo } from "palbase/web/video-ui";
+import { pb } from "./palbase";
+
+export const show = (clip: StoredFile) => mountVideo(document.querySelector<HTMLElement>("#clip")!, pb, { file: clip });
+```
+
+`file` is the stored file, or the `ref` you kept of it: with the whole file its place has its shape at once, and the page does not move. A public video and a private one are the same to write. The player:
+
+- **asks for a private video's address** as the signed-in user, and has it go on for as long as they may see it;
+- **waits for a video that is still being made ready**, and opens by itself;
+- **loads its beginning as it comes near the screen**, so that it starts at once;
+- **goes on by itself** when the connection is back;
+- **says how it played**: [how many, how fast, what failed](/docs/backend/videos#how-it-plays).
+
+## Options
+
+| Option | What it does |
+|---|---|
+| `autoPlay` | Plays by itself: `true` at once, `"visible"` while it is on the screen. A browser lets it only without sound. |
+| `muted` | Without sound. A video that plays by itself is, unless you say otherwise. |
+| `loop` | Begins again at its end |
+| `controls` | The browser's own (`true`). `false` for [buttons of your own](#buttons-of-your-own). |
+| `fit` | The container has a height of its own, and the video fills it: `"contain"` shows the picture whole, `"cover"` cuts its edges. Absent, it is as wide as its container, in the picture's own shape. |
+| `title` | What it is called, for a person who does not see it |
+| `captions` | The language its captions are shown in from the start, `"en"`. The person can change it. |
+| `startAt` | Where it starts, in seconds |
+| `preload` | `false` loads nothing before it is played |
+| `labels` | The words over the picture. They are English until you give yours. |
+| `onStatus`, `onTime`, `onEnded` | What it shows, where it is, and that it came to its end |
+
+## A feed
+
+Give each video `autoPlay="visible"`. Each plays while it is on the screen, and only what is near loads:
+
+```tsx
+// src/feed.tsx
+import type { StoredFile } from "palbase/web";
+import { Video } from "palbase/web/react";
+import { pb } from "./palbase";
+
+export const Feed = ({ clips }: { clips: StoredFile[] }) => (
+  <main style={{ height: "100dvh", overflowY: "auto", scrollSnapType: "y mandatory" }}>
+    {clips.map((clip) => (
+      <Video key={clip.ref.objectId} client={pb} file={clip} autoPlay="visible" loop controls={false} fit="cover"
+        style={{ height: "100dvh", scrollSnapAlign: "start" }} />
+    ))}
+  </main>
+);
+```
+
+The addresses of the private ones on the page are asked for together, in one request.
+
+## Buttons of your own
+
+`controls={false}` leaves the picture bare. The component's `ref` is the player: its `element` is the page's `<video>`, with everything a browser gives one, and `play()` loads it first where it has to:
+
+```tsx
+// src/own-buttons.tsx
+import { useRef, useState } from "react";
+import type { StoredFile } from "palbase/web";
+import { Video } from "palbase/web/react";
+import type { MountedVideo, VideoStatus } from "palbase/web/video-ui";
+import { pb } from "./palbase";
+
+export function BareClip({ clip }: { clip: StoredFile }) {
+  const player = useRef<MountedVideo>(null);
+  const [status, setStatus] = useState<VideoStatus>({ phase: "loading" });
+  const toggle = () => (player.current?.element.paused ? void player.current.play() : player.current?.element.pause());
+  return (
+    <figure>
+      <Video ref={player} client={pb} file={clip} controls={false} onStatus={setStatus} />
+      <button onClick={toggle} disabled={status.phase === "failed"}>Play or pause</button>
+      <button onClick={() => void player.current?.element.requestPictureInPicture()}>Small window</button>
+    </figure>
+  );
+}
+```
+
+`status.phase` is `loading`, `preparing` (just stored, and still being made ready), `ready` or `failed`. A failed one has a `reason`:
+
+| `reason` | What it means |
+|---|---|
+| `denied` | It is gone, closed, or not this person's to see |
+| `unplayable` | The file is not a video that can be played. `error` says why. |
+| `unsupported` | This browser plays no such video |
+| `network` | It did not come. It is tried again when the connection is back, or by `retry()`. |
+
+The player says each of them over the picture, in your `labels`.
+
+## Where your server decides
+
+When a bucket is closed to the app's users and [your own server says who watches](/docs/backend/videos#who-may-watch), give the player its answer in place of a file. It is asked again as the links end:
+
+<!-- fragment: the client is the app's own, as apps:sync writes it -->
+
+```tsx
+// src/lesson.tsx
+import { Video } from "palbase/web/react";
+import { pb } from "../palbase/shop-web"; // the client `palbase apps:sync` wrote
+
+export const Lesson = ({ id }: { id: string }) => <Video client={pb} links={({ signal }) => pb.backend.lessons.links(id, { signal })} />;
+```
+
+## On a television
+
+Safari's controls have AirPlay. Chrome sends a tab, the video in it, to a Chromecast from its own menu.
+
+## With a content security policy
+
+A page that has one lets the player reach the files' addresses: `connect-src` and `img-src` with `https://cdn.palbase.studio` and your project's own address, and `media-src` with the same two and `blob:`.
+
+## A link to download it
+
+`file.video.downloadUrl` is one MP4, once the video is `ready`. A private one's is `(await pb.storage.file(clip.ref).links()).video?.downloadUrl`.
+
+## Related
+
+- [Videos](/docs/backend/videos) — the bucket's setting, covers, captions, how they play, reports
+- [Uploads](/docs/web/uploads) — sending a video that goes on after the connection broke
+- [Simulators](/docs/web/simulators) — the other ready-made components
 
 
 
@@ -31456,6 +32228,82 @@ export async function triage(message: string) {
 
 
 
+<!-- ===== web/ads ===== -->
+
+# Ads
+
+`pb.ads` shows the ads of your [placements](/docs/ads/overview#make-a-placement) on a page. Nothing to install and no script of an ad company: it is in `palbase/web`.
+
+## A banner
+
+```tsx
+// src/components/Home.tsx
+import { AdBanner } from "palbase/web/react";
+import { pb } from "../../palbase/shop-web";
+
+export function Home() {
+  return <AdBanner client={pb} placement="home_banner" />;
+}
+```
+
+It is as wide as the element around it and 60 pixels high, or 90 from 728 pixels wide in a window at least 600 high. With no ad it takes no room. A new ad comes by itself, only while the banner is in view and nothing covers it.
+
+Without React, `pb.ads.banner(element, "home_banner")` draws the same in an element of yours. Its `destroy()` takes it away.
+
+## A full screen
+
+```ts
+// src/session.ts
+import { pb } from "../palbase/shop-web";
+
+export async function endSession(showResults: () => void) {
+  await pb.ads.show("session_end");
+  showResults();
+}
+```
+
+`show` answers once the ad is gone, or at once when there is none. It never throws, so what comes after it always runs. Call it between two parts of the app, never in the middle of one.
+
+## An ad for a reward
+
+```ts
+// src/hint.ts
+import { pb } from "../palbase/shop-web";
+
+/** Offers the ad only when there is one to watch. */
+export async function offerHint(button: HTMLButtonElement, giveHint: () => void) {
+  button.hidden = !(await pb.ads.load("one_hint"));
+  button.onclick = async () => {
+    const ad = await pb.ads.show("one_hint");
+    if (ad.rewarded) giveHint();
+  };
+}
+```
+
+`load` gets the ad and its video ready, and says whether there is one. The video starts without sound; the person turns it on. [Ad rewards](/docs/ads/rewards) says who gives the reward and how it is given once.
+
+| Field | What it says |
+|---|---|
+| `shown` | The ad was on the screen |
+| `rewarded` | The person watched it to the end: the reward is theirs |
+| `reason` | Why there was no ad, or no reward: [the list](/docs/ads/overview#when-there-is-no-ad) |
+| `reward` | The reward as Palbase gave it: `name`, and for credits `credit` and `amount`. Missing when the network dropped at the end; it is claimed later |
+
+The buttons and questions around an ad are in the languages of the browser: English, Turkish, German, Spanish, French, Italian, Portuguese, Dutch and Japanese.
+
+## The client
+
+`pb` is the client of [the generated module](/docs/web/backend-calls#the-generated-module). An app without a backend makes it with `createClient`.
+
+```ts
+// palbase/shop-web.ts
+import { createClient } from "palbase/web";
+
+export const pb = createClient({ url: "https://<ref>.palbase.studio", publishableKey: "pb_<ref>_c…" });
+```
+
+
+
 <!-- ===== web/simulators ===== -->
 
 # Simulators
@@ -32397,7 +33245,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.79.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.84.1")
 ```
 
 | Product | What it is |
@@ -32409,6 +33257,8 @@ In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/pa
 | `PalbaseNotify` | [Push](/docs/ios/notifications): this install's token, preferences, topics, the inbox, in-app messages. |
 | `PalbaseNotificationService` | The app's notification service extension: each push reported delivered, its picture shown. |
 | `PalbaseStorage` | [Files](/docs/ios/storage): a user's own files in the buckets you open, public files, and URLs your backend signs. |
+| `PalbaseAds` | [Ads that Palbase brings](/docs/ios/ads): a banner, a full screen, a video for a reward. |
+| `PalbaseVideoUI` | [A stored video's player](/docs/ios/videos) in SwiftUI, a feed of them, and videos kept on the phone. |
 | `PalbasePalPay` | [Sandbox orders and store purchases](/docs/ios/palpay), customer access, credits and quotas. |
 | `PalbaseBilling` | [Buying in the App Store](/docs/ios/billing), and what the signed-in customer has bought in any store. |
 | `PalbasePayments` | [Direct payments](/docs/payments/ios-sdk) (Stripe, iyzico, saved cards). |
@@ -33253,7 +34103,7 @@ What only you set: Xcode's **App Attest** capability on the app target. It write
 
 ## Files
 
-When the backend declares an [`@Upload` route](/docs/backend/direct-uploads#upload-routes), its generated method takes a `PBFileSource`, the route's input and an optional `onProgress` closure. The app sends the input and file directly to Storage in a single multipart request. Storage keeps the bytes private until the handler accepts them. Await the method to get the handler's response.
+When the backend declares an [`@Upload` route](/docs/backend/direct-uploads#upload-routes), its generated method takes a `PBFileSource`, the route's input and an optional `onProgress` closure. The app sends the input and the file straight to Storage, a file over 16 MiB [in parts](/docs/ios/storage#large-files). Storage keeps the bytes private until the handler accepts them. Await the method to get the handler's response.
 
 ```swift
 import Foundation
@@ -33273,9 +34123,11 @@ func setAvatar(_ png: Data) async throws {
 }
 ```
 
+`control:` takes an `UploadControl` that pauses, resumes or cancels the upload, and `background: false` keeps a large file to the time the app is open. `compress: VideoCompression()` has a [video made smaller](/docs/ios/storage#smaller-videos) on the device first: the route gets the MP4. `coverAt: 2.5` chooses the moment a video's [cover](/docs/ios/storage#videos) shows.
+
 Use `PBFileSource.url(_:filename:contentType:)` for a file on disk and `.data(_:filename:contentType:)` for bytes in memory. If you omit the type, the SDK checks the bytes. The bucket's type and size limits apply.
 
-`BackendUploadProgress` starts in `.uploading`. The byte counts include part headers and any JSON input, so `totalBytes` can exceed the file size. Progress stays monotonic through transport retries. At `.processing`, `fraction` is 1 and the request body has been sent. Wait for the result before showing the new file.
+`BackendUploadProgress` starts in `.uploading`. The byte counts of a file of 16 MiB or less include part headers and any JSON input, so `totalBytes` can exceed the file size. Progress never goes back, whatever is sent again. At `.processing`, `fraction` is 1 and everything has been sent. Wait for the result before showing the new file.
 
 To store a file the app has without a route of its own for it, see [Storage](/docs/ios/storage).
 
@@ -33796,6 +34648,22 @@ func payForCart(accepted: Commerce.Cart, key: String) async throws -> Commerce.C
 
 Only pass the snapshot the buyer confirmed. Create a UUID for that confirmation. Keep it and the snapshot for a retry if the response is lost. On `409 cart_changed`, show the new total and ask again before using a new key. See [store pickup and split payments](/docs/commerce/overview).
 
+A guest's cart comes with its `guestToken`, given once. Keep it with the cart's id in the keychain, and take the cart up again after the app was closed. When the guest signs in, give the cart to them, and go on with the cart that is answered: their own, with the guest's lines in it, when they had one.
+
+```swift
+import PalbaseCommerce
+
+func resumeCart(cartId: String, guestToken: String) async throws -> Commerce.Cart {
+    try await pb.commerce.resumeGuestCart(cartId: cartId, guestToken: guestToken)
+}
+
+func keepCart(cartId: String) async throws -> Commerce.Cart {
+    try await pb.commerce.mergeCart(cartId)
+}
+```
+
+`selectShipping(cartId:storeId:shippingOptionId:)` says how a store sends what is bought from it. Your server gives the app the options, from `GET /commerce/shipping-options`.
+
 ## Reconnection and access changes
 
 The SDK retries a temporary interruption. A definitive access denial ends the affected membership, clears its cursor and stops automatic retries for that membership. After the backend restores access, join again. Signing out or changing accounts ends the previous user's handles.
@@ -33855,7 +34723,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.79.0 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.84.1 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -34218,10 +35086,10 @@ Use the call's screen sharing control only after an explicit choice. For optiona
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.79.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.84.1")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.79.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.84.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -34453,7 +35321,7 @@ One call goes on at a place at a time: starting another there throws a `PalbaseE
 
 ## Permissions
 
-The first time a call is made or answered, the SDK asks for the microphone — and the camera for a video call — with the reasons the `Info.plist` gives. It does not refuse a call the person said no to: ask before, and send someone who refused to the app's Settings, where they allow it.
+The first time a call is made, answered or joined, the SDK asks for the microphone — and the camera for a video call — with the reasons the `Info.plist` gives. It does not refuse a call the person said no to: ask before, and send someone who refused to the app's Settings, where they allow it.
 
 ## Related
 
@@ -34649,6 +35517,80 @@ The flag `palbase.debug_console`, given to one user as their own value, opens th
 - [Analytics](/docs/ios/analytics): `$flag_exposure`, and the audiences conditions read
 - [Realtime](/docs/ios/realtime): the socket the change notices travel on
 - [Remote Config on the Web](/docs/web/flags): the same flags in a browser
+
+
+
+<!-- ===== ios/ads ===== -->
+
+# Ads
+
+`PalbaseAds` shows the ads of your [placements](/docs/ads/overview#make-a-placement) in an iPhone or iPad app. Add the product from [the Swift package](/docs/ios/overview). It brings no other company's SDK.
+
+## A banner
+
+```swift
+import PalbaseAds
+import SwiftUI
+
+struct HomeScreen: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            List { Text("Today") }
+            AdBanner(pb, placement: "home_banner")
+        }
+    }
+}
+```
+
+It is as wide as its place and 60 points high, or 90 on an iPad from 728 points wide. With no ad it takes no room. A new ad comes by itself, only while the banner is on the screen and nothing covers it.
+
+## A full screen
+
+```swift
+import PalbaseAds
+
+func endSession(showResults: () -> Void) async {
+    await pb.ads.show("session_end")
+    showResults()
+}
+```
+
+The ad covers the app, whatever is on the screen, a sheet included. `show` answers once it is gone, or at once when there is none, and never throws. Call it between two parts of the app, never in the middle of one.
+
+## An ad for a reward
+
+```swift
+import PalbaseAds
+import SwiftUI
+
+struct HintButton: View {
+    let giveHint: () -> Void
+    @State private var hasAd = false
+
+    var body: some View {
+        Button("Watch an ad for a hint") {
+            Task {
+                let ad = await pb.ads.show("one_hint")
+                if ad.rewarded { giveHint() }
+            }
+        }
+        .disabled(!hasAd)
+        .task { hasAd = await pb.ads.load("one_hint") }
+    }
+}
+```
+
+`load` gets the ad and its video ready, and says whether there is one. The video starts without sound, and the music of another app plays on; the person turns the sound on. [Ad rewards](/docs/ads/rewards) says who gives the reward and how it is given once.
+
+`ad.reason` says why there was no ad or no reward: `.subscriber`, `.capped`, `.closed` and [the others](/docs/ads/overview#when-there-is-no-ad). `ad.reward` is the reward as Palbase gave it.
+
+## Info.plist
+
+```bash
+palbase ads:setup
+```
+
+Run it once in the app's folder. It writes the ad networks Palbase works with into Info.plist, so that Apple can tell an advertiser which ad an install came from. Test ads need none. The ads ask for no tracking permission.
 
 
 
@@ -35251,7 +36193,7 @@ func addPhoto(_ photo: URL) async throws -> StoredFile {
 }
 ```
 
-A `StoredFile` is the same object everywhere, with the same names in its JSON: `url` and `variants["medium"]` are whole HTTPS addresses to keep in your database and show later, on any platform. [Its fields](/docs/backend/storage#a-stored-file) are the backend's: `ref`, `bucket`, `path`, `url`, `variants`, `variantDetails`, `size`, `contentType`, `checksum`, `width`, `height`, `thumbhash`, `ownerId`, `createdAt`, `updatedAt`. It is `Codable`, so your own backend's answers can carry one.
+A `StoredFile` is the same object everywhere, with the same names in its JSON: `url` and `variants["medium"]` are whole HTTPS addresses to keep in your database and show later, on any platform. [Its fields](/docs/backend/storage#a-stored-file) are the backend's: `ref`, `bucket`, `path`, `url`, `variants`, `variantDetails`, `size`, `contentType`, `checksum`, `width`, `height`, `thumbhash`, `video`, `ownerId`, `createdAt`, `updatedAt`. It is `Codable`, so your own backend's answers can carry one.
 
 ## A bucket's files
 
@@ -35271,10 +36213,15 @@ A `StoredFile` is the same object everywhere, with the same names in its JSON: `
 | `contentType` | Used only where the bytes cannot say what they are (HEIC, which an iPhone's camera makes) |
 | `createOnly` | Refuses to replace a file |
 | `outputs` | Pictures to make with it, beside the bucket's renditions: 8 at most ([Pictures](/docs/backend/storage#pictures)) |
+| `coverAt` | The second of a video its [cover](#videos) shows |
 | `checksumSha256` | The bytes' SHA-256 in hex: bytes that do not match are refused |
 | `idempotencyKey` | The same key for the same file sent again: it is stored once, at one path |
+| `compress` | `VideoCompression()` has a [video made smaller](#smaller-videos) on the device before it is sent |
+| `onProgress` | Told how much has gone, as an `UploadProgress`: `loaded`, `total`, `fraction` |
+| `control` | An `UploadControl` that pauses, resumes or cancels it |
+| `background` | Whether a [large file](#large-files) goes on while the app is in the background and after it was closed: `true` unless you say otherwise |
 
-A file is sent once, and the app decides when to send it again. Keep an `idempotencyKey` with the file until the upload is answered, and give the same one on the next try:
+A file of 16 MiB or less is sent once, and the app decides when to send it again. Keep an `idempotencyKey` with the file until the upload is answered, and give the same one on the next try:
 
 ```swift
 import Foundation
@@ -35296,6 +36243,90 @@ func send(_ photo: PendingPhoto) async throws -> StoredFile? {
     }
 }
 ```
+
+## Large files
+
+A file over 16 MiB goes in parts, with nothing to change in your code. A connection that breaks costs one part, and the upload goes on by itself when the network is back. It goes on:
+
+- **while the app is in the background**, sent by iOS itself. No capability and no app delegate method is needed;
+- **after the app was closed**, once it is opened again, from what was sent;
+- **after an error**, when the app sends the same file again within six days, with a URL signed anew too.
+
+Follow it and steer it with two options, which a [signed URL](#a-url-your-backend-signed) and an [upload route](/docs/ios/backend-calls#files) take too:
+
+```swift
+import Observation
+import Palbase
+import PalbaseStorage
+import SwiftUI
+
+@MainActor @Observable
+final class VideoUpload {
+    private(set) var fraction = 0.0
+    private(set) var stored: StoredFile?
+    let control = UploadControl()
+
+    /// The same video to the same path goes on with an upload the app's last run left, or answers at once when it is done.
+    func send(_ video: URL, to path: String) async throws {
+        stored = try await pb.storage.bucket("videos").upload(contentsOf: video, path: path, options: .init(
+            onProgress: { [weak self] sent in Task { @MainActor in self?.fraction = sent.fraction } },
+            control: control
+        ))
+    }
+}
+
+struct VideoUploadView: View {
+    let upload: VideoUpload
+    @State private var paused = false
+
+    var body: some View {
+        ProgressView(value: upload.fraction)
+        Button(paused ? "Go on" : "Pause") {
+            paused.toggle()
+            if paused { upload.control.pause() } else { upload.control.resume() }
+        }
+        Button("Cancel", role: .cancel) { upload.control.cancel() }
+    }
+}
+```
+
+- **`cancel()` leaves nothing behind.** What was sent is deleted, and `upload` throws a `PalbaseError` with the code `upload_cancelled`. Cancelling the task only stops waiting: the next try goes on.
+- **A file of 16 MiB or less goes in one request.** `pause()` does not hold it once it is on its way; `cancel()` ends it.
+- **The file is the app's to delete once `onProgress` was told.** The SDK keeps its own copy of it until the upload is done, which takes no room on the disk while the two are the same.
+- **What a person sends stays theirs.** When they sign out, or somebody else signs in, their unfinished uploads end and nothing of their files stays with the SDK. One whose session merely ran out finds them when they sign in again.
+- **The bucket says how large.** Without a size limit it takes 5 GiB, and up to 256 GiB when it names one ([Large files](/docs/backend/storage#large-files)).
+
+## Smaller videos
+
+A minute an iPhone takes in 4K at 60 frames a second is some 400 MB. `compress` makes a smaller video of it on the device and sends that, about 70 MB:
+
+```swift
+import Foundation
+import Palbase
+import PalbaseStorage
+
+func post(_ video: URL) async throws -> StoredFile {
+    try await pb.storage.bucket("videos").upload(contentsOf: video, options: .init(
+        compress: VideoCompression { made in print("Preparing: \(Int(made * 100))%") },
+        onProgress: { sent in print("Sending: \(Int(sent.fraction * 100))%") }
+    ))
+}
+```
+
+- **What is made** is an MP4 with H.264 video and AAC sound, which every screen plays. Its shorter side is 1080 pixels at most, and `VideoCompression(maxResolution: 720)` makes it smaller still. An HDR video is turned into the colours every screen shows. Where and when it was taken is not sent.
+- **What goes as it is:** a file that is no video, one that would not get at least a fifth smaller, and one the device could not make smaller. Nothing fails because of `compress`. Such a file keeps what the camera wrote in it, where it was taken included.
+- **It is made while the app is open.** A video the app left before it was ready is begun again once the app is back. From then on it is sent like any [large file](#large-files), in the background too, and it is not made a second time when the upload goes on.
+- **The stored file is the smaller one.** Its type is `video/mp4`, and a path the SDK gave it ends in `.mp4`. A `path` you name is kept as you wrote it, so name one that ends in `.mp4`. `checksumSha256` says what your file is, and is not used for the smaller one.
+
+Leave `compress` out where the original matters, as in an editing app.
+
+## Videos
+
+A bucket that has [videos made ready to play](/docs/backend/videos) gives each one a `video`, and `PalbaseVideoUI` has a [player for it](/docs/ios/videos): `VideoView(clip)`. It waits for one that is still being made ready.
+
+- **Its cover is a picture like any other:** `clip.picture("cover", width: 540)`, and the bucket's own renditions are made of it.
+- **`video.downloadUrl`** is one MP4 to keep or share, once the state is `.ready`.
+- **`pb.storage.file(ref).prepareVideo()`** has a video made ready that was there before the bucket's setting, and `prepareVideo(coverAt: 12)` moves its cover.
 
 ## Showing a picture
 
@@ -35357,6 +36388,9 @@ func banner(_ photo: StoredFile) async throws -> URL? {
 | `links(expiresIn:)` | Where the file and its renditions are read, for an hour at most. `expiresIn` is the longest they live, in seconds: they may end up to a quarter of it sooner, and `expiresAt` says when. `pb.storage.links(_:)` asks for up to 100 files at once. |
 | `revokeLinks()` | Ends every link of the file given out until now |
 | `output(_:wait:)`, `outputs()` | A picture made of the file now, and the ones it was asked for |
+| `prepareVideo(coverAt:)` | Has its video made ready to play, and answers how far it is ([Videos](#videos)) |
+| `setCaptions(_:_:label:)`, `removeCaptions(_:)` | Its video's captions in one language, as WebVTT ([Captions](/docs/backend/videos#captions)) |
+| `report(_:note:)` | Says that something is wrong with the file ([Reports](/docs/backend/videos#reports-and-closing-a-file)) |
 | `delete()` | Deletes this version, and no later one |
 
 Give a link to an `AsyncImage`, or read the bytes with `pb.storage.download(from:)`. It takes a file's `url` and its `variants` too.
@@ -35408,7 +36442,7 @@ func uploadAvatar(_ png: Data) async throws {
 
 | Method | What it does |
 |---|---|
-| `upload(_:to:contentType:)` | Writes the bytes at an upload URL your backend signed, and returns the `StoredFile` |
+| `upload(_:to:contentType:)`, `upload(contentsOf:to:contentType:)` | Writes the bytes, or a file on the device, at an upload URL your backend signed, and returns the `StoredFile`. It takes `coverAt`, `onProgress`, `control` and `background` too. |
 | `download(from:)` | Reads a file at a download URL your backend signed (`Palbase.storage.createSignedUrl`), as it reads a link |
 | `publicObject(bucket:path:)` | Reads whatever is at a path of a public bucket now |
 | `publicURL(bucket:path:)` | The address of a path in a public bucket. A file's own `url` is the better one to keep: it never shows other bytes. |
@@ -35437,6 +36471,201 @@ Your backend learns of an upload from the `file.uploaded` event ([Event Hooks](/
 - [Storage in your backend](/docs/backend/storage): buckets, who reads and writes them, renditions, links and the CDN
 - [Direct Uploads](/docs/backend/direct-uploads): what an upload URL grants, and upload routes
 - [Calling Your Backend](/docs/ios/backend-calls): the generated client the grant comes through
+
+
+
+<!-- ===== ios/videos ===== -->
+
+# Videos
+
+`PalbaseVideoUI` plays the videos of a bucket that has them [made ready to play](/docs/backend/videos), on iPhone, iPad and Mac. It is the system's own player: its controls, the full screen, AirPlay, the picture that stays over other apps, captions. The SDK brings the cover, the address, the feed and the videos a person keeps.
+
+## Quick example
+
+Say once whose videos they are, at the root. Then a stored file is a view:
+
+```swift
+import Palbase
+import PalbaseStorage
+import PalbaseVideoUI
+import SwiftUI
+
+struct ClipsApp: View {
+    let clip: StoredFile
+
+    var body: some View {
+        NavigationStack {
+            VideoView(clip, options: .init(title: "Cappadocia at dawn"))
+        }
+        .palbaseVideo(pb)
+    }
+}
+```
+
+`VideoView` takes the stored file, or the `ref` you kept of it: with the whole file its place has its shape at once. A public video and a private one are the same to write. The player:
+
+- **asks for a private video's address** as the signed-in user, and has it go on for as long as they may see it;
+- **waits for a video that is still being made ready**, and opens by itself;
+- **goes on by itself** when the connection is back;
+- **plays what the person [kept on the phone](#videos-kept-on-the-phone)** from the phone;
+- **says how it played**: [how many, how fast, what failed](/docs/backend/videos#how-it-plays).
+
+Add the capability **Background Modes › Audio, AirPlay, and Picture in Picture** to the app's target for the picture over other apps and the sound with the phone locked.
+
+## Options
+
+| `VideoOptions` | What it does |
+|---|---|
+| `autoPlay` | Plays by itself while it is on the screen, and is held while it is not |
+| `muted` | Without sound. A video that plays by itself is, unless you say otherwise, so that the music the person listens to goes on. |
+| `loop` | Begins again at its end |
+| `captions` | The language its captions are shown in from the start, `"en"`. Nil: what the person chose for the whole phone. They can change it. |
+| `title` | What it is called, on the lock screen and for a person who does not see it |
+
+`VideoView(clip, fit: .cover, controls: false)` fills a place of its own size and shows no controls. Without `fit` the video is as wide as its place, in the picture's own shape. The words over the picture are English until you give yours: `.videoLabels(labels)`.
+
+## A feed
+
+`VideoFeed` plays the video on the screen, has the next two and the one before ready, and lets the rest go:
+
+```swift
+import Palbase
+import PalbaseStorage
+import PalbaseVideoUI
+import SwiftUI
+
+struct FeedView: View {
+    let clips: [StoredFile]
+    @State private var feed = VideoFeed(client: pb)
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(clips, id: \.ref) { clip in
+                    VideoView(clip, in: feed).containerRelativeFrame([.horizontal, .vertical])
+                }
+            }
+        }
+        .scrollTargetBehavior(.paging)
+        .ignoresSafeArea()
+        .onChange(of: clips, initial: true) { feed.files = clips }
+        .overlay(alignment: .topTrailing) {
+            Button(feed.isMuted ? "Sound on" : "Sound off") { feed.isMuted.toggle() }.padding()
+        }
+    }
+}
+```
+
+The sound is one choice for the whole feed, and it begins without. The addresses of the private ones are asked for together, in one request.
+
+## Buttons of your own
+
+Hold a `VideoPlayback`, show it without controls, and draw over it. Its `player` is the `AVPlayer`, for everything it does not name itself:
+
+```swift
+import AVKit
+import Palbase
+import PalbaseStorage
+import PalbaseVideoUI
+import SwiftUI
+
+struct BareClip: View {
+    @State private var playback: VideoPlayback
+
+    init(clip: StoredFile) { _playback = State(initialValue: VideoPlayback(clip, client: pb)) }
+
+    var body: some View {
+        VideoView(playback, controls: false)
+            .overlay(alignment: .bottom) {
+                HStack {
+                    Button(playback.isPlaying ? "Pause" : "Play") { playback.isPlaying ? playback.pause() : playback.play() }
+                    Button("Back 10 s") { playback.player.seek(to: playback.player.currentTime() - CMTime(seconds: 10, preferredTimescale: 600)) }
+                }
+            }
+    }
+}
+```
+
+`playback.status` is `.loading`, `.preparing` (just stored, and still being made ready), `.ready` or `.failed`:
+
+| `.failed` | What it means |
+|---|---|
+| `.denied` | It is gone, closed, or not this person's to see |
+| `.unplayable` | The file is not a video that can be played. `playback.error` says why. |
+| `.network` | It did not come. It is tried again when the connection is back, or by `retry()`. |
+
+## Where your server decides
+
+When a bucket is closed to the app's users and [your own server says who watches](/docs/backend/videos#who-may-watch), give the playback its answer in place of a file. It is asked again as the links end:
+
+```swift
+import Palbase
+import PalbaseStorage
+import PalbaseVideoUI
+import Palbe
+import SwiftUI
+
+struct LessonView: View {
+    @State private var playback: VideoPlayback
+
+    init(lesson id: String) {
+        _playback = State(initialValue: VideoPlayback(client: pb) { try await pb.backend.call("lessons/\(id)/links") })
+    }
+
+    var body: some View { VideoView(playback) }
+}
+```
+
+## Videos kept on the phone
+
+`pb.videoDownloads` keeps videos to watch without a connection. They go on downloading while the app is in the background, and a `VideoView` of one plays what is kept:
+
+```swift
+import Palbase
+import PalbaseStorage
+import PalbaseVideoUI
+import SwiftUI
+
+struct KeptClips: View {
+    let clip: StoredFile
+
+    var body: some View {
+        List(pb.videoDownloads.videos) { video in
+            switch video.state {
+            case .downloading(let done): ProgressView(video.title, value: done)
+            case .ready: VideoView(video.ref)
+            case .failed: Text("\(video.title) did not come")
+            @unknown default: EmptyView()   // a state a later SDK adds
+            }
+        }
+        Button("Keep it") { Task { try? await pb.videoDownloads.keep(clip, title: "Cappadocia at dawn", maxResolution: 720) } }
+        Button("Delete it") { pb.videoDownloads.remove(clip.ref) }
+    }
+}
+```
+
+- **They are the person's who kept them.** Once they sign out, or somebody else signs in, they are deleted. One whose session merely ran out finds them when they sign in again.
+- **One the person may no longer see is deleted** the next time the app is online. A private one plays for 30 days without that being asked.
+- **Its captions come with it**, and the largest quality up to `maxResolution`.
+- **iOS downloads nothing of this kind in the Simulator:** try it on a phone.
+
+## Captions, and reporting a video
+
+`pb.storage.file(ref).setCaptions("tr", webVTT)` gives a video captions, and `report(_:note:)` says that something is wrong with it. Both are in full on the [backend's page](/docs/backend/videos#captions).
+
+```swift
+import Palbase
+import PalbaseStorage
+
+func report(_ clip: StoredFile) async throws {
+    try await pb.storage.file(clip.ref).report(.spam, note: "The same clip ten times")
+}
+```
+
+## Related
+
+- [Videos](/docs/backend/videos) — the bucket's setting, covers, captions, how they play, reports
+- [Storage](/docs/ios/storage) — sending a video, smaller and in the background
 
 
 
@@ -35534,7 +36763,7 @@ func buy(_ choice: PalPayStorePlan, reference: String, client: PalbaseClient) as
 
 PalPay checks the product type and the regular subscription period against the catalog. For example, a yearly StoreKit product linked to a monthly plan stays hidden. Check the product ID and renewal period in both catalogs before offering that plan again.
 
-Use `name` and `displayPrice` from the store. When `offer` is present, show its price, period, count and payment mode alongside the recurring terms. Hide unavailable products. If a promised offer is missing, stop and let the buyer review the options again.
+Use `name` and `displayPrice` from the store. `price` and `currency` are the same price as a number, to compare plans by. When `offer` is present, show its price, period, count and payment mode alongside the recurring terms. Hide unavailable products. If a promised offer is missing, stop and let the buyer review the options again.
 
 A signed [App Store promotion](https://developer.apple.com/help/app-store-connect/manage-subscriptions/set-up-promotional-offers-for-auto-renewable-subscriptions/) must match the quoted offer ID, payment mode, duration and number of periods. PalPay compares the two StoreKit prices in the buyer’s storefront. If a local price point makes a discount cost as much as the renewal, the plan stays hidden. A trial must be free for the promised duration. StoreKit checks introductory eligibility separately.
 
@@ -35870,7 +37099,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.79.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.84.1")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -36104,7 +37333,7 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, billing, payments, wallet) is an artifact of its own that hangs off the same client, as `pb.config`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.64.0**.
+The version on this page is **0.68.1**.
 
 ## Requirements
 
@@ -36149,7 +37378,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.64.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -36166,6 +37395,9 @@ dependencies {
 | `palbase-ui` | Shared Compose renderer for designed screens (paywalls, in-app messages, inbox cards) | Brought by `palbase-notify-ui` |
 | `palbase-notify-ui` | The inbox and in-app messages, drawn in Compose | `InboxView`, `PalbaseInAppMessages` ([Notifications](/docs/android/notifications#the-inbox)) |
 | `palbase-storage` | A user's own files in the buckets you open, public files, and URLs your backend signed | `pb.storage` ([Storage](/docs/android/storage)) |
+| `palbase-ads` | The ads Palbase brings: a banner, a full screen, a video for a reward | `AdBanner`, `pb.ads` ([Ads](/docs/android/ads)) |
+| `palbase-video` | A video made smaller on the device before it is uploaded | an upload's `compress` ([Smaller videos](/docs/android/storage#smaller-videos)) |
+| `palbase-video-ui` | A stored video's player in Compose, a feed of them, and videos kept on the phone | `VideoView`, `VideoFeed`, `pb.videoDownloads` ([Videos](/docs/android/videos)) |
 | `palbase-palpay` | Sandbox orders, Google Play purchases and shared customer access | `pb.palpay` ([PalPay](/docs/android/palpay)) |
 | `palbase-billing` | What the customer has, in any store, and buying on Google Play (Play Billing 9) | `pb.billing` ([Billing](/docs/android/billing)) |
 | `palbase-payments` | Direct payments (Stripe, iyzico, saved cards) | `pb.payments` ([Payments](/docs/payments/android-sdk)) |
@@ -36183,9 +37415,9 @@ dependencies {
 | `palbase-gradle-plugin` | Optional Gradle plugin (`id("studio.palbase")`) for automatic network request timing in `palbase-analytics` | [Analytics](/docs/android/analytics) |
 | `palbase-bom` | One version for all of them | `platform(…)` |
 
-WebRTC comes only with `palbase-voice` and `palbase-calls`, Play Billing only with `palbase-billing` or `palbase-palpay` and Compose only with `palbase-debug` and the `-ui` modules, so an app that takes none of them carries none of them.
+WebRTC comes only with `palbase-voice` and `palbase-calls`, Play Billing only with `palbase-billing` or `palbase-palpay` and Compose only with `palbase-ads`, `palbase-debug` and the `-ui` modules, so an app that takes none of them carries none of them.
 
-Each module is an extension property on the client, imported from the module's package: `import studio.palbase.flags.config`, `import studio.palbase.notify.notify`, `import studio.palbase.storage.storage`, `import studio.palbase.realtime.realtime`, `import studio.palbase.billing.billing`, `import studio.palbase.payments.payments`, `import studio.palbase.messaging.messaging`, `import studio.palbase.calls.calls`, `import studio.palbase.analytics.analytics`.
+Each module is an extension property on the client, imported from the module's package: `import studio.palbase.flags.config`, `import studio.palbase.notify.notify`, `import studio.palbase.storage.storage`, `import studio.palbase.ads.ads`, `import studio.palbase.realtime.realtime`, `import studio.palbase.billing.billing`, `import studio.palbase.payments.payments`, `import studio.palbase.messaging.messaging`, `import studio.palbase.calls.calls`, `import studio.palbase.analytics.analytics`.
 
 ## Registering the app
 
@@ -36339,7 +37571,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.64.0` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
+Requests also carry `X-Palbase-SDK: android/0.68.1` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
 
 ### Observable state
 
@@ -36777,7 +38009,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.64.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -36905,7 +38137,7 @@ What only you set: the SHA-256 of the certificates your releases are signed with
 
 ## Uploads
 
-When the backend declares an [`@Upload` route](/docs/backend/direct-uploads#upload-routes), the app sends the input and file directly to Storage in a single multipart request. Storage keeps the bytes private until the handler accepts them. The generated function takes the bytes, a file name, an optional content type and a progress callback.
+When the backend declares an [`@Upload` route](/docs/backend/direct-uploads#upload-routes), the app sends the input and the file straight to Storage, a file over 16 MiB [in parts](/docs/android/storage#large-files). Storage keeps the bytes private until the handler accepts them. The generated function takes the file as a `ByteArray`, a `File` or a `Uri`, a file name, an optional content type and a progress callback.
 
 <!-- given: bytes: ByteArray, var progress: Double -->
 
@@ -36921,7 +38153,9 @@ val avatar = pb.backend.profile.avatar(
 
 A route with path parameters, a body or a query string takes them first, in that order, as any generated call does, and then the file.
 
-`UploadProgress.phase` starts in `UPLOADING`. The byte counts include part headers and any JSON input, so `totalBytes` can exceed the file size. Progress stays monotonic through transport retries. At `PROCESSING`, `fraction` is 1 and the request body has been sent. Wait for the call to return the handler's result (`ProfileAvatarResponse` here) before showing the new file.
+`UploadProgress.phase` starts in `UPLOADING`. The byte counts of a file of 16 MiB or less include part headers and any JSON input, so `totalBytes` can exceed the file size. Progress never goes back, whatever is sent again. At `PROCESSING`, `fraction` is 1 and everything has been sent. Wait for the call to return the handler's result (`ProfileAvatarResponse` here) before showing the new file.
+
+`control` takes an `UploadControl` that pauses, resumes or cancels the upload, and `background = false` keeps a large file to the time the app is open. `compress = VideoCompression()` has a [video made smaller](/docs/android/storage#smaller-videos) on the device first: the route gets the MP4. `coverAt = 2.5` chooses the moment a video's [cover](/docs/android/storage#videos) shows.
 
 If you omit the content type, the SDK checks the bytes and then the file name's extension. If the backend already provided a signed upload URL, use [Storage](/docs/android/storage).
 
@@ -37300,6 +38534,20 @@ suspend fun payForCart(accepted: CommerceAPI.Cart, key: String) =
 
 Only pass the snapshot the buyer confirmed. Create a UUID for that confirmation. Keep it and the snapshot for a retry if the response is lost. On `409 cart_changed`, show the new total and ask again before using a new key. See [store pickup and split payments](/docs/commerce/overview).
 
+A guest's cart comes with its `guestToken`, given once. Keep it with the cart's id in storage behind the Android keystore, and take the cart up again after the app was closed. When the guest signs in, give the cart to them, and go on with the cart that is answered: their own, with the guest's lines in it, when they had one.
+
+```kotlin
+import studio.palbase.commerce.commerce
+
+suspend fun resumeCart(cartId: String, guestToken: String) =
+    pb.commerce.resumeGuestCart(cartId, guestToken)
+
+suspend fun keepCart(cartId: String) =
+    pb.commerce.mergeCart(cartId)
+```
+
+`selectShipping(cartId, storeId, shippingOptionId)` says how a store sends what is bought from it. Your server gives the app the options, from `GET /commerce/shipping-options`.
+
 ## Reconnection and access changes
 
 The SDK retries a temporary interruption. A definitive access denial ends the affected membership, clears its cursor and stops automatic retries for that membership. After the backend restores access, join again. Signing out or changing accounts ends the previous user's handles.
@@ -37400,7 +38648,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.64.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // pushes: the FCM token, and the service that draws them
     implementation("studio.palbase:palbase-messaging")  // pb.messaging
@@ -37611,7 +38859,7 @@ Add `palbase-support` to a [configured project](/docs/android/overview). Custome
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.64.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-support")
     implementation("studio.palbase:palbase-messaging")
@@ -37760,7 +39008,7 @@ Use the system screen capture prompt on an explicit share action. Stop capture o
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.64.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // the FCM token, and the service a ring arrives through
     implementation("studio.palbase:palbase-calls")      // pb.calls
@@ -38158,6 +39406,104 @@ The debug console is opened for one user the same way ([Debug Console](/docs/and
 
 
 
+<!-- ===== android/ads ===== -->
+
+# Ads
+
+`palbase-ads` shows the ads of your [placements](/docs/ads/overview#make-a-placement) in an Android app. It brings no other company's SDK.
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
+    implementation("studio.palbase:palbase-ads")
+}
+```
+
+## A banner
+
+```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import studio.palbase.ads.AdBanner
+
+@Composable
+fun HomeScreen() {
+    Column {
+        Text("Today", Modifier.weight(1f))
+        AdBanner(pb, placement = "home_banner")
+    }
+}
+```
+
+It is as wide as its place and 60 dp high, or 90 on a tablet from 728 dp wide. With no ad it takes no room. A new ad comes by itself, only while the banner is on the screen and nothing covers it.
+
+A screen made of views adds the same banner as a view:
+
+```kotlin
+import android.view.ViewGroup
+import studio.palbase.ads.AdBannerView
+
+fun addBanner(place: ViewGroup) {
+    place.addView(AdBannerView(place.context, pb, "home_banner"))
+}
+```
+
+## A full screen
+
+```kotlin
+import android.app.Activity
+import studio.palbase.ads.ads
+
+suspend fun endSession(activity: Activity, showResults: () -> Unit) {
+    pb.ads.show(activity, "session_end")
+    showResults()
+}
+```
+
+The ad covers the app. `show` answers once it is gone, or at once when there is none, and never throws. Call it between two parts of the app, never in the middle of one.
+
+## An ad for a reward
+
+```kotlin
+import androidx.activity.compose.LocalActivity
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
+import studio.palbase.ads.ads
+
+@Composable
+fun HintButton(giveHint: () -> Unit) {
+    val activity = LocalActivity.current ?: return
+    val scope = rememberCoroutineScope()
+    var hasAd by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { hasAd = pb.ads.load("one_hint") }
+    Button(
+        { scope.launch { if (pb.ads.show(activity, "one_hint").rewarded) giveHint() } },
+        enabled = hasAd,
+    ) { Text("Watch an ad for a hint") }
+}
+```
+
+`load` gets the ad and its video ready, and says whether there is one. The video starts without sound; the person turns it on. [Ad rewards](/docs/ads/rewards) says who gives the reward and how it is given once.
+
+On a tablet or a foldable, Android may rebuild your screen while the ad is up. To hear the answer then, call `show` from a scope that outlives the screen, such as a view model's.
+
+The answer's `reason` says why there was no ad or no reward: `AdReason.SUBSCRIBER`, `AdReason.CAPPED`, `AdReason.CLOSED` and [the others](/docs/ads/overview#when-there-is-no-ad). Its `reward` is the reward as Palbase gave it.
+
+An Android app needs nothing in its manifest, and the ads ask for no permission.
+
+
+
 <!-- ===== android/simulators ===== -->
 
 # Simulators
@@ -38167,7 +39513,7 @@ Show a live device in your Android app. `palbase-simulators` has three Jetpack C
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.64.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
     implementation("studio.palbase:palbase-simulators")
 }
 ```
@@ -38398,7 +39744,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.64.0"
+    id("studio.palbase") version "0.68.1"
 }
 ```
 
@@ -38666,7 +40012,7 @@ val stored = pb.storage.bucket("photos").upload(photo)
 println("${stored.url}: ${stored.width} x ${stored.height}")
 ```
 
-A `StoredFile` is the same object everywhere, with the same names in its JSON: `url` and `variants["medium"]` are whole HTTPS addresses to keep in your database and show later, on any platform. [Its fields](/docs/backend/storage#a-stored-file) are the backend's: `ref`, `bucket`, `path`, `url`, `variants`, `variantDetails`, `size`, `contentType`, `checksum`, `width`, `height`, `thumbhash`, `ownerId`, `createdAt`, `updatedAt`. It is `@Serializable`, so your own backend's answers can carry one.
+A `StoredFile` is the same object everywhere, with the same names in its JSON: `url` and `variants["medium"]` are whole HTTPS addresses to keep in your database and show later, on any platform. [Its fields](/docs/backend/storage#a-stored-file) are the backend's: `ref`, `bucket`, `path`, `url`, `variants`, `variantDetails`, `size`, `contentType`, `checksum`, `width`, `height`, `thumbhash`, `video`, `ownerId`, `createdAt`, `updatedAt`. It is `@Serializable`, so your own backend's answers can carry one.
 
 ## A bucket's files
 
@@ -38686,10 +40032,15 @@ A `StoredFile` is the same object everywhere, with the same names in its JSON: `
 | `contentType` | Used only where the bytes cannot say what they are (HEIC). A `Uri` brings its own. |
 | `createOnly` | Refuses to replace a file |
 | `outputs` | Pictures to make with it, beside the bucket's renditions: 8 at most ([Pictures](/docs/backend/storage#pictures)) |
+| `coverAt` | The second of a video its [cover](#videos) shows |
 | `checksumSha256` | The bytes' SHA-256 in hex: bytes that do not match are refused |
 | `idempotencyKey` | The same key for the same file sent again: it is stored once, at one path |
+| `onProgress` | Told how much has gone, as an `UploadProgress`: `loaded`, `total`, `fraction` |
+| `compress` | `VideoCompression()` has a [video made smaller](#smaller-videos) on the device before it is sent |
+| `control` | An `UploadControl` that pauses, resumes or cancels it |
+| `background` | Whether a [large file](#large-files) goes on while the app is in the background and after it was closed: `true` unless you say otherwise |
 
-A file is sent once, and the app decides when to send it again. Keep an `idempotencyKey` with the file until the upload is answered, and give the same one on the next try:
+A file of 16 MiB or less is sent once, and the app decides when to send it again. Keep an `idempotencyKey` with the file until the upload is answered, and give the same one on the next try:
 
 ```kotlin
 import studio.palbase.runtime.PalbaseError
@@ -38705,6 +40056,75 @@ suspend fun send(photo: Uri, key: String): StoredFile? = try {
     if (e.storageFailure == StorageFailure.TEMPORARY) null else throw e
 }
 ```
+
+## Large files
+
+A file over 16 MiB goes in parts, with nothing to change in your code. A connection that breaks costs one part, and the upload goes on by itself when the network is back. It goes on:
+
+- **while the app is in the background**, and after the system closed it, when Android gives the app its next turn. No service, permission or notification is needed;
+- **once the app is opened again**, from what was sent;
+- **after an error**, when the app sends the same file again within six days, with a URL signed anew too.
+
+Follow it and steer it with two options, which a [signed URL](#a-url-your-backend-signed) and an [upload route](/docs/android/backend-calls#uploads) take too:
+
+```kotlin
+import kotlinx.coroutines.flow.MutableStateFlow
+import studio.palbase.UploadControl
+
+class VideoUpload {
+    val fraction = MutableStateFlow(0.0)
+
+    /** The screen's buttons call its pause(), resume() and cancel(). */
+    val control = UploadControl()
+
+    /** The same video to the same path goes on with an upload the app's last run left, or answers at once when it is done. */
+    suspend fun send(video: Uri, path: String): StoredFile =
+        pb.storage.bucket("videos").upload(video, path, UploadOptions(control = control, onProgress = { fraction.value = it.fraction }))
+}
+```
+
+- **`cancel()` leaves nothing behind.** What was sent is deleted, and `upload` throws a `PalbaseError` with the code `upload_cancelled`. Cancelling the coroutine only stops waiting: the next try goes on.
+- **A file of 16 MiB or less goes in one request.** `pause()` does not hold it once it is on its way; `cancel()` ends it.
+- **The file has to be there until the upload is done.** The SDK reads a `File` where it is. What a `Uri` names it goes on reading when its keeper allows that (the photo picker and the file picker do), and copies otherwise when the device has the room.
+- **What a person sends stays theirs.** When they sign out, or somebody else signs in, their unfinished uploads end and nothing of their files stays with the SDK. One whose session merely ran out finds them when they sign in again.
+- **The bucket says how large.** Without a size limit it takes 5 GiB, and up to 256 GiB when it names one ([Large files](/docs/backend/storage#large-files)).
+
+## Smaller videos
+
+A minute a phone takes in 4K is some 300 MB. `compress` makes a smaller video of it on the device and sends that, about 50 MB. It is an artifact of its own, so an app without videos does not carry it:
+
+```kotlin title="app/build.gradle.kts"
+dependencies {
+    implementation("studio.palbase:palbase-video")
+}
+```
+
+```kotlin
+import studio.palbase.video.VideoCompression
+
+suspend fun post(video: Uri): StoredFile = pb.storage.bucket("videos").upload(
+    video,
+    options = UploadOptions(
+        compress = VideoCompression { made -> println("Preparing: ${(made * 100).toInt()}%") },
+        onProgress = { sent -> println("Sending: ${(sent.fraction * 100).toInt()}%") },
+    ),
+)
+```
+
+- **What is made** is an MP4 with H.264 video and AAC sound, which every screen plays. Its shorter side is 1080 pixels at most, and `VideoCompression(maxResolution = 720)` makes it smaller still. An HDR video is turned into the colours every screen shows (Android 10 and later). Where and when it was taken is not sent.
+- **What goes as it is:** a file that is no video, one that would not get at least a fifth smaller, and one the device could not make smaller. Nothing fails because of `compress`. Such a file keeps what the camera wrote in it, where it was taken included.
+- **It is made while the app runs.** When the app is closed before it was ready, nothing was sent yet, and the app sends the video again. From then on it is sent like any [large file](#large-files), in the background too, and it is not made a second time when the upload goes on.
+- **The stored file is the smaller one.** Its type is `video/mp4`, and a path the SDK gave it ends in `.mp4`. A `path` you name is kept as you wrote it, so name one that ends in `.mp4`. `checksumSha256` says what your file is, and is not used for the smaller one.
+
+Leave `compress` out where the original matters, as in an editing app.
+
+## Videos
+
+A bucket that has [videos made ready to play](/docs/backend/videos) gives each one a `video`, and `studio.palbase:palbase-video-ui` has a [player for it](/docs/android/videos): `VideoView(pb, clip)`. It waits for one that is still being made ready.
+
+- **Its cover is a picture like any other:** `clip.picture("cover", width = 540)`, and the bucket's own renditions are made of it.
+- **`video.downloadUrl`** is one MP4 to keep or share, once the state is `READY`.
+- **`pb.storage.file(ref).prepareVideo()`** has a video made ready that was there before the bucket's setting, and `prepareVideo(coverAt = 12.0)` moves its cover.
 
 ## Showing a picture
 
@@ -38754,6 +40174,9 @@ suspend fun banner(photo: StoredFile): String? {
 | `links(expiresIn)` | Where the file and its renditions are read, for an hour at most. `expiresIn` is the longest they live, in seconds: they may end up to a quarter of it sooner, and `expiresAt` says when. `pb.storage.links(refs)` asks for up to 100 files at once. |
 | `revokeLinks()` | Ends every link of the file given out until now |
 | `output(request, wait)`, `outputs()` | A picture made of the file now, and the ones it was asked for |
+| `prepareVideo(coverAt)` | Has its video made ready to play, and answers how far it is ([Videos](#videos)) |
+| `setCaptions(language, webVTT, label)`, `removeCaptions(language)` | Its video's captions in one language ([Captions](/docs/backend/videos#captions)) |
+| `report(reason, note)` | Says that something is wrong with the file ([Reports](/docs/backend/videos#reports-and-closing-a-file)) |
 | `delete()` | Deletes this version, and no later one |
 
 Give a link to your image loader, or read the bytes with `pb.storage.download(url)`. It takes a file's `url` and its `variants` too.
@@ -38771,6 +40194,8 @@ When your code decides about each upload, a route of your backend signs a URL fo
 val avatar = pb.storage.upload(bytes, signedUrl = grantUrl, contentType = "image/jpeg")
 println("${avatar.bucket}: ${avatar.size} bytes, ${avatar.contentType}")
 ```
+
+`upload` takes a `File` and a `Uri` the same way, and `coverAt`, `compress`, `control`, `background` and `onProgress` as a bucket's does.
 
 The URL's conditions (the bucket, the path, the expiry, the ceiling, the types, the owner) are all covered by its signature, so a URL changed on the device opens nothing.
 
@@ -38817,6 +40242,199 @@ A refusal is a `PalbaseError`, and its `storageFailure` says what it means for t
 - [Storage in your backend](/docs/backend/storage): buckets, who reads and writes them, renditions, links and the CDN
 - [Direct Uploads](/docs/backend/direct-uploads): signing an upload URL, and upload routes
 - [Calling Your Backend](/docs/android/backend-calls): the route that answers the URL
+
+
+
+<!-- ===== android/videos ===== -->
+
+# Videos
+
+`studio.palbase:palbase-video-ui` plays the videos of a bucket that has them [made ready to play](/docs/backend/videos). It is Android's own player, Media3, in Compose: its controls, the full screen, the picture that stays over other apps, and captions. The SDK brings the cover, the address, the feed and the videos a person keeps.
+
+```kotlin title="app/build.gradle.kts"
+dependencies {
+    implementation("studio.palbase:palbase-video-ui")
+}
+```
+
+## Quick example
+
+A stored file is a composable:
+
+```kotlin
+import androidx.compose.runtime.Composable
+import studio.palbase.storage.StoredFile
+import studio.palbase.video.ui.VideoOptions
+import studio.palbase.video.ui.VideoView
+
+@Composable
+fun Clip(clip: StoredFile) = VideoView(pb, clip, options = VideoOptions(title = "Cappadocia at dawn"))
+```
+
+`VideoView` takes the stored file, or the `ref` you kept of it: with the whole file its place has its shape at once. A public video and a private one are the same to write. The player:
+
+- **asks for a private video's address** as the signed-in user, and has it go on for as long as they may see it;
+- **waits for a video that is still being made ready**, and opens by itself;
+- **goes on by itself** when the connection is back;
+- **plays what the person [kept on the phone](#videos-kept-on-the-phone)** from the phone;
+- **stays where it was** as the phone turns, and as a list moves on and back;
+- **says how it played**: [how many, how fast, what failed](/docs/backend/videos#how-it-plays).
+
+In the full screen, leaving the app keeps the video in a small window over the others. In your own screens, call your activity's `enterPictureInPictureMode()` where you want the same.
+
+## Options
+
+| `VideoOptions` | What it does |
+|---|---|
+| `autoPlay` | Plays by itself while it is on the screen, and is held while it is not |
+| `muted` | Without sound. A video that plays by itself is, unless you say otherwise, so that the music the person listens to goes on. |
+| `loop` | Begins again at its end |
+| `captions` | The language its captions are shown in from the start, `"en"`. Null: what the person chose for the whole device. They can change it. |
+| `title` | What it is called, on the lock screen and for a person who does not see it |
+
+`VideoView(pb, clip, Modifier.size(160.dp), fit = VideoFit.COVER, controls = false)` fills a place of its own size and shows no controls. Without `fit` the video is as wide as its place, in the picture's own shape. The words over the picture are English until you give yours: `labels = VideoLabels(…)`.
+
+## A feed
+
+`VideoFeed` plays the video on the screen, has the next two and the one before ready, and lets the rest go:
+
+```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import studio.palbase.storage.StoredFile
+import studio.palbase.video.ui.VideoFeed
+import studio.palbase.video.ui.VideoView
+
+@Composable
+fun Feed(clips: List<StoredFile>) {
+    val feed = remember { VideoFeed(pb) }
+    LaunchedEffect(clips) { feed.files = clips }
+
+    Box {
+        VerticalPager(rememberPagerState { clips.size }, key = { clips[it].ref.objectId }) { page ->
+            VideoView(clips[page], feed, Modifier.fillMaxSize())
+        }
+        TextButton({ feed.isMuted = !feed.isMuted }, Modifier.align(Alignment.TopEnd)) { Text(if (feed.isMuted) "Sound on" else "Sound off") }
+    }
+}
+```
+
+The sound is one choice for the whole feed, and it begins without. The addresses of the private ones are asked for together, in one request.
+
+## Buttons of your own
+
+Hold a `VideoPlayback`, show it without controls, and draw over it. Its `player` is the Media3 `Player`, for everything it does not name itself, and null until the video was first needed:
+
+```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import studio.palbase.storage.StoredFile
+import studio.palbase.video.ui.VideoPlayback
+import studio.palbase.video.ui.VideoView
+
+@Composable
+fun BareClip(clip: StoredFile) {
+    val playback = remember(clip.ref) { VideoPlayback(pb, clip) }
+    Column {
+        VideoView(playback, controls = false)
+        Row {
+            TextButton({ if (playback.isPlaying) playback.pause() else playback.play() }) { Text(if (playback.isPlaying) "Pause" else "Play") }
+            TextButton({ playback.player?.seekBack() }) { Text("Back") }
+        }
+    }
+}
+```
+
+`playback.status` is `Loading`, `Preparing` (just stored, and still being made ready), `Ready` or `Failed`:
+
+| `failure` | What it means |
+|---|---|
+| `DENIED` | It is gone, closed, or not this person's to see |
+| `UNPLAYABLE` | The file is not a video that can be played. `playback.error` says why. |
+| `NETWORK` | It did not come. It is tried again when the connection is back, or by `retry()`. |
+
+## Where your server decides
+
+When a bucket is closed to the app's users and [your own server says who watches](/docs/backend/videos#who-may-watch), give the playback its answer in place of a file. It is asked again as the links end:
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import studio.palbase.backend.call
+import studio.palbase.generated.*
+import studio.palbase.video.ui.VideoPlayback
+import studio.palbase.video.ui.VideoView
+
+@Composable
+fun Lesson(id: String) = VideoView(remember(id) { VideoPlayback(pb) { pb.backend.call("lessons/$id/links") } })
+```
+
+## Videos kept on the phone
+
+`pb.videoDownloads` keeps videos to watch without a connection. They go on downloading while the app is in the background, and a `VideoView` of one plays what is kept:
+
+```kotlin
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import studio.palbase.storage.StoredFile
+import studio.palbase.video.ui.VideoDownloads
+import studio.palbase.video.ui.VideoView
+import studio.palbase.video.ui.videoDownloads
+
+@Composable
+fun KeptClips(clip: StoredFile) = Column {
+    val scope = rememberCoroutineScope()
+    val videos by pb.videoDownloads.videos.collectAsState()
+    for (video in videos) when (val state = video.state) {
+        is VideoDownloads.State.Downloading -> LinearProgressIndicator({ state.done.toFloat() })
+        VideoDownloads.State.Ready -> VideoView(pb, video.ref)
+        is VideoDownloads.State.Failed -> Text("${video.title} did not come")
+    }
+    TextButton({ scope.launch { pb.videoDownloads.keep(clip, title = "Cappadocia at dawn", maxResolution = 720) } }) { Text("Keep it") }
+    TextButton({ scope.launch { pb.videoDownloads.remove(clip.ref) } }) { Text("Delete it") }
+}
+```
+
+- **They are the person's who kept them.** Once they sign out, or somebody else signs in, they are deleted. One whose session merely ran out finds them when they sign in again.
+- **One the person may no longer see is deleted** the next time the app is online. A private one plays for 30 days without that being asked.
+- **Its captions come with it**, and the largest quality up to `maxResolution`.
+
+## Captions, and reporting a video
+
+`pb.storage.file(ref).setCaptions("tr", webVTT)` gives a video captions, and `report(reason, note)` says that something is wrong with it. Both are in full on the [backend's page](/docs/backend/videos#captions).
+
+```kotlin
+import studio.palbase.storage.FileReportReason
+import studio.palbase.storage.StoredFile
+import studio.palbase.storage.storage
+
+suspend fun report(clip: StoredFile) = pb.storage.file(clip.ref).report(FileReportReason.SPAM, note = "The same clip ten times")
+```
+
+## Related
+
+- [Videos](/docs/backend/videos) — the bucket's setting, covers, captions, how they play, reports
+- [Storage](/docs/android/storage) — sending a video, smaller and in the background
 
 
 
@@ -38897,7 +40515,7 @@ class PlayOrders(client: PalbaseClient) {
 
 A plan change that Google Play applies at the renewal returns `Scheduled`: the current plan keeps its access until then, and the purchase's `nextPlan` names the coming one. Pass the current activity only on a buyer action. Keep one reference for the attempt across retries. Disable the button while `activityState.value.isPresenting` is true. Show a retry or restore action for a delivery error. A pending payment alone never grants access. The server verifies a completed purchase and records the grant before acknowledging or consuming it.
 
-Collect `sales.pendingPurchases` to show the checkouts of this sign-in that still wait for Google Play or PalPay. Each one has its `reference`, `product` and `plan`. A checkout leaves the list when Play finishes or cancels it, so read access from `client.palpay.snapshot` and never from the list.
+Collect `sales.pendingPurchases` to show the checkouts of this sign-in that still wait for Google Play or PalPay. Each one has its `reference`, `product` and `plan`. A checkout leaves the list when Play finishes or cancels it, so read access from `client.palpay.snapshot` and never from the list. `sales.dismissPendingPurchase(reference)` hides one the buyer has seen: it is still theirs if it is approved.
 
 The restore action checks owned purchases. Your server keeps the balance for consumable packs that Play has already consumed. A repeated report of the same purchase cannot issue a second credit.
 
@@ -39929,6 +41547,12 @@ The platform waits **10 seconds** for an answer, follows no redirect, and tries 
 | `file.uploaded` | An object is written: a `PUT`, a copy, an upload through a signed URL. | `{ bucket, path, size, content_type, owner_id }` |
 | `file.deleted` | An object is deleted. | the same fields |
 | `file.moved` | An object is given another path. | the same fields |
+| `file.output.ready` | A picture asked of a stored file can be read, or a video's cover moved. | `{ bucket, path, owner_id, output_id, names, content_type, size, width, height }` |
+| `file.video.playable` / `file.video.ready` | A [video](/docs/backend/videos) plays in its first quality, and then has all of them and its MP4. | `{ bucket, path, owner_id, duration, width, height, has_audio }` |
+| `file.video.failed` | A video will not play, or with `playable` stays in the one quality it has. | `{ bucket, path, owner_id, error_code, playable }` |
+| `file.video.transcribed` | What is said in a video is [written down](/docs/backend/videos#captions-by-themselves) as its captions, or is not: `error_code` says why. | `{ bucket, path, owner_id, language, error_code }` |
+| `file.reported` | A person [reported a file](/docs/backend/videos#reports-and-closing-a-file), one of `reports` who did. | `{ bucket, path, owner_id, reason, reports }` |
+| `file.blocked` / `file.unblocked` | A file was closed to everybody, or opened again. | `{ bucket, path, owner_id }`, and the `reason` it was closed for |
 | `secret.changed` | A secret is written, rolled back or deleted. The value is never in the event. | `{ environment, name, version, change }` |
 | `notification.sent` / `notification.failed` | A message ended sent, or failed. | `{ message_id, channel, rail, template, … }` |
 | `notification.received` | A user sent a WhatsApp message to the project's number. | the message |
@@ -43809,6 +45433,8 @@ Who buys decides it. Everybody pays with real money once it is open, except the 
 1. In Studio open **PalPay → Settings** and choose **Real payments** at the top of the page. [Connect a live account](#connect-your-own-account) there and choose the currencies it takes. An App Store or Google Play app you [connected](/docs/palpay/cli#connect-a-new-app) serves both already.
 2. Under **Real payments** choose **Start accepting payments**. PalPay asks each live account whether it can take payments first and says what is missing.
 
+The same place says what Palbase takes of your real sales, if anything. It is a line on the project's Palbase bill: nothing comes out of a sale, and what you give back to a buyer takes its part of the commission with it. A sale owes the rate of the moment it is paid, on what the buyer paid with tax. Stripe's, iyzico's and the stores' own fees are separate. While a rate applies, the organization's payment account needs a card: without one, or once a Palbase charge has been unpaid for 7 days, no new real order or subscription starts, and renewals go on.
+
 Nothing you tested is moved or deleted, and your catalog, purchase screens, offers, settings and store apps serve both. What you change in them changes for both at once.
 
 - Reports, payments and customers show the real ones once those are open. Choose **Test payments** at the top of a page to see the others. A server that lists or reports takes `sandbox: true` or `sandbox: false` for the same choice.
@@ -43836,7 +45462,7 @@ Both open a page that works once, for 30 minutes. Only the page sees the keys. I
 
 EUR, GBP and USD go to Stripe and TRY to iyzico unless you choose otherwise. A currency another account already takes stays there until you choose to move it. Orders and subscriptions that are already open always finish on the account they started with.
 
-With your own account you are the seller. The money, the provider's fees, refunds and disputes are between you and the provider, and Palbase takes no share of a sale.
+With your own account you are the seller. The money, the provider's fees, refunds and disputes are between you and the provider, and all of a sale is yours. A commission of Palbase's, where your project has one, is on its [Palbase bill](#take-real-payments).
 
 For new keys of the same account, open the account in Studio and choose **Enter new keys**, or run `palbase palpay:connect stripe --renew <connection id>`. The notification setup and the currencies stay. An account you archived comes back when you connect it again.
 
@@ -43877,17 +45503,12 @@ After correcting the account, run `palbase palpay:invoices:sync <invoice-id> --i
 
 ### Stripe Connect permissions
 
-For a [direct charge](https://docs.stripe.com/connect/direct-charges), Stripe records the sale on the connected shop. Set each permission in the indicated column of the restricted key. Enable only the operations you use. A key can open a checkout yet lack access to the resulting refunds or disputes.
+A marketplace pays its sellers' shares out of its own Stripe account. Set each permission in the indicated column of the restricted key. Enable only the operations you use.
 
 | Stripe column | Permission | Access | Resource | Operation |
 |---|---|---|---|---|
-| In connected accounts | `checkout_session_write` | write | Checkout Sessions | Open and verify the shop's checkout. |
-| In connected accounts | `charge_write` | write | Charges and Refunds | Read the charge and its refunds, then issue a refund when requested. |
-| In connected accounts | `dispute_write` | write | Payment Disputes | Read a case and submit evidence. Read access alone only lets you inspect it. |
-| In connected accounts | `payment_intent_write` | write | PaymentIntents | Capture or cancel a held payment. |
-| In your account | `connected_account_write` | write | Accounts | Register a shop or seller and read its permissions. |
+| In your account | `connected_account_write` | write | Accounts | Register a seller and read its permissions. |
 | In your account | `account_link_write` | write | Account Links | Open hosted onboarding. |
-| In your account | `application_fee_write` | write | Application Fees | Verify a direct charge's platform fee and handle fee refunds. |
 | In your account | `transfer_write` | write | Transfers | Pay a marketplace seller and reverse a transfer on a refund. |
 | In connected accounts | `payout_read` | read | Payouts | Read the seller's payouts. |
 | In connected accounts | `balance_read` | read | Balance | Match a transfer to a payout through the seller's balance transactions. |
@@ -46136,10 +47757,10 @@ Handle `PaymentResult.authorized` separately in exhaustive switches. It means th
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.79.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
+Add `https://github.com/palgroup/palbase-swift` (0.84.1 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.79.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.84.1")
 ```
 
 Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
@@ -46296,7 +47917,7 @@ Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optio
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.64.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-payments")
     implementation("studio.palbase:palbase-payments-ui")
@@ -50073,9 +51694,9 @@ With the secret key, your server makes conversations for people, adds and remove
 
 Your organization's owners and admins read the same in Studio (**Messaging › Conversations**, a person's conversations by their user ID) and with the CLI (`palbase messaging:conversations:list --user <id>`, `palbase messaging:messages:list <conversation_id>`). A member of your team sees the conversations, not what was said: the platform refuses them. Every read of people's messages — a file opened too — is recorded with who read it: a developer by name, a key or a token by its id. Studio's **Access log** and `GET /messaging/admin/access-log` (`palbase messaging:access-log`) list them, 400 days.
 
-**Who may write to whom** is everyone, unless the project's hook says otherwise: set `hook` in the settings and the project's endpoint is asked, signed as a webhook is, before a direct conversation is opened, someone is added to a group, a space's open groups are listed or one is joined — `messaging.can_message`, answering whether they may. When it does not answer, `on_error` says what happens: deny (the default; the app tries again) or allow — for a direct conversation and people added to a group alone: a space's open groups (making one, listing, joining) are refused while the hook is silent, whatever `on_error` says, as the hook is all that keeps one organization's groups from another's people. The hook is not asked for each message: a conversation already open stays open until your server closes it.
+**Who may write to whom** is everyone, unless the project's hook says otherwise: set `hook` in the settings and the project's endpoint is asked, signed as a webhook is, before a direct conversation is opened, someone is added to a group, a space's open groups are listed or one is joined — `messaging.can_message`, answering whether they may. The question's `encryption` says what kind of conversation it is about: `standard`, as every conversation is today. When it does not answer, `on_error` says what happens: deny (the default; the app tries again) or allow — for a direct conversation and people added to a group alone: a space's open groups (making one, listing, joining) are refused while the hook is silent, whatever `on_error` says, as the hook is all that keeps one organization's groups from another's people. The hook is not asked for each message: a conversation already open stays open until your server closes it.
 
-The hook is POSTed `{ event: "messaging.can_message", action, from_user_id, to_user_ids, conversation_id, space }` and answers `200 { allowed_user_ids: [...] }`: whom of `to_user_ids` the person may reach — `direct` (a direct conversation), `group_add` (people added to a group); or, `to_user_ids` being the person alone, whether they may have an open group in a space (`open_group`: making one, or opening theirs), find a space's open groups (`list_open`) or join one (`join`) — naming them lets them in. `space` is the conversation's (absent: none). A workspace app answers "only people of the same organization".
+The hook is POSTed `{ event: "messaging.can_message", action, encryption, from_user_id, to_user_ids, conversation_id, space }` and answers `200 { allowed_user_ids: [...] }`: whom of `to_user_ids` the person may reach — `direct` (a direct conversation), `group_add` (people added to a group); or, `to_user_ids` being the person alone, whether they may have an open group in a space (`open_group`: making one, or opening theirs), find a space's open groups (`list_open`) or join one (`join`) — naming them lets them in. `space` is the conversation's (absent: none). `encryption` is how the conversation is kept: `server`, as every conversation is today. A workspace app answers "only people of the same organization".
 
 **Writing as someone.** An assistant your server runs (no session of the person's) sends their words when they ask: `POST /messaging/admin/conversations/{conversation_id}/messages` with `as_user_id` and `via` (`"pal"`; required with `as_user_id`, so the others always know it was not their own hand). The message is theirs as if they sent it — what they may send there, the others' unread counts and pushes from them ("Ayşe (via pal): …", the push's `data.via`) — though not their reading: what they had not read stays unread. Every app shows `via` with it. `thread_id` answers in a thread. Not one of the conversation's people: `403 not_a_member`. Each is in the access log, the person named. From `palbase/server`: `palbase.messaging.adminSendMessage(…)`.
 
@@ -51447,7 +53068,7 @@ A package is one build of one app: the build number the environment handed out, 
 | `notes` | What `--notes` kept with it: a commit, a branch |
 | `deliveries` | Where it went, and where each delivery is now |
 
-A package is made for a linked app (`404 app_not_linked` otherwise), and an iOS app's needs its App Store Connect record (`409 app_record_missing`): the build number is read from App Store Connect, or from Play once the environment is connected to it.
+A package is made for a linked app (`404 app_not_linked` otherwise). The highest build number is read from App Store Connect, or from Play once the environment is connected to it. An iOS app with no App Store Connect record gets its numbers from the environment's own count, and its packages reach testers by [Direct Install](/docs/distribution/direct-install) alone: TestFlight refuses them (`409 app_record_missing`) until the record is made and the app linked again.
 
 An upload is refused, and the package keeps waiting for the right file, when the build is not the app's (another bundle id or package, `wrong_bundle`) or says another build number (`wrong_build_number`). An `.ipa` is 2 GiB at most. One upload of a package runs at a time, and two of an environment's at once; the CLI waits and sends again when the module says it is busy. An upload ends within an hour and keeps up 256 KiB a second on average after its first minute.
 
@@ -51611,7 +53232,7 @@ The app is one of the project's [registered apps](/docs/apps/overview), by its i
 
 To see what the Apple team already has before anything is written there, the API reads it with the connected key: `GET /stores/apple/apps` lists the team's App Store Connect apps (each with its bundle id, SKU, newest version on each platform and the environment's app linked with it), and `GET /stores/apple/bundle-ids?identifier=com.acme.shop` says whether the team holds a bundle id — no app needs to be registered for either. `POST /stores/apple/bundle-ids` registers one alone. Apple keeps a bundle id for one team: when another team holds it, registering or linking answers `409 bundle_unavailable` with Apple's own code and sentence, and the app needs a bundle id of its own. Apple answers a bundle id the team itself holds in the same words — one another environment or delivery registered a moment before —, so Palbase reads the team's own before it says another team holds one. An identifier Apple refuses for another reason is `apple_refused`, in Apple's words.
 
-Apple's API cannot make that record. Make it once at **App Store Connect › Apps › +** with the same bundle id, then link the app again: `palbase stores:apps` shows `no record yet` until then, and a package cannot be made for the app (`409 app_record_missing`). Linking again also refreshes the bundle id.
+Apple's API cannot make that record. Make it once at **App Store Connect › Apps › +** with the same bundle id, then link the app again: `palbase stores:apps` shows `no record yet` until then, and a package of the app cannot be sent to TestFlight (`409 app_record_missing`), only [installed directly](/docs/distribution/direct-install). Linking again also refreshes the bundle id.
 
 ## Make the build
 
@@ -51801,7 +53422,7 @@ It is the `development` channel of [App Distribution](/docs/distribution/overvie
 | The build | The unsigned `.ipa` | The app's APK |
 | Signed with | The Apple account's development certificate, for the phones of the people invited | The app's upload key |
 | A tester's phone | Registers itself once, from the link | Registers nowhere |
-| Needs | An App Store Connect key connected ([TestFlight](/docs/distribution/testflight#connect-app-store-connect)) and a paid Apple Developer membership | The app linked ([Google Play](/docs/distribution/google-play#link-the-app)); no Play connection |
+| Needs | The app linked, an App Store Connect key connected ([TestFlight](/docs/distribution/testflight#connect-app-store-connect)) and a paid Apple Developer membership; no App Store Connect record | The app linked ([Google Play](/docs/distribution/google-play#link-the-app)); no Play connection |
 
 ## Send a build
 
@@ -52513,6 +54134,201 @@ The stores publish a day's crash data once a day. Palbase reads each app's healt
 - [App Store](/docs/distribution/app-store): the version App Review gets, and its states
 - [Google Play](/docs/distribution/google-play): the Play connection
 - [Webhooks](/docs/server/webhooks): receiving the events
+
+
+
+<!-- ===== ads/overview ===== -->
+
+# Ads
+
+Show ads in your app. You open no ad account, sign no contract and paste no key: Palbase brings the ads. A new project shows them at once.
+
+> **Note:** Every ad is a **test ad** for now. It looks and behaves like a live one, costs nothing and earns nothing. When live ads are on, the same code shows them.
+
+## Make a placement
+
+A **placement** is a spot in your app where an ad shows. Your app asks for the ad by the placement's name, and the name does not change later. Make one in Studio, under **Ads → Placements**, or in the terminal:
+
+```bash
+palbase ads:create home_banner --format banner
+```
+
+| Format | What the person sees | What you set |
+|---|---|---|
+| `banner` | A strip in your layout. A new ad comes by itself | How often: every 30 seconds to 10 minutes. 30 seconds unless you say |
+| `interstitial` | A full screen between two parts of the app | The least time between two ads for one person: 30 seconds to a day. 1 minute unless you say |
+| `rewarded` | A video they choose to watch, to get something | [The reward](/docs/ads/rewards), and how many a day for each person: 1 to 100. 10 unless you say |
+
+A project has up to 100 placements. Each environment has its own.
+
+## Show it in your app
+
+```tsx
+// src/components/Home.tsx
+import { createClient } from "palbase/web";
+import { AdBanner } from "palbase/web/react";
+
+const pb = createClient({ url: "https://<ref>.palbase.studio", publishableKey: "pb_<ref>_c…" });
+
+export function Home() {
+  return <AdBanner client={pb} placement="home_banner" />;
+}
+```
+
+The full-screen formats are one call, `pb.ads.show("session_end")`. The pages for each platform have the rest: [Web](/docs/web/ads), [iOS](/docs/ios/ads) and [Android](/docs/android/ads).
+
+An iPhone app names the ad networks it shows ads of in its Info.plist. One command writes them:
+
+```bash
+palbase ads:setup
+```
+
+Run it in the app's folder. Test ads need no network, so today it can say there is nothing to add. Android and web apps need nothing.
+
+## When there is no ad
+
+An app asks for an ad more often than it shows one. Your app does not need to handle this: a banner takes no room, and `show` answers why and never throws.
+
+| `reason` | What it means |
+|---|---|
+| `subscriber` | The person has what you sell, and sees no ads |
+| `capped` | They have seen as many as the placement allows for now |
+| `paused` | The placement, or every ad, is paused |
+| `sign_in_required` | The reward is credits, and nobody is signed in to get them |
+| `unavailable` | There is no ad now, or the network kept it away |
+| `placement_not_found` | The environment has no placement of that name |
+| `wrong_format` | The name is a banner's and the app asked for a full screen, or the other way around |
+| `busy` | Another ad is on the screen |
+| `closed` | The person closed a rewarded ad before its end |
+| `overlapped` | They were given the reward of another ad that ran at the same time |
+
+## Subscribers see no ads
+
+Whoever has an entitlement in [PalPay](/docs/palpay/overview) sees no ads. You write no code for it. When Palbase cannot tell whether a person has one, it shows no ad.
+
+Under **Ads → Settings** you choose which entitlements hide ads, or let everyone see them. In the terminal:
+
+```bash
+palbase ads:settings:set 'entitlements=["pro"]'
+palbase ads:settings:set hide_from_subscribers=false
+```
+
+An app that sells with [Billing](/docs/billing/overview) moves its subscribers [to PalPay](/docs/palpay/from-billing) first: ads read PalPay alone.
+
+## Pause ads
+
+**Pause all ads** in Studio stops them in every app of the environment from the next ad on, with no release of yours. `palbase ads:settings:set show_ads=false` does the same, and `palbase ads:pause home_banner` pauses one placement.
+
+## What you see in Studio
+
+For each placement, over the last 7 days: how often apps asked, how many ads were shown, tapped and watched to the end, and why the others were not shown. `palbase ads` prints the same.
+
+## From your server
+
+`palbase.ads` holds everything Studio does:
+
+```ts
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+await palbase.ads.createAdPlacement({ body: { name: "session_end", format: "interstitial", seconds_apart: 120 } });
+const { data } = await palbase.ads.listAdPlacements();
+for (const p of data.placements) console.log(p.name, p.last_7_days.shown);
+```
+
+## What is kept about a person
+
+Test ads read no advertising ID and ask for no permission. Palbase knows a signed-in person by their user id, and anyone else by an id of this installation that no other project sees. Which ad a person saw is kept for 2 days, for the limits above. The rewards they were given are kept for 90.
+
+
+
+<!-- ===== ads/rewards ===== -->
+
+# Ad rewards
+
+A rewarded ad is a video people choose to watch to get something: more minutes, a hint, one more export. The placement says what it gives. Palbase counts the time on its own clock, and gives the reward once.
+
+## Credits, given by PalPay
+
+Choose a credit of your [PalPay](/docs/palpay/overview) catalog and how much of it an ad gives:
+
+```bash
+palbase ads:create extra_minutes --format rewarded --credit voice --amount 5 --per-day 10
+```
+
+Palbase adds the credits to the person's balance. Your app and your server write nothing. The credits go to an account, so people who are not signed in do not see this ad: `show` answers `sign_in_required`.
+
+## Something of your app's own
+
+```bash
+palbase ads:create one_hint --format rewarded --reward "1 hint" --per-day 3
+```
+
+The words are what the person reads in the ad: "1 hint in 6 s". Your app gives it when `rewarded` is true, signed in or not:
+
+```ts
+import { createClient } from "palbase/web";
+
+const pb = createClient({ url: "https://<ref>.palbase.studio", publishableKey: "pb_<ref>_c…" });
+
+export async function hintForAnAd(giveHint: () => void) {
+  const ad = await pb.ads.show("one_hint");
+  if (ad.rewarded) giveHint();
+}
+```
+
+`rewarded` is said on the person's device, and is true without the network too. Someone who changes the app can make it say anything. Give a reward worth something from your server: it hears of every reward as `ads.reward.granted`, once PalPay added the credits or Palbase saw your app's ad end:
+
+```ts
+// src/modules/hints/ad-rewards.ts
+import { Injectable, Log, On, type WebhookEvent } from "palbase/backend";
+import type { EarnedAdReward } from "palbase/server";
+
+@Injectable()
+export class AdRewards {
+  @On("ads.reward.granted")
+  granted(event: WebhookEvent<EarnedAdReward>): void {
+    const reward = event.data;
+    if (reward.given_by !== "app") return;
+    // The reward's id is the same however often the event arrives: give once for each id.
+    Log.info("an ad was watched to the end", { reward: reward.id, placement: reward.placement, user: reward.user_id });
+  }
+}
+```
+
+`user_id` is missing when nobody was signed in; `installation_id` then says which installation watched. A server that is not a `palbase/backend` app takes the same event as [a webhook](/docs/server/webhooks), and `isAdsEvent` of `palbase/server` recognizes it.
+
+## Given once
+
+- The ad has to run its whole time, counted from when it came on the screen. Closing it early gives nothing: the person is asked first, and the video waits for the answer.
+- One ad gives one reward, however often it is asked for.
+- A person gets at most `--per-day` rewards a day from a placement. A day starts at midnight UTC.
+- One ad at a time. Of two ads run side by side, one gives its reward.
+- If the network drops at the end, `rewarded` is still true. The app claims the reward again the next time ads are used, for up to 2 days.
+
+## See what was given
+
+**Ads → Rewards** in Studio lists every reward of the last 90 days, by person. Search by email or by the reward's id. `palbase ads:rewards --user <id>` prints one person's.
+
+| State | What it means |
+|---|---|
+| `given` | PalPay added the credits, or the reward is your app's and the ad ended |
+| `waiting` | PalPay has not answered yet. Palbase keeps trying, and adds the credits once |
+| `refused` | The credits cannot be added: the catalog has the credit no longer, or the person's account is gone |
+
+Your server reads the same list:
+
+```ts
+import { createServer } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+export async function adRewardsOf(userId: string) {
+  const { data } = await palbase.ads.listAdRewards({ query: { user_id: userId } });
+  return data.rewards;
+}
+```
 
 
 
@@ -54119,6 +55935,53 @@ printf %s "$PASSWORD" | palbase workflows:run undo --input COMMIT=4f1c2ab --inpu
 - A `secret` input has no default. The command reads it from its standard input, because the shell keeps what is typed on its line. It is masked in the log, shown to nobody, and forgotten once the run ends: a job that took one is not run again with `workflows:retry`, but started anew.
 - An input's name is written as a variable's, in capitals. A workflow has 32 at most, a value is 8 KiB at most, and all of a run's are 64 KiB.
 
+### A workflow you send
+
+A workflow need not be in a repository. A program that makes workflows for its users sends one with the request, and the run is like any other:
+
+```sh
+jq -n --rawfile text build.yml '{workflow: "build.yml", text: $text, inputs: {WORKSPACE: "ws_1a2b"}}' |
+  curl -fsS "https://<ref>.palbase.studio/pipelines/repositories/project/runs" \
+    -H "apikey: $PALBASE_SECRET_KEY" -H "content-type: application/json" --data-binary @-
+```
+
+`workflow` is what the run is listed by. `project` stands where a repository's id does, for the runs that are of none. Such a project needs no repository connected. Its runs are listed, followed, cancelled and run again at the same address.
+
+A job of such a run starts in an empty folder and brings its own files, with [a key to the project](#a-key-to-the-project). Here they come from a [workspace](/docs/backend/workspaces):
+
+```yaml
+version: 1
+name: Build
+
+inputs:
+  WORKSPACE:
+    about: The id of the workspace the code is in.
+
+jobs:
+  build:
+    runner: linux
+    inputs: [WORKSPACE]
+    permissions: { palbase: [workspaces:read] }
+    steps:
+      - |
+        curl -fsSL https://get.palbase.studio/agent/install.sh | sh
+        workspace="$PALBASE_URL/workspaces/$WORKSPACE" key="Authorization: Bearer $PALBASE_TOKEN"
+        seq=$(curl -fsS "$workspace" -H "$key" | jq .seq)
+        curl -fsS "$workspace/tokens" -H "$key" -d '{"access":"ro"}' > "$HOME/key.json"
+        jq -j .token "$HOME/key.json" > "$HOME/key" && chmod 600 "$HOME/key"
+        ~/.local/bin/palbase-agent workspace sync --url "$(jq -r .sync_url "$HOME/key.json")" --token-file "$HOME/key" --wait "$seq" .
+      - npm ci
+      - npm run build
+    artifacts: [dist]
+```
+
+Sent to a connected repository's id instead, with `branch`, the workflow runs on that branch's code (`sha` for one commit of it). In both:
+
+- Whoever sends it is the project's admin or holds its secret key, and has let its jobs go to production by sending it. Run again with `workflows:retry`, such a job is held until somebody lets it.
+- It names no `secrets`, because a secret is never read back: give a job what it needs as a `secret` input. It is given no token that writes to the repository either.
+- It has the repository's caches to read and leaves them as they are. A run of no repository keeps the project's own, under `cache` without a `key`.
+- Nothing is written on a commit, and no [`workflow_run`](#one-workflow-after-another) follows it.
+
 ### One workflow after another
 
 A workflow can start when a run of another ends:
@@ -54161,7 +56024,7 @@ At most three runs follow one another, and a trial is not followed. A workflow t
 | `env` | Variables of its steps. The workflow has an `env` of its own, for every job. |
 | `secrets` | The names of the secrets its steps are given. [A step can have its own](#a-secret-for-one-step). |
 | `inputs` | The names of the values it takes from a [run started by hand](#starting-a-run-by-hand). |
-| `permissions` | What its steps may do in the repository: [A token for the repository](#a-token-for-the-repository). |
+| `permissions` | What its steps may do in the project, in another cloud and in the repository: [A key to the project](#a-key-to-the-project), [Another cloud](#another-cloud-without-a-secret), [A token for the repository](#a-token-for-the-repository). |
 | `image` | A container image its steps run in, in place of the machine itself. On Linux only. |
 | `services` | Databases and the like, started before the first step. On Linux only. |
 | `matrix` | Runs the job once for each combination of values. |
@@ -54188,7 +56051,7 @@ A job is counted to the second, from when its machine begins it until it ends. W
 
 A **Linux** machine runs Ubuntu 24.04. Docker, with Buildx and Compose, is running, and a C toolchain and the Postgres, MySQL, Redis and SQLite clients are installed.
 
-A **Mac** runs macOS 27 on Apple silicon, logged in, with Xcode 27, Metal's compiler and the iPhone and iPad simulators, Homebrew, CocoaPods, fastlane, SwiftLint, SwiftFormat, XcodeGen and xcbeautify. A Mac app's own UI tests run there as an iPhone app's do. AppleScript that drives another app, such as Finder, does not: macOS asks for a permission nobody is there to give. It runs no containers.
+A **Mac** runs macOS 27 on Apple silicon, logged in, with Xcode 27, Metal's compiler and the iPhone and iPad simulators, Homebrew, CocoaPods, fastlane, SwiftLint, SwiftFormat, XcodeGen and xcbeautify. A Mac app's own UI tests run there as an iPhone app's do, and AppleScript may drive another app, such as Finder. It runs no containers.
 
 Both have Git, Node, Go, Java, Bun and `uv`. Another version of a language is fetched when the repository names one: `.nvmrc`, `go.mod`, `.python-version`, `.tool-versions` and `mise.toml` are read. A step adds what neither has, `mise use --global rust@stable` for one.
 
@@ -54240,6 +56103,7 @@ Every step is also told what it runs for:
 | Variable | What it holds |
 |---|---|
 | `CI`, `PALBASE_PIPELINES` | `true` |
+| `PALBASE_URL` | The project's address in this environment, `https://<ref>.palbase.studio` |
 | `PALBASE_REPOSITORY`, `PALBASE_SHA` | `acme/shop`, and the commit |
 | `PALBASE_WORKFLOW` | The workflow's name |
 | `PALBASE_EVENT` | `push`, `pull_request`, `schedule`, `manual` or `workflow_run` |
@@ -54391,6 +56255,60 @@ A job of any other run that names it fails before its first step, and says which
 This is as strong as the branch: protect `main` and the tag's pattern in the repository's rules on GitHub, so that nobody pushes to them without a review.
 
 See [Secrets](/docs/backend/secrets).
+
+### A key to the project
+
+A job that deploys names what it does in `permissions`, and needs no secret for it. Its steps then find a key in `PALBASE_TOKEN`, and the CLI uses it by itself:
+
+```yaml
+  release:
+    runner: linux
+    needs: [test]
+    permissions: { palbase: [storage:write, machines:deploy] }
+    steps:
+      - npx palbase storage:cp -r dist downloads:latest --yes
+      - npx palbase machines:deploy api --wait --yes
+```
+
+The names are the [scopes of an environment's token](/docs/getting-started/access-tokens#narrowing-it): `stores:deploy` sends an app to its testers, `storage:write` puts files in a bucket, `workspaces:read` brings a workspace's. The project answers at `$PALBASE_URL`, for a step that calls it by itself (`Authorization: Bearer $PALBASE_TOKEN`). The key does what they name in this environment and nothing else, is taken out of every line a step prints, and stops working when the job ends. The organization's audit log keeps what it changed under the job's id.
+
+**In a production environment** such a job starts by itself on the repository's default branch alone. On any other branch, on a tag, and in a pull request it is `held` until one of you looks at it and lets it go with `palbase workflows:allow <run>`. The run says who did. The jobs that need no key go on meanwhile, and a job nobody lets go is cancelled after 30 days. In a development environment nothing is held.
+
+The runs of a fork's pull request and trials are given no key, as they are given no secret.
+
+### Another cloud, without a secret
+
+AWS, Azure, Google Cloud and others take a job at its word when Palbase vouches for it (OpenID Connect). You tell the cloud once which jobs it trusts, and no key of that cloud is kept anywhere:
+
+```yaml
+  upload:
+    runner: linux
+    permissions: { id-token: write }
+    env: { AWS_REGION: eu-central-1, AWS_ROLE_ARN: arn:aws:iam::111122223333:role/releases }
+    steps:
+      - |
+        mise use --global aws-cli@2
+        curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+          "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value > "$HOME/id-token"
+        export AWS_WEB_IDENTITY_TOKEN_FILE="$HOME/id-token"
+        aws s3 sync dist s3://acme-releases
+```
+
+The step asks for a token as it uses it: each lasts 5 minutes. The two variables have the names they have on GitHub's runners, so a tool that finds them there finds them here.
+
+What the cloud is told, once:
+
+| | |
+|---|---|
+| Issuer (AWS: provider URL) | `https://pipelines-jobs.palbase.studio` |
+| Audience | `sts.amazonaws.com` for AWS, `api://AzureADTokenExchange` for Azure; what you set for others |
+| Subject | `environment:<ref>:repository:<owner>/<name>@<number>:ref:refs/heads/<branch>` |
+
+`<ref>` is the environment's, as in its address, and `<number>` is GitHub's for the repository (`gh api repos/<owner>/<name> --jq .id`): neither ever becomes another's. For a tag the subject ends in `ref:refs/tags/<tag>`, for a pull request in `pull_request`, for [a workflow you sent](#a-workflow-you-send) in `request`, and where that is of no repository it is `environment:<ref>:request`. Compare the whole of it. A rule that ends in `*` trusts every branch, also one anybody on the team can push.
+
+The token says more for a cloud that reads it: `environment`, `production`, `repository`, `ref`, `sha`, `event_name`, `workflow`, `job`, `run_id`, `run_number` and, where one of you let the job go, `allowed_by`.
+
+In a production environment a job with `id-token` is held as one with a key to the project is, and the runs of a fork's pull request and trials are given none.
 
 ### A token for the repository
 

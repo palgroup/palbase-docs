@@ -33,7 +33,7 @@ func addPhoto(_ photo: URL) async throws -> StoredFile {
 }
 ```
 
-A `StoredFile` is the same object everywhere, with the same names in its JSON: `url` and `variants["medium"]` are whole HTTPS addresses to keep in your database and show later, on any platform. [Its fields](https://palbase.studio/docs/backend/storage#a-stored-file) are the backend's: `ref`, `bucket`, `path`, `url`, `variants`, `variantDetails`, `size`, `contentType`, `checksum`, `width`, `height`, `thumbhash`, `ownerId`, `createdAt`, `updatedAt`. It is `Codable`, so your own backend's answers can carry one.
+A `StoredFile` is the same object everywhere, with the same names in its JSON: `url` and `variants["medium"]` are whole HTTPS addresses to keep in your database and show later, on any platform. [Its fields](https://palbase.studio/docs/backend/storage#a-stored-file) are the backend's: `ref`, `bucket`, `path`, `url`, `variants`, `variantDetails`, `size`, `contentType`, `checksum`, `width`, `height`, `thumbhash`, `video`, `ownerId`, `createdAt`, `updatedAt`. It is `Codable`, so your own backend's answers can carry one.
 
 ## A bucket's files
 
@@ -53,10 +53,15 @@ A `StoredFile` is the same object everywhere, with the same names in its JSON: `
 | `contentType` | Used only where the bytes cannot say what they are (HEIC, which an iPhone's camera makes) |
 | `createOnly` | Refuses to replace a file |
 | `outputs` | Pictures to make with it, beside the bucket's renditions: 8 at most ([Pictures](https://palbase.studio/docs/backend/storage#pictures)) |
+| `coverAt` | The second of a video its [cover](#videos) shows |
 | `checksumSha256` | The bytes' SHA-256 in hex: bytes that do not match are refused |
 | `idempotencyKey` | The same key for the same file sent again: it is stored once, at one path |
+| `compress` | `VideoCompression()` has a [video made smaller](#smaller-videos) on the device before it is sent |
+| `onProgress` | Told how much has gone, as an `UploadProgress`: `loaded`, `total`, `fraction` |
+| `control` | An `UploadControl` that pauses, resumes or cancels it |
+| `background` | Whether a [large file](#large-files) goes on while the app is in the background and after it was closed: `true` unless you say otherwise |
 
-A file is sent once, and the app decides when to send it again. Keep an `idempotencyKey` with the file until the upload is answered, and give the same one on the next try:
+A file of 16 MiB or less is sent once, and the app decides when to send it again. Keep an `idempotencyKey` with the file until the upload is answered, and give the same one on the next try:
 
 ```swift
 import Foundation
@@ -78,6 +83,90 @@ func send(_ photo: PendingPhoto) async throws -> StoredFile? {
     }
 }
 ```
+
+## Large files
+
+A file over 16 MiB goes in parts, with nothing to change in your code. A connection that breaks costs one part, and the upload goes on by itself when the network is back. It goes on:
+
+- **while the app is in the background**, sent by iOS itself. No capability and no app delegate method is needed;
+- **after the app was closed**, once it is opened again, from what was sent;
+- **after an error**, when the app sends the same file again within six days, with a URL signed anew too.
+
+Follow it and steer it with two options, which a [signed URL](#a-url-your-backend-signed) and an [upload route](https://palbase.studio/docs/ios/backend-calls#files) take too:
+
+```swift
+import Observation
+import Palbase
+import PalbaseStorage
+import SwiftUI
+
+@MainActor @Observable
+final class VideoUpload {
+    private(set) var fraction = 0.0
+    private(set) var stored: StoredFile?
+    let control = UploadControl()
+
+    /// The same video to the same path goes on with an upload the app's last run left, or answers at once when it is done.
+    func send(_ video: URL, to path: String) async throws {
+        stored = try await pb.storage.bucket("videos").upload(contentsOf: video, path: path, options: .init(
+            onProgress: { [weak self] sent in Task { @MainActor in self?.fraction = sent.fraction } },
+            control: control
+        ))
+    }
+}
+
+struct VideoUploadView: View {
+    let upload: VideoUpload
+    @State private var paused = false
+
+    var body: some View {
+        ProgressView(value: upload.fraction)
+        Button(paused ? "Go on" : "Pause") {
+            paused.toggle()
+            if paused { upload.control.pause() } else { upload.control.resume() }
+        }
+        Button("Cancel", role: .cancel) { upload.control.cancel() }
+    }
+}
+```
+
+- **`cancel()` leaves nothing behind.** What was sent is deleted, and `upload` throws a `PalbaseError` with the code `upload_cancelled`. Cancelling the task only stops waiting: the next try goes on.
+- **A file of 16 MiB or less goes in one request.** `pause()` does not hold it once it is on its way; `cancel()` ends it.
+- **The file is the app's to delete once `onProgress` was told.** The SDK keeps its own copy of it until the upload is done, which takes no room on the disk while the two are the same.
+- **What a person sends stays theirs.** When they sign out, or somebody else signs in, their unfinished uploads end and nothing of their files stays with the SDK. One whose session merely ran out finds them when they sign in again.
+- **The bucket says how large.** Without a size limit it takes 5 GiB, and up to 256 GiB when it names one ([Large files](https://palbase.studio/docs/backend/storage#large-files)).
+
+## Smaller videos
+
+A minute an iPhone takes in 4K at 60 frames a second is some 400 MB. `compress` makes a smaller video of it on the device and sends that, about 70 MB:
+
+```swift
+import Foundation
+import Palbase
+import PalbaseStorage
+
+func post(_ video: URL) async throws -> StoredFile {
+    try await pb.storage.bucket("videos").upload(contentsOf: video, options: .init(
+        compress: VideoCompression { made in print("Preparing: \(Int(made * 100))%") },
+        onProgress: { sent in print("Sending: \(Int(sent.fraction * 100))%") }
+    ))
+}
+```
+
+- **What is made** is an MP4 with H.264 video and AAC sound, which every screen plays. Its shorter side is 1080 pixels at most, and `VideoCompression(maxResolution: 720)` makes it smaller still. An HDR video is turned into the colours every screen shows. Where and when it was taken is not sent.
+- **What goes as it is:** a file that is no video, one that would not get at least a fifth smaller, and one the device could not make smaller. Nothing fails because of `compress`. Such a file keeps what the camera wrote in it, where it was taken included.
+- **It is made while the app is open.** A video the app left before it was ready is begun again once the app is back. From then on it is sent like any [large file](#large-files), in the background too, and it is not made a second time when the upload goes on.
+- **The stored file is the smaller one.** Its type is `video/mp4`, and a path the SDK gave it ends in `.mp4`. A `path` you name is kept as you wrote it, so name one that ends in `.mp4`. `checksumSha256` says what your file is, and is not used for the smaller one.
+
+Leave `compress` out where the original matters, as in an editing app.
+
+## Videos
+
+A bucket that has [videos made ready to play](https://palbase.studio/docs/backend/videos) gives each one a `video`, and `PalbaseVideoUI` has a [player for it](https://palbase.studio/docs/ios/videos): `VideoView(clip)`. It waits for one that is still being made ready.
+
+- **Its cover is a picture like any other:** `clip.picture("cover", width: 540)`, and the bucket's own renditions are made of it.
+- **`video.downloadUrl`** is one MP4 to keep or share, once the state is `.ready`.
+- **`pb.storage.file(ref).prepareVideo()`** has a video made ready that was there before the bucket's setting, and `prepareVideo(coverAt: 12)` moves its cover.
 
 ## Showing a picture
 
@@ -139,6 +228,9 @@ func banner(_ photo: StoredFile) async throws -> URL? {
 | `links(expiresIn:)` | Where the file and its renditions are read, for an hour at most. `expiresIn` is the longest they live, in seconds: they may end up to a quarter of it sooner, and `expiresAt` says when. `pb.storage.links(_:)` asks for up to 100 files at once. |
 | `revokeLinks()` | Ends every link of the file given out until now |
 | `output(_:wait:)`, `outputs()` | A picture made of the file now, and the ones it was asked for |
+| `prepareVideo(coverAt:)` | Has its video made ready to play, and answers how far it is ([Videos](#videos)) |
+| `setCaptions(_:_:label:)`, `removeCaptions(_:)` | Its video's captions in one language, as WebVTT ([Captions](https://palbase.studio/docs/backend/videos#captions)) |
+| `report(_:note:)` | Says that something is wrong with the file ([Reports](https://palbase.studio/docs/backend/videos#reports-and-closing-a-file)) |
 | `delete()` | Deletes this version, and no later one |
 
 Give a link to an `AsyncImage`, or read the bytes with `pb.storage.download(from:)`. It takes a file's `url` and its `variants` too.
@@ -190,7 +282,7 @@ func uploadAvatar(_ png: Data) async throws {
 
 | Method | What it does |
 |---|---|
-| `upload(_:to:contentType:)` | Writes the bytes at an upload URL your backend signed, and returns the `StoredFile` |
+| `upload(_:to:contentType:)`, `upload(contentsOf:to:contentType:)` | Writes the bytes, or a file on the device, at an upload URL your backend signed, and returns the `StoredFile`. It takes `coverAt`, `onProgress`, `control` and `background` too. |
 | `download(from:)` | Reads a file at a download URL your backend signed (`Palbase.storage.createSignedUrl`), as it reads a link |
 | `publicObject(bucket:path:)` | Reads whatever is at a path of a public bucket now |
 | `publicURL(bucket:path:)` | The address of a path in a public bucket. A file's own `url` is the better one to keep: it never shows other bytes. |

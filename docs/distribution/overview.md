@@ -59,7 +59,7 @@ A package is one build of one app: the build number the environment handed out, 
 | `notes` | What `--notes` kept with it: a commit, a branch |
 | `deliveries` | Where it went, and where each delivery is now |
 
-A package is made for a linked app (`404 app_not_linked` otherwise), and an iOS app's needs its App Store Connect record (`409 app_record_missing`): the build number is read from App Store Connect, or from Play once the environment is connected to it.
+A package is made for a linked app (`404 app_not_linked` otherwise). The highest build number is read from App Store Connect, or from Play once the environment is connected to it. An iOS app with no App Store Connect record gets its numbers from the environment's own count, and its packages reach testers by [Direct Install](https://palbase.studio/docs/distribution/direct-install) alone: TestFlight refuses them (`409 app_record_missing`) until the record is made and the app linked again.
 
 An upload is refused, and the package keeps waiting for the right file, when the build is not the app's (another bundle id or package, `wrong_bundle`) or says another build number (`wrong_build_number`). An `.ipa` is 2 GiB at most. One upload of a package runs at a time, and two of an environment's at once; the CLI waits and sends again when the module says it is busy. An upload ends within an hour and keeps up 256 KiB a second on average after its first minute.
 

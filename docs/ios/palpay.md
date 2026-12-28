@@ -92,7 +92,7 @@ func buy(_ choice: PalPayStorePlan, reference: String, client: PalbaseClient) as
 
 PalPay checks the product type and the regular subscription period against the catalog. For example, a yearly StoreKit product linked to a monthly plan stays hidden. Check the product ID and renewal period in both catalogs before offering that plan again.
 
-Use `name` and `displayPrice` from the store. When `offer` is present, show its price, period, count and payment mode alongside the recurring terms. Hide unavailable products. If a promised offer is missing, stop and let the buyer review the options again.
+Use `name` and `displayPrice` from the store. `price` and `currency` are the same price as a number, to compare plans by. When `offer` is present, show its price, period, count and payment mode alongside the recurring terms. Hide unavailable products. If a promised offer is missing, stop and let the buyer review the options again.
 
 A signed [App Store promotion](https://developer.apple.com/help/app-store-connect/manage-subscriptions/set-up-promotional-offers-for-auto-renewable-subscriptions/) must match the quoted offer ID, payment mode, duration and number of periods. PalPay compares the two StoreKit prices in the buyer’s storefront. If a local price point makes a discount cost as much as the renewal, the plan stays hidden. A trial must be free for the promised duration. StoreKit checks introductory eligibility separately.
 

@@ -129,6 +129,7 @@ A machine has at most 50 task types; two of one name are refused at boot.
    - `run` returned: the task succeeded.
    - What it carries is not what `payload` takes, or `run` threw a `TaskFailure`: the task **failed** at once and is not tried again — no attempt would do better.
    - `run` threw anything else, or ran past its `timeout`: the attempt failed and its transaction is rolled back. The next one is made after 10 s, then 20 s, 40 s, … an hour apart at most, until `retry` is spent; then the task **failed**.
+   - The platform itself was replaced while it held the call open (one of its releases): the attempt is cut short, its transaction is rolled back, and the next is made at once. It is not counted against `retry`.
 
 A task that succeeded lets go of what it carried; only a task that may be tried again keeps it.
 

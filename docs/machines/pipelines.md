@@ -168,6 +168,53 @@ printf %s "$PASSWORD" | palbase workflows:run undo --input COMMIT=4f1c2ab --inpu
 - A `secret` input has no default. The command reads it from its standard input, because the shell keeps what is typed on its line. It is masked in the log, shown to nobody, and forgotten once the run ends: a job that took one is not run again with `workflows:retry`, but started anew.
 - An input's name is written as a variable's, in capitals. A workflow has 32 at most, a value is 8 KiB at most, and all of a run's are 64 KiB.
 
+### A workflow you send
+
+A workflow need not be in a repository. A program that makes workflows for its users sends one with the request, and the run is like any other:
+
+```sh
+jq -n --rawfile text build.yml '{workflow: "build.yml", text: $text, inputs: {WORKSPACE: "ws_1a2b"}}' |
+  curl -fsS "https://<ref>.palbase.studio/pipelines/repositories/project/runs" \
+    -H "apikey: $PALBASE_SECRET_KEY" -H "content-type: application/json" --data-binary @-
+```
+
+`workflow` is what the run is listed by. `project` stands where a repository's id does, for the runs that are of none. Such a project needs no repository connected. Its runs are listed, followed, cancelled and run again at the same address.
+
+A job of such a run starts in an empty folder and brings its own files, with [a key to the project](#a-key-to-the-project). Here they come from a [workspace](https://palbase.studio/docs/backend/workspaces):
+
+```yaml
+version: 1
+name: Build
+
+inputs:
+  WORKSPACE:
+    about: The id of the workspace the code is in.
+
+jobs:
+  build:
+    runner: linux
+    inputs: [WORKSPACE]
+    permissions: { palbase: [workspaces:read] }
+    steps:
+      - |
+        curl -fsSL https://get.palbase.studio/agent/install.sh | sh
+        workspace="$PALBASE_URL/workspaces/$WORKSPACE" key="Authorization: Bearer $PALBASE_TOKEN"
+        seq=$(curl -fsS "$workspace" -H "$key" | jq .seq)
+        curl -fsS "$workspace/tokens" -H "$key" -d '{"access":"ro"}' > "$HOME/key.json"
+        jq -j .token "$HOME/key.json" > "$HOME/key" && chmod 600 "$HOME/key"
+        ~/.local/bin/palbase-agent workspace sync --url "$(jq -r .sync_url "$HOME/key.json")" --token-file "$HOME/key" --wait "$seq" .
+      - npm ci
+      - npm run build
+    artifacts: [dist]
+```
+
+Sent to a connected repository's id instead, with `branch`, the workflow runs on that branch's code (`sha` for one commit of it). In both:
+
+- Whoever sends it is the project's admin or holds its secret key, and has let its jobs go to production by sending it. Run again with `workflows:retry`, such a job is held until somebody lets it.
+- It names no `secrets`, because a secret is never read back: give a job what it needs as a `secret` input. It is given no token that writes to the repository either.
+- It has the repository's caches to read and leaves them as they are. A run of no repository keeps the project's own, under `cache` without a `key`.
+- Nothing is written on a commit, and no [`workflow_run`](#one-workflow-after-another) follows it.
+
 ### One workflow after another
 
 A workflow can start when a run of another ends:
@@ -210,7 +257,7 @@ At most three runs follow one another, and a trial is not followed. A workflow t
 | `env` | Variables of its steps. The workflow has an `env` of its own, for every job. |
 | `secrets` | The names of the secrets its steps are given. [A step can have its own](#a-secret-for-one-step). |
 | `inputs` | The names of the values it takes from a [run started by hand](#starting-a-run-by-hand). |
-| `permissions` | What its steps may do in the repository: [A token for the repository](#a-token-for-the-repository). |
+| `permissions` | What its steps may do in the project, in another cloud and in the repository: [A key to the project](#a-key-to-the-project), [Another cloud](#another-cloud-without-a-secret), [A token for the repository](#a-token-for-the-repository). |
 | `image` | A container image its steps run in, in place of the machine itself. On Linux only. |
 | `services` | Databases and the like, started before the first step. On Linux only. |
 | `matrix` | Runs the job once for each combination of values. |
@@ -237,7 +284,7 @@ A job is counted to the second, from when its machine begins it until it ends. W
 
 A **Linux** machine runs Ubuntu 24.04. Docker, with Buildx and Compose, is running, and a C toolchain and the Postgres, MySQL, Redis and SQLite clients are installed.
 
-A **Mac** runs macOS 27 on Apple silicon, logged in, with Xcode 27, Metal's compiler and the iPhone and iPad simulators, Homebrew, CocoaPods, fastlane, SwiftLint, SwiftFormat, XcodeGen and xcbeautify. A Mac app's own UI tests run there as an iPhone app's do. AppleScript that drives another app, such as Finder, does not: macOS asks for a permission nobody is there to give. It runs no containers.
+A **Mac** runs macOS 27 on Apple silicon, logged in, with Xcode 27, Metal's compiler and the iPhone and iPad simulators, Homebrew, CocoaPods, fastlane, SwiftLint, SwiftFormat, XcodeGen and xcbeautify. A Mac app's own UI tests run there as an iPhone app's do, and AppleScript may drive another app, such as Finder. It runs no containers.
 
 Both have Git, Node, Go, Java, Bun and `uv`. Another version of a language is fetched when the repository names one: `.nvmrc`, `go.mod`, `.python-version`, `.tool-versions` and `mise.toml` are read. A step adds what neither has, `mise use --global rust@stable` for one.
 
@@ -289,6 +336,7 @@ Every step is also told what it runs for:
 | Variable | What it holds |
 |---|---|
 | `CI`, `PALBASE_PIPELINES` | `true` |
+| `PALBASE_URL` | The project's address in this environment, `https://<ref>.palbase.studio` |
 | `PALBASE_REPOSITORY`, `PALBASE_SHA` | `acme/shop`, and the commit |
 | `PALBASE_WORKFLOW` | The workflow's name |
 | `PALBASE_EVENT` | `push`, `pull_request`, `schedule`, `manual` or `workflow_run` |
@@ -440,6 +488,60 @@ A job of any other run that names it fails before its first step, and says which
 This is as strong as the branch: protect `main` and the tag's pattern in the repository's rules on GitHub, so that nobody pushes to them without a review.
 
 See [Secrets](https://palbase.studio/docs/backend/secrets).
+
+### A key to the project
+
+A job that deploys names what it does in `permissions`, and needs no secret for it. Its steps then find a key in `PALBASE_TOKEN`, and the CLI uses it by itself:
+
+```yaml
+  release:
+    runner: linux
+    needs: [test]
+    permissions: { palbase: [storage:write, machines:deploy] }
+    steps:
+      - npx palbase storage:cp -r dist downloads:latest --yes
+      - npx palbase machines:deploy api --wait --yes
+```
+
+The names are the [scopes of an environment's token](https://palbase.studio/docs/getting-started/access-tokens#narrowing-it): `stores:deploy` sends an app to its testers, `storage:write` puts files in a bucket, `workspaces:read` brings a workspace's. The project answers at `$PALBASE_URL`, for a step that calls it by itself (`Authorization: Bearer $PALBASE_TOKEN`). The key does what they name in this environment and nothing else, is taken out of every line a step prints, and stops working when the job ends. The organization's audit log keeps what it changed under the job's id.
+
+**In a production environment** such a job starts by itself on the repository's default branch alone. On any other branch, on a tag, and in a pull request it is `held` until one of you looks at it and lets it go with `palbase workflows:allow <run>`. The run says who did. The jobs that need no key go on meanwhile, and a job nobody lets go is cancelled after 30 days. In a development environment nothing is held.
+
+The runs of a fork's pull request and trials are given no key, as they are given no secret.
+
+### Another cloud, without a secret
+
+AWS, Azure, Google Cloud and others take a job at its word when Palbase vouches for it (OpenID Connect). You tell the cloud once which jobs it trusts, and no key of that cloud is kept anywhere:
+
+```yaml
+  upload:
+    runner: linux
+    permissions: { id-token: write }
+    env: { AWS_REGION: eu-central-1, AWS_ROLE_ARN: arn:aws:iam::111122223333:role/releases }
+    steps:
+      - |
+        mise use --global aws-cli@2
+        curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+          "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value > "$HOME/id-token"
+        export AWS_WEB_IDENTITY_TOKEN_FILE="$HOME/id-token"
+        aws s3 sync dist s3://acme-releases
+```
+
+The step asks for a token as it uses it: each lasts 5 minutes. The two variables have the names they have on GitHub's runners, so a tool that finds them there finds them here.
+
+What the cloud is told, once:
+
+| | |
+|---|---|
+| Issuer (AWS: provider URL) | `https://pipelines-jobs.palbase.studio` |
+| Audience | `sts.amazonaws.com` for AWS, `api://AzureADTokenExchange` for Azure; what you set for others |
+| Subject | `environment:<ref>:repository:<owner>/<name>@<number>:ref:refs/heads/<branch>` |
+
+`<ref>` is the environment's, as in its address, and `<number>` is GitHub's for the repository (`gh api repos/<owner>/<name> --jq .id`): neither ever becomes another's. For a tag the subject ends in `ref:refs/tags/<tag>`, for a pull request in `pull_request`, for [a workflow you sent](#a-workflow-you-send) in `request`, and where that is of no repository it is `environment:<ref>:request`. Compare the whole of it. A rule that ends in `*` trusts every branch, also one anybody on the team can push.
+
+The token says more for a cloud that reads it: `environment`, `production`, `repository`, `ref`, `sha`, `event_name`, `workflow`, `job`, `run_id`, `run_number` and, where one of you let the job go, `allowed_by`.
+
+In a production environment a job with `id-token` is held as one with a key to the project is, and the runs of a fork's pull request and trials are given none.
 
 ### A token for the repository
 

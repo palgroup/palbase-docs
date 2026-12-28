@@ -89,6 +89,22 @@ func payForCart(accepted: Commerce.Cart, key: String) async throws -> Commerce.C
 
 Only pass the snapshot the buyer confirmed. Create a UUID for that confirmation. Keep it and the snapshot for a retry if the response is lost. On `409 cart_changed`, show the new total and ask again before using a new key. See [store pickup and split payments](https://palbase.studio/docs/commerce/overview).
 
+A guest's cart comes with its `guestToken`, given once. Keep it with the cart's id in the keychain, and take the cart up again after the app was closed. When the guest signs in, give the cart to them, and go on with the cart that is answered: their own, with the guest's lines in it, when they had one.
+
+```swift
+import PalbaseCommerce
+
+func resumeCart(cartId: String, guestToken: String) async throws -> Commerce.Cart {
+    try await pb.commerce.resumeGuestCart(cartId: cartId, guestToken: guestToken)
+}
+
+func keepCart(cartId: String) async throws -> Commerce.Cart {
+    try await pb.commerce.mergeCart(cartId)
+}
+```
+
+`selectShipping(cartId:storeId:shippingOptionId:)` says how a store sends what is bought from it. Your server gives the app the options, from `GET /commerce/shipping-options`.
+
 ## Reconnection and access changes
 
 The SDK retries a temporary interruption. A definitive access denial ends the affected membership, clears its cursor and stops automatic retries for that membership. After the backend restores access, join again. Signing out or changing accounts ends the previous user's handles.
