@@ -9,4 +9,4 @@ Palbase is a backend for web, iOS and Android apps. Every project has auth, stor
 - The JavaScript SDK and CLI: [`palbase` on npm](https://www.npmjs.com/package/palbase) (`npm install palbase`)
 - iOS: [palbase-swift](https://github.com/palgroup/palbase-swift) · Android: [palbase-android](https://github.com/palgroup/palbase-android)
 
-The pages are written for the site, and the site is where they change: this repository follows it (`.github/workflows/sync.yml`), so a pull request here would be overwritten.
+The pages are written for the site, and the site is where they change: this repository follows it (`.palbase/workflows/sync.yml`, which [Palbase Pipelines](https://palbase.studio/docs/machines/pipelines) runs), so a pull request here would be overwritten.
