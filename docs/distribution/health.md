@@ -62,7 +62,7 @@ The events a store can tell carry `source`, where the change was learned:
 | `stores.beta_review.changed` | A build's TestFlight state for external testers changed: in Beta App Review, approved, rejected, ready for testing… | `{ app_id, asc_build_id, state, previous_state, package_id, source }` |
 | `stores.feedback.received` | A tester sent TestFlight feedback: a crash with its log, or a screenshot | `{ app_id, kind, feedback_id, created_at, comment, device_model, os_version, locale, asc_build_id, package_id, crash_log, crash_log_cut, screenshots, source }` |
 | `stores.product.changed` | An in-app purchase's or a subscription's App Store state changed: sent to App Review with a version, approved, rejected, back to ready to submit | `{ app_id, store, product_id, apple_id, kind, state, previous_state, source }` |
-| `stores.play_release.changed` | A release on one of an Android app's Play tracks came to a new state: draft, in review, approved, not approved, published | `{ app_id, package_name, track, release_name, version_codes, state, previous_state, source }` |
+| `stores.play_release.changed` | A release on one of an Android app's Play tracks came to a new state (draft, in review, approved, not approved, published), or is given out another way: to more people, to nobody new, to everyone | `{ app_id, package_name, track, release_name, version_codes, state, status, user_fraction, previous_state, source }` |
 | `stores.vitals.changed` | The store published a new day of an app's crash data | `{ app_id, platform, through, store, versions, anomalies, issues, crash_days, testflight_crashes }` |
 
 - **`package_id`** is the package a delivery of Palbase's sent the build of, and `null` for a build uploaded another way.
@@ -142,7 +142,7 @@ What to do about a rate is the project's: the answer is the store's.
 
 ## Google Play
 
-Play sends no notifications of a release's review, so Palbase reads each linked Android app's releases on Play's tracks every 10 minutes. A release's new state is `stores.play_release.changed`, with `source: "poll"`; one Play no longer lists is forgotten.
+Play sends no notifications of a release's review, so Palbase reads each linked Android app's releases on Play's tracks every 10 minutes, and after each delivery and each step of a release made here. A change is `stores.play_release.changed`, with `source: "poll"`, or `"action"` when a confirmed step made it; one Play no longer lists is forgotten.
 
 The stores publish a day's crash data once a day. Palbase reads each app's health every six hours, and a day newer than the last one told is `stores.vitals.changed`, for an iOS app and an Android app alike.
 

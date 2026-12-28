@@ -235,7 +235,7 @@ In Studio: **Preview access** on the site's page. The pass rides in the address 
 
 ## Your own domain
 
-A site or a machine answers at a domain of your own too. A name you have elsewhere is added here; one you do not have yet is [bought at Palbase](https://palbase.studio/docs/machines/domains), its records written for you.
+A site or a machine answers at a domain of your own too. A name you have elsewhere is added here; one you do not have yet is [bought at Palbase](https://palbase.studio/docs/machines/domains), its records written for you, those of every subdomain you add under it too.
 
 To add one you have:
 

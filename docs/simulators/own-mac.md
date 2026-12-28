@@ -131,6 +131,8 @@ func open(_ app: URL) async throws -> String {
 | An Android app | `mac.add(app:)`: an `.apk` |
 | A web site | `mac.add(site:)`: a zip with `index.html` at its root. Your server opens it at the `site` or the `address` it names |
 
+The Mac keeps every build it is given. Take one back once a newer one stands in its place, by the digest `add` answered: `mac.remove(app: sha256)`, or `mac.remove(site: sha256)` for a web site. No open names it from then on, and its files go once no device runs it.
+
 Show the device with [`Simulator`](https://palbase.studio/docs/ios/simulators), as any other. What the screen asks names the Mac it is on, `ask.machine`. Pass it on with the rest. The answer then says that the picture comes straight from the Mac. A server or a client from before 0.182.0 drops one of the two words, and the screen stays at "Connecting…".
 
 ### A server the person runs
@@ -147,7 +149,7 @@ try await mac.allow(server)
 let device = try await pb.backend.macs.open(id: machine, .init(address: server.absoluteString, platform: .web))
 ```
 
-That page is the person's: what your server asks of the device is refused, unless your app let agents in with `mac.allow(server, agent: true)`. Allow it again each time the program starts.
+That page is the person's: what your server asks of the device is refused, unless your app let agents in with `mac.allow(server, agent: true)`. Allow it again each time the program starts, and take it back with `mac.disallow(server)` once the server has stopped: another program may listen on its port next.
 
 ## What a Mac can open
 
@@ -175,14 +177,14 @@ A build can be for that device alone. `getProfileScope()` answers what names it,
 
 ## Take a Mac out
 
-When the person signs out, have your server call `removeMachine()`, then clear what the Mac holds for them:
+When the person signs out, have your server call `removeMachine()`, then clear what the Mac holds for them. `machine(of:)` names their machine whether or not the program runs:
 
 <!-- macos -->
-<!-- given: mac: SimulatorMac, person: String, machine: String -->
+<!-- given: mac: SimulatorMac, person: String -->
 ```swift
 import PalbaseSimulatorMac
 
-try await pb.backend.macs.remove(id: machine)
+if let machine = mac.machine(of: person) { try await pb.backend.macs.remove(id: machine) }
 try await mac.leave(person)
 ```
 

@@ -132,6 +132,8 @@ An environment takes test payments from its first day, and real ones beside them
 
 Who buys decides it. Everybody pays with real money once it is open, except the people on your **test list**, who go on with test payments in the same app. Add a person's Palbase user ID or PalPay customer ID under **PalPay → Settings → Digital purchases**. A request about an existing order, subscription or customer finds the one it names, whichever it is.
 
+The shortest way is to [have Palbase open your shop](#let-palbase-open-your-shop): real payments open with it. With a Stripe or iyzico account of your own:
+
 1. In Studio open **PalPay → Settings** and choose **Real payments** at the top of the page. [Connect a live account](#connect-your-own-account) there and choose the currencies it takes. An App Store or Google Play app you [connected](https://palbase.studio/docs/palpay/cli#connect-a-new-app) serves both already.
 2. Under **Real payments** choose **Start accepting payments**. PalPay asks each live account whether it can take payments first and says what is missing.
 
@@ -147,6 +149,66 @@ Nothing you tested is moved or deleted, and your catalog, purchase screens, offe
 - To stop, choose **Pause new payments**. No new real order or subscription starts until you resume. Renewals, refunds and results go on.
 
 `merchant.getSettings()` answers with `live_state`: `closed`, `active` or `paused`. It is there to be shown; your code has nothing to decide by it. While `live_blocker` is `live_unavailable`, real payments are not open on Palbase yet and testing works as described here.
+
+## Let Palbase open your shop
+
+You need no account at Stripe or iyzico, no key and no dashboard. Say who sells, and Palbase opens the shop at the provider. The money of every sale goes to the bank account you give.
+
+```sh
+palbase palpay:go-live --file - < shop.json
+```
+
+`shop.json` says who the business is. `palbase palpay:schema palpay:merchant:apply` prints every field. For a company in Estonia:
+
+```json
+{
+  "country": "EE",
+  "currency": "EUR",
+  "business_type": "company",
+  "site": "https://shop.example",
+  "activity": "Handmade cups, sold online",
+  "details": {
+    "name": "Workshop",
+    "email": "owner@shop.example",
+    "phone": "+3725123456",
+    "category": "5719",
+    "iban": "EE382200221020145685",
+    "company": {
+      "name": "Workshop OÜ",
+      "tax_number": "12345678",
+      "address": { "line1": "Telliskivi 60", "city": "Tallinn", "postal_code": "10412", "country": "EE" }
+    },
+    "people": [{
+      "first_name": "Mari", "last_name": "Tamm", "email": "owner@shop.example", "phone": "+3725123456",
+      "birth_date": "1990-04-12", "title": "CEO", "representative": true, "director": true, "owner": true, "share": 100,
+      "address": { "line1": "Telliskivi 60", "city": "Tallinn", "postal_code": "10412", "country": "EE" }
+    }],
+    "people_complete": true
+  }
+}
+```
+
+- **The owner agrees once.** Stripe's page opens. The person who may bind the business enters the code sent to their phone and agrees to Stripe's terms. What you left out of the file is asked for there. If somebody else is the owner, add `--out <new file>` and send them the address in it: it works once.
+- **Then you are live.** Once Stripe has verified the business, the shop takes every payment and subscription no account of yours takes, and real payments open. Your app and server stay as they are. If Stripe needs longer, the shop opens by itself later. Run `palbase palpay:go-live` again to see where it is, or read `palpay:merchant:application`.
+- **You are the seller.** The provider's fee, refunds and disputes come out of your shop's money, and the rest is paid to your bank. The buyer's statement names your shop. The tax of a sale is [yours](#know-who-pays-the-tax).
+- **The details go to the provider and are not kept by Palbase.** A detail it refuses is named in the answer, such as `/details/iban`: correct it and run the command again.
+- **What you left out is named too**, in `missing_details`. Run the command again with the whole file until nothing is missing, or leave the rest to the owner. Once their page was made, the shop's details are theirs to change: a request with other details answers `shop_details_closed`.
+- **The bank account changes on the owner's page.** Run `palbase palpay:go-live --out <new file>` on an open shop and give its owner the address in the file. Stripe sends a code to their phone, then shows the bank account and the business details to edit. An API key cannot move the shop's money to another account.
+- **Try it first.** `--sandbox` opens a test shop in the same steps. Any project may open one. Palbase approves the organizations it opens real shops for: `shop_approval_required` means yours is not approved yet.
+
+A project has one shop for test payments and one for real ones. When a shop may not sell for a while, new sales stop, and its refunds and disputes go on.
+
+### A shop in Türkiye
+
+For a business in Türkiye, use `"country": "TR"` and `"currency": "TRY"`. The shop is opened at iyzico, at once and with no page for its owner. Everything iyzico asks for has to be in the file:
+
+| Business | `business_type` | What `details` needs beside `email`, `phone` and `iban` |
+| --- | --- | --- |
+| A company | `company` | `company` with `name`, `tax_number`, `tax_office` and `address` |
+| A sole trader | `individual` | `company` with `name`, `tax_office` and `address`, and one of `people` with `first_name`, `last_name` and `identity_number` |
+| One person | `individual` | One of `people` with `first_name`, `last_name`, `identity_number` and `address` |
+
+It takes one-time payments in lira, in installments too. iyzico offers subscriptions to its own merchants alone: to sell them, [connect an iyzico account of your own](#connect-your-own-account). To change the bank account of a shop in Türkiye, write to Palbase support.
 
 ## Connect your own account
 
@@ -221,7 +283,7 @@ An iyzico marketplace needs no additional permissions for payout reporting. PalP
 
 ### Wallets
 
-Stripe offers Apple Pay and Google Pay when the wallet is enabled under **Settings → Payment methods** in the Stripe account and the buyer's device and browser can pay with it; a wallet that is off there is offered nowhere. On Stripe's hosted page that is all it takes. When your web app shows the card form in its own page (`preferences.presentation` `embedded` or `custom`), link the connection with its `publishable_key` and register every domain that shows the form in the Stripe Dashboard under **Settings → Payment method domains**, in the sandbox too: without the registration Stripe offers no Apple Pay, Google Pay or Link there. A custom form shows the wallets' buttons above the card fields.
+Stripe offers Apple Pay and Google Pay when the wallet is enabled under **Settings → Payment methods** in the Stripe account and the buyer's device and browser can pay with it; a wallet that is off there is offered nowhere. On Stripe's hosted page that is all it takes. When your web app shows the card form in its own page (`preferences.presentation` `embedded` or `custom`), link the connection with its `publishable_key` and register every domain that shows the form in the Stripe Dashboard under **Settings → Payment method domains**, in the sandbox too: without the registration Stripe offers no Apple Pay, Google Pay or Link there. A custom form shows the wallets' buttons above the card fields. In a [shop Palbase opened](#let-palbase-open-your-shop), wallets are offered on Stripe's hosted page, with nothing to set up. A form in your own page takes cards alone there.
 
 ## Know who pays the tax
 
@@ -231,9 +293,9 @@ Who owes the tax on a sale, and who gives the buyer an invoice for it, depends o
 | --- | --- | --- |
 | App Store | Apple, in the [countries it lists](https://developer.apple.com/help/app-store-connect/manage-tax-information/provide-tax-information/). You in the others. | Apple's receipt |
 | Google Play | Google, in the [countries it lists](https://support.google.com/googleplay/android-developer/answer/138000). You in the others. | Google's receipt |
-| Your Stripe account | You | Yours to issue |
+| Your Stripe account, or a shop Palbase opened at Stripe | You | Yours to issue |
 | Your Stripe account, with `web_tax` `managed` | Stripe | Stripe's |
-| Your iyzico account | You | Yours to issue, in Türkiye as an e-Arşiv or e-Fatura |
+| Your iyzico account, or a shop Palbase opened at iyzico | You | Yours to issue, in Türkiye as an e-Arşiv or e-Fatura |
 
 PalPay issues no tax documents. For the ones you owe, `palpay.payment.paid` tells your server of each payment and **PalPay → Finance** downloads the ledger for your accountant. Ask them what you owe in each country you sell in.
 

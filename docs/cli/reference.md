@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.188.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.191.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-1035 commands in 49 groups.
+1056 commands in 49 groups.
 
 ## Global flags
 
@@ -224,11 +224,11 @@ palbase env:tokens:create [--scope <scope>[,<scope>]] [--minutes <n>] [--name <n
 ```
 
 It does in this environment what your role does — as your own CLI would — but never makes or shows a standing credential (a key, a token), changes people or roles, or deletes a project or an environment; nothing beyond this environment.
---scope narrows it to: machines:read, machines:logs, machines:previews, machines:deploy, sites:deploy, secrets:read-names, apps:sync, auth:test-users, support — machines:read reads the machines, their builds, crons, queues and pull requests' previews; machines:logs their logs; machines:previews opens a pull request's preview again (machines:previews:open: what a push to it would build anyway); machines:deploy deploys and rolls back existing machines and reads database connection info/schema in non-production environments; sites:deploy deploys and rolls back existing sites and reads builds/previews in non-production environments; secrets:read-names lists secret key names without values; apps:sync what palbase apps:sync reads; auth:test-users makes and deletes test users; support asks Palbase's support line (palbase support:ask).
+--scope narrows it to: machines:read, machines:logs, machines:previews, machines:deploy, sites:deploy, stores:deploy, storage:read, storage:write, workspaces:read, workspaces:write, secrets:read-names, apps:sync, auth:test-users, support — machines:read reads the machines, their builds, crons, queues and pull requests' previews; machines:logs their logs; machines:previews opens a pull request's preview again (machines:previews:open: what a push to it would build anyway); machines:deploy deploys and rolls back existing machines and reads database connection info/schema in non-production environments; sites:deploy deploys and rolls back existing sites and reads builds/previews in non-production environments; stores:deploy uploads an app's builds and sends them to its testers and stores; storage:read lists a bucket's files and downloads them; storage:write uploads and deletes them; secrets:read-names lists secret key names without values; apps:sync what palbase apps:sync reads; auth:test-users makes and deletes test users; support asks Palbase's support line (palbase support:ask).
 Give it to the program as PALBASE_TOKEN: the CLI acts in this environment alone with it. It ends after --minutes (default 60, at most 240), and with what minted it.
 
 ```text
-      --scope <scope>  narrow it to: machines:read, machines:logs, machines:previews, machines:deploy, sites:deploy, secrets:read-names, apps:sync, auth:test-users, support (comma-separated, or given again); none: your role
+      --scope <scope>  narrow it to: machines:read, machines:logs, machines:previews, machines:deploy, sites:deploy, stores:deploy, storage:read, storage:write, workspaces:read, workspaces:write, secrets:read-names, apps:sync, auth:test-users, support (comma-separated, or given again); none: your role
       --minutes <n>    how long it lives (default 60, at most 240)
       --name <name>    what it is for, as the environment lists it
 ```
@@ -735,12 +735,16 @@ It says where the environment's passkeys are saved: while it has none they follo
 Have the environment's sign-in answer at a subdomain of your own too (auth.example.com)
 
 ```sh
-palbase auth:domains:add <host>
+palbase auth:domains:add <host> [--api]
 ```
 
 It answers once its DNS points at the platform (a CNAME) and says it is this environment's (the TXT record): both are printed. A subdomain only — your domain itself is your app's.
 Then register its callback URLs at each social provider (printed), and move sign-in to it: palbase auth:domains:use `<host>`.
 It counts among the project's domains, every environment's together.
+
+```text
+      --api  answer the environment's whole API there, not its sign-in alone
+```
 
 ### `palbase auth:domains:use`
 
@@ -6941,6 +6945,24 @@ palbase palpay:describe palpay:checkout:start --json
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
+### `palbase palpay:commission`
+
+Read Palbase's commission
+
+```sh
+palbase palpay:commission
+```
+
+What Palbase takes of this project's real sales, and what it came to this month. It is on the project's Palbase bill: nothing is taken from a sale. A sale owes the rate of the moment it is paid, on what the buyer paid with tax, and what goes back to the buyer takes its part of the commission with it. Test sales owe nothing.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:commission --json
+
+```text
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
+```
+
 ### `palbase palpay:companies:invoices`
 
 List standalone invoices
@@ -7400,27 +7422,6 @@ palbase palpay:describe palpay:connections:operations --json
       --limit <integer>          Number of records to return.
       --cursor <string>          Opaque next_cursor from the previous page.
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
-```
-
-### `palbase palpay:connections:reserve-merchant`
-
-Reserve a sandbox application on a specific platform connection
-
-```sh
-palbase palpay:connections:reserve-merchant <id> --idempotency-key <string> --file <path | ->
-```
-
-If multiple sandbox platform agreements cover the same country and currency, a connection administrator can reserve the application on one eligible managed connection. Use the PalPay connection ID. Only the first reservation binds the business. An identical retry returns that application. A different connection or business conflicts. No provider account is created and no route changes. The business continues through the normal application and sync operations.
-Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
-palbase palpay:describe palpay:connections:reserve-merchant --json
-
-```text
-      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
-      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->           Read the JSON request from a file or standard input
-      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
-      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
 ### `palbase palpay:coupons`
@@ -8541,7 +8542,7 @@ Read the proceeds and check a provider payout for one sale
 palbase palpay:finance:statement <id>
 ```
 
-Read a captured payment in its original account. Omit both options for a local calculation. Set verify to true to compare the card charge, fee and each refund with the original provider. A verified Stripe receipt can show the original charge balance and availability as of this check. Later refunds and bank payouts are separate entries. Consult service_fee_evidence for confirmation of an application fee. Supply a report date to ask Stripe or iyzico for the matching sale. A Stripe report uses the automatic payout creation day in UTC. An iyzico report uses the settlement day in Istanbul. A provider report cannot confirm that a seller, a separate business or a bank customer received funds. Simulator payouts are reported separately. The request never sends money or changes a route.
+Read a captured payment in its original account. Omit both options for a local calculation. Set verify to true to compare the card charge, fee and each refund with the original provider. A verified Stripe receipt can show the original charge balance and availability as of this check. Later refunds and bank payouts are separate entries. Supply a report date to ask Stripe or iyzico for the matching sale. A Stripe report uses the automatic payout creation day in UTC. An iyzico report uses the settlement day in Istanbul. A provider report cannot confirm that a seller, a separate business or a bank customer received funds. Simulator payouts are reported separately. The request never sends money or changes a route.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:finance:statement --json
 
@@ -9455,13 +9456,13 @@ palbase palpay:describe palpay:me:subscriptions:manage --json
 
 ### `palbase palpay:merchant:application`
 
-Check the business application
+Read the shop
 
 ```sh
 palbase palpay:merchant:application
 ```
 
-Read the current sandbox application. To check availability before applying, supply both country and currency. A missing or ambiguous platform never creates an account.
+Read the project's shop and whether one can be opened. Test and live mode have a shop each.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:merchant:application --json
@@ -9469,8 +9470,6 @@ palbase palpay:describe palpay:merchant:application --json
 ```text
       --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
       --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --country <string>         Business country. Supply currency with it.
-      --currency <string>        Settlement currency. Supply country with it.
       --sandbox                  The test payments of the environment, once real ones are open too
       --live                     Its real payments, to set them up before they are open
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
@@ -9478,39 +9477,16 @@ palbase palpay:describe palpay:merchant:application --json
 
 ### `palbase palpay:merchant:apply`
 
-Start a business application
+Open the shop
 
 ```sh
-palbase palpay:merchant:apply --idempotency-key <string> --file <path | ->
+palbase palpay:merchant:apply --idempotency-key <string> --file -
 ```
 
-Reserve one application for this project. Use the business country, currency and type. An identical request returns the same application. A different identity conflicts. Sync the application to contact the provider.
+Open the project's shop. Palbase opens its account at the provider: no key and no account of yours is needed. With sandbox=false this is how a project goes live. The same request returns the same shop. A detail the provider refuses is named in `shop_details_refused`: send it again corrected. What the provider still misses is named in `missing_details`. In test mode every project may, in live mode the organizations Palbase approved. When the answer needs information, give the shop's owner the approval page.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:merchant:apply --json
-
-```text
-      --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
-      --out <new file>            Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
-      --file <path | ->           Read the JSON request from a file or standard input
-      --sandbox                   The test payments of the environment, once real ones are open too
-      --live                      Its real payments, to set them up before they are open
-      --idempotency-key <string>  Required. Use a distinct key for each write. Reuse the same key and body after a transport failure.
-      --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
-```
-
-### `palbase palpay:merchant:connect`
-
-Connect a verified sandbox shop
-
-```sh
-palbase palpay:merchant:connect --idempotency-key <string> --file -
-```
-
-Provision a direct charge channel for one reviewed Stripe Standard application. The channel uses the registered platform, account and currency. This operation does not change routes. Use a revision-checked payments route for hosted checkout. Use the latest application revision and a new signing secret to rotate the connected webhook.
-Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
-palbase palpay:describe palpay:merchant:connect --json
 
 ```text
       --dry-run                   Check input and show the selected project and environment offline, without sending a request or writing a file
@@ -9524,13 +9500,13 @@ palbase palpay:describe palpay:merchant:connect --json
 
 ### `palbase palpay:merchant:onboard`
 
-Open secure business verification
+Get the owner's approval page
 
 ```sh
 palbase palpay:merchant:onboard
 ```
 
-Request a fresh private URL when the application needs information. Only the business representative should open it. Never log or share it. Only a subsequent review can confirm the result.
+Ask for the provider's page where the shop's owner confirms their phone, gives what is missing and agrees to the terms. Give the provider every detail you have first: once this page was made, only the owner changes them. The address works once and expires: give it to nobody else, and ask for a new one when it no longer opens. The shop opens by itself once the provider verified it. On a shop that already sells, its owner changes the bank account and the shop's details on the same page, after a code sent to their phone. A shop in Türkiye has no such page: ask Palbase.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:merchant:onboard --json
@@ -9545,13 +9521,13 @@ palbase palpay:describe palpay:merchant:onboard --json
 
 ### `palbase palpay:merchant:sync`
 
-Review a business application
+Check the shop now
 
 ```sh
 palbase palpay:merchant:sync --idempotency-key <string>
 ```
 
-The first review requests the sandbox account. Subsequent reviews check that same business with the provider. Use a fresh idempotency key to request a new review. A review cannot activate a payment route.
+Ask the provider how the shop stands now. PalPay asks by itself when the provider says the shop changed, so this only saves a wait.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:merchant:sync --json
@@ -11350,6 +11326,28 @@ Use palpay:stores:check to test connected store credentials. Use palpay:storekit
       --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
+### `palbase palpay:go-live`
+
+Open your shop and take real payments
+
+```sh
+palbase palpay:go-live [--file -] [--sandbox] [--out <new file>]
+```
+
+Country, currency and business_type open the shop. Add site, activity and details (the company, its people, the IBAN) and its owner has nothing left to type on Stripe’s page: a code sent to their phone, then Agree.
+A shop in Türkiye is opened at iyzico, at once and with no page: give all its details. It takes one-time payments in lira. To sell subscriptions there, connect an iyzico account of your own.
+The details go to Stripe or iyzico and are not kept. Print their shape with palbase palpay:schema palpay:merchant:apply --json.
+Once the shop is verified, it takes every sale no account of yours takes, and real payments open. Nothing changes in your app.
+Run it again without --file to go on where it stopped. Without a person at the terminal add --out and give the page to the shop’s owner.
+Once the shop is open, --out writes the page where its owner changes the bank account or the business details, or gives what Stripe asks for later, after a code sent to their phone. In Türkiye ask Palbase instead.
+
+```text
+      --file <->                 Who sells, as JSON on standard input: the body of palpay:merchant:apply. Needed the first time.
+      --sandbox                  Open a test shop instead. Nothing real is charged or paid out.
+      --out <new file>           Write the owner’s one-time page to a new private file (0600), and do not wait.
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
+```
+
 ### `palbase palpay:connect`
 
 Connect your own Stripe or iyzico account to take payments with
@@ -11382,7 +11380,7 @@ palbase palpay:merchant:status [--connection <id>] [--seller <id>] [--sandbox | 
 
 Use a signed-in developer or an authorized organization token. Reads the active connections and asks each selected provider for its current status.
 Real payments that are closed or paused use real credentials but take no new sale. Run palpay:live:preview to check the next transition.
-A platform account cannot confirm the permissions of a store or seller. Unknown means the provider gave no evidence.
+An account’s permissions say nothing of its marketplace sellers’. Unknown means the provider gave no evidence.
 A payout permission does not confirm a bank payment. Seller balances are the last recorded values. See palpay:sellers:ledger for individual entries.
 
 ```text
@@ -13027,7 +13025,7 @@ palbase ads:create <name> --format banner|interstitial|rewarded
 
 Your app asks for the ad by the name, which does not change: pb.ads.show("extra_minutes").
 A rewarded ad gives a PalPay credit (--credit voice --amount 5) or something of your app's own (--reward "1 hint").
-Until live ads are on, every ad is a test ad.
+Until live ads are on in an app (palbase ads:live:on), every ad there is a test ad.
 
 ```text
       --format <format>  banner, interstitial or rewarded
@@ -13127,6 +13125,177 @@ palbase ads:setup [folder or Info.plist]
 Run it once in the app's folder, and again when Studio says a network was added: Apple tells an advertiser of an install only for the networks the app names.
 It adds what is missing under SKAdNetworkItems and AdNetworkIdentifiers and changes nothing else. A project with no Info.plist gets one.
 Android and web apps need nothing.
+
+### `palbase ads:apps`
+
+The project's apps, and whether live ads show in each
+
+```sh
+palbase ads:apps
+```
+
+### `palbase ads:live:on`
+
+Ask for live ads in one app
+
+```sh
+palbase ads:live:on <app> --audience 13+|children
+```
+
+The app is named by its bundle, package, origin or id: palbase ads:apps lists them.
+Palbase looks at the app first and mails the owners what it decided. Until then it shows test ads, and it needs no new version.
+Google Play lets an app for children show ads of the SDKs on its own list alone, and Palbase is not on it yet: an Android app for children keeps its test ads. An iPhone or web app for children gets only the ads Palbase marked as fit for them.
+
+```text
+      --audience <who>   13+ (13 and older), or children (children too)
+      --store <url>      the app's page in its store, or the site's address, where Palbase does not find it by itself
+      --agree <version>  agree to the terms of this version, without being asked
+```
+
+### `palbase ads:live:off`
+
+Show test ads in an app again, or take back what waits for a review
+
+```sh
+palbase ads:live:off <app>
+```
+
+Turning live ads on again needs a new review.
+
+### `palbase ads:devices`
+
+The phones and browsers that get test ads in a live app, and those that asked for an ad in the last hour
+
+```sh
+palbase ads:devices
+```
+
+### `palbase ads:devices:add`
+
+Give a phone or a browser test ads in a live app, and count nothing it does
+
+```sh
+palbase ads:devices:add <id> --name <name>
+```
+
+Open the app on it and show an ad: palbase ads:devices then lists it with its id. Tap no live ad of your own app: add the phone first.
+
+```text
+      --name <name>  what you call it ("My phone")
+```
+
+### `palbase ads:devices:remove`
+
+Give a test device live ads again
+
+```sh
+palbase ads:devices:remove <id>
+```
+
+### `palbase ads:own`
+
+Your project's own ads, shown in other projects' apps
+
+```sh
+palbase ads:own
+```
+
+### `palbase ads:own:create`
+
+Draft an ad from a page of the App Store or Google Play, a site, or one of your apps
+
+```sh
+palbase ads:own:create <link> | --app <app>
+```
+
+Palbase reads the name, the text and the pictures there. Nobody sees the ad before you send it (ads:own:send) and Palbase approves it.
+
+```text
+      --app <app>  one of the project's apps, by its bundle, package, origin or id
+```
+
+### `palbase ads:own:get`
+
+One of your ads, and where it was shown in the last seven days
+
+```sh
+palbase ads:own:get <id>
+```
+
+### `palbase ads:own:change`
+
+Change an ad's words, pictures, links or countries
+
+```sh
+palbase ads:own:change <id>
+```
+
+A changed ad needs a new review (ads:own:send). One that is on keeps showing its approved version until then.
+A banner shows the icon and the title. A full-screen ad needs a tall or a wide picture, or a video; a rewarded spot shows only ads with a video (MP4, 5 to 60 seconds).
+
+```text
+      --advertiser <name>  who advertises, up to 50 characters
+      --title <text>       up to 30 characters
+      --text <text>        a sentence under the title, up to 90 characters
+      --button <button>    get, open, play, learn_more, shop: written in the person's language
+      --countries <codes>  where it shows: DE,AT — or all
+      --ios <url>          what it opens on an iPhone
+      --android <url>      what it opens on Android
+      --web <url>          what it opens in a browser
+      --icon <file>        the square icon
+      --tall <file>        the picture for an upright screen
+      --wide <file>        the picture for a sideways screen
+      --video <file>       the video
+      --remove <parts>     take out icon, tall, wide, video, ios, android, web: an ad without a link for a platform does not show there
+```
+
+### `palbase ads:own:send`
+
+Send an ad to Palbase for review; an approved ad starts by itself
+
+```sh
+palbase ads:own:send <id>
+```
+
+Palbase mails the owners what it decided. It needs an advertiser, a title, a text, an icon and a link, and each link has to open.
+
+```text
+      --agree <version>  agree to the terms of this version, without being asked
+```
+
+### `palbase ads:own:withdraw`
+
+Take an ad back from its review, to change it
+
+```sh
+palbase ads:own:withdraw <id>
+```
+
+### `palbase ads:own:pause`
+
+Stop one of your ads for now
+
+```sh
+palbase ads:own:pause <id>
+```
+
+It is given to nobody within seconds. A phone that already loaded it may show it for up to 10 minutes.
+
+### `palbase ads:own:resume`
+
+Start a paused ad again, without a new review
+
+```sh
+palbase ads:own:resume <id>
+```
+
+### `palbase ads:own:delete`
+
+Delete one of your ads and its numbers
+
+```sh
+palbase ads:own:delete <id>
+```
 
 ## `journeys`
 
@@ -13383,13 +13552,14 @@ palbase apps:sync [<app>…] [--check] [--types <env>] [--remove <app>]… [--ba
 
 The apps named join this checkout's (palbase/project.json); with none named, its apps are synced. --remove unlinks an app from palbase/project.json and removes its generated files.
 `palbase/environments/<env>/`: each app's settings (`<app>.json`), each backend's contract (`contracts/<machine>.openapi.json`) and Palbe client made from it — TypeScript for a web app, Swift for an iOS or Mac app (in `palbase/<app>.palbase`), Kotlin for an Android app. A web app imports pb from `palbase/<app>.ts` (or createBrowser / createServer from `palbase/<app>.ssr.ts` for Next.js / SSR): one environment's for the editor (--types), the build's mode's for the build (palbase() in vite.config), which type-checks the app against that environment.
+In a Flutter app (its pubspec.yaml depends on flutter) palbase/ is a Dart package, palbase_project, for its iOS and Android apps together: the app imports pb from package:palbase_project/palbase.dart, and each backend's types from `package:palbase_project/backends/<name>.dart`. A release runs in the production environment and any other build in the types' environment (--types); flutter build `--dart-define=PALBASE_ENVIRONMENT=<env>` names another. Only the settings of the environment a build runs in are in the app.
 --check writes nothing: it exits 1 naming what differs from the project now — for CI. With an environment token (pbe_…), only that environment's files are synced or checked; other environments stay untouched.
 --backend makes a backend's Palbe from its checkout on this computer (its palbase/backend app writes its contract and exits; nothing is connected to), to try an endpoint before any machine serves it. It applies to one environment (-E, or the active/types non-production environment) and never overwrites production unless -E main is passed.
 A backend is `pb.<name>` in the apps — pb.shopApi.rooms.create() for the machine shop-api — unless --as names it (--as shop-api=shop): the name is the checkout's, the same in every environment, and none of the client's own (auth, flags, storage, …). Machines of different environments may take one name — Production's backend and Development's backend-dev both pb.backend with --as backend-dev=backend — so the app's code builds against either; two machines of one environment may not.
 
 ```text
       --check                          write nothing; exit 1 when the checkout is not what the project gives now
-      --types <env>                    the environment the editor's types are of (remembered in palbase/project.json)
+      --types <env>                    the environment the editor's types and a Flutter app's backend clients are of (remembered in palbase/project.json)
       --remove <app>                   unlink an app (slug or id) from palbase/project.json and remove its generated files
       --backend <[machine=]dir>        a backend's checkout here: its Palbe made from the contract it writes for one environment (-E or non-production), never overwriting production unasked
       --entry <file>                   with --backend, the backend's entry file (default src/main.ts)
@@ -13490,6 +13660,23 @@ Stop listening to a repository: its runs are cancelled, and deleted with their l
 palbase workflows:disconnect [owner/name]
 ```
 
+### `palbase workflows:releases`
+
+The branches and tags whose jobs act in a production environment by themselves
+
+```sh
+palbase workflows:releases [--branch <name>] [--tag <name>] [--repo <owner/name>]
+```
+
+A job whose permissions name palbase or id-token acts with a key of its own. In a production environment it starts by itself from these alone; from anywhere else, a pull request too, it waits for palbase workflows:allow. In a development environment nothing waits.
+Without --branch and --tag it says what they are.
+
+```text
+      --branch <name>      in place of the branches so far, comma-separated or given again; * stands for any part of a name ('' for the default branch, whatever it is called)
+      --tag <name>         in place of the tags so far, the same way: 'v*' ('' for none)
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+```
+
 ### `palbase workflows:try`
 
 Run a workflow with what is on this computer, before it is pushed
@@ -13512,22 +13699,25 @@ An input named without a value, --input NAME, has it read from stdin and never f
 
 ### `palbase workflows:run`
 
-Run a workflow of a branch's newest commit now
+Run a workflow of a branch's newest commit now, or one you send with --file
 
 ```sh
-palbase workflows:run [workflow.yml] [job…] [--input <NAME=value>]… [--branch <name>] [--follow] [--repo <owner/name>]
+palbase workflows:run [workflow.yml] [job…] [--file <path>] [--input <NAME=value>]… [--branch <name>] [--background] [--follow] [--repo <owner/name|project>]
 ```
 
 A workflow is a .yml file in .palbase/workflows. Its name comes before the jobs', and can be left out where there is one alone.
 It runs the jobs you name and those they need, or what a push to the branch would run. A job with only: manual runs when it is named here.
 An input named without a value, --input NAME, has it read from stdin and never from the command line; for more than one, stdin holds a JSON object of them: {"NAME": "value"}.
 It runs what is pushed. palbase workflows:try runs what is on this computer.
+With --file the workflow comes with the request: its jobs run on the branch's code, or with --repo project in an empty folder, for a project that needs no repository. It is given none of the project's secrets; a value one of its jobs needs is a secret input. The workflows it calls are sent with it from the same folder.
 
 ```text
       --branch <name>       the branch (default: the repository's default branch)
+      --file <path>         a workflow of this computer, sent with the request; the branch keeps its own
+      --background          nobody waits for it: it leaves the machines to the runs somebody does
       --input <NAME=value>  a value the workflow asks for under inputs (repeat it); a secret one is named alone, and its value read from stdin
       --follow              print what the jobs do until the run ends; the command fails when the run does
-      --repo <owner/name>   the connected repository; without it, the one this directory's origin names
+      --repo <owner/name>   the connected repository; without it, the one this directory's origin names; project for the runs of no repository
 ```
 
 ### `palbase workflows:runs`
@@ -13535,12 +13725,12 @@ It runs what is pushed. palbase workflows:try runs what is on this computer.
 A repository's runs, newest first
 
 ```sh
-palbase workflows:runs [--workflow <file>] [--repo <owner/name>] [--limit <n>] [--cursor <cursor>]
+palbase workflows:runs [--workflow <file>] [--repo <owner/name|project>] [--limit <n>] [--cursor <cursor>]
 ```
 
 ```text
       --workflow <file>    the workflow, by its file in .palbase/workflows, such as release.yml
-      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names; project for the runs of no repository
       --limit <n>          how many, 1 to 100 (default 20)
       --cursor <cursor>    continue from next_cursor of the answer before
 ```
@@ -13550,11 +13740,11 @@ palbase workflows:runs [--workflow <file>] [--repo <owner/name>] [--limit <n>] [
 A run: its jobs, and the step that failed
 
 ```sh
-palbase workflows:show <number> [--repo <owner/name>]
+palbase workflows:show <number> [--repo <owner/name|project>]
 ```
 
 ```text
-      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names; project for the runs of no repository
 ```
 
 ### `palbase workflows:logs`
@@ -13562,7 +13752,7 @@ palbase workflows:show <number> [--repo <owner/name>]
 What the jobs of a run printed
 
 ```sh
-palbase workflows:logs <number> [--job <name>] [--follow] [--repo <owner/name>]
+palbase workflows:logs <number> [--job <name>] [--follow] [--repo <owner/name|project>]
 ```
 
 The project's secrets are masked. With --json, one document holds every line; it is printed once the run ends when --follow is given.
@@ -13570,7 +13760,7 @@ The project's secrets are masked. With --json, one document holds every line; it
 ```text
       --job <name>         only this job
       --follow             print what the jobs do until the run ends; the command fails when the run does
-      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names; project for the runs of no repository
 ```
 
 ### `palbase workflows:cancel`
@@ -13578,11 +13768,11 @@ The project's secrets are masked. With --json, one document holds every line; it
 Stop a run: a running job has a short time to clean up
 
 ```sh
-palbase workflows:cancel <number> [--repo <owner/name>]
+palbase workflows:cancel <number> [--repo <owner/name|project>]
 ```
 
 ```text
-      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names; project for the runs of no repository
 ```
 
 ### `palbase workflows:retry`
@@ -13590,7 +13780,7 @@ palbase workflows:cancel <number> [--repo <owner/name>]
 Run an ended run again, at the same commit
 
 ```sh
-palbase workflows:retry <number> [--failed] [--follow] [--repo <owner/name>]
+palbase workflows:retry <number> [--failed] [--follow] [--repo <owner/name|project>]
 ```
 
 A run started with secret inputs is not run again: they are forgotten once it ends. Start another with workflows:run.
@@ -13598,21 +13788,22 @@ A run started with secret inputs is not run again: they are forgotten once it en
 ```text
       --failed             only the jobs that did not succeed, with what the others left
       --follow             print what the jobs do until the run ends; the command fails when the run does
-      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names; project for the runs of no repository
 ```
 
 ### `palbase workflows:allow`
 
-Let a held run go: a pull request from another repository, whose change you have read
+Let go what waits for a person: a pull request from another repository, or jobs that act in production
 
 ```sh
-palbase workflows:allow <number> [--repo <owner/name>]
+palbase workflows:allow <number> [--job <name>] [--repo <owner/name|project>]
 ```
 
-It runs without the project's secrets.
+Read the change first. A pull request from another repository runs without the project's secrets. A job that acts in production does so from a commit no branch or tag of workflows:releases names; the run keeps who let it.
 
 ```text
-      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+      --job <name>         only this job
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names; project for the runs of no repository
 ```
 
 ### `palbase workflows:artifacts`
@@ -13620,7 +13811,7 @@ It runs without the project's secrets.
 Download the files a job left, as one tar.gz
 
 ```sh
-palbase workflows:artifacts <number> [--job <name>] [--to <file>] [--repo <owner/name>]
+palbase workflows:artifacts <number> [--job <name>] [--to <file>] [--repo <owner/name|project>]
 ```
 
 Artifacts are kept for 13 days. The address needs no key: whoever has it can download the files.
@@ -13628,7 +13819,7 @@ Artifacts are kept for 13 days. The address needs no key: whoever has it can dow
 ```text
       --job <name>         only this job
       --to <file>          where to save it; without it, the address it is downloaded at, good for an hour
-      --repo <owner/name>  the connected repository; without it, the one this directory's origin names
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names; project for the runs of no repository
 ```
 
 ## `pipelines`
@@ -14902,28 +15093,31 @@ The site is the project's: the command acts in the environment it is bound to. -
 
 ### `palbase domains:search`
 
-Whether a domain name is free, what its first year and each year after it cost, and names near one that is taken
+Whether a domain name is free, what it costs to register and to renew, and the free names near it and under other endings
 
 ```sh
-palbase domains:search <name> [--org <org>]
+palbase domains:search <name> [--page <number>] [--org <org>]
 ```
 
 Takes a whole name (example.com) or a word (example). It takes no project and no card, and changes nothing.
 A price is before tax: domains:buy shows the whole of it before anything is charged.
+The best-known endings come first; --page 2 and on has the others.
 
 ```text
-      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+      --page <number>  which page of endings to look at (default: the first)
+      --org <org>      the organization (name or id; the one of the project chosen here, or your only one)
 ```
 
 ### `palbase domains:buy`
 
-Buy a domain name for a year and connect it to a site or a machine: the whole offer is shown first, and a person's yes alone charges
+Buy a domain name and connect it to a site or a machine: the whole offer is shown first, and a person's yes alone charges
 
 ```sh
 palbase domains:buy <name> [--site <name> | --machine <name> | --org <org>] [--primary www|apex | --only] [--dry-run]
 ```
 
-The offer says what the name connects to, whom it is registered to, which account and card pay, the price with its tax, what renewing it costs, the DNS it writes and what its hosts add to the project's bill. Then each thing it asks is asked by itself, no being the answer to an empty line: the purchase, the registration terms, renewing it each year, and — for a Free project — moving to Pay as you go.
+The offer says how long the name is registered for — a year under most endings — what it connects to, whom it is registered to, which account and card pay, the price with its tax, what renewing it costs, the DNS it writes and what its hosts add to the project's bill. Then each thing it asks is asked by itself, no being the answer to an empty line: the purchase, the registration terms and the registry's own, renewing it, and — for a Free project — moving to Pay as you go.
+Some registries have to be told more of whom the name is registered to, like a date of birth or a company number: that is asked here, first.
 A card or a registrant that is missing is given on its page in Studio, which is opened: neither is typed here.
 Nobody but a person at the terminal buys. With --yes, --non-interactive or no terminal the order is made and waits for a person in Studio: the command ends with approval_required, the order's id and its page (exit 1).
 It follows the order until the name is registered. Ctrl-C ends the following, not the purchase: domains:resume goes on with it, from any computer.
@@ -14987,6 +15181,94 @@ Ctrl-C ends the looking, not what is looked at.
       --order <order>  an order, by its id, in place of a name
       --wait           look until it is over
       --org <org>      the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase domains:connect`
+
+Have a domain name you bought here, or a subdomain of it, lead to a site, a machine or a whole environment: its DNS records and its certificate are seen to
+
+```sh
+palbase domains:connect <name> [--site <name> | --machine <name> | --api] [--primary www|apex | --only]
+```
+
+The name itself leads to one site or machine, its www with it, and connecting it again moves it. The first time, the environment's API and sign-in answer at `api.<name>` too.
+A subdomain leads to what it is given to, whatever the name leads to: -P and -E name another project or environment.
+
+Examples:
+palbase domains:connect example.com --site web
+palbase domains:connect staging.example.com --site web-staging
+palbase domains:connect api.staging.example.com --api -E staging
+
+```text
+      --site <name>         the site it leads to (default: the only site or machine there is)
+      --machine <name>      the machine it leads to
+      --api                 a subdomain: the environment itself, its whole API and its sign-in
+      --primary <www|apex>  the name itself: the address visitors end up at, the other redirecting to it (default: as it is, www at first)
+      --only                the name itself: it alone, no www, no redirect
+```
+
+### `palbase domains:disconnect`
+
+Have a domain name you bought here, or a subdomain of it, lead nowhere: the records Palbase wrote for it are taken out, and the name stays yours
+
+```sh
+palbase domains:disconnect <name> [--org <org>]
+```
+
+The name itself takes its www with it, and leaves its other subdomains where they lead.
+A subdomain an environment signs its people in at stays until sign-in is moved: palbase auth:domains:use.
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase domains:dns`
+
+The DNS records of a domain name you bought here: your own, and those Palbase writes for what it leads to
+
+```sh
+palbase domains:dns <name> [--org <org>]
+```
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase domains:dns:add`
+
+Add a DNS record to a domain name you bought here, or the ones Google Workspace's mail takes
+
+```sh
+palbase domains:dns:add <name> (<host> <type> <value> [--ttl <seconds>] | --google-workspace [--verification <text>]) [--org <org>]
+```
+
+`<host>` is @ for the name itself, www for a host under it. An MX or SRV value begins with its priority.
+--google-workspace adds Google's mail server and the record that lets it send as the name, where its mail goes nowhere else.
+
+Examples:
+palbase domains:dns:add example.com @ TXT "some-verification=abc"
+palbase domains:dns:add example.com @ MX "10 mail.example.net"
+palbase domains:dns:add example.com --google-workspace --verification google-site-verification=abc
+
+```text
+      --ttl <seconds>        how long others remember it (default: 3600)
+      --google-workspace     the records Google Workspace's mail takes
+      --verification <text>  with --google-workspace: the text Google asks for to see that the name is yours
+      --org <org>            the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase domains:dns:remove`
+
+Take one of your own DNS records out of a domain name you bought here
+
+```sh
+palbase domains:dns:remove <name> <host> <type> [<value>] [--org <org>]
+```
+
+As palbase domains:dns shows it. The value is needed only where the host has several records of the type.
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
 ```
 
 ## `databases`

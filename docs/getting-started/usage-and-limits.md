@@ -82,6 +82,7 @@ A metric that is "the month's largest" is a level, not a sum: what the environme
 | The environment's requests | 200 a second on Free, 2,000 on Pay as you go, unless Palbase set another | `429 rate_limited`, `Retry-After: 1` |
 | What apps send to analytics | 1,000 events, samples, traces and records a second, counted apart from the requests | `429 rate_limited` |
 | The cache's calls | As many a second as the requests, counted apart from them; 8 MiB read and 2 MiB written a second | `429 rate_limited` |
+| WebSockets open to its machines, an app's live answers among them | At least 1,600 at once on Free and 4,000 on Pay as you go; 16,000 where the machine runs ten copies or more | `429 too_many_connections`, `Retry-After: 5` |
 | Your backend's own routes | What each route's `rateLimit` says ([Controllers & Routing](https://palbase.studio/docs/backend/controllers)) | `429 too_many_requests` |
 
 Realtime has rates of its own, which a project may lower ([Web Realtime](https://palbase.studio/docs/web/realtime)), and so do sign-ins and the messages a project sends. The SDKs send a refused call again on their own, waiting what `Retry-After` asks, when it is a read or a write that cannot be done twice ([Server SDK](https://palbase.studio/docs/server/overview#retries)).
@@ -160,6 +161,7 @@ Each item's free quota is the project's, its environments together.
 | Workflows' jobs on `linux-4`: 4 vCPU, 16 GB | — | $0.012 a minute |
 | Workflows' jobs on `linux-8`: 8 vCPU, 24 GB | — | $0.022 a minute |
 | Workflows' jobs on `linux-16`: 16 vCPU, 56 GB | — | $0.042 a minute |
+| Workflows' jobs on `linux-arm`: 4 vCPU of an ARM64 processor, 8 GB | — | $0.008 a minute |
 | Workflows' jobs on `mac`: 6 cores of an M4 Pro, 12 GB | 100 minutes | $0.062 a minute |
 | Traffic out: machines, responses, database clients and sites together | 5 GB | $0.126 a GiB |
 | Videos made ready to play, by how long they play | 60 minutes | $0.0315 a minute |

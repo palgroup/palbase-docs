@@ -4,7 +4,7 @@
 
 Show ads in your app. You open no ad account, sign no contract and paste no key: Palbase brings the ads. A new project shows them at once.
 
-> **Note:** Every ad is a **test ad** for now. It looks and behaves like a live one, costs nothing and earns nothing. When live ads are on, the same code shows them.
+The first ads are **test ads**. They look and behave like live ones, cost nothing and earn nothing. When your app is ready, turn [live ads](https://palbase.studio/docs/ads/live-ads) on: the same code shows them. To show an ad of yours in other apps, see [Advertise](https://palbase.studio/docs/ads/advertise).
 
 ## Make a placement
 
@@ -36,7 +36,7 @@ export function Home() {
 }
 ```
 
-The full-screen formats are one call, `pb.ads.show("session_end")`. The pages for each platform have the rest: [Web](https://palbase.studio/docs/web/ads), [iOS](https://palbase.studio/docs/ios/ads) and [Android](https://palbase.studio/docs/android/ads).
+The full-screen formats are one call, `pb.ads.show("session_end")`. The pages for each platform have the rest: [Web](https://palbase.studio/docs/web/ads), [iOS](https://palbase.studio/docs/ios/ads), [Android](https://palbase.studio/docs/android/ads) and [Flutter](https://palbase.studio/docs/ads/flutter).
 
 An iPhone app names the ad networks it shows ads of in its Info.plist. One command writes them:
 
@@ -44,7 +44,7 @@ An iPhone app names the ad networks it shows ads of in its Info.plist. One comma
 palbase ads:setup
 ```
 
-Run it in the app's folder. Test ads need no network, so today it can say there is nothing to add. Android and web apps need nothing.
+Run it in the app's folder, and again when Palbase adds a network. It can say there is nothing to add yet. Android and web apps need nothing.
 
 ## When there is no ad
 
@@ -56,7 +56,8 @@ An app asks for an ad more often than it shows one. Your app does not need to ha
 | `capped` | They have seen as many as the placement allows for now |
 | `paused` | The placement, or every ad, is paused |
 | `sign_in_required` | The reward is credits, and nobody is signed in to get them |
-| `unavailable` | There is no ad now, or the network kept it away |
+| `no_ad` | [Live ads](https://palbase.studio/docs/ads/live-ads) are on, and none fits now |
+| `unavailable` | The network kept the ad away |
 | `placement_not_found` | The environment has no placement of that name |
 | `wrong_format` | The name is a banner's and the app asked for a full screen, or the other way around |
 | `busy` | Another ad is on the screen |
@@ -100,4 +101,4 @@ for (const p of data.placements) console.log(p.name, p.last_7_days.shown);
 
 ## What is kept about a person
 
-Test ads read no advertising ID and ask for no permission. Palbase knows a signed-in person by their user id, and anyone else by an id of this installation that no other project sees. Which ad a person saw is kept for 2 days, for the limits above. The rewards they were given are kept for 90.
+Ads read no advertising ID and ask for no permission. Palbase knows a signed-in person by their user id, and anyone else by an id of this installation that no other project sees. Which ad a person saw is kept for 2 days, for the limits above. The rewards they were given are kept for 90.

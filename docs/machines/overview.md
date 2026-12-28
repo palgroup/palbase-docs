@@ -81,6 +81,7 @@ What the platform answers itself, before your program sees anything:
 | `404 no_such_machine` | The host names no machine (deleted, or never made) | — |
 | `429 quota_exceeded` | The project has used its machine time for the period; `Retry-After` says until when | at that time |
 | `429 rate_limited` | The project's machines are over its requests-per-second limit; `Retry-After: 1` | yes |
+| `429 too_many_connections` | As many WebSockets are open to the project's machines as its plan holds at once ([Usage & limits](https://palbase.studio/docs/getting-started/usage-and-limits#rates)); `Retry-After: 5` | yes |
 | `503 machine_waking` | The machine was asleep and is still coming up; the request did not reach it; `Retry-After: 5` | yes |
 | `503 machine_unavailable` | The machine could not be woken or reached; `Retry-After: 2` | yes |
 | `503 machine_database_asleep` | The machine's database sleeps — its project has no paid rights now (it is on Free, at its monthly limit, or its payment account has an unpaid charge), and the database has spent its free hours or disk traffic for the month, or is of a size that is paid for — and the machine does not come up while it does; the request did not reach it; no `Retry-After`. The answer names nothing; the machine's state (`palbase machines:get`, Studio's machine page) names the database and why | not until the project has paid rights again, or the month ends |

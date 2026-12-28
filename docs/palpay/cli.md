@@ -241,58 +241,60 @@ palbase palpay:configuration:publish --file "$work/publish.json" --idempotency-k
 - **Store products.** Where the target's App Store or Google Play products have other IDs, set `store_ids` on the product's `ios` or `android` channel in the plan. One store product belongs to one plan.
 - **Refusals.** `invalid_catalog` and `invalid_screen` name the first problem. `configuration_changed` means somebody published in the target after you read it, or the plan is not the one you previewed. Read the target again and make a new preview. `wrong_environment` means the plan was sent to an environment it does not name.
 
-## Register a shop and check a payout
+## Open a shop and check a payout
 
-This walkthrough uses a company selling its own goods through a connected Stripe sandbox account. For a marketplace seller, use the seller commands instead. The shop receives the charge in its connected account. Stripe arranges the payout to the shop's verified bank account. PalPay records the provider fee and the platform fee separately.
+[`palpay:go-live`](https://palbase.studio/docs/palpay/overview#let-palbase-open-your-shop) opens a shop with one command and waits for its owner. This walkthrough does the same step by step, for a script that hands the owner's page to somebody else. It uses the `palpay_demo` function and private directory from [Choose the project](#choose-the-project), and opens a test shop. Without `--sandbox` the same command opens the real one.
 
-Use the `palpay_demo` function and private directory from [Choose the project](#choose-the-project). Use a project member or organization identity with the required permissions. Set `COUNTRY` and `CURRENCY` to the business country and settlement currency. Read the application before requesting an account.
-
-```sh
-palpay_demo palpay:settings:get | jq -e --arg ref "$ENV_REF" '.sandbox == true and .environment == $ref'
-palpay_demo palpay:merchant:application --country "$COUNTRY" --currency "$CURRENCY" --out "$work/application.json"
-jq '.application | {state, missing, pending, revision}' "$work/application.json"
-```
-
-If the project already has an application, continue with it. If several platform connections qualify, an authorized operator can reserve the intended one with `palpay:connections:reserve-merchant`. For a new application, set `SITE` to the shop's website and `ACTIVITY` to a short description of the goods or services. Leave identity documents and bank details to the verification form.
+Put who sells in `$work/shop.json`, as in the [example](https://palbase.studio/docs/palpay/overview#let-palbase-open-your-shop). It holds personal details, so keep it private and delete it afterwards.
 
 ```sh
-jq -n --arg country "$COUNTRY" --arg currency "$CURRENCY" --arg site "$SITE" --arg activity "$ACTIVITY" \
-  '{country: $country, currency: $currency, business_type: "company", site: $site, activity: $activity, sales_model: "own_goods"}' > "$work/shop.json"
-palpay_demo palpay:merchant:apply --file "$work/shop.json" --idempotency-key "$APPLY_KEY" --dry-run
+palpay_demo palpay:merchant:application --sandbox | jq '{available, reason, state: .application.state}'
+palpay_demo palpay:go-live --sandbox --file - --yes --out "$work/owner.json" < "$work/shop.json"
+rm "$work/shop.json"
 ```
 
-After reviewing the input, run the last command without `--dry-run`. If the CLI requires confirmation on a production environment, verify the project, environment and sandbox state again before adding `--yes` to that write. Use distinct, saved keys for the application, each new review and the connection. On a transport failure, retry the same operation with the same input and key.
+- When the answer names a `file`, the owner still has to agree. Open the address in it, or let only the person who may bind the business open it. It works once: run `palpay:go-live --sandbox --out` with a new file for another.
+- When the answer has `"selling": true`, the shop is open. There is no page and no file.
+- `shop_details_refused` names the detail to correct. Send the whole file again.
+- Without `--out`, a shop that is not open yet answers with `missing_details`: what the file can still add before the owner's page is made.
 
-1. Run `palpay_demo palpay:merchant:sync --idempotency-key "$REVIEW_KEY" --out "$work/review.json"` to request the account and read its requirements.
-2. If the provider needs information, use `palpay_demo palpay:merchant:onboard --out "$work/verification.json"`. Let only the business representative open the private URL. Keep it out of logs. Request a new link if it expires.
-3. After the representative returns, call `palpay:merchant:sync` with a new review key. Read `palpay:merchant:application` into a new file. The return page alone cannot confirm the result.
-4. Once the provider has verified the application and enabled card payments, charges and payouts, the connection administrator can use `palpay:merchant:connect --file -` with the application’s `id` as `application_id` and its current `revision` on standard input and its own idempotency key. Review signed notifications and routes separately. Connecting the shop leaves existing routes unchanged.
+After the owner returns, ask for the state. The return page alone does not confirm it.
 
-For a connected shop, set `PAYMENT_ID` to one of its PalPay payment IDs and `REPORT_DATE` to a Stripe automatic payout report day in UTC. Start with a fresh private directory for each check. A payout may be created on a later day than the charge.
+```sh
+palpay_demo palpay:merchant:sync --sandbox --idempotency-key "$(uuidgen)" --yes | jq '{state, missing, pending, connection_id, blocker}'
+```
+
+| `state` | What it waits for |
+| --- | --- |
+| `needs_information` | The owner, on the provider's page |
+| `in_review` | The provider. The shop opens by itself |
+| `verified` | Nothing. With a `connection_id` and no `blocker` it sells |
+| `restricted` | The provider wrote to the owner. No new sale starts, and refunds go on |
+
+For a sale of the shop, set `PAYMENT_ID` to its PalPay payment ID and `REPORT_DATE` to a Stripe automatic payout report day in UTC. Start with a fresh private directory for each check. A payout may be created on a later day than the charge.
 
 ```sh
 statement=$(mktemp -d)
-palpay_demo palpay:merchant:application --out "$statement/shop.json"
+palpay_demo palpay:merchant:application --sandbox > "$statement/shop.json"
 jq '.application | {payout_interval, payout_delay_days}' "$statement/shop.json"
 account=$(jq -er 'select(.sandbox) | .application | select(.state=="verified") | .connection_id | strings | select(length>0)' "$statement/shop.json")
-palpay_demo palpay:merchant:status --connection "$account" > "$statement/status.json"
-jq -e --arg id "$account" '.connections[] | select(.id==$id and .scope=="merchant") | {charges, payouts, signed_hooks}' "$statement/status.json"
+palpay_demo palpay:merchant:status --sandbox --connection "$account" > "$statement/status.json"
+jq -e --arg id "$account" '.connections[] | select(.id==$id) | {charges, payouts, signed_hooks}' "$statement/status.json"
 palpay_demo palpay:payments:get "$PAYMENT_ID" --out "$statement/sale.json"
 jq -e --arg id "$account" '.payment | .account_ref==$id and .provider=="stripe"' "$statement/sale.json"
 palpay_demo palpay:finance:statement "$PAYMENT_ID" --date "$REPORT_DATE" --verify --out "$statement/report.json"
 jq -e --arg day "$REPORT_DATE" --arg id "$PAYMENT_ID" '
   select(.sandbox and .payment_id==$id and .report.date==$day)
-  | {charged: .receipt.charged, provider_fee: .proceeds.provider_fee,
-     service_fee: .proceeds.service_fee, net: .proceeds.net,
+  | {charged: .receipt.charged, provider_fee: .proceeds.provider_fee, net: .proceeds.net,
      charge_balance: .receipt.charge_balance, payout: .report.status}
 ' "$statement/report.json"
 ```
 
-Amounts use the currency's minor units. For example, a sale of 2,500 cents with a provider fee of 63 cents and a platform fee of 5 cents leaves the shop 2,432 cents before refunds or disputes. Payout permission establishes account eligibility. Check the individual charge against the payout report before marking it paid out. Sandbox transactions never transfer real funds.
+Amounts use the currency's minor units. For example, a sale of 2,500 cents with a provider fee of 63 cents leaves the shop 2,437 cents before refunds or disputes. Palbase's commission, where your project has one, is not in it: `palbase palpay:commission` says the rates and what this month came to. Payout permission establishes account eligibility. Check the individual charge against the payout report before marking it paid out. Sandbox transactions never transfer real funds.
 
 Read the [payout schedule](https://docs.stripe.com/connect/manage-payout-schedule) from the last merchant sync. `payout_interval` is how often Stripe schedules payouts. `manual` means a payout requires a separate request. `payout_delay_days` is the settlement delay Stripe reported for the account. Stripe determines how to count the days. Leave missing values unknown.
 
-When Stripe reports the [balance transaction](https://docs.stripe.com/api/balance_transactions/object), `charge_balance` shows the original charge's gross amount, total fee and net amount in its **settlement currency**. The fee already includes any service fee charged to the shop. In the example above it is 68 cents. Check the currency before comparing amounts. Later refunds affect `proceeds` separately. `available_on` and `status` describe availability in the connected account's Stripe balance. Only a matched payout identifies which transfer included the charge.
+When Stripe reports the [balance transaction](https://docs.stripe.com/api/balance_transactions/object), `charge_balance` shows the original charge's gross amount, total fee and net amount in its **settlement currency**. Check the currency before comparing amounts. Later refunds affect `proceeds` separately. `available_on` and `status` describe availability in the connected account's Stripe balance. Only a matched payout identifies which transfer included the charge.
 
 Keep both open results under review.
 

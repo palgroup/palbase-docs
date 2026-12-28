@@ -86,17 +86,19 @@ A trial takes `--input` as a run does. It is given **none of the project's secre
 | `on` | What it means |
 |---|---|
 | `push` | A push to a branch. `branches`, `tags` and `paths` narrow it; without any of them it is every branch and no tag. |
-| `pull_request` | A pull request opened or pushed to. `branches` are the ones it asks to be merged into; `paths` are the files it changes. |
+| `pull_request` | A pull request opened, pushed to, or marked as ready. `branches` are the ones it asks to be merged into; `paths` are the files it changes. `drafts: false` waits until it is no longer a draft. |
+| `merge_group` | GitHub's merge queue asks whether a change may go in: [The merge queue](#the-merge-queue). |
+| `comment` | A comment on a pull request that begins with one of `commands`: [A command in a pull request](#a-command-in-a-pull-request). |
 | `schedule` | Cron expressions in UTC, read from the default branch's workflows: `schedule: ["0 6 * * *"]`. |
 | `workflow_run` | The end of another workflow's run: [One workflow after another](#one-workflow-after-another). |
 
 `*` in a name is anything within one part of it, and `**` is anything at all: `release/*`, `src/**`. A push whose newest commit has `[skip ci]` in its message starts nothing. Every workflow can also be [started by hand](#starting-a-run-by-hand), and one without `on` is started no other way.
 
-`only` keeps one job to some of the runs, and a job whose `only` does not match is left out, together with the jobs that need it. It takes the same `push` and `pull_request`, and two more:
+`only` keeps one job to some of the runs, and a job whose `only` does not match is left out, together with the jobs that need it. It takes the same `push`, `pull_request`, `merge_group` and `comment`, and two more:
 
 | `only` | When the job runs |
 |---|---|
-| `push`, `pull_request` | On those events, narrowed as under `on`. A run started by hand or by the clock counts as a push to its branch. |
+| `push`, `pull_request`, `merge_group`, `comment` | On those events, narrowed as under `on`. A run started by hand or by the clock counts as a push to its branch. |
 | `schedule` | In the runs a schedule starts, and in no push's. |
 | `manual` | When it is named in a run started by hand, and never by itself. `branches` narrow where: `manual: { branches: [main] }`. |
 
@@ -123,6 +125,36 @@ jobs:
 
 The runs of every workflow of the repository that names the same lock take turns, in their order. Of the pushes that wait only the newest is run: a later push to the branch takes the place of the one that has not begun. A run of a tag or one started by hand waits its turn and gives it up to nobody.
 
+With `lock: { name: release, newest_only: true }` they do too: of all this workflow's runs that wait for the lock, however each was started, the newest alone is left. It is for work whose last word is the only one that counts, such as a sync a program asks for many times an hour. What has begun is finished here as well.
+
+### The merge queue
+
+A repository with GitHub's merge queue tests each change on the branch as it will be, before it goes in. A workflow that names `merge_group` runs for that, and its checks are the ones the queue waits for:
+
+```yaml
+on:
+  pull_request:
+  merge_group: { branches: [main] }      # the branch the queue is for
+```
+
+A run of the queue is of what is not merged yet. It is not a release, so in a production environment its jobs with a [key to the project](#a-key-to-the-project) are held, and no `workflow_run` follows it. Keep releases to `push`, which comes once the change is in. When GitHub takes a change out of the queue, its runs that go on are cancelled.
+
+### A command in a pull request
+
+```yaml
+# .palbase/workflows/preview.yml
+on:
+  comment: { commands: [/preview] }
+
+jobs:
+  preview:
+    runner: linux
+    steps:
+      - ./scripts/preview.sh "$PALBASE_PULL_REQUEST" "$PALBASE_COMMENT"
+```
+
+`/preview` at the start of a comment runs this at the pull request's newest commit, and the whole comment is in `PALBASE_COMMENT`, up to 8 KiB. Only the comments of those who may push to the repository are commands. On a pull request from a fork such a comment also lets its code run, without secrets as ever.
+
 ### Starting a run by hand
 
 ```sh
@@ -132,6 +164,8 @@ palbase workflows:run release.yml undo        # the same, where there is more th
 ```
 
 In Studio it is **Cloud › Pipelines › Run**, with the workflows, jobs and values of the branch you choose.
+
+While machines are short, a run somebody started goes before a push's, and a push's before a scheduled one. `--background` says that nobody waits for this one either. None is passed over for long: an hour's wait makes up for all of it.
 
 A run can ask for values. The workflow names them under `inputs`, and a job takes the ones it lists, as variables of its steps:
 
@@ -213,6 +247,7 @@ Sent to a connected repository's id instead, with `branch`, the workflow runs on
 - Whoever sends it is the project's admin or holds its secret key, and has let its jobs go to production by sending it. Run again with `workflows:retry`, such a job is held until somebody lets it.
 - It names no `secrets`, because a secret is never read back: give a job what it needs as a `secret` input. It is given no token that writes to the repository either.
 - It has the repository's caches to read and leaves them as they are. A run of no repository keeps the project's own, under `cache` without a `key`.
+- A workflow it [calls](#a-workflow-another-one-calls) is sent beside it, `"called": {"build.yml": "…"}`. With a repository, one that is not sent is read from the commit.
 - Nothing is written on a commit, and no [`workflow_run`](#one-workflow-after-another) follows it.
 
 ### One workflow after another
@@ -244,11 +279,63 @@ The run that starts has the **commit, branch and tag of the one that ended**, so
 
 At most three runs follow one another, and a trial is not followed. A workflow that names one the repository does not have shows as a problem on the push.
 
+### A workflow another one calls
+
+What several workflows do the same way is written once, in a file of its own, and a job calls it:
+
+```yaml
+# .palbase/workflows/build-app.yml
+version: 1
+
+inputs:
+  APP:
+  CHANNEL: { default: beta }
+
+jobs:
+  build:
+    runner: mac
+    inputs: [APP, CHANNEL]
+    steps: ['./scripts/build.sh "$APP" "$CHANNEL"']
+    artifacts: [build]
+    outputs: [VERSION]
+  check:
+    runner: linux
+    needs: [build]
+    steps: [./scripts/check.sh build]
+```
+
+```yaml
+# .palbase/workflows/release.yml
+jobs:
+  plan:
+    runner: linux
+    outputs: [CHANNEL]
+    steps: ['./scripts/plan.sh >> "$PALBASE_OUTPUT"']
+  notes:
+    workflow: build-app.yml
+    needs: [plan]
+    with:
+      APP: notes
+      CHANNEL: { from: needs.plan.outputs.CHANNEL }
+  tell:
+    runner: linux
+    needs: [notes]
+    steps: ['./scripts/tell.sh "$NEEDS_NOTES_VERSION"']
+```
+
+The jobs of the called workflow are jobs of this run, `notes / build` and `notes / check`, each on a machine of its own.
+
+- A job that calls has `workflow`, `with`, `needs`, `when`, `if` and `only`, and nothing of a machine. The called workflow's first jobs wait for what it needs and start with its artifacts.
+- `with` gives the called workflow's `inputs`: a text, or `from` an input (`inputs.CHANNEL`) or what a job before it left. An input without a `default` has to be given. A `secret` input takes a secret input of the same name, `{ from: inputs.PASSWORD }`. Nothing else of the calling workflow reaches it, its `env` among that.
+- To the jobs that need it the call is one job. It fails when a job in it does, and its outputs are those of all its jobs, so no two of them leave the same name.
+- The called file is the commit's own, as the calling one is. Its `on` and `newest_only` say nothing here, and a `lock` beside its `jobs` is refused: give it to the jobs that need it.
+- A called workflow may call others, and all their jobs count towards the run's 64. `palbase workflows:run release.yml notes/build` names one of them.
+
 ## A job
 
 | Field | What it is |
 |---|---|
-| `runner` | The machine, by its size: `linux`, `linux-4`, `linux-8`, `linux-16` or `mac`. [The machine](#the-machine) says what each has and costs. |
+| `runner` | The machine, by its size: `linux`, `linux-4`, `linux-8`, `linux-16`, `linux-arm` or `mac`. [The machine](#the-machine) says what each has and costs. |
 | `steps` | What runs, in order. A step is a command, or `run` with `name`, `dir`, `env`, `secrets` and `when`. |
 | `needs` | The jobs that come before it. Jobs that do not need each other run side by side. |
 | `when` | What the jobs it needs came to: `success` (the default), `failure` or `always`. |
@@ -260,12 +347,14 @@ At most three runs follow one another, and a trial is not followed. A workflow t
 | `permissions` | What its steps may do in the project, in another cloud and in the repository: [A key to the project](#a-key-to-the-project), [Another cloud](#another-cloud-without-a-secret), [A token for the repository](#a-token-for-the-repository). |
 | `image` | A container image its steps run in, in place of the machine itself. On Linux only. |
 | `services` | Databases and the like, started before the first step. On Linux only. |
-| `matrix` | Runs the job once for each combination of values. |
+| `matrix` | Runs the job once for each combination of values, written here or [left by a job](#a-matrix). |
+| `approval` | `true` holds the job in every run until [one of you lets it go](#a-job-that-waits-for-one-of-you). |
 | `cache` | Folders kept between runs. |
 | `outputs` | The names of the values it leaves to the jobs that need it. |
 | `artifacts` | Files kept when the job ends, and given to the jobs that need it. |
 | `timeout` | From `1m` to `6h`; an hour when left out. |
 | `lock` | A name shared by jobs that must never run at the same time, in any run. For whole runs, name it [beside `jobs`](#what-starts-a-run). |
+| `workflow`, `with` | [Another workflow](#a-workflow-another-one-calls) in the place of a machine and steps. |
 | `history` | `true` checks out every commit, branch and tag, and not the run's commit alone. |
 
 ### The machine
@@ -278,15 +367,18 @@ Each job has a virtual machine of its own, made for it and gone with it. It reac
 | `linux-4` | 4 | 16 GiB | 100 GiB | $0.012 | |
 | `linux-8` | 8 | 24 GiB | 200 GiB | $0.022 | |
 | `linux-16` | 16 | 56 GiB | 300 GiB | $0.042 | |
+| `linux-arm` | 4 of an ARM64 processor | 8 GiB | about 23 GB free | $0.008 | |
 | `mac` | 6 of an M4 Pro | 12 GiB | about 20 GB free | $0.062 | 100 minutes |
 
-A job is counted to the second, from when its machine begins it until it ends. Waiting for a machine costs nothing. The free minutes are the project's, all its environments together. On Free, a runner whose minutes are used up starts no job until the month turns, and the larger Linux machines are for Pay as you go. A job that may not start ends at once and says why; one that is running goes on to its end.
+A job is counted to the second, from when its machine begins it until it ends. Waiting for a machine costs nothing. The free minutes are the project's, all its environments together. On Free, a runner whose minutes are used up starts no job until the month turns, and the Linux machines without free minutes are for Pay as you go. A job that may not start ends at once and says why; one that is running goes on to its end.
 
-A **Linux** machine runs Ubuntu 24.04. Docker, with Buildx and Compose, is running, and a C toolchain and the Postgres, MySQL, Redis and SQLite clients are installed.
+A **Linux** machine runs Ubuntu 24.04. Docker, with Buildx and Compose, is running. It takes a public image of Docker Hub from Google's copy of the Hub where that has it, which leaves the Hub's own limit on pulls to the rest. A C toolchain and the Postgres, MySQL, Redis and SQLite clients are installed. `linux-arm` is the same machine on an ARM64 processor, for images and programs that are to run on one: what it builds is `linux/arm64` without emulation.
+
+An **Android app** is built on Linux, on any machine but `linux-arm`: Google has no build tools for that one. `ANDROID_HOME` is set and the SDK's licence is accepted, so `./gradlew bundleRelease` fetches the platform and the build tools your project names, and the NDK if it names one. A step that needs another package takes it with `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`.
 
 A **Mac** runs macOS 27 on Apple silicon, logged in, with Xcode 27, Metal's compiler and the iPhone and iPad simulators, Homebrew, CocoaPods, fastlane, SwiftLint, SwiftFormat, XcodeGen and xcbeautify. A Mac app's own UI tests run there as an iPhone app's do, and AppleScript may drive another app, such as Finder. It runs no containers.
 
-Both have Git, Node, Go, Java, Bun and `uv`. Another version of a language is fetched when the repository names one: `.nvmrc`, `go.mod`, `.python-version`, `.tool-versions` and `mise.toml` are read. A step adds what neither has, `mise use --global rust@stable` for one.
+Both have Git, Node, npm, pnpm, Yarn, Go, Java, Bun and `uv`. Another version of one is fetched when the repository names it: `.nvmrc`, the `packageManager` of `package.json`, `go.mod`, `.python-version`, `.tool-versions` and `mise.toml` are read. A step adds what neither has, `mise use --global rust@stable` for one.
 
 ```yaml
 app:
@@ -331,6 +423,8 @@ A step leaves a variable to the ones after it by writing `NAME=value` to the fil
 echo "VERSION=$(git describe --tags)" >> "$PALBASE_ENV"
 ```
 
+A name that begins with `PALBASE_` is the platform's and fails the step. Your own program that reads such a name takes it in the command: `PALBASE_NODES=/usr/bin/node node smoke.js`.
+
 Every step is also told what it runs for:
 
 | Variable | What it holds |
@@ -338,10 +432,12 @@ Every step is also told what it runs for:
 | `CI`, `PALBASE_PIPELINES` | `true` |
 | `PALBASE_URL` | The project's address in this environment, `https://<ref>.palbase.studio` |
 | `PALBASE_REPOSITORY`, `PALBASE_SHA` | `acme/shop`, and the commit |
+| `PALBASE_BASE_SHA` | The commit the change is on: the branch's before the push, the pull request's base, or the one before it in the merge queue. A new branch, a tag, a schedule and a run that is asked for have none. |
 | `PALBASE_WORKFLOW` | The workflow's name |
-| `PALBASE_EVENT` | `push`, `pull_request`, `schedule`, `manual` or `workflow_run` |
+| `PALBASE_EVENT` | `push`, `pull_request`, `merge_group`, `comment`, `schedule`, `manual` or `workflow_run` |
 | `PALBASE_BRANCH`, `PALBASE_TAG` | The branch or the tag. A pull request's branch is the one it goes into. |
 | `PALBASE_PULL_REQUEST` | The pull request's number |
+| `PALBASE_COMMENT` | The comment that started the run |
 | `PALBASE_RUN_NUMBER`, `PALBASE_RUN_ID`, `PALBASE_JOB` | The run and the job |
 | `PALBASE_TRIAL` | `true` in a trial |
 
@@ -379,6 +475,27 @@ test:
 ```
 
 This is four jobs. Each value reaches the steps as `MATRIX_<NAME>`, in capitals. A run takes 64 jobs at most, each of a matrix's counted.
+
+The values may come from a job before it, which knows them only as it runs, such as the packages a push changed:
+
+```yaml
+jobs:
+  plan:
+    runner: linux
+    history: true
+    outputs: [PACKAGES]
+    steps:
+      - echo "PACKAGES=$(./scripts/changed.sh "$PALBASE_BASE_SHA" | jq -Rnc '[inputs]')" >> "$PALBASE_OUTPUT"   # ["api","web"]
+  test:
+    runner: linux
+    needs: [plan]
+    matrix:
+      package: { from: needs.plan.outputs.PACKAGES }
+    steps:
+      - npm test --workspace "$MATRIX_PACKAGE"
+```
+
+The value is a JSON list of texts, numbers or `true` and `false`. Of an empty list there is nothing to run, and the job is skipped. The job is one in the run until its values are there.
 
 ### A job that depends on what came before
 
@@ -425,6 +542,18 @@ An `if` compares with `==` and `!=`, joins with `&&` and `||`, and takes `!` and
 - A name the workflow does not have is a problem of the file, at its line, and not a condition that never holds.
 - A value that holds a secret fails the step that writes it. A job leaves 32 values at most, 64 KiB together, and a job with a matrix leaves none.
 
+### A job that waits for one of you
+
+```yaml
+  publish:
+    runner: linux
+    needs: [test]
+    approval: true
+    steps: [./scripts/publish.sh]
+```
+
+Once `test` has succeeded, `publish` is `held` until a member of the project lets it go, in Studio or with `palbase workflows:allow <run>`. The rest of the run goes on without it. It is so in every run, one you started yourself among them, and again when the job runs again. The run says who let it go. A job nobody lets go is cancelled after 30 days.
+
 ### Artifacts and caches
 
 `artifacts` are the files a job is for: the package it built, a report. They are kept when it ends, a failed job's too, and a job that needs it starts with them at the same paths:
@@ -445,7 +574,9 @@ Download them with `palbase workflows:artifacts <run> --job build --to dist.tar.
 
 The job that needs them takes what is named under `artifacts` and nothing else: an archive that holds another file is refused, and so is one whose files are reached through a link: name them by the folder it leads to. A job that builds with other people's code can therefore not write over the scripts or the settings of the one that has your keys.
 
-A `cache` only saves time, and a run never depends on it. Its `key` names the files that decide what it holds, such as a lockfile. While they are unchanged the cache is used as it is; once they change, the newest one is brought and a new one is kept when the job succeeds. A branch reads its own caches and the default branch's.
+A `cache` only saves time, and a run never depends on it. Its `key` names the files that decide what it holds, such as a lockfile. While they are unchanged the cache is used as it is; once they change, the newest one is brought and a new one is kept when the job succeeds. A branch reads its own caches and the default branch's. Without a `key`, every run keeps a new one.
+
+`read_only: true` brings the newest cache of the same `paths` and keeps none. One job can then fill what many read, such as a nightly build of the whole project for the tests of every push.
 
 One archive holds 4 GiB at most, compressed. A project keeps 50 GB of artifacts and caches, and the oldest go first.
 
@@ -472,6 +603,24 @@ release:
 ```
 
 It is masked in the whole job's log. The steps share one machine all the same, so what must never meet the build belongs in a job of its own, which takes the build's `artifacts`.
+
+### A key a step comes by itself
+
+A step can ask another service for a key that lasts an hour. Have it hidden too, by writing it to the file `$PALBASE_MASK`, a line each, before anything prints it:
+
+```sh
+key=$(curl -fsS https://keys.example.com/hour -H "Authorization: Bearer $KEYS_TOKEN" | jq -r .key)
+echo "$key" >> "$PALBASE_MASK"
+echo "UPLOAD_KEY=$key" >> "$PALBASE_ENV"     # for the steps after this one
+```
+
+From there on it is masked in the job's log, and no output of the job may hold it.
+
+Palbase takes each line out of the file as it reads it, within a second. A step that goes on to run code you don't trust with the key waits until it is gone:
+
+```sh
+while grep -q . "$PALBASE_MASK"; do sleep 0.1; done
+```
 
 ### A secret for some branches alone
 
@@ -537,7 +686,7 @@ What the cloud is told, once:
 | Audience | `sts.amazonaws.com` for AWS, `api://AzureADTokenExchange` for Azure; what you set for others |
 | Subject | `environment:<ref>:repository:<owner>/<name>@<number>:ref:refs/heads/<branch>` |
 
-`<ref>` is the environment's, as in its address, and `<number>` is GitHub's for the repository (`gh api repos/<owner>/<name> --jq .id`): neither ever becomes another's. For a tag the subject ends in `ref:refs/tags/<tag>`, for a pull request in `pull_request`, for [a workflow you sent](#a-workflow-you-send) in `request`, and where that is of no repository it is `environment:<ref>:request`. Compare the whole of it. A rule that ends in `*` trusts every branch, also one anybody on the team can push.
+`<ref>` is the environment's, as in its address, and `<number>` is GitHub's for the repository (`gh api repos/<owner>/<name> --jq .id`): neither ever becomes another's. For a tag the subject ends in `ref:refs/tags/<tag>`, for a pull request in `pull_request`, for the merge queue in `merge_group`, for [a workflow you sent](#a-workflow-you-send) in `request`, and where that is of no repository it is `environment:<ref>:request`. Compare the whole of it. A rule that ends in `*` trusts every branch, also one anybody on the team can push.
 
 The token says more for a cloud that reads it: `environment`, `production`, `repository`, `ref`, `sha`, `event_name`, `workflow`, `job`, `run_id`, `run_number` and, where one of you let the job go, `allowed_by`.
 
@@ -578,12 +727,14 @@ A log is kept for 90 days and holds up to 64 MiB of a job. The repository is the
 
 Your own server hears of runs from two [webhooks](https://palbase.studio/docs/server/webhooks): `pipelines.run.started` when a run's first job has its machine, and `pipelines.run.ended` when the run succeeded, failed or was cancelled. Each carries the repository and the run, with its workflow, its commit and how it ended.
 
+You also hear of a failure nobody was there to see. When a workflow starts to fail on a branch or a tag the repository [releases from](#a-key-to-the-project), the organization's owners get an email with a link to the run, and your webhooks hear `pipelines.run.failing`. This is about the runs of a push, of a schedule and of a workflow that follows another. You are told once until the workflow works there again. A pull request shows its own failures, and a run you started shows them where you started it.
+
 ## Limits
 
 | What | Limit |
 |---|---|
 | Jobs of a project at a time | 20, and 2 on Free |
-| Jobs of a run | 64 |
+| Jobs of a run | 64, those of a matrix and of the workflows it calls among them |
 | Steps of a job | 100 |
 | Services of a job | 8 |
 | Inputs of a workflow | 32 |

@@ -13,7 +13,7 @@
 > is the deploy; the CLI (`npx palbase`) does the rest — client apps, payment
 > channels, the IAP catalog, environments, tokens.
 
-SDKs these pages teach: palbase 0.188.0, palbase-android 0.68.1, palbase-swift 0.84.1
+SDKs these pages teach: palbase 0.191.0, palbase-android 0.68.1, palbase-swift 0.84.1
 
 Every page is named below. What each one covers is in its section's index — the first link of each section — one fetch further.
 
@@ -289,6 +289,9 @@ Every page is named below. What each one covers is in its section's index — th
 - [Ads: what each page covers](https://palbase.studio/llms/ads.txt)
 - [Ads](https://palbase.studio/docs/ads/overview)
 - [Ad Rewards](https://palbase.studio/docs/ads/rewards)
+- [Live Ads](https://palbase.studio/docs/ads/live-ads)
+- [Advertise](https://palbase.studio/docs/ads/advertise)
+- [Ads in Flutter](https://palbase.studio/docs/ads/flutter)
 
 ## Simulators
 
