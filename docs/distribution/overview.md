@@ -112,12 +112,13 @@ A platform whose own users have no Palbase account — a product studio that run
 | Tab | What it holds |
 |---|---|
 | Overview | The Apple account and the Google Play connection (connect, check again, disconnect), the linked apps (**Link an app**), and packages made per week |
-| Packages | Every package, newest first. A package's page sends it (**Send to TestFlight**, **Send to internal testing**, **Send again**), follows its deliveries, gives it to a group (**Give to a group**), changes what testers read (**Edit what to test**), plans **Send to Beta App Review**, **Answer export compliance** and **Expire the build**, and downloads an Android package's **Signed bundle** |
+| Packages | Every package, newest first. A package's page sends it (**Send to TestFlight**, **Send to a testing track**, **Send again**), follows its deliveries, gives it to a group (**Give to a group**), changes what testers read (**Edit what to test**), plans **Send to Beta App Review**, **Answer export compliance** and **Expire the build**, and downloads an Android package's **Signed bundle** |
 | Groups | An iOS app's groups of testers: make, rename, delete, set their testers |
 | Actions | What waits for a person's yes, and what was done, declined or failed |
 | TestFlight | An iOS app's test information for Beta App Review, and what testers sent back |
 | Health | An iOS app's App Store Connect webhook (**Ping**, **Make again**), testers' crashes and screenshots, and the App Store's crash data; an Android app's Play vitals ([App Health](https://palbase.studio/docs/distribution/health)) |
 | App Store | An iOS app's App Store page (each language's text, its categories and screenshots), planned and confirmed, and the version App Review gets: what is missing, **Send to App Review**, **Withdraw from App Review**, **Release** and the phased release |
+| Google Play | An Android app's tracks: what each gives out, to how many people and how far its review is; **Start a release**, **Change the share**, **Give to everyone**, **Halt** and **Resume**, each planned and confirmed |
 
 ## Events
 

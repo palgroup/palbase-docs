@@ -175,6 +175,30 @@ curl -s https://palbase.studio/v1/connect/token -H 'content-type: application/js
 
 The answer has the `token` (shown this once), the project, its organization's name and its environments. Use the token as any other, `new PalbaseCloud({ token })`: it [reaches that project alone](https://palbase.studio/docs/getting-started/access-tokens#a-platform-let-into-one-project). `GET /v1/connection` reads the connection with it, `POST /v1/connection/renew` makes it last 90 days from now (the token stays the same: call it daily), and `DELETE /v1/connection` lets it go. A token that has ended answers `401`: ask again.
 
+## A typed client for an app you build
+
+`palbase apps:sync` writes an app the typed client of its backend, in the app's own repository. A platform that builds its customers' apps on its server makes the same file there with `backendClient`, from the contract the machine's serving build answers, and commits it to the app's repository:
+
+```ts
+import { mkdir, writeFile } from "node:fs/promises";
+import { backendClient, PalbaseCloud } from "palbase/cloud";
+
+const cloud = new PalbaseCloud({ token: process.env.PALBASE_TOKEN! });
+const ref = "abcd1234efgh"; // the customer's environment
+
+// What the build that serves on the machine "backend" answers now.
+const { data: contract } = await cloud.project(ref).machines.getMachineContract({ path: { name: "backend" } });
+const source = backendClient(contract, { language: "swift", name: "backend", machine: "backend" });
+
+await mkdir("app/Services/Generated", { recursive: true });
+await writeFile("app/Services/Generated/Backend.swift", source);
+```
+
+- `language` is `swift` for iPhone and Mac, `kotlin` for Android. The app calls the backend by `name` (`pb.backend.rooms.create(…)`), and `machine` is the machine its Palbase configuration names.
+- The file holds no address and no key: one client serves every environment whose backend answers the contract, and the app's configuration chooses which.
+- Write it again when the backend changes. A route or a field that went away then stops the app's build, and not a call on someone's phone. The same contract makes the same bytes, and a route added is lines added, so two branches that each add one merge as any code does.
+- `backendClient` runs where it is called and sends nothing. It throws on a contract no client can be made from, and says why.
+
 ## Billing events to your server
 
 Register your organization's endpoint once, and each of your projects' billing events reaches it as it happens — with its `ref`, its name and the amounts:

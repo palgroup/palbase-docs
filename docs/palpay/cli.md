@@ -253,10 +253,10 @@ palpay_demo palpay:go-live --sandbox --file - --yes --out "$work/owner.json" < "
 rm "$work/shop.json"
 ```
 
-- When the answer names a `file`, the owner still has to agree. Open the address in it, or let only the person who may bind the business open it. It works once: run `palpay:go-live --sandbox --out` with a new file for another.
+- When the answer names a `file`, the owner still has to agree. Open the address in it, or let only the person who may bind the business open it. For a real shop Stripe may ask them for an identity document and a selfie there. It works once: run `palpay:go-live --sandbox --out` with a new file for another.
 - When the answer has `"selling": true`, the shop is open. There is no page and no file.
 - `shop_details_refused` names the detail to correct. Send the whole file again.
-- Without `--out`, a shop that is not open yet answers with `missing_details`: what the file can still add before the owner's page is made.
+- Without `--out`, a shop that is not open yet answers with `missing_details`: what the file can still add before the owner's page is made. `unverified_details` names what the file gave and Stripe could not verify: correct it if it is wrong, or leave it to the owner, who proves it on their page.
 
 After the owner returns, ask for the state. The return page alone does not confirm it.
 

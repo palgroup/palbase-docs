@@ -73,16 +73,26 @@ The backend needs the environment's address and a key to run. Two commands give 
 palbase test --users alice,bob --base-url http://localhost:8080 -- bun test ./tests
 ```
 
-## Reviewing a build in Pipelines
+## Your workflows
 
-Pipelines is in private preview. If your project is enrolled, select its environment and inspect the approved build before starting a run.
+[Pipelines](https://palbase.studio/docs/machines/pipelines) runs a repository's `.palbase/workflows` on machines of ours. From the repository's folder:
 
 ```sh
-palbase pipelines:plan
+palbase workflows:try --follow       # run what is on this computer, before you push it
+palbase workflows:runs               # newest first
+palbase workflows:logs 42 --follow
+```
+
+## Reviewed builds
+
+A project enrolled in the private preview of reviewed builds also has commands that show a commit's build before it starts. They need no workflow in the repository; every other project uses its workflows.
+
+```sh
+palbase pipelines:plan   # the commit, the build's steps and its limits
 palbase pipelines:runs
 ```
 
-Check the commit, build steps and resource limits in the plan. Use `palbase pipelines:logs <run-id> --follow` to follow a run from the list. If the repository connection changes, read the plan again to get the new revision.
+`palbase pipelines:logs <run-id> --follow` follows a run from the list. If the repository connection changes, read the plan again to get the new revision.
 
 ## In CI
 

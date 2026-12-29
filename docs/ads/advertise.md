@@ -2,9 +2,9 @@
 
 # Advertise
 
-Show an ad of yours in the apps and sites of other Palbase customers. You open no ad account: paste a link, look at the draft, send it.
+Show an ad of yours in the apps and sites of other Palbase customers. You open no ad account: paste a link, look at the draft, send it, and put money on it. You pay for taps, never for being shown.
 
-> **Note:** Showing an ad costs nothing yet. Before that changes you are told what it costs and choose what to spend. No ad of yours starts to cost by itself.
+> **Note:** Ads are being sold to one organization after another. Until they are sold to yours, you can make an ad and have it looked at, and Studio says so where you would add money. Write to support to be among the first.
 
 ## Make the ad
 
@@ -34,7 +34,7 @@ palbase ads:own:change <id> --title "Talk it out" --countries DE,AT --tall poste
 
 ## Send it
 
-Palbase looks at every ad before anybody sees it, under the [ad rules](/legal/ads-rules), and opens each of its links. An approved ad starts by itself. The owners of the organization get an email with the answer, and with the reason when it is no.
+Palbase looks at every ad before anybody sees it, under the [ad rules](/legal/ads-rules), and opens each of its links. An approved ad starts once it has money. The owners of the organization get an email with the answer, and with the reason when it is no.
 
 ```bash
 palbase ads:own:send <id>
@@ -42,13 +42,28 @@ palbase ads:own:send <id>
 
 A change to an ad that is on needs a new look too. People keep seeing the approved version until then. Whether an ad is also fit for apps for children is Palbase's to say.
 
+## Pay for it
+
+An ad's page in Studio has its money:
+
+| What you set | What it is |
+|---|---|
+| Price of a tap | $0.05 to $20. $0.25 unless you say. A higher price is shown more |
+| Most in a day | Up to $10,000, and at least the price of one tap. $5 unless you say. The day is in UTC |
+
+**Add money** puts $20 or more on the ad from your organization's card, with an invoice, or $1 or more from what its own apps [earned](https://palbase.studio/docs/ads/live-ads#what-you-earn). Only an owner or admin of the organization can. The price and the limit can be changed at any time, without a new look.
+
+The ad never spends more than it has, or than its day allows. When its money ends it stops within seconds. A phone that had already loaded it may show it for up to 10 more minutes, and those taps cost nothing. Taps that are not a person's own doing are counted and cost nothing either: the same person's again, one made before the ad could be seen, one in an app of your own.
+
+**Get money back** returns what is left to where it came from. Deleting the ad or its project does the same.
+
 ## Follow it
 
 An ad's page shows how often it was shown and tapped on each of the last 7 days, on which platforms and in which countries. `palbase ads:own:get <id>` prints the same. Each time counts once for you and once for the app that showed it, so both sides read the same number. You do not see the names of those apps.
 
 ## Stop it
 
-**Pause** stops an ad: within seconds it is given to nobody, and a phone that had already loaded it may show it for up to 10 more minutes. **Turn on** starts it again without a new look. Deleting an ad deletes its numbers.
+**Pause** stops an ad: within seconds it is given to nobody, and a phone that had already loaded it may show it for up to 10 more minutes. **Turn on** starts it again without a new look. Deleting an ad deletes its numbers and gives back the money left on it.
 
 ```bash
 palbase ads:own:pause <id>

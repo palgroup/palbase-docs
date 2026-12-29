@@ -2,9 +2,9 @@
 
 # Live ads
 
-A new app shows test ads. Turn live ads on, and the same placements show the ads of other Palbase customers. You open no ad account, change no code and release no new version.
+A new app shows test ads. Turn live ads on, and the same placements show ads that pay: those of other Palbase customers and of other ad networks. You open no ad account, change no code and release no new version. 70% of what they bring is yours.
 
-> **Note:** Live ads earn nothing yet: advertisers do not pay, and nobody is paid. Before that changes you are told how earnings are counted, and you agree to it first.
+> **Note:** Earning is being opened to one organization after another. Until it is open to yours, an app with live ads on shows Palbase's own ads alone, which earn nothing. Studio says so under **Ads → Live ads**. Write to support to be among the first.
 
 ## Turn them on
 
@@ -12,7 +12,7 @@ Live ads are turned on for one app at a time, in the production environment. In 
 
 1. **Its page.** Palbase finds an iPhone app in the App Store by its bundle and an Android app in Google Play by its package. For a site it is the site's address. Paste the link when it is not found.
 2. **Who it is for.** 13 and older, or children too, as its store page says.
-3. **The [publisher terms](/legal/ads-publisher).** Your organization's invoice details are asked once, for the day live ads earn.
+3. **The [publisher terms](/legal/ads-publisher).** Your organization's invoice details are asked once: what the app earns is paid under them.
 
 In the terminal:
 
@@ -29,15 +29,36 @@ An iPhone or Android app is known by its own key, the one [`palbase apps:sync`](
 
 ## Which ad is shown
 
-Palbase chooses among the ads that fit the placement, the platform and the country, and gives the one the person has seen least. A project's own ads are never shown in its own apps. When no ad fits, `show` answers `no_ad` and a banner takes no room: a live app shows no test ads in their place.
+Palbase chooses among the ads that fit the placement, the platform and the country, and gives the one that brings the most. A customer's ad brings its price for a tap, so what counts is that price and how often people tap the ad. In an iPhone or Android app, other ad networks are asked at the same time what they pay, and the highest price wins; **Ads → Live ads** names them. A person does not get the same ad again and again. An organization's own ads are never shown in its apps, and Palbase's own ads show where no other fits. When there is none either, `show` answers `no_ad` and a banner takes no room: a live app shows no test ads in their place.
 
 - A banner shows an ad's icon and title.
 - A full-screen spot shows a picture that fits the way the screen is held, or a video.
 - A rewarded spot shows only ads that have a video.
 
+## What you earn
+
+| The ad | What it brings | What you get |
+|---|---|---|
+| Another customer's | The price of a tap, for each tap that counts | 70% |
+| Another network's | What the network pays for showing it | 70%, once the network has paid |
+| Palbase's own | Nothing | Nothing |
+
+Some taps earn nothing: the same person's again, one made before the ad could be seen, one from a test device, and one whose phone or browser did not show it is a real one with your app on it. **Ads → Earnings** shows how many there were, and why.
+
+- An iPhone app proves itself through App Attest and needs nothing from you.
+- An Android app needs its [signing certificate](https://palbase.studio/docs/apps/overview) in **Apps**. Without one its ads show and earn nothing.
+
+A month is counted in UTC and closed on the 5th of the next one. Under your organization's **Ad earnings** an owner or admin chooses where the earnings go: off the Palbase bill, to ads of your own, or to a bank account on the 21st, from $50 on.
+
+## Your site's app-ads.txt
+
+Ad buyers check that whoever sells an app's ads may do so. They read a file named `app-ads.txt` on the site that the app's store page names. Without the lines Palbase gives you there, many networks offer less or nothing. A site or a web app needs no such file.
+
+**Ads → Live ads** shows the lines and whether your site has them. Add them to the file you have: it holds the lines of every service that sells your ads, and each keeps its own. When the site runs on Palbase and has no such file, one click there makes it answer with Palbase's.
+
 ## Apps for children
 
-An iPhone app or a site that is for children too gets only the ads Palbase marked as fit for children. An Android app that is for children too keeps its test ads: Google Play lets it show ads of the services on Google's own list alone, and Palbase is not on it yet.
+An iPhone app or a site that is for children too gets only the ads Palbase marked as fit for children, and none of another network's. An Android app that is for children too keeps its test ads: Google Play lets it show ads of the services on Google's own list alone, and Palbase is not on it yet.
 
 ## Your own phone
 
@@ -56,4 +77,8 @@ palbase ads:devices:add <id> --name "My phone"
 
 ## What the app's people are told
 
-An ad says it is one. Palbase reads no advertising ID, builds no profile and follows nobody across apps. The advertiser sees how often its ad was shown and tapped by day, platform and country. It sees neither your app's name nor who saw it. Say in your privacy policy that the app shows ads.
+An ad says it is one. Palbase reads no advertising ID, builds no profile and follows nobody across apps. An advertiser sees how often its ad was shown and tapped by day, platform and country. It sees neither your app's name nor who saw it.
+
+Other ad networks are told the app's name and store page, the size of the spot, the phone's make, model, system version, language and country, and the first part of its internet address. They are not told who the person is or the whole address. An ad of theirs then loads from their own servers, as a web page does, and those see the phone's address.
+
+Say in your privacy policy that the app shows ads. In the App Store's privacy answers and Google Play's Data safety form, count what the networks see as collected for third-party advertising.

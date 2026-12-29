@@ -4,8 +4,6 @@
 
 A repository says what to run in its **workflows**, the `.yml` files in its `.palbase/workflows` folder. Every push, pull request or schedule that a workflow names starts a **run** of it: its **jobs** each get a clean machine of their own, your commands run there, and the machine is gone when they end. What the commands do is up to you: test, build, package, sign, upload, deploy.
 
-Pipelines is in private preview: a project that is not enrolled is answered `409` when it connects a repository.
-
 ## Quick example
 
 ```yaml
@@ -370,9 +368,13 @@ Each job has a virtual machine of its own, made for it and gone with it. It reac
 | `linux-arm` | 4 of an ARM64 processor | 8 GiB | about 23 GB free | $0.008 | |
 | `mac` | 6 of an M4 Pro | 12 GiB | about 20 GB free | $0.062 | 100 minutes |
 
+What a job on `linux`, `linux-4`, `linux-8` or `linux-16` sends to the internet is part of [the project's traffic](https://palbase.studio/docs/machines/overview#reaching-the-internet): on Free 5 GB a month go at full speed and what is past them at about 256 kbit/s, and on Pay as you go it is $0.126 a GiB past the 5 GB. What a job fetches is not counted.
+
+The `mac` and `linux-arm` machines are few, and not open to every organization yet: where they are not, a job that asks for one fails and says so. [Tell us](https://palbase.studio/docs/support/overview) that you need one.
+
 A job is counted to the second, from when its machine begins it until it ends. Waiting for a machine costs nothing. The free minutes are the project's, all its environments together. On Free, a runner whose minutes are used up starts no job until the month turns, and the Linux machines without free minutes are for Pay as you go. A job that may not start ends at once and says why; one that is running goes on to its end.
 
-A **Linux** machine runs Ubuntu 24.04. Docker, with Buildx and Compose, is running. It takes a public image of Docker Hub from Google's copy of the Hub where that has it, which leaves the Hub's own limit on pulls to the rest. A C toolchain and the Postgres, MySQL, Redis and SQLite clients are installed. `linux-arm` is the same machine on an ARM64 processor, for images and programs that are to run on one: what it builds is `linux/arm64` without emulation.
+A **Linux** machine runs Ubuntu 24.04. Docker, with Buildx and Compose, is running. It takes a public image of Docker Hub from Google's copy of the Hub where that has it, which leaves the Hub's own limit on pulls to the rest. A job can run a command shut off from the rest of the machine too, with `bubblewrap`, which `apt-get` installs. Git is there in its newest release, with a C toolchain, `jq`, `shellcheck`, and the Postgres, MySQL, Redis and SQLite clients. `linux-arm` is the same machine on an ARM64 processor, for images and programs that are to run on one: what it builds is `linux/arm64` without emulation.
 
 An **Android app** is built on Linux, on any machine but `linux-arm`: Google has no build tools for that one. `ANDROID_HOME` is set and the SDK's licence is accepted, so `./gradlew bundleRelease` fetches the platform and the build tools your project names, and the NDK if it names one. A step that needs another package takes it with `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`.
 
@@ -734,6 +736,7 @@ You also hear of a failure nobody was there to see. When a workflow starts to fa
 | What | Limit |
 |---|---|
 | Jobs of a project at a time | 20, and 2 on Free |
+| Waiting for a machine | Each project's first job goes before any other project's second. Free projects share a few of the machines, so theirs may wait while a paid project's begin |
 | Jobs of a run | 64, those of a matrix and of the workflows it calls among them |
 | Steps of a job | 100 |
 | Services of a job | 8 |

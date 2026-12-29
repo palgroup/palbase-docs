@@ -125,14 +125,20 @@ Mail your app sends goes out through [the email provider you connect](https://pa
 
 ## Renewal
 
-A name is bought for its ending's term, a year for most, and is not renewed unless you say so, at the purchase or later: **Domains › the name › Renew every year**. You agree to the most a renewal may cost, and more than that is never charged. Without renewal the name ends on its day, and its site stops answering there.
+A name is bought for its ending's term, a year for most, and is not renewed unless you say so.
+
+**By itself.** Turn it on at the purchase or later: **Domains › the name › Renew every year**. You agree to the most a renewal may cost, and more than that is never charged. The card of the account that pays is charged about 25 days before the name's last day, and the owners and admins are mailed about two weeks before that. If the card is declined they are mailed again, and it is tried again until the last day: a new card is charged as soon as it is there.
+
+**Once, now.** **Renew now** on the same page shows what it costs and until when the name is kept. Most registries take a renewal at any time. Some, such as those of `.de` and `.it`, take one in the last weeks alone, and the page says from which day.
+
+A renewal cannot be cancelled or refunded. One the registrar refuses is given back in full. Without renewal the owners and admins are mailed a month and a week before the name ends. On its last day its site stops answering there, and somebody else can register it later.
 
 ## Who may do what
 
 | | Owner, admin | Member | Access token |
 |---|---|---|---|
 | Look a name up, see the names and orders | yes | yes | yes |
-| Buy, turn renewal on or off | yes | no | no |
+| Buy, renew, turn renewal on or off | yes | no | no |
 | DNS, where the name and its subdomains lead, the registrant | yes | no | an admin's |
 
 A name is connected by an owner or an admin of the organization, wherever they do it: at the name, or by adding a domain to a site, a machine or an environment. A domain under it that anybody else adds there — someone who is an environment's Developer alone, a call with the environment's own key — has no DNS written: it says that an owner or an admin connects it, and waits.

@@ -13,7 +13,7 @@
 > is the deploy; the CLI (`npx palbase`) does the rest — client apps, payment
 > channels, the IAP catalog, environments, tokens.
 
-SDKs these pages teach: palbase 0.191.0, palbase-android 0.68.1, palbase-swift 0.84.1
+SDKs these pages teach: palbase 0.191.0, palbase-android 0.71.0, palbase-swift 0.87.0
 
 
 
@@ -1578,7 +1578,7 @@ A limit that counts refuses nothing: the use goes on and is metered.
 A project is free while it is on the Free plan — every project starts on it — while the payment account that pays for it holds it (a charge unpaid, or a payment disputed with the card's bank), and while its month is at its monthly limit ([Billing](/docs/getting-started/billing)). Everything below is the project's, all its environments together, once: a project with a production, a staging and a preview environment gets what a project of one environment gets, and its environments share it. Deleting an environment gives none of it back. Each project's limit is its own: one at its limit holds no other.
 
 - **Sizes.** Its machines are of the `shared-256` size, the one free machine size, and its databases of the `free` size — as many as it opens, three of any size in each environment at most; they share their free hours (below) ([Databases](/docs/machines/databases#sizes)). Every other size is paid for: opening a machine or a database of one, or moving one to it, is `403 size_not_available`. `palbase machines:sizes` and `palbase databases:sizes` list the sizes and which of them the environment may open now ([Machines](/docs/machines/overview#sizes)).
-- **Traffic.** It sends 5 GB a month at full speed: its machines' internet traffic, its response traffic, its files through the CDN, its databases' client traffic and its sites' traffic together. Past it, until the month ends, its machines' traffic and answers, the files its storage hands out, its databases' clients on the internet and its sites go at about 256 kbit/s; nothing is stopped, and the API's other answers are not slowed. A slowed project's downloads are paced, and one more than it may have under way at once is `429 rate_limited` with `Retry-After`. A public picture or small file the CDN answers from its own copy never reaches the project, and is neither counted nor slowed ([The CDN](/docs/backend/storage#the-cdn)). See [Reaching the internet](/docs/machines/overview#reaching-the-internet).
+- **Traffic.** It sends 5 GB a month at full speed: its machines' and its workflows' jobs' internet traffic, its response traffic, its files through the CDN, its databases' client traffic and its sites' traffic together. Past it, until the month ends, its machines' traffic and answers, the files its storage hands out, its databases' clients on the internet and its sites go at about 256 kbit/s; nothing is stopped, and the API's other answers are not slowed. A slowed project's downloads are paced, and one more than it may have under way at once is `429 rate_limited` with `Retry-After`. A public picture or small file the CDN answers from its own copy never reaches the project, and is neither counted nor slowed ([The CDN](/docs/backend/storage#the-cdn)). See [Reaching the internet](/docs/machines/overview#reaching-the-internet).
 - **Files.** 1 GiB in storage, what is made of them and what is being uploaded among them. A large file it has no room for is refused before it is sent, a copy before it is made, and past the 1 GiB nothing more is written until the month ends: `429 quota_exceeded`. What is there stays, and is read as ever.
 - **Chat messages.** 1 million messages a month, and 1 GiB of them kept. Past either, until the month ends, the project's messages go at about one a second, all its people and its server together: a send waits its turn, 10 seconds at the most, and one whose turn is further off is `429 slowed` with `Retry-After` — the SDKs keep it in their outbox and send it again. No message is lost, and reading, syncing and everything else go on at full speed. What is kept counts at its month's largest, so a project that keeps more than 1 GiB is slowed again early each month: remove old messages, or set the project's retention ([Messaging](/docs/messaging/overview#the-projects-settings)), to stay under it.
 - **Videos.** 60 minutes of video a month made ready to play. Past them, until the month ends, a new one stays as it was sent (`video_quota_exceeded`) ([Videos](/docs/backend/videos)).
@@ -1627,7 +1627,7 @@ Each item's free quota is the project's, its environments together.
 | Workflows' jobs on `linux-16`: 16 vCPU, 56 GB | — | $0.042 a minute |
 | Workflows' jobs on `linux-arm`: 4 vCPU of an ARM64 processor, 8 GB | — | $0.008 a minute |
 | Workflows' jobs on `mac`: 6 cores of an M4 Pro, 12 GB | 100 minutes | $0.062 a minute |
-| Traffic out: machines, responses, database clients and sites together | 5 GB | $0.126 a GiB |
+| Traffic out: machines, workflows' jobs, responses, database clients and sites together | 5 GB | $0.126 a GiB |
 | Videos made ready to play, by how long they play | 60 minutes | $0.0315 a minute |
 | Machine images and sites' build caches | 1 GiB | $0.2625 a GiB-month |
 | Machine logs | 1 GiB | $0.525 a GiB |
@@ -1844,16 +1844,26 @@ The backend needs the environment's address and a key to run. Two commands give 
 palbase test --users alice,bob --base-url http://localhost:8080 -- bun test ./tests
 ```
 
-## Reviewing a build in Pipelines
+## Your workflows
 
-Pipelines is in private preview. If your project is enrolled, select its environment and inspect the approved build before starting a run.
+[Pipelines](/docs/machines/pipelines) runs a repository's `.palbase/workflows` on machines of ours. From the repository's folder:
 
 ```sh
-palbase pipelines:plan
+palbase workflows:try --follow       # run what is on this computer, before you push it
+palbase workflows:runs               # newest first
+palbase workflows:logs 42 --follow
+```
+
+## Reviewed builds
+
+A project enrolled in the private preview of reviewed builds also has commands that show a commit's build before it starts. They need no workflow in the repository; every other project uses its workflows.
+
+```sh
+palbase pipelines:plan   # the commit, the build's steps and its limits
 palbase pipelines:runs
 ```
 
-Check the commit, build steps and resource limits in the plan. Use `palbase pipelines:logs <run-id> --follow` to follow a run from the list. If the repository connection changes, read the plan again to get the new revision.
+`palbase pipelines:logs <run-id> --follow` follows a run from the list. If the repository connection changes, read the plan again to get the new revision.
 
 ## In CI
 
@@ -33529,7 +33539,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.84.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.87.0")
 ```
 
 | Product | What it is |
@@ -35007,7 +35017,7 @@ The project holds its clients to limits the platform sets and the project may lo
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.84.1 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.87.0 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
@@ -35370,10 +35380,10 @@ Use the call's screen sharing control only after an explicit choice. For optiona
 `PalbaseCalls` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.84.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.87.0")
 ```
 
-Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.84.1"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
+Link `PalbaseCalls` to the app (it brings `Palbase` and `PalbaseNotify` with it). On iOS, if your app also shares the whole screen in the background via a Broadcast Upload Extension ([Sharing a screen](#sharing-a-screen)), add `https://github.com/palgroup/palbase-swift-calls` at the same version (`exact: "0.87.0"`) and link `PalbaseCallsBroadcast` to the extension target alone. **Do not add LiveKit's own Swift package beside them**: LiveKit's client SDK is already inside `PalbaseCalls`. Requires iOS 18 or macOS 15, and Xcode 16.3 or newer.
 
 The app:
 
@@ -37383,7 +37393,7 @@ A chat of the project's agents can be talked to out loud ([AI › Voice](/docs/b
 `PalbaseVoice` ships directly in `https://github.com/palgroup/palbase-swift` for **iOS 18+** and **macOS 15+** with zero external dependencies:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.84.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.87.0")
 ```
 
 Link `PalbaseVoice`; it brings `Palbase` with it. The app's Info.plist says why it asks for the microphone, in `NSMicrophoneUsageDescription`.
@@ -37617,7 +37627,7 @@ A JSON body is JSON, its numbers as the server wrote them, a text body is text, 
 
 The Android SDK is `studio.palbase:palbase` and one artifact per module, in Kotlin, with coroutines. `palbase` holds the project's address and publishable key, the transport every call goes through, the signed-in user's session, the realtime socket, consent and auth. Each module (flags, analytics, realtime, notify, storage, billing, payments, wallet) is an artifact of its own that hangs off the same client, as `pb.config`, `pb.notify` and so on. A backend of yours is a typed client that `palbase apps:sync` writes into the app, and it calls through the same client too.
 
-The version on this page is **0.68.1**.
+The version on this page is **0.71.0**.
 
 ## Requirements
 
@@ -37662,7 +37672,7 @@ android {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.71.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-flags")     // and the other modules the app uses
     implementation("studio.palbase:palbase-palbe")     // when the app calls a backend of yours
@@ -37855,7 +37865,7 @@ Every request says the user's languages in `Accept-Language`, the device's in th
 pb.setPreferredLanguages(listOf("tr", "en"))   // null goes back to the device's
 ```
 
-Requests also carry `X-Palbase-SDK: android/0.68.1` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
+Requests also carry `X-Palbase-SDK: android/0.71.0` (`PalbaseClient.VERSION`), `X-Platform: android` and, when the app's `versionName` is one the platform keeps (at most 64 of letters, digits and `. _ + -`), `X-Palbase-Client-Version`, to the project and to its backends alike: Studio's Requests names them as the request's caller, and a backend reads them as any header.
 
 ### Observable state
 
@@ -38293,7 +38303,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.71.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -38932,7 +38942,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.71.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // pushes: the FCM token, and the service that draws them
     implementation("studio.palbase:palbase-messaging")  // pb.messaging
@@ -39143,7 +39153,7 @@ Add `palbase-support` to a [configured project](/docs/android/overview). Custome
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.71.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-support")
     implementation("studio.palbase:palbase-messaging")
@@ -39292,7 +39302,7 @@ Use the system screen capture prompt on an explicit share action. Stop capture o
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.71.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-notify")     // the FCM token, and the service a ring arrives through
     implementation("studio.palbase:palbase-calls")      // pb.calls
@@ -39699,7 +39709,7 @@ The debug console is opened for one user the same way ([Debug Console](/docs/and
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.71.0"))
     implementation("studio.palbase:palbase-ads")
 }
 ```
@@ -39797,7 +39807,7 @@ Show a live device in your Android app. `palbase-simulators` has three Jetpack C
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.71.0"))
     implementation("studio.palbase:palbase-simulators")
 }
 ```
@@ -40028,7 +40038,7 @@ pluginManagement { repositories { gradlePluginPortal(); google(); mavenCentral()
 // app/build.gradle.kts
 plugins {
     id("com.android.application")
-    id("studio.palbase") version "0.68.1"
+    id("studio.palbase") version "0.71.0"
 }
 ```
 
@@ -42136,6 +42146,30 @@ curl -s https://palbase.studio/v1/connect/token -H 'content-type: application/js
 ```
 
 The answer has the `token` (shown this once), the project, its organization's name and its environments. Use the token as any other, `new PalbaseCloud({ token })`: it [reaches that project alone](/docs/getting-started/access-tokens#a-platform-let-into-one-project). `GET /v1/connection` reads the connection with it, `POST /v1/connection/renew` makes it last 90 days from now (the token stays the same: call it daily), and `DELETE /v1/connection` lets it go. A token that has ended answers `401`: ask again.
+
+## A typed client for an app you build
+
+`palbase apps:sync` writes an app the typed client of its backend, in the app's own repository. A platform that builds its customers' apps on its server makes the same file there with `backendClient`, from the contract the machine's serving build answers, and commits it to the app's repository:
+
+```ts
+import { mkdir, writeFile } from "node:fs/promises";
+import { backendClient, PalbaseCloud } from "palbase/cloud";
+
+const cloud = new PalbaseCloud({ token: process.env.PALBASE_TOKEN! });
+const ref = "abcd1234efgh"; // the customer's environment
+
+// What the build that serves on the machine "backend" answers now.
+const { data: contract } = await cloud.project(ref).machines.getMachineContract({ path: { name: "backend" } });
+const source = backendClient(contract, { language: "swift", name: "backend", machine: "backend" });
+
+await mkdir("app/Services/Generated", { recursive: true });
+await writeFile("app/Services/Generated/Backend.swift", source);
+```
+
+- `language` is `swift` for iPhone and Mac, `kotlin` for Android. The app calls the backend by `name` (`pb.backend.rooms.create(…)`), and `machine` is the machine its Palbase configuration names.
+- The file holds no address and no key: one client serves every environment whose backend answers the contract, and the app's configuration chooses which.
+- Write it again when the backend changes. A route or a field that went away then stops the app's build, and not a call on someone's phone. The same contract makes the same bytes, and a route added is lines added, so two branches that each add one merge as any code does.
+- `backendClient` runs where it is called and sends nothing. It throws on a contract no client can be made from, and says why.
 
 ## Billing events to your server
 
@@ -45771,11 +45805,11 @@ palbase palpay:go-live --file - < shop.json
 }
 ```
 
-- **The owner agrees once.** Stripe's page opens. The person who may bind the business enters the code sent to their phone and agrees to Stripe's terms. What you left out of the file is asked for there. If somebody else is the owner, add `--out <new file>` and send them the address in it: it works once.
+- **The owner agrees once.** Stripe's page opens. The person who may bind the business enters the code sent to their phone and agrees to Stripe's terms. For a real shop Stripe may also ask who they are: they show an identity document and take a selfie on the same page, so have the document and a phone at hand. What you left out of the file is asked for there. If somebody else is the owner, add `--out <new file>` and send them the address in it: it works once.
 - **Then you are live.** Once Stripe has verified the business, the shop takes every payment and subscription no account of yours takes, and real payments open. Your app and server stay as they are. If Stripe needs longer, the shop opens by itself later. Run `palbase palpay:go-live` again to see where it is, or read `palpay:merchant:application`.
 - **You are the seller.** The provider's fee, refunds and disputes come out of your shop's money, and the rest is paid to your bank. The buyer's statement names your shop. The tax of a sale is [yours](#know-who-pays-the-tax).
 - **The details go to the provider and are not kept by Palbase.** A detail it refuses is named in the answer, such as `/details/iban`: correct it and run the command again.
-- **What you left out is named too**, in `missing_details`. Run the command again with the whole file until nothing is missing, or leave the rest to the owner. Once their page was made, the shop's details are theirs to change: a request with other details answers `shop_details_closed`.
+- **What you left out is named too**, in `missing_details`. Run the command again with the whole file until nothing is missing, or leave the rest to the owner. What you gave and Stripe could not verify is in `unverified_details`: correct a mistake the same way. Where nothing is wrong, sending it again changes nothing, and the owner proves it with a document on their page. Once their page was made, the shop's details are theirs to change: a request with other details answers `shop_details_closed`.
 - **The bank account changes on the owner's page.** Run `palbase palpay:go-live --out <new file>` on an open shop and give its owner the address in the file. Stripe sends a code to their phone, then shows the bank account and the business details to edit. An API key cannot move the shop's money to another account.
 - **Try it first.** `--sandbox` opens a test shop in the same steps. Any project may open one. Palbase approves the organizations it opens real shops for: `shop_approval_required` means yours is not approved yet.
 
@@ -46348,10 +46382,10 @@ palpay_demo palpay:go-live --sandbox --file - --yes --out "$work/owner.json" < "
 rm "$work/shop.json"
 ```
 
-- When the answer names a `file`, the owner still has to agree. Open the address in it, or let only the person who may bind the business open it. It works once: run `palpay:go-live --sandbox --out` with a new file for another.
+- When the answer names a `file`, the owner still has to agree. Open the address in it, or let only the person who may bind the business open it. For a real shop Stripe may ask them for an identity document and a selfie there. It works once: run `palpay:go-live --sandbox --out` with a new file for another.
 - When the answer has `"selling": true`, the shop is open. There is no page and no file.
 - `shop_details_refused` names the detail to correct. Send the whole file again.
-- Without `--out`, a shop that is not open yet answers with `missing_details`: what the file can still add before the owner's page is made.
+- Without `--out`, a shop that is not open yet answers with `missing_details`: what the file can still add before the owner's page is made. `unverified_details` names what the file gave and Stripe could not verify: correct it if it is wrong, or leave it to the owner, who proves it on their page.
 
 After the owner returns, ask for the state. The return page alone does not confirm it.
 
@@ -48106,10 +48140,10 @@ Handle `PaymentResult.authorized` separately in exhaustive switches. It means th
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` (0.84.1 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
+Add `https://github.com/palgroup/palbase-swift` (0.87.0 or later) and link `PalbasePayments` for headless checkout, plus `PalbasePaymentsUI` when you want Palbase's optional drop-in SwiftUI sheets; link `PalbaseWallet` and `PalbaseWalletUI` when the app shows the customer's wallets:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.84.1")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.87.0")
 ```
 
 Attach `.palbasePayments(pb.payments)` (and, for the wallet's views, `.palbaseWallet(pb.wallet)`) once at the root of your SwiftUI hierarchy and forward payment return URLs via `.onOpenURL`:
@@ -48266,7 +48300,7 @@ Add `palbase-payments` for headless checkout and `palbase-payments-ui` for optio
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.68.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.71.0"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-payments")
     implementation("studio.palbase:palbase-payments-ui")
@@ -53470,12 +53504,13 @@ A platform whose own users have no Palbase account — a product studio that run
 | Tab | What it holds |
 |---|---|
 | Overview | The Apple account and the Google Play connection (connect, check again, disconnect), the linked apps (**Link an app**), and packages made per week |
-| Packages | Every package, newest first. A package's page sends it (**Send to TestFlight**, **Send to internal testing**, **Send again**), follows its deliveries, gives it to a group (**Give to a group**), changes what testers read (**Edit what to test**), plans **Send to Beta App Review**, **Answer export compliance** and **Expire the build**, and downloads an Android package's **Signed bundle** |
+| Packages | Every package, newest first. A package's page sends it (**Send to TestFlight**, **Send to a testing track**, **Send again**), follows its deliveries, gives it to a group (**Give to a group**), changes what testers read (**Edit what to test**), plans **Send to Beta App Review**, **Answer export compliance** and **Expire the build**, and downloads an Android package's **Signed bundle** |
 | Groups | An iOS app's groups of testers: make, rename, delete, set their testers |
 | Actions | What waits for a person's yes, and what was done, declined or failed |
 | TestFlight | An iOS app's test information for Beta App Review, and what testers sent back |
 | Health | An iOS app's App Store Connect webhook (**Ping**, **Make again**), testers' crashes and screenshots, and the App Store's crash data; an Android app's Play vitals ([App Health](/docs/distribution/health)) |
 | App Store | An iOS app's App Store page (each language's text, its categories and screenshots), planned and confirmed, and the version App Review gets: what is missing, **Send to App Review**, **Withdraw from App Review**, **Release** and the phased release |
+| Google Play | An Android app's tracks: what each gives out, to how many people and how far its review is; **Start a release**, **Change the share**, **Give to everyone**, **Halt** and **Resume**, each planned and confirmed |
 
 ## Events
 
@@ -54492,7 +54527,7 @@ The stores publish a day's crash data once a day. Palbase reads each app's healt
 
 Show ads in your app. You open no ad account, sign no contract and paste no key: Palbase brings the ads. A new project shows them at once.
 
-The first ads are **test ads**. They look and behave like live ones, cost nothing and earn nothing. When your app is ready, turn [live ads](/docs/ads/live-ads) on: the same code shows them. To show an ad of yours in other apps, see [Advertise](/docs/ads/advertise).
+The first ads are **test ads**. They look and behave like live ones, cost nothing and earn nothing. When your app is ready, turn [live ads](/docs/ads/live-ads) on: the same code shows them, and you get 70% of what they bring. To show an ad of yours in other apps, see [Advertise](/docs/ads/advertise).
 
 ## Make a placement
 
@@ -54589,7 +54624,7 @@ for (const p of data.placements) console.log(p.name, p.last_7_days.shown);
 
 ## What is kept about a person
 
-Ads read no advertising ID and ask for no permission. Palbase knows a signed-in person by their user id, and anyone else by an id of this installation that no other project sees. Which ad a person saw is kept for 2 days, for the limits above. The rewards they were given are kept for 90.
+Ads read no advertising ID and ask for no permission. What other ad networks are told is under [live ads](/docs/ads/live-ads#what-the-apps-people-are-told). Palbase knows a signed-in person by their user id, and anyone else by an id of this installation that no other project sees. Which ad a person saw is kept for 2 days, for the limits above. The rewards they were given are kept for 90.
 
 
 
@@ -54686,9 +54721,9 @@ export async function adRewardsOf(userId: string) {
 
 # Live ads
 
-A new app shows test ads. Turn live ads on, and the same placements show the ads of other Palbase customers. You open no ad account, change no code and release no new version.
+A new app shows test ads. Turn live ads on, and the same placements show ads that pay: those of other Palbase customers and of other ad networks. You open no ad account, change no code and release no new version. 70% of what they bring is yours.
 
-> **Note:** Live ads earn nothing yet: advertisers do not pay, and nobody is paid. Before that changes you are told how earnings are counted, and you agree to it first.
+> **Note:** Earning is being opened to one organization after another. Until it is open to yours, an app with live ads on shows Palbase's own ads alone, which earn nothing. Studio says so under **Ads → Live ads**. Write to support to be among the first.
 
 ## Turn them on
 
@@ -54696,7 +54731,7 @@ Live ads are turned on for one app at a time, in the production environment. In 
 
 1. **Its page.** Palbase finds an iPhone app in the App Store by its bundle and an Android app in Google Play by its package. For a site it is the site's address. Paste the link when it is not found.
 2. **Who it is for.** 13 and older, or children too, as its store page says.
-3. **The [publisher terms](/legal/ads-publisher).** Your organization's invoice details are asked once, for the day live ads earn.
+3. **The [publisher terms](/legal/ads-publisher).** Your organization's invoice details are asked once: what the app earns is paid under them.
 
 In the terminal:
 
@@ -54713,15 +54748,36 @@ An iPhone or Android app is known by its own key, the one [`palbase apps:sync`](
 
 ## Which ad is shown
 
-Palbase chooses among the ads that fit the placement, the platform and the country, and gives the one the person has seen least. A project's own ads are never shown in its own apps. When no ad fits, `show` answers `no_ad` and a banner takes no room: a live app shows no test ads in their place.
+Palbase chooses among the ads that fit the placement, the platform and the country, and gives the one that brings the most. A customer's ad brings its price for a tap, so what counts is that price and how often people tap the ad. In an iPhone or Android app, other ad networks are asked at the same time what they pay, and the highest price wins; **Ads → Live ads** names them. A person does not get the same ad again and again. An organization's own ads are never shown in its apps, and Palbase's own ads show where no other fits. When there is none either, `show` answers `no_ad` and a banner takes no room: a live app shows no test ads in their place.
 
 - A banner shows an ad's icon and title.
 - A full-screen spot shows a picture that fits the way the screen is held, or a video.
 - A rewarded spot shows only ads that have a video.
 
+## What you earn
+
+| The ad | What it brings | What you get |
+|---|---|---|
+| Another customer's | The price of a tap, for each tap that counts | 70% |
+| Another network's | What the network pays for showing it | 70%, once the network has paid |
+| Palbase's own | Nothing | Nothing |
+
+Some taps earn nothing: the same person's again, one made before the ad could be seen, one from a test device, and one whose phone or browser did not show it is a real one with your app on it. **Ads → Earnings** shows how many there were, and why.
+
+- An iPhone app proves itself through App Attest and needs nothing from you.
+- An Android app needs its [signing certificate](/docs/apps/overview) in **Apps**. Without one its ads show and earn nothing.
+
+A month is counted in UTC and closed on the 5th of the next one. Under your organization's **Ad earnings** an owner or admin chooses where the earnings go: off the Palbase bill, to ads of your own, or to a bank account on the 21st, from $50 on.
+
+## Your site's app-ads.txt
+
+Ad buyers check that whoever sells an app's ads may do so. They read a file named `app-ads.txt` on the site that the app's store page names. Without the lines Palbase gives you there, many networks offer less or nothing. A site or a web app needs no such file.
+
+**Ads → Live ads** shows the lines and whether your site has them. Add them to the file you have: it holds the lines of every service that sells your ads, and each keeps its own. When the site runs on Palbase and has no such file, one click there makes it answer with Palbase's.
+
 ## Apps for children
 
-An iPhone app or a site that is for children too gets only the ads Palbase marked as fit for children. An Android app that is for children too keeps its test ads: Google Play lets it show ads of the services on Google's own list alone, and Palbase is not on it yet.
+An iPhone app or a site that is for children too gets only the ads Palbase marked as fit for children, and none of another network's. An Android app that is for children too keeps its test ads: Google Play lets it show ads of the services on Google's own list alone, and Palbase is not on it yet.
 
 ## Your own phone
 
@@ -54740,7 +54796,11 @@ palbase ads:devices:add <id> --name "My phone"
 
 ## What the app's people are told
 
-An ad says it is one. Palbase reads no advertising ID, builds no profile and follows nobody across apps. The advertiser sees how often its ad was shown and tapped by day, platform and country. It sees neither your app's name nor who saw it. Say in your privacy policy that the app shows ads.
+An ad says it is one. Palbase reads no advertising ID, builds no profile and follows nobody across apps. An advertiser sees how often its ad was shown and tapped by day, platform and country. It sees neither your app's name nor who saw it.
+
+Other ad networks are told the app's name and store page, the size of the spot, the phone's make, model, system version, language and country, and the first part of its internet address. They are not told who the person is or the whole address. An ad of theirs then loads from their own servers, as a web page does, and those see the phone's address.
+
+Say in your privacy policy that the app shows ads. In the App Store's privacy answers and Google Play's Data safety form, count what the networks see as collected for third-party advertising.
 
 
 
@@ -54748,9 +54808,9 @@ An ad says it is one. Palbase reads no advertising ID, builds no profile and fol
 
 # Advertise
 
-Show an ad of yours in the apps and sites of other Palbase customers. You open no ad account: paste a link, look at the draft, send it.
+Show an ad of yours in the apps and sites of other Palbase customers. You open no ad account: paste a link, look at the draft, send it, and put money on it. You pay for taps, never for being shown.
 
-> **Note:** Showing an ad costs nothing yet. Before that changes you are told what it costs and choose what to spend. No ad of yours starts to cost by itself.
+> **Note:** Ads are being sold to one organization after another. Until they are sold to yours, you can make an ad and have it looked at, and Studio says so where you would add money. Write to support to be among the first.
 
 ## Make the ad
 
@@ -54780,7 +54840,7 @@ palbase ads:own:change <id> --title "Talk it out" --countries DE,AT --tall poste
 
 ## Send it
 
-Palbase looks at every ad before anybody sees it, under the [ad rules](/legal/ads-rules), and opens each of its links. An approved ad starts by itself. The owners of the organization get an email with the answer, and with the reason when it is no.
+Palbase looks at every ad before anybody sees it, under the [ad rules](/legal/ads-rules), and opens each of its links. An approved ad starts once it has money. The owners of the organization get an email with the answer, and with the reason when it is no.
 
 ```bash
 palbase ads:own:send <id>
@@ -54788,13 +54848,28 @@ palbase ads:own:send <id>
 
 A change to an ad that is on needs a new look too. People keep seeing the approved version until then. Whether an ad is also fit for apps for children is Palbase's to say.
 
+## Pay for it
+
+An ad's page in Studio has its money:
+
+| What you set | What it is |
+|---|---|
+| Price of a tap | $0.05 to $20. $0.25 unless you say. A higher price is shown more |
+| Most in a day | Up to $10,000, and at least the price of one tap. $5 unless you say. The day is in UTC |
+
+**Add money** puts $20 or more on the ad from your organization's card, with an invoice, or $1 or more from what its own apps [earned](/docs/ads/live-ads#what-you-earn). Only an owner or admin of the organization can. The price and the limit can be changed at any time, without a new look.
+
+The ad never spends more than it has, or than its day allows. When its money ends it stops within seconds. A phone that had already loaded it may show it for up to 10 more minutes, and those taps cost nothing. Taps that are not a person's own doing are counted and cost nothing either: the same person's again, one made before the ad could be seen, one in an app of your own.
+
+**Get money back** returns what is left to where it came from. Deleting the ad or its project does the same.
+
 ## Follow it
 
 An ad's page shows how often it was shown and tapped on each of the last 7 days, on which platforms and in which countries. `palbase ads:own:get <id>` prints the same. Each time counts once for you and once for the app that showed it, so both sides read the same number. You do not see the names of those apps.
 
 ## Stop it
 
-**Pause** stops an ad: within seconds it is given to nobody, and a phone that had already loaded it may show it for up to 10 more minutes. **Turn on** starts it again without a new look. Deleting an ad deletes its numbers.
+**Pause** stops an ad: within seconds it is given to nobody, and a phone that had already loaded it may show it for up to 10 more minutes. **Turn on** starts it again without a new look. Deleting an ad deletes its numbers and gives back the money left on it.
 
 ```bash
 palbase ads:own:pause <id>
@@ -55841,10 +55916,10 @@ What the platform keeps of them, with the secret key:
 
 A machine reaches the internet as any server does — a payment provider's API, a webhook of yours, a package registry — on any port but 25: send mail through a provider's API or its submission port (587). It reaches nothing of the platform's own network: not another project's machine and not the platform's services, except at the platform's public address, as any client of it does.
 
-What a project's machines send to the internet is counted, in bytes, as **Machine internet traffic** on the project's usage page (`machines.egress`). What they send to the platform at its public address, what goes to their databases, and what they take from the internet is not. What the project's answers send its clients — its machines' answers, its modules' (files storage hands out among them) — is counted as **Response traffic** (`edge.egress`), in bytes on the wire. Private files, videos and files over 25 MiB are sent by the CDN and counted as **Files through the CDN** (`storage.delivered`).
+What a project's machines and its [workflows' jobs](/docs/machines/pipelines#the-machine) send to the internet is counted, in bytes, as **Machine internet traffic** on the project's usage page (`machines.egress`). What they send to the platform at its public address, what goes to their databases, and what they take from the internet is not. What the project's answers send its clients — its machines' answers, its modules' (files storage hands out among them) — is counted as **Response traffic** (`edge.egress`), in bytes on the wire. Private files, videos and files over 25 MiB are sent by the CDN and counted as **Files through the CDN** (`storage.delivered`).
 
 A free project sends 5 GB a month at full speed: its machines' internet traffic, its response traffic, its files through the CDN, its databases' client traffic and its sites' traffic together. Past it, until the month ends (UTC), it is slowed, never stopped — every byte still goes:
-- its machines send to the internet at about 256 kbit/s between them — each copy of a machine its share; requests still go out, connections open at once and downloads keep going; what they send takes longer;
+- its machines and its workflows' jobs send to the internet at about 256 kbit/s between them — each copy of a machine and each job its share; requests still go out, connections open at once and downloads keep going; what they send takes longer;
 - its machines' answers to their clients go at about 256 kbit/s between them, as do the files its storage hands out (about 256 kbit/s for the project); its other answers — the API's JSON, realtime — are counted but not slowed.
 
 Each machine's log says so when the slowing begins (`palbase: this project has sent 5 GB …`). What its machines send the project's databases and the platform at its public address is never slowed, DNS questions to the machine's resolvers keep a pace of their own, and a project that may use paid sizes is not slowed at all.
@@ -56357,8 +56432,6 @@ The next push to the branch is built and rolled out as usual, so a rollback hold
 
 A repository says what to run in its **workflows**, the `.yml` files in its `.palbase/workflows` folder. Every push, pull request or schedule that a workflow names starts a **run** of it: its **jobs** each get a clean machine of their own, your commands run there, and the machine is gone when they end. What the commands do is up to you: test, build, package, sign, upload, deploy.
 
-Pipelines is in private preview: a project that is not enrolled is answered `409` when it connects a repository.
-
 ## Quick example
 
 ```yaml
@@ -56723,9 +56796,13 @@ Each job has a virtual machine of its own, made for it and gone with it. It reac
 | `linux-arm` | 4 of an ARM64 processor | 8 GiB | about 23 GB free | $0.008 | |
 | `mac` | 6 of an M4 Pro | 12 GiB | about 20 GB free | $0.062 | 100 minutes |
 
+What a job on `linux`, `linux-4`, `linux-8` or `linux-16` sends to the internet is part of [the project's traffic](/docs/machines/overview#reaching-the-internet): on Free 5 GB a month go at full speed and what is past them at about 256 kbit/s, and on Pay as you go it is $0.126 a GiB past the 5 GB. What a job fetches is not counted.
+
+The `mac` and `linux-arm` machines are few, and not open to every organization yet: where they are not, a job that asks for one fails and says so. [Tell us](/docs/support/overview) that you need one.
+
 A job is counted to the second, from when its machine begins it until it ends. Waiting for a machine costs nothing. The free minutes are the project's, all its environments together. On Free, a runner whose minutes are used up starts no job until the month turns, and the Linux machines without free minutes are for Pay as you go. A job that may not start ends at once and says why; one that is running goes on to its end.
 
-A **Linux** machine runs Ubuntu 24.04. Docker, with Buildx and Compose, is running. It takes a public image of Docker Hub from Google's copy of the Hub where that has it, which leaves the Hub's own limit on pulls to the rest. A C toolchain and the Postgres, MySQL, Redis and SQLite clients are installed. `linux-arm` is the same machine on an ARM64 processor, for images and programs that are to run on one: what it builds is `linux/arm64` without emulation.
+A **Linux** machine runs Ubuntu 24.04. Docker, with Buildx and Compose, is running. It takes a public image of Docker Hub from Google's copy of the Hub where that has it, which leaves the Hub's own limit on pulls to the rest. A job can run a command shut off from the rest of the machine too, with `bubblewrap`, which `apt-get` installs. Git is there in its newest release, with a C toolchain, `jq`, `shellcheck`, and the Postgres, MySQL, Redis and SQLite clients. `linux-arm` is the same machine on an ARM64 processor, for images and programs that are to run on one: what it builds is `linux/arm64` without emulation.
 
 An **Android app** is built on Linux, on any machine but `linux-arm`: Google has no build tools for that one. `ANDROID_HOME` is set and the SDK's licence is accepted, so `./gradlew bundleRelease` fetches the platform and the build tools your project names, and the NDK if it names one. A step that needs another package takes it with `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`.
 
@@ -57087,6 +57164,7 @@ You also hear of a failure nobody was there to see. When a workflow starts to fa
 | What | Limit |
 |---|---|
 | Jobs of a project at a time | 20, and 2 on Free |
+| Waiting for a machine | Each project's first job goes before any other project's second. Free projects share a few of the machines, so theirs may wait while a paid project's begin |
 | Jobs of a run | 64, those of a matrix and of the workflows it calls among them |
 | Steps of a job | 100 |
 | Services of a job | 8 |
@@ -57761,14 +57839,20 @@ Mail your app sends goes out through [the email provider you connect](/docs/back
 
 ## Renewal
 
-A name is bought for its ending's term, a year for most, and is not renewed unless you say so, at the purchase or later: **Domains › the name › Renew every year**. You agree to the most a renewal may cost, and more than that is never charged. Without renewal the name ends on its day, and its site stops answering there.
+A name is bought for its ending's term, a year for most, and is not renewed unless you say so.
+
+**By itself.** Turn it on at the purchase or later: **Domains › the name › Renew every year**. You agree to the most a renewal may cost, and more than that is never charged. The card of the account that pays is charged about 25 days before the name's last day, and the owners and admins are mailed about two weeks before that. If the card is declined they are mailed again, and it is tried again until the last day: a new card is charged as soon as it is there.
+
+**Once, now.** **Renew now** on the same page shows what it costs and until when the name is kept. Most registries take a renewal at any time. Some, such as those of `.de` and `.it`, take one in the last weeks alone, and the page says from which day.
+
+A renewal cannot be cancelled or refunded. One the registrar refuses is given back in full. Without renewal the owners and admins are mailed a month and a week before the name ends. On its last day its site stops answering there, and somebody else can register it later.
 
 ## Who may do what
 
 | | Owner, admin | Member | Access token |
 |---|---|---|---|
 | Look a name up, see the names and orders | yes | yes | yes |
-| Buy, turn renewal on or off | yes | no | no |
+| Buy, renew, turn renewal on or off | yes | no | no |
 | DNS, where the name and its subdomains lead, the registrant | yes | no | an admin's |
 
 A name is connected by an owner or an admin of the organization, wherever they do it: at the name, or by adding a domain to a site, a machine or an environment. A domain under it that anybody else adds there — someone who is an environment's Developer alone, a call with the environment's own key — has no DNS written: it says that an owner or an admin connects it, and waits.

@@ -4,7 +4,7 @@
 
 Show ads in your app. You open no ad account, sign no contract and paste no key: Palbase brings the ads. A new project shows them at once.
 
-The first ads are **test ads**. They look and behave like live ones, cost nothing and earn nothing. When your app is ready, turn [live ads](https://palbase.studio/docs/ads/live-ads) on: the same code shows them. To show an ad of yours in other apps, see [Advertise](https://palbase.studio/docs/ads/advertise).
+The first ads are **test ads**. They look and behave like live ones, cost nothing and earn nothing. When your app is ready, turn [live ads](https://palbase.studio/docs/ads/live-ads) on: the same code shows them, and you get 70% of what they bring. To show an ad of yours in other apps, see [Advertise](https://palbase.studio/docs/ads/advertise).
 
 ## Make a placement
 
@@ -101,4 +101,4 @@ for (const p of data.placements) console.log(p.name, p.last_7_days.shown);
 
 ## What is kept about a person
 
-Ads read no advertising ID and ask for no permission. Palbase knows a signed-in person by their user id, and anyone else by an id of this installation that no other project sees. Which ad a person saw is kept for 2 days, for the limits above. The rewards they were given are kept for 90.
+Ads read no advertising ID and ask for no permission. What other ad networks are told is under [live ads](https://palbase.studio/docs/ads/live-ads#what-the-apps-people-are-told). Palbase knows a signed-in person by their user id, and anyone else by an id of this installation that no other project sees. Which ad a person saw is kept for 2 days, for the limits above. The rewards they were given are kept for 90.
