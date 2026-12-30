@@ -205,7 +205,7 @@ Screen sharing requires a separate user action. Stop it when leaving the convers
 
 When someone withdraws permission, cancel local capture and pending uploads immediately. Keep them off for this call even if an earlier approval arrives late. Read the current call to verify the stop. Until it shows `completed`, tell the user that other speakers may still be submitting audio and offer to retry the stop. Discard incomplete clips if a microphone disconnects. Ask the speaker again after a change of microphone.
 
-Transcript reads are audited. See [web](https://palbase.studio/docs/web/support#ticket-calls), [iOS](https://palbase.studio/docs/ios/support#ticket-calls) and [Android](https://palbase.studio/docs/android/support#ticket-calls).
+Transcript reads are audited. See [web](https://palbase.studio/docs/web/support#ticket-calls), [iOS](https://palbase.studio/docs/ios/support#ticket-calls), [Android](https://palbase.studio/docs/android/support#ticket-calls), [Flutter](https://palbase.studio/docs/flutter/support#ticket-calls) and [React Native](https://palbase.studio/docs/react-native/calls#calling-the-team-about-a-ticket).
 
 ## Ask Palbase about the platform
 

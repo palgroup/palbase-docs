@@ -51,7 +51,7 @@ A restore emits `database.restoring` to the project's webhook. After it, the dat
 
 ## Deleting a database
 
-**Delete database** on the database's page (`deleteDatabase`, `DELETE /databases/{name}`) takes it away: **it stops answering at once.** Its volume and its backups are kept for **7 days**, and until then it can be taken back. Its name stays taken until it is purged, and it counts toward the project's 3 databases.
+**Delete database** on the database's page (`deleteDatabase`, `DELETE /databases/{name}`) takes it away: **it stops answering at once.** Its volume and its backups are kept for **7 days**, and until then it can be taken back. Its name stays taken until it is purged, and it counts among the environment's databases.
 
 A database a machine is given cannot be deleted — `409 database_in_use`. Give that machine another database or none first (`updateMachine` with `database: { name: "" }`, or **Database: No database** in **Edit settings**).
 
@@ -61,11 +61,11 @@ A database a machine is given cannot be deleted — `409 database_in_use`. Give 
 
 ### Purging it now
 
-**Purge database** (`purgeDatabase`, `POST /databases/{name}/purge`) takes a deleted database away **for good, now**, instead of at the end of its 7 days: its volume is removed and its backups leave your project, it no longer counts toward the project's databases, and its name is free once it has gone (`409 database_purging` for a new database of that name until then). **It cannot be taken back through the API.** Its backups are kept, deleted, for 7 more days, in which support can bring them back if you ask; then nothing of it remains. A database that is not deleted is refused (`409 database_not_deleted`); one purged already is answered `204` again.
+**Purge database** (`purgeDatabase`, `POST /databases/{name}/purge`) takes a deleted database away **for good, now**, instead of at the end of its 7 days: its volume is removed and its backups leave your project, it no longer counts among the environment's databases, and its name is free once it has gone (`409 database_purging` for a new database of that name until then). **It cannot be taken back through the API.** Its backups are kept, deleted, for 7 more days, in which support can bring them back if you ask; then nothing of it remains. A database that is not deleted is refused (`409 database_not_deleted`); one purged already is answered `204` again.
 
 `listDatabases` (`GET /databases`) lists the deleted databases that may still be taken back beside the others, each with its `deleted_at` and `purge_after` — when its volume and backups go for good.
 
-| What you do | Its data | Its name | Counts toward the 3 |
+| What you do | Its data | Its name | Counts among the environment's |
 |---|---|---|---|
 | Delete | kept 7 days, with its backups | taken | yes, until purged |
 | Undelete (within 7 days) | back, as it was | — | yes |

@@ -100,6 +100,7 @@ At boot the app logs them: `[palbase] serving 3 route(s) on :8080`, with the lis
 
 - `basePath` is where every route of the class is served (`"/todos"`). It must be a string.
 - `options.auth` sets the controller-wide auth, which a route's own `auth` overrides. It is `true`, `false`, or `{ required?, verifiedEmail? }`. See [Authentication](https://palbase.studio/docs/backend/authentication).
+- `options.offline: true` has every route of the controller work without a network, unless a route says `offline: false`. See [Live Answers](https://palbase.studio/docs/backend/live#without-a-network-offline-true).
 
 Controllers are built **once**, at boot, and that one instance serves every request. A field is fine for wiring (the services the constructor took), but never store per-request state in one: concurrent requests share it. Per-request data comes from the parameter decorators.
 
@@ -132,10 +133,12 @@ export const strict: RouteOptions = {
   auth: { required: true, verifiedEmail: true },
   // this route's own limit per caller, window in SECONDS; false for none
   rateLimit: { max: 10, window: 60 },
+  // the app's device answers for it while there is no network
+  offline: true,
 };
 ```
 
-That is all a route option says: who may call it and how often. Input comes from the parameter decorators ([Request Validation](https://palbase.studio/docs/backend/validation)), and the response is whatever the method returns ([Responses & Errors](https://palbase.studio/docs/backend/errors)).
+A route option says who may call the route, how often, and whether it works [without a network](https://palbase.studio/docs/backend/live#without-a-network-offline-true). That a `GET` can be [kept up to date on the screen](https://palbase.studio/docs/backend/live) needs no option. Input comes from the parameter decorators ([Request Validation](https://palbase.studio/docs/backend/validation)), and the response is whatever the method returns ([Responses & Errors](https://palbase.studio/docs/backend/errors)).
 
 The path argument must be a string. `@Get({ … })` throws when the class is declared, because the query string is read with `@QueryParams(schema)`, not with the path.
 

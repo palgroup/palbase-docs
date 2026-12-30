@@ -171,7 +171,6 @@ struct KeptClips: View {
 - **They are the person's who kept them.** Once they sign out, or somebody else signs in, they are deleted. One whose session merely ran out finds them when they sign in again.
 - **One the person may no longer see is deleted** the next time the app is online. A private one plays for 30 days without that being asked.
 - **Its captions come with it**, and the largest quality up to `maxResolution`.
-- **iOS downloads nothing of this kind in the Simulator:** try it on a phone.
 
 ## Captions, and reporting a video
 

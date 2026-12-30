@@ -46,6 +46,8 @@ A release runs in the production environment. For one build in another: `flutter
 
 ## A banner
 
+<!-- given: widget Today -->
+
 ```dart
 Column(
   children: [
@@ -59,6 +61,8 @@ It is as wide as its place and 60 points high, or 90 from 728 points wide. With 
 
 ## A full screen
 
+<!-- given: void showResults() -->
+
 ```dart
 Future<void> endSession() async {
   await pb.ads.show('session_end');
@@ -69,6 +73,8 @@ Future<void> endSession() async {
 The ad covers the app. `show` answers once it is gone, or at once when there is none. Call it between two parts of the app, never in the middle of one. A game pauses itself before the call.
 
 ## An ad for a reward
+
+<!-- given: void giveHint() -->
 
 ```dart
 final ad = await pb.ads.show('one_hint');

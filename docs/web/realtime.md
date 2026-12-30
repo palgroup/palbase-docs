@@ -4,7 +4,7 @@
 
 `pb.socket` is the project's one realtime connection, shared by every channel the page is on. It opens the first time a channel is joined and never before, so a page that only signs in or reads flags opens none. On it, a channel delivers what is published to it: broadcasts, and the channel's shared state when the channel has one. The client listens, and broadcasts on a channel declared to let it. The project's server broadcasts and writes state with the secret key.
 
-> **Note:** Your own backend's realtime channels are its [gateways](https://palbase.studio/docs/web/gateways), joined through the module `palbase apps:sync` writes: typed events, and messages the backend answers with an ack. This page is the socket under them, and the channels a server declares by name.
+> **Note:** Your own backend's realtime channels are its [gateways](https://palbase.studio/docs/web/gateways), joined through the module `palbase apps:sync` writes: typed events, and messages the backend answers with an ack. This page is the socket under them, and the channels a server declares by name. A screen that shows what a route of your backend answers needs neither: read it [live](https://palbase.studio/docs/web/backend-calls#live-answers).
 
 ## Quick example
 

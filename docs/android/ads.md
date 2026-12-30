@@ -7,7 +7,7 @@
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.71.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.74.1"))
     implementation("studio.palbase:palbase-ads")
 }
 ```
@@ -93,3 +93,11 @@ On a tablet or a foldable, Android may rebuild your screen while the ad is up. T
 The answer's `reason` says why there was no ad or no reward: `AdReason.SUBSCRIBER`, `AdReason.CAPPED`, `AdReason.CLOSED` and [the others](https://palbase.studio/docs/ads/overview#when-there-is-no-ad). Its `reward` is the reward as Palbase gave it.
 
 An Android app needs nothing in its manifest, and the ads ask for no permission.
+
+## Taps that pay
+
+In an app with [live ads](https://palbase.studio/docs/ads/live-ads), a tap pays when the phone showed that it is a real one with your app on it. The SDK does that with the phone's own key once Palbase asks for it. You write no code for it, but Palbase has to know your app's [signing certificate](https://palbase.studio/docs/apps/overview). An emulator cannot show it: ads appear there and earn nothing.
+
+## An app you advertise
+
+When your ad opens a Google Play page, the install tells which ad it came from. Your app takes part when it uses [Palbase Analytics](https://palbase.studio/docs/android/analytics) and the person allows `ads_measurement`. [What an ad brought](https://palbase.studio/docs/ads/advertise#what-it-brought) says what you see of it in Studio.

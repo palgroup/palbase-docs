@@ -14,7 +14,7 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.71.0"))
+    implementation(platform("studio.palbase:palbase-bom:0.74.1"))
     implementation("studio.palbase:palbase")
     implementation("studio.palbase:palbase-palbe")
 }
@@ -80,7 +80,7 @@ val again = try {
 
 - **The backend** is a property of the client: `pb.<name>`. The name is the machine's, camelCased (`pb.shopApi` for the machine `shop-api`), unless `palbase apps:sync --as shop-api=shop` names it. It is the same in every environment.
 - **A namespace per controller, a function per route.** `NotesController`'s `create` is `pb.backend.notes.create(…)`, as the backend's contract names it.
-- **Its types** are named after the route: `NotesCreateRequest` (the body), `NotesCreateQuery` (the query string), `NotesCreateResponse` (the answer) and `NotesCreateError`. A path parameter is a `String` argument.
+- **Its types.** A type the backend names keeps its name: a route that answers `Note` or `Note[]` gives the app a `Note`, one for every route that has it. The rest are named after the route: `NotesCreateRequest` (the body), `NotesCreateQuery` (the query string) and `NotesCreateError`. A path parameter is a `String` argument.
 - **Its gateways** are classes the app joins: [Gateways](https://palbase.studio/docs/android/gateways).
 
 A backend the environment does not name is not a build error: each of its calls fails with `BackendError.NotConfigured`, in the route's `Other`. Run `palbase apps:sync` again when the backend's routes change. `palbase apps:sync --backend <dir>` makes the client from a backend's checkout on this computer, to call an endpoint before any machine serves it ([`apps:sync`](https://palbase.studio/docs/cli/reference#palbase-appssync)).
@@ -128,6 +128,93 @@ The contract's errors are what the route throws, as the backend's build reads th
 | `NotConfigured` | The environment names no such backend: run `palbase apps:sync`. |
 
 `Http`, `Validation`, `Unauthorized` and `RateLimited` have the answer behind them in `envelope`: the status, the code, the message and the request id, whatever they were classified as. A generated error matches its cases against it, so a route that declares a `401` or a `429` of its own still gets its typed case.
+
+## Live answers
+
+Every `GET` of the backend has a `live()`: the same answer, kept up to date. When something the route read is written, by this person or another, from the app or from anywhere, the route runs again as this person and the screen gets what changed. The backend adds nothing for it; what it is told of and when is in [Live Answers](https://palbase.studio/docs/backend/live), whose `TasksController` the samples here call.
+
+`live()` is a `StateFlow`:
+
+```kotlin
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
+@Composable
+fun TasksScreen() {
+    val tasks by pb.backend.tasks.list.live().collectAsStateWithLifecycle()
+    if (tasks.loading) CircularProgressIndicator()
+    LazyColumn {
+        items(tasks.data.orEmpty(), key = { it.id }) { task -> Text(task.title) }
+    }
+}
+```
+
+Collecting it is what keeps it. There is nothing to start, stop or store: the first collector asks the backend, and once nobody collects it any more it is let go of. The same question is the same flow however many screens ask it, and all of an app's live answers share one connection, which comes back by itself.
+
+| Of its value | |
+|---|---|
+| `data` | The last answer. It stays while a later try fails, and while there is no network. Where it is no longer this person's to have (`401`, `403`, `404`, `410`, or they signed out), it goes. |
+| `loading` | Until the first answer or error. |
+| `error` | Why there is no answer, or no newer one: the route's own typed error, as a call throws it. The SDK goes on asking where that may help. |
+| `offline` | The backend is not reached: `data` is what was last seen. |
+| `pending` | What waits to be added to the answer, for a route that works [without a network](#without-a-network). |
+
+## Without a network
+
+A route the backend marks [`offline: true`](https://palbase.studio/docs/backend/live#without-a-network-offline-true) works on the device when there is no network. A `GET`'s last answer is there when the app opens. A write is not a `suspend` function: it returns at once with a `Write`, is shown in the live answers it changes, kept on the device, and sent when it can be, also after the app was closed.
+
+```kotlin
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.util.UUID
+import studio.palbase.backend.outbox
+import studio.palbase.generated.*
+
+@Composable
+fun OfflineTasksScreen() {
+    val tasks by pb.backend.tasks.list.live().collectAsStateWithLifecycle()
+    val waiting by pb.outbox.waiting.collectAsStateWithLifecycle()
+
+    Button(onClick = { pb.backend.tasks.create(TasksCreateRequest(id = UUID.randomUUID().toString(), title = "Milk")) }) {
+        Text("Add")
+    }
+    if (waiting.isNotEmpty()) Text("${waiting.size} to be sent")
+    LazyColumn {
+        items(tasks.data.orEmpty(), key = { it.id }) { task ->
+            Text(task.title, Modifier.clickable { pb.backend.tasks.update(task.id, TasksUpdateRequest(done = !task.done)) })
+        }
+        items(tasks.pending, key = { it.id }) { write ->
+            Text(write.input.title, color = if (write.error == null) Color.Gray else Color.Red)
+            if (write.error != null) TextButton(onClick = { write.retry() }) { Text("Try again") }
+        }
+    }
+}
+```
+
+| Of a `Write` | |
+|---|---|
+| `answer()` | The backend's answer, whenever it comes: `val task = pb.backend.tasks.create(input).answer()`. It suspends, and throws where the backend refuses the write, or it is discarded. |
+| `error` | Why the backend refused it; `null` while it waits. |
+| `retry()`, `discard()` | Sends a refused one again; takes it back. |
+| `input`, `id`, `name` | What was given, its own id, and the call that made it (`backend.tasks.create`). |
+
+`pb.outbox` (`import studio.palbase.backend.outbox`) has everything the device took and the backend has not, of every route: `waiting` and `refused`, each a `StateFlow`. Writes go in the order they were made. One the network or a busy backend kept from an answer is sent again, and done once. One the backend refuses is taken off the screen's answers and stays in `refused` until it is tried again or discarded.
+
+What a person wrote is sent as that person only. Signing out deletes what they did not get to send, with the answers kept for them: ask first when `pb.outbox.waiting` is not empty. It is kept in the app's own files and left out of backups. What waits is sent while the app runs: one made just before it was closed goes the next time it is opened.
 
 ## Device attestation
 
@@ -196,6 +283,7 @@ val note = local.notes.create(NotesCreateRequest(title = "Groceries"))
 ## Related
 
 - [Gateways](https://palbase.studio/docs/android/gateways): a backend's realtime gateways, and the chats piped into them
+- [Live Answers](https://palbase.studio/docs/backend/live): when a live route runs again, and what works without a network
 - [Controllers & Routing](https://palbase.studio/docs/backend/controllers): the routes a client is generated from
 - [Responses & Errors](https://palbase.studio/docs/backend/errors): the error envelope and the error classes
 - [Authentication](https://palbase.studio/docs/backend/authentication): how a machine checks the token

@@ -23,6 +23,8 @@ palbase ads:live:on so.kora.app --audience 13+
 
 `ads:live:on` shows the terms and asks for your yes. A script gives it with `--agree` and the version it names. An app has to be registered first: [apps](https://palbase.studio/docs/apps/overview).
 
+When the terms change, an app that is on shows only Palbase's own ads until you agree to the new ones, under **Ads → Live ads** or with `palbase ads:live:agree <app>`. It is not looked at again.
+
 Palbase looks at every app before it shows live ads. It keeps showing test ads until then. The owners of the organization get an email with the answer, and with the reason when it is no; you can change what it says and send the app again.
 
 An iPhone or Android app is known by its own key, the one [`palbase apps:sync`](https://palbase.studio/docs/apps/sync) writes into it. Built with the project's key, it goes on showing test ads. A site is known by its address as well, whichever key it was built with.
@@ -50,11 +52,22 @@ Some taps earn nothing: the same person's again, one made before the ad could be
 
 A month is counted in UTC and closed on the 5th of the next one. Under your organization's **Ad earnings** an owner or admin chooses where the earnings go: off the Palbase bill, to ads of your own, or to a bank account on the 21st, from $50 on.
 
+```bash
+palbase ads:earnings            # month by month
+palbase ads:earnings 2027-01    # one month: its apps, and why some taps did not count
+palbase orgs:ads:payout bill    # or ads, or bank
+```
+
 ## Your site's app-ads.txt
 
 Ad buyers check that whoever sells an app's ads may do so. They read a file named `app-ads.txt` on the site that the app's store page names. Without the lines Palbase gives you there, many networks offer less or nothing. A site or a web app needs no such file.
 
 **Ads → Live ads** shows the lines and whether your site has them. Add them to the file you have: it holds the lines of every service that sells your ads, and each keeps its own. When the site runs on Palbase and has no such file, one click there makes it answer with Palbase's.
+
+```bash
+palbase ads:app-ads so.kora.app
+palbase hosting:sites:update web --app-ads
+```
 
 ## Apps for children
 

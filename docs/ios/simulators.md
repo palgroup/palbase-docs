@@ -43,6 +43,74 @@ struct OwnButtons: View {
 
 `phone.status` is what the screen shows now: `waiting`, `connecting`, `live`, `lost` or `over`.
 
+`fills: true` lets the picture fill its place and cuts what is left over. `captions: false` leaves out the words over it ("Connecting…"), for an app that says them itself. `phone.onTouch` is called when a person touches the device.
+
+A session follows its device while a `Simulator` shows it. To have the picture at once when a screen comes back, follow it yourself, for as long as the task runs:
+
+```swift
+import PalbaseSimulators
+import SwiftUI
+
+struct KeepsPicture: View {
+    @State var phone: SimulatorSession
+    let isShown: Bool
+
+    var body: some View {
+        ZStack { if isShown { Simulator(phone) } }
+            .task { await phone.follow() }
+    }
+}
+```
+
+## What the app shows
+
+`look()` says the app's theme and language. `previews()` lists the `#Preview`s in the app's debug build, and `show(preview:)` opens one over the running app; `nil` takes it away. `snapshot()` is a picture of the screen:
+
+```swift
+import PalbaseSimulators
+import SwiftUI
+
+struct AppPreviews: View {
+    let phone: SimulatorSession
+    @State private var previews: [SimulatorSession.Preview] = []
+    @State private var picture: CGImage?
+
+    var body: some View {
+        List(previews) { preview in
+            Button(preview.name) { Task { try await phone.show(preview: preview.id) } }
+        }
+        .task { previews = (try? await phone.previews()) ?? [] }
+        Button("Back to the app") { Task { try await phone.show(preview: nil) } }
+        Button("Take a picture") { Task { picture = await phone.snapshot() } }
+    }
+}
+```
+
+Call them while `phone.status` is `live`. The last picture stays in the device's place until the next one shows.
+
+## A web device's tabs
+
+`tabs()` lists the pages that are open. `browse` goes back, forward or to an address, and opens, picks and closes a tab; it answers the tabs as they are then. `resize` gives the page another size:
+
+```swift
+import PalbaseSimulators
+import SwiftUI
+
+struct Pages: View {
+    let browser: SimulatorSession
+    @State private var pages: SimulatorSession.Tabs?
+
+    var body: some View {
+        ForEach(pages?.all ?? []) { tab in
+            Button(tab.path) { Task { pages = try await browser.browse(.tab(tab.id)) } }
+        }
+        .task { pages = try? await browser.tabs() }
+        Button("New tab") { Task { pages = try await browser.browse(.newTab) } }
+        Button("Phone width") { Task { try await browser.resize(width: 390, height: 844) } }
+    }
+}
+```
+
 ## Pick a device
 
 ```swift

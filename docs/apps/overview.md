@@ -38,7 +38,7 @@ palbase apps:create ios|macos|android|web <name> [--slug <slug>] [--team-id <id>
 |---|---|
 | Name | What it is called, 1 to 100 characters. `palbase apps:update <app> --name <name>` renames it. |
 | Slug | Its name in a checkout and on the command line: `palbase/environments/<env>/<slug>.json`. Lower-case letters, digits and dashes, starting with a letter, 2 to 40 characters; made from the name unless `--slug` gives it. One per project. |
-| Platform | `ios`, `macos`, `android` or `web`, for good. The same product on another platform is another app: its Mac app is a `macos` app of its own, even when it is built from the same Xcode project. |
+| Platform | `ios`, `macos`, `android` or `web`, for good. The same product on another platform is another app: its Mac app is a `macos` app of its own, even when it is built from the same Xcode project, and a Flutter or React Native app is an `ios` app and an `android` one ([Flutter SDK](https://palbase.studio/docs/flutter/overview), [React Native SDK](https://palbase.studio/docs/react-native/overview)). |
 | Apple team | An iOS or macOS app's: `--team-id`, the 10 characters under **Apple Developer › Membership**. Required. `--app-id-prefix` only when the app's App ID prefix is not the team's: an app made before 2011, or one moved from another team. |
 
 An app's widgets, notification service and other extensions are not apps of their own. Apple gives them bundles under the app's, and they share its sign-in.

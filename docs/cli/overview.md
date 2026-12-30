@@ -4,7 +4,7 @@
 
 `palbase` is the command line for your organizations, projects and environments. It comes in the same npm package as the SDKs: `npx palbase <command>` runs it with nothing installed, and in a project that depends on `palbase` it runs the version installed there.
 
-A machine is deployed by a push to its branch, which builds and rolls it out ([Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds)); `palbase machines:deploy` builds the branch's head again, for a push GitHub did not deliver. The CLI does what a push does not — registering client apps and writing their settings, the purchase catalog, an environment's auth, storage, flags and notification settings, tokens for CI and agents, a database's dumps and restores. It is also how a script, a CI job or an AI agent works with Palbase. Every command is in the [CLI reference](https://palbase.studio/docs/cli/reference).
+`palbase deploy` puts the backend in the directory you are in live, and makes the project, the database and the machine it needs the first time ([Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds#sent-from-your-computer)). A machine built from a GitHub repository is deployed by a push to its branch instead; `palbase machines:deploy` builds the branch's head again, for a push GitHub did not deliver. The CLI does the rest too — registering client apps and writing their settings, the purchase catalog, an environment's auth, storage, flags and notification settings, tokens for CI and agents, a database's dumps and restores. It is also how a script, a CI job or an AI agent works with Palbase. Every command is in the [CLI reference](https://palbase.studio/docs/cli/reference).
 
 ## Signing in
 
@@ -60,14 +60,14 @@ Two environments of a project drift apart as settings change in one and not the 
 
 ## Running a backend on your computer
 
-`palbase init` starts a backend on `palbase/backend` in the current directory: a health route, its module, its tests and a Dockerfile; `--db` adds a schema with its routes and their test ([Project Structure](https://palbase.studio/docs/getting-started/project-structure)). Nothing that already exists is written over.
+`palbase init` starts a backend on `palbase/backend` in the current directory: a health route, its module, its tests, a Dockerfile, and an `AGENTS.md` that tells a coding agent its commands and rules; `--db` adds a schema with its routes and their test ([Project Structure](https://palbase.studio/docs/getting-started/project-structure)), and `--deploy` puts it live at once. Nothing that already exists is written over.
 
 The backend needs the environment's address and a key to run. Two commands give it them:
 
 - `palbase env:pull` writes them into `.env.local`, between markers it owns; the rest of the file stays as it is. The key is yours, lasts 30 days, and is revoked by `palbase logout`. No secret's value is written: the app reads the project's secrets when it starts.
-- `palbase run -- bun dev` runs a command with them in its environment and writes nothing to disk.
+- `palbase run -- bun dev` runs a command with them in its environment and writes nothing to disk. `--db main` gives it that database of the project as well (`PALBASE_DB_URL`): the real one, so what the app writes there stays.
 
-`palbase test` runs the backend's tests the way the platform runs them before a build takes traffic: test users are made for the run, their tokens are handed to the command, and they are deleted when it ends ([Testing](https://palbase.studio/docs/backend/testing)).
+`palbase test` runs the backend's tests the way the platform runs them before a build takes traffic: test users are made for the run, their tokens are handed to the command, and they are deleted when it ends ([Testing](https://palbase.studio/docs/backend/testing)). In production it asks before making them; `-y` says yes.
 
 ```sh
 palbase test --users alice,bob --base-url http://localhost:8080 -- bun test ./tests
@@ -78,6 +78,7 @@ palbase test --users alice,bob --base-url http://localhost:8080 -- bun test ./te
 [Pipelines](https://palbase.studio/docs/machines/pipelines) runs a repository's `.palbase/workflows` on machines of ours. From the repository's folder:
 
 ```sh
+palbase workflows:init test          # a workflow to start from, for you to change
 palbase workflows:try --follow       # run what is on this computer, before you push it
 palbase workflows:runs               # newest first
 palbase workflows:logs 42 --follow

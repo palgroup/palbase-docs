@@ -2,9 +2,9 @@
 
 # Machines
 
-A **machine** is your own code running on Palbase: a small sandboxed computer that runs one image of your project's, built from a branch of a GitHub repository, and answers HTTPS at an address of its own. A [`palbase/backend`](https://palbase.studio/docs/backend/overview) app is the usual thing to run on one, but a machine runs whatever its build makes — a Next.js site, a Go service, a worker that only serves a health check.
+A **machine** is your own code running on Palbase: a small sandboxed computer that runs one image of your project's, built from the code you send it or from a branch of a GitHub repository, and answers HTTPS at an address of its own. A [`palbase/backend`](https://palbase.studio/docs/backend/overview) app is the usual thing to run on one, but a machine runs whatever its build makes — a Next.js site, a Go service, a worker that only serves a health check.
 
-You never deploy a machine by hand. You [connect GitHub](https://palbase.studio/docs/machines/github), open the machine on a repository, a branch and a directory, and from then on **a push to that branch is the deploy**: it is built, rolled out beside the version that serves, and only then takes traffic. See [Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds).
+Code reaches it one of two ways. [`palbase deploy`](https://palbase.studio/docs/machines/builds#sent-from-your-computer), in the code's directory, sends it from your computer and opens the machine the first time. Or you [connect GitHub](https://palbase.studio/docs/machines/github), give the machine a repository, a branch and a directory, and **a push to that branch is the deploy**. Either way it is built, rolled out beside the version that serves, and only then takes traffic. See [Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds).
 
 In Studio, machines live under **Cloud › Machines**: the project's, every environment's in one list. Everything Studio does there is the machines module's API, which takes the project's secret key — every step on these pages names the call beside the click.
 
@@ -13,7 +13,7 @@ In Studio, machines live under **Cloud › Machines**: the project's, every envi
 | | |
 |---|---|
 | Name | Lowercase letters, digits and dashes, starting with a letter, 32 characters at most. `backend` when left out. Not `github`, `network` or `sizes`, which are the API's own paths. |
-| Source | A repository, a branch and a directory of it ([Connecting GitHub](https://palbase.studio/docs/machines/github)) |
+| Source | The code last sent with `palbase deploy`, or a repository, a branch and a directory of it ([Connecting GitHub](https://palbase.studio/docs/machines/github)) |
 | Size | How much CPU and memory it has, and whether it sleeps (below) |
 | Port | The TCP port it listens on, `8080` unless you say otherwise. It also finds it in `PORT`. |
 | Copies | How many copies run while it is awake, 1 to 100 — one on Free |
@@ -21,7 +21,7 @@ In Studio, machines live under **Cloud › Machines**: the project's, every envi
 | Environment | Variables of your own, and the project secret set it starts with |
 | Database | One of the project's [databases](https://palbase.studio/docs/machines/databases), or none |
 
-An environment has **5 machines at most**, and a machine's name is the project's alone: no two machines of a project, in whatever environments, share one. Deleting a machine frees its name at once.
+A machine's name is the project's alone: no two machines of a project, in whatever environments, share one. Deleting a machine frees its name at once.
 
 ## The project's machines, and the environment each is bound to
 
@@ -115,7 +115,7 @@ Sleeping has consequences for code: a machine that sleeps runs nothing while it 
 
 `shared-256` is the size every project may open. The others are sizes that are paid for: open to every environment of a project on Pay as you go whose payment account is not held ([Billing](https://palbase.studio/docs/getting-started/billing)); for another, opening a machine at one, or moving one to it, is refused with `403 size_not_available`; `palbase machines:sizes` lists the sizes the environment may open now ([Usage & Limits](https://palbase.studio/docs/getting-started/usage-and-limits)).
 
-On Free, a project has up to 5 machines and 3 databases within the Free compute quota (2 vCPU and 4 GiB total): a size or a number of copies that does not fit is refused with `409 machines_over_limit`, one machine or database more with `409 too_many_machines` or `409 too_many_databases`. On Pay as you go those Free limits do not apply — each machine may scale up to 100 copies. The platform may hold an individual project to custom safety limits if needed; a refusal then names them.
+A project opens as many machines and databases as it needs. On Free what holds them is their hours — 750 machine hours and 400 database hours a month, shared by all of them ([Usage & Limits](https://palbase.studio/docs/getting-started/usage-and-limits)) — and, against abuse alone, 50 machines and 20 databases an environment, within 3.5 vCPU and 22.5 GiB: past those one more is refused with `409 too_many_machines` or `409 too_many_databases`, and what does not fit with `409 machines_over_limit`. On Pay as you go none of it applies, and each machine may scale up to 100 copies. The platform may hold an individual project to custom safety limits if needed; a refusal then names them.
 
 When capacity is still being provisioned for a copy, the machine reports `state_reason_kind` `no_room` ("Waiting for room" in Studio) for a few minutes while its running copies continue serving.
 
@@ -160,6 +160,8 @@ List your own required variables in `.env.example` so a build pauses at `waiting
 A change of size, port, copies, environment, secrets or health path rolls out beside the version that serves; a change of source is built first and rolls out once its build is up.
 
 ## Opening one
+
+From a terminal: `palbase deploy` in the code's directory, or `palbase machines:create` for one built from a repository.
 
 In Studio: **Cloud › Machines › New machine**. The sheet asks for the repository (only those the connected accounts can push to), the branch, the directory, the name, the size, the port and, optionally, a database and whether this machine runs its migrations. The branch's head is built at once; the machine answers at its address once that build is up.
 
@@ -305,9 +307,9 @@ Every machine reaches the internet from one small range of addresses, the platfo
 
 | | |
 |---|---|
-| Machines per project | 5 on Free; as many as you like on Pay as you go |
+| Machines per environment | as many as you need; on Free 50 at most, against abuse |
 | Copies per machine | 1 on Free; 1 to 100 on Pay as you go |
-| What machines and databases reserve between them | 2 vCPU and 4096 MiB a project on Free; no limit on Pay as you go |
+| What machines and databases reserve between them | 3.5 vCPU and 22.5 GiB an environment on Free, against abuse; no limit on Pay as you go |
 | Builds | 50 a day (UTC) per project; one build at a time; 20 minutes at most each. On Free, 500 build minutes a month — builds, sites' builds and test and migration runs together — then no build until the month ends (`429 quota_exceeded`); on Pay as you go, past them, $0.021 a minute |
 | Idle before a shared size sleeps | 15 minutes |
 | Environment variables | 100, 64 KiB in all |
@@ -320,7 +322,7 @@ Every machine reaches the internet from one small range of addresses, the platfo
 ## Related
 
 - [Connecting GitHub](https://palbase.studio/docs/machines/github) — the repository, branch and directory a machine is built from
-- [Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds) — what a push does, and how to go back
+- [Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds) — what a deploy does, and how to go back
 - [Databases](https://palbase.studio/docs/machines/databases) — Postgres of your own, and giving one to a machine
 - [Backend SDK](https://palbase.studio/docs/backend/overview) — the framework most machines run
 - [Secrets](https://palbase.studio/docs/backend/secrets) — the secret sets a machine starts with

@@ -36,7 +36,7 @@ struct RootView: View {
 In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/palgroup/palbase-swift`, and add the products the app uses to its target. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/palgroup/palbase-swift", from: "0.87.0")
+.package(url: "https://github.com/palgroup/palbase-swift", from: "0.91.1")
 ```
 
 | Product | What it is |
@@ -222,7 +222,7 @@ An app migrating sessions it previously kept in its own store hands them over of
 
 The same package runs in a Mac app, on macOS 15 or newer: every product above has a Mac slice, and the client is made and used as on iOS. Only [Voice](https://palbase.studio/docs/ios/voice) and [Calls](https://palbase.studio/docs/ios/calls) are the iPhone's alone.
 
-A Mac app is an app of the project of its own, registered as one, and set up in Xcode as above:
+A Mac app is an app of the project of its own, registered as one, and set up in Xcode as above. [Mac Apps](https://palbase.studio/docs/distribution/mac-apps) signs it, has Apple notarize it, and gives it an address to download it from:
 
 ```sh
 palbase apps:create macos "Shop for Mac" --slug shop-mac --team-id ABCDE12345
@@ -321,6 +321,6 @@ The default is `RetryPolicy.default`: three attempts in all, and a `Retry-After`
 ## Related
 
 - [Auth](https://palbase.studio/docs/ios/auth): sign-in, passkeys, Sign in with Apple, the session
-- [Calling Your Backend](https://palbase.studio/docs/ios/backend-calls): the generated clients and their errors
+- [Calling Your Backend](https://palbase.studio/docs/ios/backend-calls): the generated clients, their live answers and their errors
 - [Introduction](https://palbase.studio/docs/getting-started/introduction): the project's modules, keys and environments
 - [CLI reference](https://palbase.studio/docs/cli/reference#apps): every `apps` command

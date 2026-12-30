@@ -49,6 +49,21 @@ printf %s "$NPM_TOKEN" | palbase secrets:set NPM_TOKEN --pipelines
 
 From then on a push runs the workflows **as that commit has them**. Each job shows on the commit in GitHub as a check, `Ship / test`, and a file that cannot be read shows there too, with every problem at its line.
 
+## Start from one of these
+
+`palbase workflows:init` puts a workflow in your repository for you to change. Studio shows the same ones under **Cloud › Pipelines › Workflows to start from**.
+
+| | What it does |
+|---|---|
+| `palbase workflows:init test` | Tests every pull request, and `main` at every push |
+| `palbase workflows:init site` | Tests and builds a site, and puts it live at every push to `main` |
+| `palbase workflows:init backend` | Tests a backend against a Postgres of its own before its machine deploys it |
+| `palbase workflows:init iphone` | Builds an iPhone app and sends it to TestFlight |
+| `palbase workflows:init android` | Builds an Android app and sends it to Google Play's internal testers |
+| `palbase workflows:init mac-app` | Builds a Mac app for each version tag, has Apple notarize it and puts it up for download |
+
+The comment each one opens with says what it needs before its first run. None of them asks for a secret: what they deliver goes out with [a key to the project](#a-key-to-the-project) that is the job's alone, and Palbase signs the apps.
+
 ## More than one workflow
 
 Each file is a workflow with triggers, inputs and jobs of its own, such as `test.yml`, `release.yml` and `nightly.yml`. An event starts one run for each workflow that names it, and they run side by side. A file with a mistake in it stops nothing but itself.
@@ -163,7 +178,7 @@ palbase workflows:run release.yml undo        # the same, where there is more th
 
 In Studio it is **Cloud › Pipelines › Run**, with the workflows, jobs and values of the branch you choose.
 
-While machines are short, a run somebody started goes before a push's, and a push's before a scheduled one. `--background` says that nobody waits for this one either. None is passed over for long: an hour's wait makes up for all of it.
+While machines are short, a run that has begun is finished before another begins. Of those that have not, one somebody started goes before a push's, and a push's before a scheduled one. `--background` says that nobody waits for this one either. None is passed over for long: an hour's wait makes up for all of it.
 
 A run can ask for values. The workflow names them under `inputs`, and a job takes the ones it lists, as variables of its steps:
 
@@ -333,7 +348,7 @@ The jobs of the called workflow are jobs of this run, `notes / build` and `notes
 
 | Field | What it is |
 |---|---|
-| `runner` | The machine, by its size: `linux`, `linux-4`, `linux-8`, `linux-16`, `linux-arm` or `mac`. [The machine](#the-machine) says what each has and costs. |
+| `runner` | The machine, by its size: `linux`, `linux-4`, `linux-8`, `linux-16`, `linux-kvm`, `linux-arm` or `mac`. [The machine](#the-machine) says what each has and costs. |
 | `steps` | What runs, in order. A step is a command, or `run` with `name`, `dir`, `env`, `secrets` and `when`. |
 | `needs` | The jobs that come before it. Jobs that do not need each other run side by side. |
 | `when` | What the jobs it needs came to: `success` (the default), `failure` or `always`. |
@@ -365,18 +380,19 @@ Each job has a virtual machine of its own, made for it and gone with it. It reac
 | `linux-4` | 4 | 16 GiB | 100 GiB | $0.012 | |
 | `linux-8` | 8 | 24 GiB | 200 GiB | $0.022 | |
 | `linux-16` | 16 | 56 GiB | 300 GiB | $0.042 | |
+| `linux-kvm` | 4 | 16 GiB | 100 GiB | $0.012 | |
 | `linux-arm` | 4 of an ARM64 processor | 8 GiB | about 23 GB free | $0.008 | |
 | `mac` | 6 of an M4 Pro | 12 GiB | about 20 GB free | $0.062 | 100 minutes |
 
 What a job on `linux`, `linux-4`, `linux-8` or `linux-16` sends to the internet is part of [the project's traffic](https://palbase.studio/docs/machines/overview#reaching-the-internet): on Free 5 GB a month go at full speed and what is past them at about 256 kbit/s, and on Pay as you go it is $0.126 a GiB past the 5 GB. What a job fetches is not counted.
 
-The `mac` and `linux-arm` machines are few, and not open to every organization yet: where they are not, a job that asks for one fails and says so. [Tell us](https://palbase.studio/docs/support/overview) that you need one.
+The `mac`, `linux-arm` and `linux-kvm` machines are few, and not open to every organization yet: where they are not, a job that asks for one fails and says so. [Tell us](https://palbase.studio/docs/support/overview) that you need one.
 
 A job is counted to the second, from when its machine begins it until it ends. Waiting for a machine costs nothing. The free minutes are the project's, all its environments together. On Free, a runner whose minutes are used up starts no job until the month turns, and the Linux machines without free minutes are for Pay as you go. A job that may not start ends at once and says why; one that is running goes on to its end.
 
-A **Linux** machine runs Ubuntu 24.04. Docker, with Buildx and Compose, is running. It takes a public image of Docker Hub from Google's copy of the Hub where that has it, which leaves the Hub's own limit on pulls to the rest. A job can run a command shut off from the rest of the machine too, with `bubblewrap`, which `apt-get` installs. Git is there in its newest release, with a C toolchain, `jq`, `shellcheck`, and the Postgres, MySQL, Redis and SQLite clients. `linux-arm` is the same machine on an ARM64 processor, for images and programs that are to run on one: what it builds is `linux/arm64` without emulation.
+A **Linux** machine runs Ubuntu 24.04. Docker, with Buildx and Compose, is running. It takes a public image of Docker Hub from Google's copy of the Hub where that has it, which leaves the Hub's own limit on pulls to the rest. A job can run a command shut off from the rest of the machine too, with `bubblewrap`, which `apt-get` installs. Git is there in its newest release, with a C toolchain, `jq`, `shellcheck`, and the Postgres, MySQL, Redis and SQLite clients. `linux-arm` is the same machine on an ARM64 processor, for images and programs that are to run on one: what it builds is `linux/arm64` without emulation. `linux-kvm` is `linux-4` with `/dev/kvm`: a job there runs virtual machines of its own at the processor's speed, an Android emulator among them. It takes about a minute to start.
 
-An **Android app** is built on Linux, on any machine but `linux-arm`: Google has no build tools for that one. `ANDROID_HOME` is set and the SDK's licence is accepted, so `./gradlew bundleRelease` fetches the platform and the build tools your project names, and the NDK if it names one. A step that needs another package takes it with `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`.
+An **Android app** is built on Linux, on any machine but `linux-arm`: Google has no build tools for that one. `ANDROID_HOME` is set and the SDK's licence is accepted, so `./gradlew bundleRelease` fetches the platform and the build tools your project names, and the NDK if it names one. A step that needs another package takes it with `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`. [This workflow](https://palbase.studio/docs/distribution/overview#in-pipelines) builds an iPhone app and an Android app and sends both to their testers.
 
 A **Mac** runs macOS 27 on Apple silicon, logged in, with Xcode 27, Metal's compiler and the iPhone and iPad simulators, Homebrew, CocoaPods, fastlane, SwiftLint, SwiftFormat, XcodeGen and xcbeautify. A Mac app's own UI tests run there as an iPhone app's do, and AppleScript may drive another app, such as Finder. It runs no containers.
 
@@ -394,7 +410,7 @@ app:
   artifacts: [build/Notes.dmg]
 ```
 
-A Mac has no certificate until a step puts yours in a keychain, and that keychain goes with the machine.
+A Mac has no certificate until a step puts yours in a keychain, and that keychain goes with the machine. A Mac app you give out from the web needs none: [App Distribution](https://palbase.studio/docs/distribution/mac-apps) signs it, has Apple notarize it, and keeps the address it is downloaded from.
 
 Xcode 26.6 is there beside Xcode 27, for a release that has to be built with it. A job chooses it by its path:
 
@@ -726,6 +742,39 @@ palbase workflows:cancel 42            # a running step has a short time to clea
 ```
 
 A log is kept for 90 days and holds up to 64 MiB of a job. The repository is the one the directory's `origin` names; `--repo owner/name` names another. Every command is in the [CLI reference](https://palbase.studio/docs/cli/reference#workflows).
+
+### Where it went
+
+A run that succeeded has sent something on its way, and that takes its own time: a backend comes up, a store reviews an app. One command shows where all of it is:
+
+```sh
+palbase workflows:deliveries 42        # of run 42's commit
+palbase workflows:deliveries           # what is live now, on its way, or failed last
+```
+
+```text
+state    what          version   where            commit   run      why
+live     backend api                              3f9c1e2
+live     site web                                 3f9c1e2
+waiting  ios Shop      1.4 (12)  testflight       3f9c1e2  42 ios   until the question about encryption is answered
+waiting  android Shop  1.4 (40)  play_production  3f9c1e2  42 play  until the store reviews it
+live     mac Shop      1.4 (7)   download         3f9c1e2  42 mac
+```
+
+A run shows everything made of its commit, also what another run of it sent, and what a push built without a workflow. Each line is in one of these states:
+
+| State | What it means |
+|---|---|
+| `under_way` | It is being made or sent |
+| `waiting` | It goes on once something is there: a member's approval, the answer about encryption, a registered phone, the store's review, or somebody who releases it |
+| `live` | Whoever that place is for has it |
+| `replaced` | Another version took its place |
+| `failed` | It did not get there, and the line says why |
+| `cancelled` | It was stopped or withdrawn |
+
+An app's build says which commit it is of when a job sent it, with [a key to the project](#a-key-to-the-project). One you uploaded yourself is among what is live, without a commit.
+
+### Hearing of it
 
 Your own server hears of runs from two [webhooks](https://palbase.studio/docs/server/webhooks): `pipelines.run.started` when a run's first job has its machine, and `pipelines.run.ended` when the run succeeded, failed or was cancelled. Each carries the repository and the run, with its workflow, its commit and how it ended.
 

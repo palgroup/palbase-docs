@@ -2,7 +2,7 @@
 
 # Overview
 
-`palbase/backend` is the framework you write a Palbase backend in. You write plain TypeScript: class controllers whose methods are routes, `@Injectable()` services that hold the logic, schemas that validate what comes in, and a `@Module` per domain that says which of those classes exist. One call in `src/main.ts`, `PalbaseFactory.create(AppModule)`, builds them and serves them over HTTP. Your repository is built into a [machine](https://palbase.studio/docs/machines/overview) on every push to its branch, and the machine runs that file. There is no deploy command and no router file, and nothing reads a directory by its name. The modules and the decorators are the whole contract between your source and the framework.
+`palbase/backend` is the framework you write a Palbase backend in. You write plain TypeScript: class controllers whose methods are routes, `@Injectable()` services that hold the logic, schemas that validate what comes in, and a `@Module` per domain that says which of those classes exist. One call in `src/main.ts`, `PalbaseFactory.create(AppModule)`, builds them and serves them over HTTP. `palbase deploy` puts it on a [machine](https://palbase.studio/docs/machines/overview), which runs that file; a machine given a GitHub repository is built on every push to its branch instead. There is no router file, and nothing reads a directory by its name. The modules and the decorators are the whole contract between your source and the framework.
 
 ## Quick example
 
@@ -105,6 +105,7 @@ That serves `POST /notes` and `GET /notes/{id}`, both for signed-in users only, 
 | **Dependency injection** | A class names what it needs as constructor parameters, and the container supplies them by **type**. There is no `@Inject` and no token registry. |
 | **Schema** | Any [Standard Schema](https://standardschema.dev) (zod, valibot, arktype) given to `@Body`, `@QueryParams` or `@Headers`. `z` is re-exported from `palbase/backend`. |
 | **Answer** | What the method returns is the response: `200` with its JSON, or `204` when it returns `undefined` or `null`. |
+| **Live answer** | A `GET` route an app keeps on the screen: it runs again when a row it read changes, and the app gets what changed. Nothing is written for it. See [Live Answers](https://palbase.studio/docs/backend/live). |
 | **Errors** | Throw `NotFound`, `Conflict`, `Forbidden`, … or a `PalError` of your own. Every refusal is sent in one envelope. |
 | **Webhook** | A `@Webhook` class listed in `providers`: a third party's signed deliveries (Stripe, GitHub, Slack, …) at `POST /webhooks/<name>`, each handed to the `@On` of its event. See [Webhooks](https://palbase.studio/docs/backend/webhooks). |
 | **Gateway** | A `@Gateway(pattern)` class listed in `providers`: a realtime channel of the app, with who may join, its typed events, and its members' messages, each answered with an ack. Apps join it through their generated client. See [Gateways](https://palbase.studio/docs/backend/gateways). |
@@ -242,11 +243,12 @@ The framework logs its own lines the same way, prefixed `[palbase]`: the routes 
 | Default auth, `@User`, `@OptionalUser`, verified email | [Authentication](https://palbase.studio/docs/backend/authentication) |
 | The answer, the envelope, the error classes | [Responses & Errors](https://palbase.studio/docs/backend/errors) |
 | Postgres, declared in TypeScript | [Database](https://palbase.studio/docs/backend/database) · [Schema](https://palbase.studio/docs/backend/schema) · [Row-Level Security](https://palbase.studio/docs/backend/row-level-security) · [Schema changes](https://palbase.studio/docs/backend/migrations) |
+| Screens that stay up to date, and work without a network | [Live Answers](https://palbase.studio/docs/backend/live) |
 | The project's modules from your backend | [Storage](https://palbase.studio/docs/backend/storage) · [Secrets](https://palbase.studio/docs/backend/secrets) · [Remote Config](https://palbase.studio/docs/backend/flags) · [Notifications](https://palbase.studio/docs/backend/notifications) · [Realtime](https://palbase.studio/docs/backend/realtime) |
 | Realtime channels of your app, and chats of the project's agents | [Gateways](https://palbase.studio/docs/backend/gateways) · [AI](https://palbase.studio/docs/backend/ai) |
 | The platform's events | [Event Hooks](https://palbase.studio/docs/backend/hooks) |
 | Tests | [Test Users](https://palbase.studio/docs/backend/test-users) · [Testing](https://palbase.studio/docs/backend/testing) |
-| Where it runs | [Machines](https://palbase.studio/docs/machines/overview) · [Connecting GitHub](https://palbase.studio/docs/machines/github) |
+| Where it runs | [Machines](https://palbase.studio/docs/machines/overview) · [Deploying](https://palbase.studio/docs/machines/builds#sent-from-your-computer) · [Connecting GitHub](https://palbase.studio/docs/machines/github) |
 
 ## Related
 

@@ -2,9 +2,28 @@
 
 # Builds, Logs & Rollback
 
-Code reaches a machine one way: **a push to its branch**. The push is built into an image, the image is rolled out **beside the version that serves**, and traffic moves to it once it is up — so a request never meets a gap, and a version that does not come up never takes one. There is no deploy command, and nothing to run on your machine but `git push`.
+Code reaches a machine one of two ways: **`palbase deploy`** sends it from your computer, or **a push to its branch** has it built from GitHub. Either is built into an image, the image is rolled out **beside the version that serves**, and traffic moves to it once it is up — so a request never meets a gap, and a version that does not come up never takes one.
 
-This page follows one push from GitHub to traffic, then covers what you read on the way — the build's log, the machine's own lines — and how to go back.
+This page says how code is sent, follows one push from GitHub to traffic — code that is sent takes the same way from `queued` on —, then covers what you read on the way — the build's log, the machine's own lines — and how to go back.
+
+## Sent from your computer
+
+```sh
+palbase deploy             # the backend in this directory
+palbase deploy apps/api    # the one in another
+```
+
+The first time, `palbase deploy` makes what the backend lacks: a project named as its `package.json` is, chosen for the directory from then on ([`palbase use`](https://palbase.studio/docs/cli/overview#choosing-an-environment)); a [database](https://palbase.studio/docs/machines/databases), when the app has a schema; and the machine, `backend`. It then waits for the build and prints the address it answers at. After that the same command puts the next version live. The environment is production unless you name another (`-E staging`), so it asks before each change; `-y` confirms it where nobody can be asked.
+
+**What is sent** is what git would keep of the directory: nothing a `.gitignore` names, and never `node_modules` or an `.env` file. The app is given its secrets by [`palbase secrets:set`](https://palbase.studio/docs/backend/secrets), not by a file. 50 MiB at most, compressed. The same code sent again is not built again.
+
+**What GitHub adds.** A machine whose code is sent has no branch to follow, so it has no pull request previews, no checks to wait for and no deploy hooks. To have them, [connect GitHub](https://palbase.studio/docs/machines/github) and give the machine its repository, at any time; it keeps its address, its database and its settings:
+
+```sh
+palbase machines:update backend --repo you/notes --branch main
+```
+
+A machine is one or the other: once it has a repository, `palbase deploy` is refused, and says so.
 
 ## What a push does
 
@@ -25,7 +44,7 @@ git push origin main
                         └─ it does not come up → the old one keeps serving
 ```
 
-Each commit of the branch is built once for a machine, however often it is pushed. A project builds one thing at a time; a newer commit that arrives while an older one waits takes its place, and the older build ends `cancelled` (*Left behind* on its GitHub check).
+Each commit of the branch is built once for a machine, however often it is pushed. A builder is started when there is something to build and stopped when there is not, so a build after a quiet spell waits about two minutes for one. A project builds one thing at a time; a newer commit that arrives while an older one waits takes its place, and the older build ends `cancelled` (*Left behind* on its GitHub check).
 
 A machine that deploys only after its commit's checks pass (`deploy_after_checks`) lets every push wait for its own checks, side by side. The first whose checks pass is built and leaves the older ones behind, so the machine only ever moves to a newer commit: an older push whose checks pass later is not built. A push whose checks fail ends `skipped`; the others keep waiting.
 
@@ -228,7 +247,7 @@ From a server, `execInMachine` (`POST /machines/{name}/exec`, `{ "command": ["da
 
 ## Rollback
 
-**Roll back** returns the machine to one of its builds that succeeded: a **new version** of the machine, running that build's image, rolled out beside the one that serves like any other. It is the only change of what a machine runs that is not made by a push. The images of a machine's last 10 successful builds are kept; an older build is refused (`409 build_not_deployable`).
+**Roll back** returns the machine to one of its builds that succeeded: a **new version** of the machine, running that build's image, rolled out beside the one that serves like any other. It is the only change of what a machine runs that is not made by a push or a `palbase deploy`. The images of a machine's last 10 successful builds are kept; an older build is refused (`409 build_not_deployable`).
 
 ```ts
 // scripts/rollback.ts
@@ -245,7 +264,7 @@ if (previous) {
 }
 ```
 
-The next push to the branch is built and rolled out as usual, so a rollback holds until then. To keep a machine off a bad commit, revert it on the branch — or point the machine at another branch in **Edit settings**.
+The next push to the branch, or the next `palbase deploy`, is built and rolled out as usual, so a rollback holds until then. To keep a machine off a bad commit, revert it on the branch — or point the machine at another branch in **Edit settings**.
 
 > **Note:** A rollback changes code, never data. Once a release's migration has completed, the build you return to reads the tables as that migration left them — a column it dropped is gone. A migration still open when its version is abandoned is taken back instead. Make a change an older build cannot read in two releases, so the one before keeps working: [Schema changes](https://palbase.studio/docs/backend/migrations).
 

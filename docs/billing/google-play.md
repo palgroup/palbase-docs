@@ -4,7 +4,7 @@
 
 The catalog's `android` products are sold on Google Play with Play Billing: the app buys through `palbase-billing`, Google takes the payment, and the environment reads each purchase from Play, keeps it in the ledger and acknowledges it. Play's real-time developer notifications tell the environment when a purchase changes — a renewal, a cancellation, a refund — with the app closed.
 
-No key changes hands. Palbase makes a service account for the environment, your Play Console invites it, and the environment reads and acknowledges the app's purchases as that account.
+No key changes hands. Palbase makes a service account for the environment, an admin of your Play Console lets it in, and the environment reads and acknowledges the app's purchases as that account.
 
 ## Connect Google Play
 
@@ -21,10 +21,11 @@ palbase apps:env:set shop-android --package com.example.shop --sha256 play_signi
 palbase stores:google:connect -E staging
 ```
 
-It prints the service account Palbase made. In Play Console, **Users and permissions**, invite it with the app and, for purchases, **View financial data** and **Manage orders and subscriptions**. Link the Android app to Google Play (`palbase stores:apps:link <app id>`), then check what the account reaches:
+It opens a page where an admin of your Play Console chooses the app, ticks **Read and manage orders and subscriptions too** and signs in with Google ([what the page asks, and how to invite the account by hand](https://palbase.studio/docs/distribution/google-play#connect-google-play)). Link the Android app to Google Play, then see what the connection reaches:
 
 ```sh
-palbase stores:google:check -E staging
+palbase stores:apps:link <app id> -E staging
+palbase stores:google -E staging
 ```
 
 Studio's **App Distribution** does the same.
@@ -75,7 +76,7 @@ A catalog offer on an Android subscription is written to Play as a developer-det
 palbase billing:google:disconnect -E staging
 ```
 
-Play's notifications stop reaching the environment and the app's reports are refused; purchases already made stay in the ledger. The app's topic stays, for the other environments that read it. `palbase stores:google:disconnect` deletes the environment's service account at Google: Play Console's invite of it then reaches nothing.
+Play's notifications stop reaching the environment and the app's reports are refused; purchases already made stay in the ledger. The app's topic stays, for the other environments that read it. `palbase stores:google:disconnect` deletes the environment's service account at Google: what Play Console let it do then reaches nothing.
 
 Connecting, a test notification arriving and disconnecting each emit `billing.store.changed`.
 

@@ -435,7 +435,7 @@ A rule such as *the product's developers, or the owner of its company* is not a 
 
 ## From a declaration to a database
 
-Edit `src/db/public.ts`, commit and push to the machine's branch. The machine builds your image, and before the new version serves, the platform runs that image once with `PALBASE_DB_MIGRATE=start`: it migrates the database to the schema the image carries, while the version before keeps serving. Once nothing of the old version is left, it runs `complete`. You run nothing yourself, and a change that cannot run under both versions is refused before anything changes. How each kind of change goes — and which take two releases — is [Schema changes](https://palbase.studio/docs/backend/migrations).
+Edit `src/db/public.ts` and deploy: `palbase deploy`, or a push to the machine's branch. The machine builds your image, and before the new version serves, the platform runs that image once with `PALBASE_DB_MIGRATE=start`: it migrates the database to the schema the image carries, while the version before keeps serving. Once nothing of the old version is left, it runs `complete`. You run nothing yourself, and a change that cannot run under both versions is refused before anything changes. How each kind of change goes — and which take two releases — is [Schema changes](https://palbase.studio/docs/backend/migrations).
 
 ## Related
 

@@ -36,7 +36,7 @@ export function NewClip() {
 }
 ```
 
-The answer comes as soon as the file is kept. The player says that the video is being made ready, and opens by itself once its first quality plays: a clip of half a minute takes seconds. The players in full: [Web](https://palbase.studio/docs/web/videos), [iOS](https://palbase.studio/docs/ios/videos), [Android](https://palbase.studio/docs/android/videos).
+The answer comes as soon as the file is kept. The player says that the video is being made ready, and opens by itself once its first quality plays: a clip of half a minute takes seconds. The players in full: [Web](https://palbase.studio/docs/web/videos), [iOS](https://palbase.studio/docs/ios/videos), [Android](https://palbase.studio/docs/android/videos), [Flutter](https://palbase.studio/docs/flutter/videos), [React Native](https://palbase.studio/docs/react-native/videos).
 
 What is made of a video:
 
@@ -115,7 +115,7 @@ export class LessonsService {
 }
 ```
 
-The players take such an answer in place of a file: `links` on the [web](https://palbase.studio/docs/web/videos#where-your-server-decides), [iOS](https://palbase.studio/docs/ios/videos#where-your-server-decides) and [Android](https://palbase.studio/docs/android/videos#where-your-server-decides).
+The players take such an answer in place of a file: `links` on the [web](https://palbase.studio/docs/web/videos#where-your-server-decides), [iOS](https://palbase.studio/docs/ios/videos#where-your-server-decides), [Android](https://palbase.studio/docs/android/videos#where-your-server-decides), [Flutter](https://palbase.studio/docs/flutter/videos#where-your-server-decides) and [React Native](https://palbase.studio/docs/react-native/videos#where-your-server-decides).
 
 ## The cover
 
@@ -312,7 +312,7 @@ What is made of a video is counted as [stored data](https://palbase.studio/docs/
 
 ## Related
 
-- [Web player](https://palbase.studio/docs/web/videos), [iOS player](https://palbase.studio/docs/ios/videos), [Android player](https://palbase.studio/docs/android/videos)
+- [Web player](https://palbase.studio/docs/web/videos), [iOS player](https://palbase.studio/docs/ios/videos), [Android player](https://palbase.studio/docs/android/videos), [Flutter player](https://palbase.studio/docs/flutter/videos), [React Native player](https://palbase.studio/docs/react-native/videos)
 - [Storage](https://palbase.studio/docs/backend/storage) — buckets, who reads and writes them, links and the CDN
 - [Large files](https://palbase.studio/docs/backend/storage#large-files) — an upload that goes on after the connection broke
 - [Event Hooks](https://palbase.studio/docs/backend/hooks) — `@On("file.video.ready")` in your backend

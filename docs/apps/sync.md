@@ -12,7 +12,7 @@ From the repository's root, name the apps it builds:
 palbase apps:sync shop-web
 ```
 
-The apps named join the checkout's, which `palbase/project.json` records. After that, `palbase apps:sync` with no name syncs them all. One checkout may build several apps: a web app and its admin site, or an iOS and an Android app side by side. Pass `--remove <app>` to unlink an app from `palbase/project.json` and prune its generated files.
+The apps named join the checkout's, which `palbase/project.json` records. After that, `palbase apps:sync` with no name syncs them all. One checkout may build several apps: a web app and its admin site, or an iOS and an Android app side by side. A Flutter or React Native app is both of those in one checkout: `palbase apps:sync shop-ios shop-android`. Pass `--remove <app>` to unlink an app from `palbase/project.json` and prune its generated files.
 
 Run it again whenever the project changes: the app set in a new environment, its key replaced, a machine added, a backend's routes or gateways changed. Each file is made whole from what the project gives now and compared with the one on disk; only a file that differs is written. A file it made that the project no longer gives, such as an environment the app left or a machine removed, is deleted. Commit what it writes.
 
@@ -50,6 +50,8 @@ palbase/
 | `palbase/environments/<env>/palbe/<machine>.ts` | a web app | The backend's typed client, in TypeScript |
 | `palbase/environments/<env>/palbe/<machine>.kt` | an Android app | The backend's typed client, in Kotlin |
 | `palbase/<app>.palbase` | an iOS app | Each environment's configuration and its backends' clients, in Swift: one file, which the Xcode build rule reads for the build's environment |
+| `palbase/pubspec.yaml`, `palbase/lib/` | a Flutter app: a checkout whose `pubspec.yaml` depends on `flutter` | A Dart package, `palbase_project`: `pb`, each environment's settings for both platforms, and each backend's typed client in Dart, `lib/backends/<name>.dart`. It takes the place of the Swift and Kotlin files |
+| `palbase/index.ts`, `palbase/backends/`, `palbase/src/` | a React Native app: a checkout whose `package.json` depends on `react-native` | `pb` and `connect`, each backend's typed client, `backends/<name>.ts`, and each environment's settings for both platforms. They take the place of the Swift and Kotlin files |
 | `palbase/environments/<env>/<app>.ts` | a web app | The app's settings module: `settings`, `connect()` and `pb`, the client typed with the environment's backends |
 | `palbase/environments/<env>/<app>.ssr.ts` | a web app (Next.js / SSR) | The SSR settings module: `settings`, `createBrowser()`, `createServer()` and `keepSession`, typed with the environment's backends |
 | `palbase/<app>.ts`, `palbase/<app>.ssr.ts`, `palbase/palbe/<machine>.ts` | a web app | The editor's environment, re-exported |
@@ -108,6 +110,8 @@ The settings of every environment are in the checkout; the build picks one.
 - **Web.** An app imports `pb` from `palbase/<app>.ts`. For the editor, that is one environment's: `--types <env>` names it, `palbase/project.json` remembers it, and without one it is the first environment the app is in that is not `main`. A build imports its own environment's instead: the Vite plugin from `palbase/web/vite`, `palbase({ app: "shop-web", environments: { development: "staging", production: "main" } })`, maps each `vite --mode` to an environment and type-checks the app against that environment's backends first. See [Calling Your Backend](https://palbase.studio/docs/web/backend-calls).
 - **iOS.** The Xcode build rule extracts the Swift of the environment its configuration's `PALBASE_ENVIRONMENT` names from `palbase/<app>.palbase`; a configuration that names none, or one the app is not set in, stops the build. See [iOS SDK](https://palbase.studio/docs/ios/overview#connect-the-app-to-the-project).
 - **Android.** The app's `build.gradle.kts` maps each build variant to an environment and compiles that environment's `<app>.json` and Kotlin clients into the variant's sources; a variant that names no environment, or one the app is not set in, stops the build. See [Android SDK](https://palbase.studio/docs/android/overview#the-environment-in-the-build).
+- **Flutter.** The app depends on the package by its path (`flutter pub add palbase_flutter 'palbase_project:{"path":"palbase"}'`) and imports `pb` from `package:palbase_project/palbase.dart`. A release runs in `main`, any other build in the environment `--types` names, and `--dart-define=PALBASE_ENVIRONMENT=<env>` names another. The backends' clients are the `--types` environment's in every build. See [Flutter SDK](https://palbase.studio/docs/flutter/overview#the-environment-in-the-build).
+- **React Native.** The app imports `pb` from `./palbase`. A release runs in `main`, any other build in the environment `--types` names, and `EXPO_PUBLIC_PALBASE_ENVIRONMENT=<env>` names another. The backends' clients are the `--types` environment's in every build. See [React Native SDK](https://palbase.studio/docs/react-native/overview#the-environment-in-the-build).
 
 ## Backends
 

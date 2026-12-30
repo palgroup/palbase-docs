@@ -142,7 +142,7 @@ What to do about a rate is the project's: the answer is the store's.
 
 ## Google Play
 
-Play sends no notifications of a release's review, so Palbase reads each linked Android app's releases on Play's tracks every 10 minutes, and after each delivery and each step of a release made here. A change is `stores.play_release.changed`, with `source: "poll"`, or `"action"` when a confirmed step made it; one Play no longer lists is forgotten.
+Play sends no notifications of a release's review, so Palbase reads each linked Android app's releases on Play's tracks every 10 minutes, and after each delivery and each step of a release made here. A change is `stores.play_release.changed`, with `source: "poll"`, or `"action"` when a confirmed step made it; one Play no longer lists is forgotten. [Where each track stands](https://palbase.studio/docs/distribution/google-play#where-each-track-stands) shows what was read last.
 
 The stores publish a day's crash data once a day. Palbase reads each app's health every six hours, and a day newer than the last one told is `stores.vitals.changed`, for an iOS app and an Android app alike.
 

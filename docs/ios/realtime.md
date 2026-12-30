@@ -4,7 +4,7 @@
 
 `pb.realtime` (the `PalbaseRealtime` product) is the project's channels on its one realtime socket: what members broadcast, and a state every member sees the same. The socket, `pb.socket`, is in the core: it opens the first time a channel is joined and never before, so an app that only signs in or captures analytics opens none. Flags' live updates, consent and your backend's [gateways](https://palbase.studio/docs/ios/gateways) ride the same socket.
 
-> **Note:** Your own backend's realtime channels are its [gateways](https://palbase.studio/docs/ios/gateways), joined through the client `palbase apps:sync` generates: typed events, and messages the backend answers with an ack. This page is the channels the project declares by name.
+> **Note:** Your own backend's realtime channels are its [gateways](https://palbase.studio/docs/ios/gateways), joined through the client `palbase apps:sync` generates: typed events, and messages the backend answers with an ack. This page is the channels the project declares by name. A screen that shows what a route of your backend answers needs neither: read it [live](https://palbase.studio/docs/ios/backend-calls#live-answers).
 
 ## Quick example
 

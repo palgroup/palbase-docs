@@ -61,6 +61,10 @@ export async function offerHint(button: HTMLButtonElement, giveHint: () => void)
 
 The buttons and questions around an ad are in the languages of the browser: English, Turkish, German, Spanish, French, Italian, Portuguese, Dutch and Japanese.
 
+## A site you advertise
+
+When your ad opens your site, the address says which ad it was. A site that uses [Palbase Analytics](https://palbase.studio/docs/web/analytics) tells it with the first page view, once the visitor [allows](https://palbase.studio/docs/web/consent) `ads_measurement`. Before that nothing of it is kept. [What an ad brought](https://palbase.studio/docs/ads/advertise#what-it-brought) says what you see of it in Studio.
+
 ## The client
 
 `pb` is the client of [the generated module](https://palbase.studio/docs/web/backend-calls#the-generated-module). An app without a backend makes it with `createClient`.

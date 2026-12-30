@@ -148,7 +148,7 @@ func buyOnTheWeb(_ plan: PalPayAPI.OfferingPlan, reference: String, client: Palb
 
 The browser brings the buyer back at `<bundle>://palbase/checkout?result=success`, or `result=canceled` when they turned back. Add the app's bundle id as a URL scheme in Xcode, and register the app in the project. Coming back proves nothing: the view above shows the access as soon as PalPay has confirmed the payment, whether or not the buyer returns.
 
-Keep one reference for an attempt and its retries. A sale of the simulator has no page: confirm it from the [terminal](https://palbase.studio/docs/palpay/cli#try-a-membership-in-the-simulator). To let buyers change their cards or billing details, open the address of `client.palpay.payments.portal(currency: "EUR", returnURL:)` and name an address of the same scheme there.
+Keep one reference for an attempt and its retries. Where no payment account is connected, the page is a test page: choose a card that pays or one that is declined. To let buyers change their cards or billing details, open the address of `client.palpay.payments.portal(currency: "EUR", returnURL:)` and name an address of the same scheme there.
 
 ## List the customer's invoices
 

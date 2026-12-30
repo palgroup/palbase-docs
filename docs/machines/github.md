@@ -2,7 +2,7 @@
 
 # Connecting GitHub
 
-A machine is built from GitHub: a **repository**, a **branch** of it and a **directory** in it. The platform reaches your repositories through its GitHub App, **Palbase Cloud**, installed on the GitHub account that owns them. Once an installation is connected to the project, every push to a machine's branch that changes what the machine is built from is built and rolled out — there is no other deploy step, and no command to run.
+A machine can be built from GitHub: a **repository**, a **branch** of it and a **directory** in it. (Without one, [`palbase deploy`](https://palbase.studio/docs/machines/builds#sent-from-your-computer) sends it the code on your computer.) The platform reaches your repositories through its GitHub App, **Palbase Cloud**, installed on the GitHub account that owns them. Once an installation is connected to the project, every push to a machine's branch that changes what the machine is built from is built and rolled out, with no command to run. Pull request previews, deploys that wait for a commit's checks and deploy hooks come with it.
 
 ## Connect the App
 

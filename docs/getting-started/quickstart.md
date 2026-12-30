@@ -2,388 +2,290 @@
 
 # Quickstart
 
-In this guide you create a Palbase project in Studio, sign a user up and in from a web app, write a small backend with `palbase/backend`, put it on a machine by pushing it to GitHub, and call it from the web app as the signed-in user. Nothing here is run from a command line of Palbase's — the project is Studio's, the deploy is `git push`.
+In this guide one command puts a backend with a database live. Then you give it a web page, whose list updates itself and works without a network, and you change the backend and put it live again. All of it is done from a terminal; Studio shows the same project as you go.
 
 ## Before you start
 
 | You need | Why |
 |---|---|
-| **A Studio account** | where the project lives — Palbase is opening step by step: [request access](/signup) |
-| **A GitHub repository** you can push to | a machine is built from a branch of it |
-| **Bun 1.4** — [bun.sh](https://bun.sh) | the backend runs on Bun, and `bun install` writes the lockfile its build installs from |
-| **Node.js 22** | the web app (Next.js) |
+| **A Palbase account** | where the project lives — Palbase is opening step by step: [request access](/signup) |
+| **Node.js 22** or newer | the CLI and the web app |
+| **Bun 1.4** — [bun.sh](https://bun.sh) | only to run the backend and its tests on your own computer |
 
-> **Note:** The SDK is one npm package, `palbase` — `palbase/web` for the app, `palbase/backend` for the backend (it brings `palbase/server` and `palgres`), and the CLI (`npx palbase`): `npm install palbase` (or `bun add palbase`).
+## 1. Put a backend live
 
-## 1. Create a project
+```bash
+npx palbase init notes --db --deploy
+```
 
-In Studio, **Projects › Create project**: a **Project name**, its **First environment**, and the **Organization** it belongs to (asked only when you have more than one). The first environment's slug is always `main`.
+The first time, it opens your browser to sign you in. Then it writes a backend into `notes/`, makes a project for it with a database and a [machine](https://palbase.studio/docs/machines/overview), sends the code, has it built and tested, and prints where it answers:
 
-Open the environment. Everything in this guide is that environment's — it is a project of its own, with its own address, keys, users, machines and databases:
+```text
+Live at https://<ref>.app.palbase.studio
+  project    acme › notes › Production (main), made for it
+  database   main, opened for it
+  machine    backend, version 1
+```
 
-- its **address**, `https://<ref>.palbase.studio` — the ref is on **Settings**;
-- its **publishable key**, `pb_<ref>_c…`, on **Settings › API keys & webhooks** — the key apps ship.
+It takes a minute or two, and up to four when nothing was built for a while: a builder is started for you first.
 
-## 2. Sign a user up from a web app
+`<ref>` is the environment's own: use yours wherever this page writes it. Ask the backend something:
 
-Start a Next.js app and give it the web SDK:
+```bash
+curl https://<ref>.app.palbase.studio/health
+# {"ok":true}
+
+curl https://<ref>.app.palbase.studio/notes
+# {"error":"unauthorized","error_description":"This route needs a signed-in user","status":401,"request_id":"…"}
+```
+
+A route needs a signed-in user unless it says otherwise. The page of step 3 signs one in.
+
+## 2. What it wrote
+
+```text
+notes/
+├── AGENTS.md                      what a coding agent needs to know here
+├── Dockerfile
+├── package.json
+├── tsconfig.json
+├── palbase/palbase-env.d.ts       the tables' types
+├── src/
+│   ├── main.ts                    starts the app
+│   ├── app.module.ts              lists its controllers
+│   ├── health.controller.ts
+│   ├── db/public.ts               the tables, and who may read them
+│   └── notes/notes.controller.ts  the routes
+└── tests/
+```
+
+The table says who reads and writes a row. A note is its owner's, whatever a route forgets:
+
+```ts
+// src/db/public.ts
+import { defineSchema, defineTable, index, ownedByUser, policy, text, timestamp, uuid } from "palbase/backend";
+
+const notes = defineTable("notes", {
+  columns: {
+    id: uuid().primaryKey().defaultRandom(),
+    owner: ownedByUser(),
+    title: text(),
+    created_at: timestamp().defaultNow(),
+  },
+  policies: (p) => [policy("notes_own").for("all").to("authenticated").using(p.col("owner").eq(p.auth.uid())).withCheck(p.col("owner").eq(p.auth.uid()))],
+  indexes: (p) => [index("notes_owner_created").on(p.col("owner"), p.col("created_at"))],
+});
+
+const schema = defineSchema("public", { tables: [notes] });
+export default schema;
+```
+
+The routes are the methods of a class. `offline: true` has them work on a device with no network:
+
+```ts
+// src/notes/notes.controller.ts
+import { Body, Controller, Database, Delete, Get, NotFound, Param, Patch, Post, User, z, type UserT } from "palbase/backend";
+import type { Tables } from "palbase/backend/env";
+
+/** What the apps' clients call it as well. */
+type Note = Tables["notes"]["row"];
+
+// The app makes the id: a note written with no network can be changed before it is sent.
+const CreateNote = z.object({ id: z.string().uuid(), title: z.string().min(1).max(200) });
+type CreateNote = z.infer<typeof CreateNote>;
+const UpdateNote = z.object({ title: z.string().min(1).max(200) });
+type UpdateNote = z.infer<typeof UpdateNote>;
+
+@Controller("/notes", { offline: true })
+export class NotesController {
+  @Get("")
+  list(): Promise<Note[]> {
+    return Database.public.notes.findMany({ orderBy: { column: "created_at", direction: "desc" }, limit: 200 });
+  }
+
+  @Post("")
+  create(@Body(CreateNote) body: CreateNote, @User() user: UserT): Promise<Note> {
+    return Database.public.notes.insert({ ...body, owner: user.id });
+  }
+
+  @Patch("/{id}")
+  async update(@Param("id") id: string, @Body(UpdateNote) body: UpdateNote): Promise<Note> {
+    const note = await Database.public.notes.update({ where: { id }, set: body });
+    if (!note) throw new NotFound("note not found");
+    return note;
+  }
+
+  @Delete("/{id}")
+  async remove(@Param("id") id: string): Promise<void> {
+    await Database.public.notes.delete(id);
+  }
+}
+```
+
+Nothing in it says how an app hears of a change: any `GET` route can be shown live. The rest is in [Architecture](https://palbase.studio/docs/getting-started/architecture) and [Project Structure](https://palbase.studio/docs/getting-started/project-structure).
+
+## 3. Give it a web page
+
+Beside `notes/`, start a React app and add the SDK:
+
+```bash
+npm create vite@latest notes-web -- --template react-ts
+cd notes-web
+npm install palbase
+```
+
+Its `package.json` now names it:
 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.191.0",
-    "next": "^16.3.4",
-    "react": "^19.2.7",
-    "react-dom": "^19.2.7"
+    "palbase": "^0.198.1"
   }
 }
 ```
 
-and three settings, in `.env.local`:
+Tell the project about the app and where its pages are served from, and have its client written:
 
-```text
-NEXT_PUBLIC_PALBASE_URL=https://<ref>.palbase.studio
-NEXT_PUBLIC_PALBASE_PUBLISHABLE_KEY=pb_<ref>_c…
-NEXT_PUBLIC_BACKEND_URL=https://<ref>.app.palbase.studio
+```bash
+npx palbase use notes/main
+npx palbase apps:create web notes-web
+npx palbase apps:env:set notes-web --origin http://localhost:5173 -y
+npx palbase apps:sync notes-web
 ```
 
-**A browser calls the project's address directly.** The address answers a page on any site, so nothing stands between the app and the project ([Web SDK](https://palbase.studio/docs/web/overview#calling-the-project-from-a-browser) says what it answers, and why the browser is the one to call it). Next.js needs no setting for the SDK: the package is compiled JavaScript.
+`palbase/notes-web.ts` is the app's own client: the project's address and publishable key, and a typed method for each route of your backend. `-y` confirms a change to a production environment, as `main` is.
 
-The client is made once, in the browser, with the project's address:
+The page signs a person up or in, and shows their notes:
 
-```ts
-// lib/palbase.ts
-import { createClient, type PalbaseClient } from "palbase/web";
-
-let client: PalbaseClient | undefined;
-
-/** The project's client: its publishable key, and the signed-in user's session. */
-export function palbase(): PalbaseClient {
-  client ??= createClient({
-    url: process.env.NEXT_PUBLIC_PALBASE_URL!,
-    publishableKey: process.env.NEXT_PUBLIC_PALBASE_PUBLISHABLE_KEY!,
-  });
-  return client;
-}
-```
-
-And a page that signs up, signs in, and — after step 6 — calls the backend:
+<!-- fragment: palbase/notes-web.ts is written by apps:sync -->
 
 ```tsx
-// app/page.tsx
-"use client";
-
-import { useState } from "react";
+// src/App.tsx
+import { useEffect, useState, type FormEvent } from "react";
 import { PalbaseError } from "palbase/web";
-import { palbase } from "../lib/palbase";
+import { useLive } from "palbase/web/react";
+import { pb } from "../palbase/notes-web";
 
-export default function Home() {
+export default function App() {
+  const [signedIn, setSignedIn] = useState<boolean>();
+  useEffect(() => {
+    void pb.auth.currentSession().then((session) => setSignedIn(session !== null));
+    return pb.auth.onAuthStateChange((_event, session) => setSignedIn(session !== null));
+  }, []);
+  if (signedIn === undefined) return null;
+  return signedIn ? <Notes /> : <SignIn />;
+}
+
+function Notes() {
+  const { data, error, offline, pending } = useLive(pb.backend.notes.list);
+
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const title = String(new FormData(event.currentTarget).get("title"));
+    event.currentTarget.reset();
+    pb.backend.notes.create({ id: crypto.randomUUID(), title });
+  }
+
+  return (
+    <main>
+      <form onSubmit={add}>
+        <input name="title" placeholder="A note" required maxLength={200} />
+        <button>Add</button>
+      </form>
+      {offline && <p>No connection. What you write is sent once there is one.</p>}
+      {error && !offline && <p>{error.message}</p>}
+      <ul>
+        {pending.map((write) => <li key={write.id}>{write.input.title} (waiting)</li>)}
+        {data?.map((note) => (
+          <li key={note.id}>
+            {note.title} <button onClick={() => pb.backend.notes.remove(note.id)}>Delete</button>
+          </li>
+        ))}
+      </ul>
+      <button onClick={() => void pb.auth.signOut()}>Sign out</button>
+    </main>
+  );
+}
+
+function SignIn() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [said, setSaid] = useState("");
 
-  async function attempt(work: () => Promise<string>) {
+  async function attempt(work: () => Promise<unknown>) {
     try {
-      setSaid(await work());
+      await work();
     } catch (e) {
-      setSaid(e instanceof PalbaseError ? `${e.status} ${e.code}: ${e.message}` : String(e));
+      setSaid(e instanceof PalbaseError ? e.message : String(e));
     }
   }
 
-  const signUp = () =>
-    attempt(async () => {
-      const { user } = await palbase().auth.signUp({ email, password });
-      const session = await palbase().auth.currentSession();
-      return session ? `signed up and in as ${user.id}` : `signed up as ${user.id}: verify the address, then sign in`;
-    });
-
-  const signIn = () =>
-    attempt(async () => {
-      const result = await palbase().auth.signIn(email, password);
-      return result.user ? `signed in as ${result.user.id}` : "this account asks for a second factor";
-    });
-
-  const callBackend = () =>
-    attempt(async () => {
-      const session = await palbase().auth.currentSession();
-      if (!session) return "sign in first";
-      const res = await fetch(`${process.env.NEXT_PUBLIC_BACKEND_URL}/me`, {
-        headers: { authorization: `Bearer ${session.accessToken}` },
-      });
-      return `${res.status} ${await res.text()}`;
-    });
-
   return (
     <main>
-      <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email" />
+      <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email" type="email" />
       <input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="password (15+ characters)" type="password" />
-      <button onClick={() => void signUp()}>Sign up</button>
-      <button onClick={() => void signIn()}>Sign in</button>
-      <button onClick={() => void callBackend()}>Call the backend</button>
+      <button onClick={() => void attempt(() => pb.auth.signUp({ email, password }))}>Sign up</button>
+      <button onClick={() => void attempt(() => pb.auth.signIn(email, password))}>Sign in</button>
       <p>{said}</p>
     </main>
   );
 }
 ```
 
-Run it (`npm run dev`), sign up, and the user is in **Auth › Users** in Studio. A password of a single factor is 15 characters at least. A project that asks for a verified email answers the sign-up without a session; the verification is [Web Auth](https://palbase.studio/docs/web/auth)'s to explain.
-
-You have used one module — auth — with no backend at all. Storage, realtime, flags, notify and analytics are the same: every project has them, the publishable key reaches what an app may do, and the secret key reaches the rest ([Introduction](https://palbase.studio/docs/getting-started/introduction)).
-
-## 3. Write the backend
-
-A backend is its own directory — its own repository here — that a machine builds:
-
-```text
-notes-backend/
-├── Dockerfile
-├── .env.example
-├── package.json
-├── bun.lock
-├── tsconfig.json
-└── src/
-    ├── main.ts
-    ├── app.module.ts
-    ├── me.controller.ts
-    └── modules/notes/
-        ├── dto.ts
-        ├── notes.controller.ts
-        ├── notes.module.ts
-        └── notes.service.ts
+```bash
+npm run dev
 ```
 
-```json
-{
-  "name": "notes-backend",
-  "private": true,
-  "type": "module",
-  "scripts": { "start": "bun run src/main.ts" },
-  "dependencies": {
-    "palbase": "^0.191.0"
-  }
-}
-```
+Open `http://localhost:5173` in two windows, sign up in one and in with the same account in the other, and write a note. It is in both at once. Turn the network off, write two more, and turn it on again: they are on the screen the whole time, and in the other window a moment after the network is back. Sign up as somebody else, and the list is empty.
 
-The decorators read the types TypeScript emits, so `tsconfig.json` turns both on:
+You wrote no sign-in server, no channel, no cache and no queue. An [iPhone](https://palbase.studio/docs/ios/backend-calls), [Android](https://palbase.studio/docs/android/backend-calls) or React Native app gets the same from the same routes.
 
-```json
-{
-  "compilerOptions": {
-    "target": "es2023",
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "strict": true,
-    "experimentalDecorators": true,
-    "emitDecoratorMetadata": true,
-    "allowImportingTsExtensions": true,
-    "noEmit": true,
-    "skipLibCheck": true
+## 4. Change it
+
+A new column is a line in the table. In `notes/src/db/public.ts`:
+
+<!-- fragment: the columns of the table above -->
+
+```ts
+  columns: {
+    id: uuid().primaryKey().defaultRandom(),
+    owner: ownedByUser(),
+    title: text(),
+    pinned: boolean().default(false),
+    created_at: timestamp().defaultNow(),
   },
-  "include": ["src/**/*.ts"]
-}
 ```
 
-The schemas of a domain sit in its `dto.ts` — each one a value for `@Body` and a type of the same name:
-
-```ts
-// src/modules/notes/dto.ts
-import { z } from "palbase/backend";
-
-export const CreateNote = z.object({ title: z.string().min(1).max(200) });
-export type CreateNote = z.infer<typeof CreateNote>;
-
-export const Note = z.object({ id: z.string(), owner: z.string(), title: z.string(), created_at: z.string() });
-export type Note = z.infer<typeof Note>;
-```
-
-The service holds the logic. This one keeps notes in the machine's memory — enough to see the whole path work; [step 8](#8-where-next) gives it a database:
-
-```ts
-// src/modules/notes/notes.service.ts
-import { Injectable, NotFound } from "palbase/backend";
-import type { CreateNote, Note } from "./dto";
-
-// In this process only: a machine that sleeps, or a second copy, does not have them.
-@Injectable()
-export class NotesService {
-  private readonly notes = new Map<string, Note>();
-
-  list(owner: string): Note[] {
-    return [...this.notes.values()].filter((n) => n.owner === owner);
-  }
-
-  create(owner: string, input: CreateNote): Note {
-    const note: Note = { id: crypto.randomUUID(), owner, title: input.title, created_at: new Date().toISOString() };
-    this.notes.set(note.id, note);
-    return note;
-  }
-
-  get(owner: string, id: string): Note {
-    const note = this.notes.get(id);
-    if (!note || note.owner !== owner) throw new NotFound(`no note ${id}`);
-    return note;
-  }
-}
-```
-
-The controller is HTTP only — and every route needs a signed-in user unless it says otherwise:
-
-```ts
-// src/modules/notes/notes.controller.ts
-import { Body, Controller, Get, Param, Post, User, type UserT } from "palbase/backend";
-import { CreateNote, type Note } from "./dto";
-import { NotesService } from "./notes.service";
-
-@Controller("/notes")
-export class NotesController {
-  constructor(private readonly notes: NotesService) {}
-
-  @Get("")
-  list(@User() user: UserT): Note[] {
-    return this.notes.list(user.id);
-  }
-
-  @Post("", { rateLimit: { max: 30, window: 60 } })
-  create(@Body(CreateNote) body: CreateNote, @User() user: UserT): Note {
-    return this.notes.create(user.id, body);
-  }
-
-  @Get("/{id}")
-  read(@Param("id") id: string, @User() user: UserT): Note {
-    return this.notes.get(user.id, id);
-  }
-}
-```
-
-```ts
-// src/modules/notes/notes.module.ts
-import { Module } from "palbase/backend";
-import { NotesController } from "./notes.controller";
-import { NotesService } from "./notes.service";
-
-@Module({ controllers: [NotesController], providers: [NotesService] })
-export class NotesModule {}
-```
-
-`/me` answers who the caller is:
-
-```ts
-// src/me.controller.ts
-import { Controller, Get, User, type UserT } from "palbase/backend";
-
-@Controller("/me")
-export class MeController {
-  @Get("")
-  me(@User() user: UserT): { id: string; email: string | null; emailVerified: boolean } {
-    return { id: user.id, email: user.email, emailVerified: user.emailVerified };
-  }
-}
-```
-
-The root module lists what exists, and `main.ts` serves it. The browser calls the backend from the web app's origin, so the backend names that origin (CORS is the backend's own to answer):
-
-```ts
-// src/app.module.ts
-import { Module } from "palbase/backend";
-import { MeController } from "./me.controller";
-import { NotesModule } from "./modules/notes/notes.module";
-
-@Module({ imports: [NotesModule], controllers: [MeController] })
-export class AppModule {}
-```
-
-```ts
-// src/main.ts
-import { PalbaseFactory } from "palbase/backend";
-import { AppModule } from "./app.module";
-
-// Serves on $PORT. The project's address, id and secret key come from the
-// environment: the machine is started with them.
-await PalbaseFactory.create(AppModule, {
-  cors: { origins: (process.env.WEB_ORIGINS ?? "http://localhost:3000").split(",") },
-});
-```
-
-How the machine runs it:
-
-```dockerfile
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b
-WORKDIR /app
-COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile --production
-COPY tsconfig.json ./
-COPY src ./src
-USER bun
-CMD ["bun", "run", "src/main.ts"]
-```
-
-And what it needs before it can start — the build reads `.env.example`, and waits rather than roll out an app missing a variable of your own. On a Palbase machine, `PALBASE_URL`, `PALBASE_PROJECT_ID`, `PALBASE_SECRET_KEY`, and `PALBASE_WEBHOOK_SECRET` are provided automatically by the platform, so list only your own variables here:
-
-```text
-WEB_ORIGINS=
-```
-
-Run `bun install` once to write `bun.lock`, and commit everything.
-
-## 4. Environment variables and secrets
-
-On a Palbase machine, the platform automatically provides `PALBASE_URL`, `PALBASE_PROJECT_ID`, the machine's own `PALBASE_SECRET_KEY`, and `PALBASE_WEBHOOK_SECRET` — you do not need to create or attach `PALBASE_SECRET_KEY` manually for a machine ([Project Structure](https://palbase.studio/docs/getting-started/project-structure#what-the-process-is-given), [Secrets](https://palbase.studio/docs/backend/secrets)).
-
-For your own settings and third-party API keys (such as `WEB_ORIGINS` for your production frontend origin):
-
-1. Open **Settings › Secrets** in Studio and click **Add secrets** (for credentials; a whole `.env` can be pasted) or configure non-secret variables on the machine's **Edit settings** page.
-2. Add `WEB_ORIGINS` with your web app's origin (for example `http://localhost:3000` while testing locally).
-
-Project secrets live in the environment's **production** or **development** set; a machine receives the secret set you choose in the next step.
-
-## 5. Connect GitHub and open the machine
-
-**Cloud › Machines › New machine**:
-
-1. **Connect GitHub** — GitHub asks where to install **Palbase Cloud**; choose the repository, and connect it to this project by writing its ref when Palbase asks. Back in Studio, **Refresh** ([Connecting GitHub](https://palbase.studio/docs/machines/github)).
-2. **Repository**: `you/notes-backend`; **Branch**: `main`; **Directory**: empty (the repository's root).
-3. **Name**: `backend` — the machine of that name answers at `https://<ref>.app.palbase.studio`. **Size**: `shared-256`. **Port**: `8080`.
-4. **Create machine**.
-
-The branch's head is built at once. If `.env.example` names a variable of your own (such as `WEB_ORIGINS`) that is not set on the machine yet, the build pauses at **Waiting for variables** instead of rolling out broken: open the machine, **Edit settings**, set the variable (or attach **Production secrets**), and **Save settings** — the waiting build rolls out automatically ([Builds](https://palbase.studio/docs/machines/builds#envexample-what-the-program-must-be-given)).
-
-## 6. Push
-
-From now on, a push is the deploy:
+with `boolean` among the names imported from `palbase/backend`. Then, in `notes/`:
 
 ```bash
-git commit -am "Notes: read one by id"
-git push origin main
+npx palbase db:types     # the types follow the table
+npx palbase deploy -y    # send it, build it, test it, put it live
 ```
 
-The commit gets a **Palbase Cloud** check on GitHub — *Building*, then *Rolled out* — and the machine page lists the build with its log. The new version starts beside the old one and takes traffic once it answers its health check; a version that does not come up never takes a request.
+The new version starts beside the old one, the database is brought to its new shape, the tests in `tests/` run against it as two people made for the run, and only then does it take the traffic. If any of that fails, the old version goes on answering and the command says why. The page you have open stays open through it.
 
-## 7. Call it
-
-Without a token, the backend refuses — in the envelope every refusal comes in:
+## 5. Run it on your computer
 
 ```bash
-curl -i https://<ref>.app.palbase.studio/me
-# HTTP/2 401
-# {"error":"unauthorized","error_description":"This route needs a signed-in user","status":401,"request_id":"req_…"}
+bun install
+npx palbase run --db main -y -- bun dev
 ```
 
-From the web app, signed in, **Call the backend** answers `200` with the user's id and email: the browser sent the session's access token, and the backend checked it against the project. Notes work the same way — `POST /notes` with `{"title": "…"}` and the same header.
+The backend answers on `http://localhost:8080` and restarts as you save. It is on the project's real database, so what you write there is really written. For a database to try things in, make another environment: `npx palbase envs:create staging`, then `npx palbase deploy -E staging`.
 
-What the backend writes is on its machine page under **Logs**, and `Log` from `palbase/backend` puts the request's id on every line ([Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds#logs)). Every request to the environment's address, whichever module answers it, is on Studio's **Logs** page ([Logs](https://palbase.studio/docs/getting-started/logs)).
+## 6. Where next
 
-## 8. Where next
-
-- **A database.** **Cloud › Databases › New database**, then give it to the machine with **Run migrations** on. Declare the table in `src/db/public.ts`, pass it to `PalbaseFactory.create(AppModule, { db: { schemas: [schema] } })`, and the next push migrates it before the new version serves: [Databases](https://palbase.studio/docs/machines/databases), [Database](https://palbase.studio/docs/backend/database), [Schema](https://palbase.studio/docs/backend/schema).
-- **Who sees what.** Row-level security in the schema keeps each user's rows theirs, whatever a route forgets: [Row-Level Security](https://palbase.studio/docs/backend/row-level-security).
-- **The other modules** from the backend — files, email, flags, realtime — are `Palbase.storage`, `Palbase.notify`, `Palbase.config`, `Palbase.realtime`: [Storage](https://palbase.studio/docs/backend/storage), [Notifications](https://palbase.studio/docs/backend/notifications).
-- **More environments.** A staging environment is another environment of the project, with machines built from another branch.
+- **A secret.** `npx palbase secrets:set STRIPE_KEY < key.txt` gives the app a third party's key, read as `process.env.STRIPE_KEY`: [Secrets](https://palbase.studio/docs/backend/secrets).
+- **What it writes.** `npx palbase machines:logs backend --since 10m`, or **Logs** in Studio: [Logs](https://palbase.studio/docs/getting-started/logs).
+- **Files, email, push, payments, AI** are the project's own, called from the backend as `Palbase.storage`, `Palbase.notify` and so on: [Introduction](https://palbase.studio/docs/getting-started/introduction).
+- **A deploy on every push.** Connect GitHub, and each push to a branch is built, with previews of your pull requests: [Connecting GitHub](https://palbase.studio/docs/machines/github).
+- **Screens and devices in full.** What runs again and when, and how a write waits: [Live Answers](https://palbase.studio/docs/backend/live).
 
 ## Related
 
 - [Introduction](https://palbase.studio/docs/getting-started/introduction) — the modules, the keys, and environments
-- [Architecture](https://palbase.studio/docs/getting-started/architecture) — how a backend's code is shaped
-- [Project Structure](https://palbase.studio/docs/getting-started/project-structure) — every file of the backend above
-- [Machines](https://palbase.studio/docs/machines/overview) · [Connecting GitHub](https://palbase.studio/docs/machines/github) · [Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds)
-- [Web SDK](https://palbase.studio/docs/web/overview) · [Web Auth](https://palbase.studio/docs/web/auth) — the client in full
-- [Calling Your Backend](https://palbase.studio/docs/web/backend-calls) — the browser side of step 7
+- [Project Structure](https://palbase.studio/docs/getting-started/project-structure) — every file of a backend
+- [Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds) — what a deploy does, and how to go back
+- [Calling Your Backend](https://palbase.studio/docs/web/backend-calls) — the web client in full
+- [CLI](https://palbase.studio/docs/cli/overview) — every command

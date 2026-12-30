@@ -62,6 +62,24 @@ struct HintButton: View {
 
 `ad.reason` says why there was no ad or no reward: `.subscriber`, `.capped`, `.closed` and [the others](https://palbase.studio/docs/ads/overview#when-there-is-no-ad). `ad.reward` is the reward as Palbase gave it.
 
+## Taps that pay
+
+In an app with [live ads](https://palbase.studio/docs/ads/live-ads), a tap pays when the phone showed that it is a real iPhone with your app on it. The SDK does that with Apple's App Attest once Palbase asks for it. You change nothing. The simulator cannot show it: ads appear there and earn nothing.
+
+## An app you advertise
+
+When your ad opens an App Store page, Apple tells what it brought, days later and without saying who. Your app takes part when it uses [Palbase Analytics](https://palbase.studio/docs/ios/analytics) and the person allows `ads_measurement`: the SDK tells Apple that the app was opened, that an account was opened, and that something was bought through PalPay. It never tells how much was paid.
+
+Only one tool in an app should tell Apple this. If you use another one for it, turn Palbase's off:
+
+```swift
+import Palbase
+
+nonisolated let pb = PalbaseClient(try! .environment.with(analytics: AnalyticsOptions(adConversions: false)))
+```
+
+[What an ad brought](https://palbase.studio/docs/ads/advertise#what-it-brought) says what you see of it in Studio.
+
 ## Info.plist
 
 ```bash

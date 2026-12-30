@@ -4,7 +4,7 @@
 
 `pb.realtime` (`studio.palbase:palbase-realtime`) is the project's channels: what members broadcast on them, and a state each channel's members share. The channels go over the project's one realtime socket, `pb.socket`, which every module that needs one shares. It opens the first time a channel is joined and never before, so an app that only signs in or captures analytics opens none.
 
-> **Note:** Your own backend's realtime channels are its gateways, joined through the generated client: typed events, and messages the backend answers with an ack ([Gateways](https://palbase.studio/docs/android/gateways)). This page is the socket under them, and the channels the project declares by name.
+> **Note:** Your own backend's realtime channels are its gateways, joined through the generated client: typed events, and messages the backend answers with an ack ([Gateways](https://palbase.studio/docs/android/gateways)). This page is the socket under them, and the channels the project declares by name. A screen that shows what a route of your backend answers needs neither: read it live ([Live answers](https://palbase.studio/docs/android/backend-calls#live-answers)).
 
 ## Quick example
 

@@ -215,6 +215,7 @@ These are the shapes a code assistant reaches for by default. Every one is wrong
 - **A hand-wired singleton** — `export const notes = new NotesService()`. Mark it `@Injectable()`, list it, and let the container build it once.
 - **I/O in a constructor** — it runs while the app comes up, synchronously. Start-up work goes in `onStart()`, which is awaited before the first request.
 - **A timer for scheduled work** — a machine that sleeps runs no timer, and three copies run three. Use a [cron](https://palbase.studio/docs/backend/cron), or a [task](https://palbase.studio/docs/backend/tasks) for work done once.
+- **Polling, or a broadcast that says "refresh"** — an app asks for the route live, and gets its new answer when a row it read changes ([Live Answers](https://palbase.studio/docs/backend/live)). Realtime is for what is never stored.
 - **State in the instance that must outlive a request** — a machine may run several copies, and sleeps; what must be shared goes in the database.
 - **A migration file** — there are none. The schema file is the declaration.
 - **`try { … } catch { return 500 }`** — throw the error class and let the framework build the envelope; swallowing it turns a `404` into a `500`.
@@ -229,7 +230,7 @@ These are the shapes a code assistant reaches for by default. Every one is wrong
 4. `src/modules/<domain>/<name>.controller.ts` — the routes; the service in the constructor, never `Database`.
 5. `src/modules/<domain>/<domain>.module.ts` — list them; name the module in the root's `imports`.
 6. Regenerate the tables' declaration file, if the schema changed ([Database](https://palbase.studio/docs/backend/database)).
-7. Push. The release migrates the database beside the version that serves, then rolls the new version out.
+7. `palbase deploy`, or push when the machine is built from a repository. The release migrates the database beside the version that serves, then rolls the new version out.
 
 ## Give this to your agent
 
@@ -243,4 +244,5 @@ For the full reference — every decorator, every module call, every schema buil
 - [Request Validation](https://palbase.studio/docs/backend/validation) — `@Body`, `@QueryParams`, `@Param`, `@Headers`
 - [Responses & Errors](https://palbase.studio/docs/backend/errors) — the envelope, and the error classes
 - [Database](https://palbase.studio/docs/backend/database) · [Schema](https://palbase.studio/docs/backend/schema) · [Row-Level Security](https://palbase.studio/docs/backend/row-level-security) — the database half
+- [Live Answers](https://palbase.studio/docs/backend/live) — screens that stay up to date, and work without a network
 - [Testing](https://palbase.studio/docs/backend/testing) — services and the HTTP layer, with no network

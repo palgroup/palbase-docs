@@ -68,7 +68,7 @@ export async function isPro(userId: string): Promise<boolean> {
 | Channel | Store | The app buys with | The environment needs | Page |
 |---|---|---|---|---|
 | `ios` | The App Store | StoreKit 2, through `PalbaseBilling` | An In-App Purchase key; an App Store Connect API key to write the catalog | [App Store](https://palbase.studio/docs/billing/app-store) |
-| `android` | Google Play | Play Billing, through `palbase-billing` | A service account your Play Console invites, and the app's notifications topic in Play Console | [Google Play](https://palbase.studio/docs/billing/google-play) |
+| `android` | Google Play | Play Billing, through `palbase-billing` | A Play Console admin's Google sign-in, and the app's notifications topic in Play Console | [Google Play](https://palbase.studio/docs/billing/google-play) |
 | `web` | Payments (Stripe and iyzico) | Web checkout, through `pb.billing.checkout()` | Any connected channel under **Payments › Channels** | [Payments Channels](https://palbase.studio/docs/payments/channels), [Web](https://palbase.studio/docs/billing/web) |
 
 Each environment connects its own stores and payment channels: `staging` can sell through Sandbox/Test Mode while `production` takes live payments.

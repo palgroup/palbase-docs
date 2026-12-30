@@ -2,24 +2,106 @@
 
 # App Distribution
 
-App Distribution takes the builds your build machine makes to your testers: an iOS app's to TestFlight, an Android app's to Google Play's internal testing track, and either straight to the testers' own phones, with no store in between ([Direct Install](https://palbase.studio/docs/distribution/direct-install)). Your build machine makes an unsigned build with a build number the environment gives it and uploads it. Palbase signs it, hands it to Apple or Play with your own account, follows it until testers can install it, and gives it to the groups you name. No signing certificate, provisioning profile or keystore lives on the build machine, and no Apple ID signs in there.
+App Distribution takes the builds your build machine makes to your testers: an iOS app's to TestFlight, an Android app's to Google Play's testing tracks, and either straight to the testers' own phones, with no store in between ([Direct Install](https://palbase.studio/docs/distribution/direct-install)). A Mac app's go to everyone, from an address of the project's ([Mac Apps](https://palbase.studio/docs/distribution/mac-apps)). Your build machine makes an unsigned build with a build number the environment gives it and uploads it. Palbase signs it, hands it to Apple or Play with your own account, follows it until testers can install it, and gives it to the groups you name. No signing certificate, provisioning profile or keystore lives on the build machine, and no Apple ID signs in there.
 
 It is the environment's stores module. Studio shows it under **App Distribution**, and the CLI's `stores` commands do the same: `palbase stores:deliver`, `palbase stores:groups`, …
 
 ## How a build reaches testers
 
 1. **Register the app** and set it in the environment: [Client Apps](https://palbase.studio/docs/apps/overview).
-2. **Connect the store**, once per environment: an App Store Connect API key ([TestFlight](https://palbase.studio/docs/distribution/testflight#connect-app-store-connect)), or a service account Palbase makes for you to invite in Play Console ([Google Play](https://palbase.studio/docs/distribution/google-play#connect-google-play)).
-3. **Link the app to its store** (`palbase stores:apps:link <app id>`). An iOS app's bundle id is registered with Apple and its App Store Connect record looked up; an Android app gets the upload key Palbase signs its builds with.
+2. **Connect the store**, once per environment: an App Store Connect API key ([TestFlight](https://palbase.studio/docs/distribution/testflight#connect-app-store-connect)), or a Google sign-in by an admin of your Play Console ([Google Play](https://palbase.studio/docs/distribution/google-play#connect-google-play)).
+3. **Link the app to its store** (`palbase stores:apps:link <app id>`). An iOS app's bundle id is registered with Apple and its App Store Connect record looked up; an Android app gets the upload key Palbase signs its builds with; a Mac app gets the address it is downloaded from.
 4. **Make a package** (`palbase stores:packages:create`). It answers the build number to build with and a token to upload the build.
-5. **Build and upload it** (`palbase stores:packages:upload`): the unsigned `.ipa`, the `.aab`, or — for a direct install — the Android APK.
+5. **Build and upload it** (`palbase stores:packages:upload`): the unsigned `.ipa`, the `.aab`, for a direct install the Android APK, or the Mac app, zipped.
 6. **Deliver it** (`palbase stores:deliver`). It is signed, handed to Apple or Play, processed, and given to the testers.
 
 Steps 1 to 3 are done once. A build machine runs 4 to 6 on every build.
 
 ## From a build machine
 
-A CI job with an organization's [access token](https://palbase.studio/docs/getting-started/access-tokens) of the admin role as `PALBASE_TOKEN`:
+### In Pipelines
+
+A workflow of the repository builds both apps on every push to `main` and hands them to their testers. [Pipelines](https://palbase.studio/docs/machines/pipelines) has the Mac that builds the iPhone app and the Linux machine that builds the Android one, and a job that names `stores:deploy` [is given a key](https://palbase.studio/docs/machines/pipelines#a-key-to-the-project): there is no token to make or keep.
+
+```yaml
+# .palbase/workflows/testers.yml
+version: 1
+name: Testers
+
+on:
+  push: { branches: [main] }
+
+env:
+  IPHONE_APP: 4f6c2d10-…     # palbase apps:get shop --json prints it
+  ANDROID_APP: 7d21e9b4-…
+
+jobs:
+  iphone:
+    runner: mac
+    permissions: { palbase: [stores:deploy] }
+    outputs: [PACKAGE]
+    steps:
+      - name: Take a build number
+        run: |
+          npx palbase stores:packages:create "$IPHONE_APP" --command-id "$PALBASE_SHA" \
+            --entitlements-file entitlements.json --yes --json > /tmp/build.json
+          echo "PACKAGE=$(jq -r .id /tmp/build.json)" >> "$PALBASE_OUTPUT"
+      - name: Build
+        run: |
+          xcodebuild archive -project Shop.xcodeproj -scheme Shop -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/Shop.xcarchive \
+            CURRENT_PROJECT_VERSION="$(jq -r .build_number /tmp/build.json)" CODE_SIGNING_ALLOWED=NO
+          mkdir -p build/Payload
+          cp -R build/Shop.xcarchive/Products/Applications/Shop.app build/Payload/
+          cd build && zip -qry Shop.ipa Payload
+      - name: Upload
+        run: |
+          PALBASE_UPLOAD_TOKEN=$(jq -r .upload.token /tmp/build.json) \
+            npx palbase stores:packages:upload "$(jq -r .id /tmp/build.json)" --file build/Shop.ipa --yes
+
+  android:
+    runner: linux
+    permissions: { palbase: [stores:deploy] }
+    outputs: [PACKAGE]
+    cache:
+      paths: [~/.gradle/caches, ~/.gradle/wrapper]
+      key: [gradle/wrapper/gradle-wrapper.properties, gradle/libs.versions.toml]
+    steps:
+      - name: Take a build number
+        run: |
+          npx palbase stores:packages:create "$ANDROID_APP" --command-id "$PALBASE_SHA" \
+            --yes --json > /tmp/build.json
+          echo "PACKAGE=$(jq -r .id /tmp/build.json)" >> "$PALBASE_OUTPUT"
+      - name: Build
+        run: ./gradlew :app:bundleRelease -PbuildNumber="$(jq -r .build_number /tmp/build.json)"
+      - name: Upload
+        run: |
+          PALBASE_UPLOAD_TOKEN=$(jq -r .upload.token /tmp/build.json) \
+            npx palbase stores:packages:upload "$(jq -r .id /tmp/build.json)" \
+            --file app/build/outputs/bundle/release/app-release.aab --yes
+
+  testers:
+    runner: linux
+    needs: [iphone, android]
+    permissions: { palbase: [stores:deploy] }
+    steps:
+      - name: TestFlight
+        run: |
+          npx palbase stores:deliver "$NEEDS_IPHONE_PACKAGE" --groups Beta \
+            --what-to-test "$(git log -1 --format=%s)" --yes
+      - name: Google Play
+        run: npx palbase stores:deliver "$NEEDS_ANDROID_PACKAGE" --yes
+```
+
+- **Neither job signs anything**, and neither holds a certificate: Palbase signs what they upload. [TestFlight](https://palbase.studio/docs/distribution/testflight#make-the-build) and [Google Play](https://palbase.studio/docs/distribution/google-play#make-the-build) say how each build takes its number.
+- **The commit is the command id**, so a job that failed asks for the same package when it runs again, and builds with the same number. Run again what failed and what needs it, `palbase workflows:retry <run> --failed`: a package takes its build once, and an app that has arrived is not built a second time.
+- **A Mac app** is built by a job like `iphone`, and sent the same way: [Mac Apps](https://palbase.studio/docs/distribution/mac-apps#make-the-build) has its two commands.
+- **Which testers got which commit** is on the run's page and in `palbase workflows:deliveries`: [Where it went](https://palbase.studio/docs/machines/pipelines#where-it-went).
+- **Google Play's production track and the App Store** are not a job's to publish to: a person confirms those, in Studio or with the CLI.
+
+### On another CI
+
+A job elsewhere does the same with an organization's [access token](https://palbase.studio/docs/getting-started/access-tokens) of the admin role as `PALBASE_TOKEN`:
 
 ```sh
 set -euo pipefail
@@ -51,7 +133,7 @@ A package is one build of one app: the build number the environment handed out, 
 
 | Field | What it is |
 |---|---|
-| `build_number` | Above every build number App Store Connect or Play has for the app, and every one the environment handed out for it. The build must say it: an iOS build's `CFBundleVersion`, an Android build's `versionCode`. |
+| `build_number` | Above every build number App Store Connect or Play has for the app, and every one the environment handed out for it. The build must say it: an iOS or a Mac build's `CFBundleVersion`, an Android build's `versionCode`. |
 | `status` | `awaiting_upload` until the build arrives, then `uploaded` |
 | `version` | What the build says it is, once it arrived: `CFBundleShortVersionString`, or the Android `versionName` |
 | `bundles` | An iOS build's app and each extension, App Clip and watch app in it, by bundle id |
@@ -59,29 +141,29 @@ A package is one build of one app: the build number the environment handed out, 
 | `notes` | What `--notes` kept with it: a commit, a branch |
 | `deliveries` | Where it went, and where each delivery is now |
 
-A package is made for a linked app (`404 app_not_linked` otherwise). The highest build number is read from App Store Connect, or from Play once the environment is connected to it. An iOS app with no App Store Connect record gets its numbers from the environment's own count, and its packages reach testers by [Direct Install](https://palbase.studio/docs/distribution/direct-install) alone: TestFlight refuses them (`409 app_record_missing`) until the record is made and the app linked again.
+A package is made for a linked app (`404 app_not_linked` otherwise). The highest build number is read from App Store Connect, or from Play once the environment is connected to it. A Mac app's builds are counted from 1. An iOS app with no App Store Connect record gets its numbers from the environment's own count, and its packages reach testers by [Direct Install](https://palbase.studio/docs/distribution/direct-install) alone: TestFlight refuses them (`409 app_record_missing`) until the record is made and the app linked again.
 
-An upload is refused, and the package keeps waiting for the right file, when the build is not the app's (another bundle id or package, `wrong_bundle`) or says another build number (`wrong_build_number`). An `.ipa` is 2 GiB at most. One upload of a package runs at a time, and two of an environment's at once; the CLI waits and sends again when the module says it is busy. An upload ends within an hour and keeps up 256 KiB a second on average after its first minute.
+An upload is refused, and the package keeps waiting for the right file, when the build is not the app's (another bundle id or package, `wrong_bundle`) or says another build number (`wrong_build_number`). An `.ipa`, or a Mac app's zip, is 2 GiB at most. One upload of a package runs at a time, and two of an environment's at once; the CLI waits and sends again when the module says it is busy. An upload ends within an hour and keeps up 256 KiB a second on average after its first minute.
 
 A build is kept 90 days, as long as TestFlight keeps one. `palbase stores:packages` lists the newest packages (`--app` for one app's), and `palbase stores:packages:get <package id>` shows one.
 
 ## Deliveries
 
-`palbase stores:deliver <package id>` sends a package to its app's channel: `testflight` for an iOS app, `play_internal` for an Android app. It answers at once; `palbase stores:deliveries <package id>` and Studio follow it.
+`palbase stores:deliver <package id>` sends a package to its app's channel: `testflight` for an iOS app, `play_internal` for an Android app, `download` for a Mac app, unless `--channel` names another of [Google Play's tracks](https://palbase.studio/docs/distribution/google-play#send-it-to-testers). It answers at once; `palbase stores:deliveries <package id>` and Studio follow it.
 
 | Status | What is happening |
 |---|---|
 | `queued` | Waiting its turn: an environment's builds are signed and handed over one at a time |
 | `signing` | Palbase signs the build |
-| `uploading` | Palbase hands it to App Store Connect, or to Play |
+| `uploading` | Palbase hands it to App Store Connect, to Play, or to Apple's notary service |
 | `processing` | Apple processes it |
 | `compliance` | Apple waits for the build's [export compliance](https://palbase.studio/docs/distribution/testflight#export-compliance) answer |
-| `ready` | Testers can install it: TestFlight gave it to the groups named, or Play took it on the internal testing track |
+| `ready` | Testers can install it: TestFlight gave it to the groups named, or Play took it on the track named. A Mac app is at its address |
 | `failed` | It stopped. `error_code` says why and `error` what to do |
 
 Sending a package again restarts a delivery that failed and changes nothing about one under way. An environment has 10 deliveries under way at most (`429 too_many_deliveries`).
 
-What stops a delivery, by `error_code`, is on [TestFlight](https://palbase.studio/docs/distribution/testflight#when-a-delivery-fails) and [Google Play](https://palbase.studio/docs/distribution/google-play#when-a-delivery-fails). Beside those:
+What stops a delivery, by `error_code`, is on [TestFlight](https://palbase.studio/docs/distribution/testflight#when-a-delivery-fails), [Google Play](https://palbase.studio/docs/distribution/google-play#when-a-delivery-fails) and [Mac Apps](https://palbase.studio/docs/distribution/mac-apps#when-a-delivery-fails). Beside those:
 
 | `error_code` | What to do |
 |---|---|
@@ -92,7 +174,7 @@ What stops a delivery, by `error_code`, is on [TestFlight](https://palbase.studi
 
 ## Actions
 
-What changes something at Apple for good is planned first and runs only when a person confirms it: sending a build to Beta App Review, answering a build's export compliance question, expiring a build, and on the [App Store](https://palbase.studio/docs/distribution/app-store) writing an app's page, sending its version to App Review, withdrawing it, releasing it and changing its phased release. A plan holds a summary of exactly what it does and a hash of it.
+What changes something at Apple or on Google Play for good is planned first and runs only when a person confirms it: sending a build to Beta App Review, answering a build's export compliance question, expiring a build, and on the [App Store](https://palbase.studio/docs/distribution/app-store) writing an app's page, sending its version to App Review, withdrawing it, releasing it and changing its phased release; on [Google Play](https://palbase.studio/docs/distribution/google-play#give-it-out-on-google-play), giving a build out, to more people, or to nobody new. A plan holds a summary of exactly what it does and a hash of it.
 
 ```sh
 palbase stores:beta-review <package id>        # plans it, prints its id and hash
@@ -111,8 +193,8 @@ A platform whose own users have no Palbase account — a product studio that run
 
 | Tab | What it holds |
 |---|---|
-| Overview | The Apple account and the Google Play connection (connect, check again, disconnect), the linked apps (**Link an app**), and packages made per week |
-| Packages | Every package, newest first. A package's page sends it (**Send to TestFlight**, **Send to a testing track**, **Send again**), follows its deliveries, gives it to a group (**Give to a group**), changes what testers read (**Edit what to test**), plans **Send to Beta App Review**, **Answer export compliance** and **Expire the build**, and downloads an Android package's **Signed bundle** |
+| Overview | The Apple account with its Developer ID, and the Google Play connection (connect, check again, disconnect), the linked apps (**Link an app**), and packages made per week |
+| Packages | Every package, newest first. A package's page sends it (**Send to TestFlight**, **Send to a testing track**, **Put up for download**, **Send again**), follows its deliveries, gives it to a group (**Give to a group**), changes what testers read (**Edit what to test**), plans **Send to Beta App Review**, **Answer export compliance** and **Expire the build**, and downloads an Android package's **Signed bundle** |
 | Groups | An iOS app's groups of testers: make, rename, delete, set their testers |
 | Actions | What waits for a person's yes, and what was done, declined or failed |
 | TestFlight | An iOS app's test information for Beta App Review, and what testers sent back |
@@ -127,7 +209,7 @@ Every change emits a `stores.*` event to the environment's [webhooks](https://pa
 | Event | When |
 |---|---|
 | `stores.apple.changed` | The Apple account was connected, checked (and Apple's answer changed), refused (Apple refused a call for the team's agreements, or refused the key) or disconnected. Never the key. |
-| `stores.google.changed` | The Play connection was made, checked (and Play's answer changed) or disconnected |
+| `stores.google.changed` | The Play connection was made, let in by a Google sign-in, checked (and Play's answer changed) or disconnected |
 | `stores.app.changed` | An app was linked to its store, or its App Store Connect record made or removed with the [Apple ID](https://palbase.studio/docs/distribution/app-store#an-apple-id) |
 | `stores.package.changed` | A package was made, or its build arrived |
 | `stores.delivery.requested` | A delivery was sent, or sent again |
@@ -175,7 +257,7 @@ The module's API is the environment's, at its address under `/stores`, with the 
 - [TestFlight](https://palbase.studio/docs/distribution/testflight): the Apple account, signing, groups, Beta App Review
 - [Direct Install](https://palbase.studio/docs/distribution/direct-install): a build on testers' own phones, with no store in between
 - [App Store](https://palbase.studio/docs/distribution/app-store): the App Store page, the version, App Review and the release
-- [Google Play](https://palbase.studio/docs/distribution/google-play): the Play connection, the upload key, internal testing
+- [Google Play](https://palbase.studio/docs/distribution/google-play): the Play connection, the upload key, the testing tracks, a release on Google Play
 - [App Health](https://palbase.studio/docs/distribution/health): the App Store Connect webhook, testers' crashes, the stores' crash data and their events
 - [Test Apple Purchases](https://palbase.studio/docs/billing/testing-apple): sandbox testers and purchases in TestFlight
 - [CLI reference: `stores`](https://palbase.studio/docs/cli/reference#stores)

@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.191.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.198.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-1056 commands in 49 groups.
+1083 commands in 49 groups.
 
 ## Global flags
 
@@ -91,18 +91,40 @@ palbase open [section]
 Start a backend on palbase/backend here (or in `<dir>`): a health route, its module, its tests, a Dockerfile; --db adds a schema, its routes and their test
 
 ```sh
-palbase init [dir] [--db] [--print]
+palbase init [dir] [--db] [--deploy] [--print]
 ```
 
 Nothing already there is written over: a file init would write that exists stops it, naming the file.
 --db's table is typed in palbase/palbase-env.d.ts by the block palbase db:types writes of the schema: run db:types again when you change it.
 --print writes nothing: it prints the files as JSON ({ name, db, version, files: { `<path>`: `<text>` } }), for a program that seeds a repository with this release's starter (bunx `palbase@<version>` init --print `<name>` --db).
-Then: bun install, palbase use `<project>/<environment>`, palbase env:pull, bun dev.
-Its tests: bun test (here, no app); palbase test --users alice,bob --base-url http://localhost:8080 -- bun test ./tests (against the app you started, as test users made for the run — with an environment's token, against the deployed machine: --base-url `https://<ref>.app.palbase.studio`); on the platform, palbase machines:update `<name>` --test-command "bun test ./tests" --test-users alice,bob runs them against each new build before it takes traffic.
+palbase deploy then puts it live — --deploy does it at once: init and an address, in one command.
+To run it here, once it is deployed: bun install, then palbase run --db main -- bun dev (started without --db: palbase run -- bun dev).
+Its tests: bun test (here, no app); palbase test --users alice,bob --base-url http://localhost:8080 -- bun test ./tests (against the app you started, as test users made for the run — with an environment's token, against the deployed machine: --base-url `https://<ref>.app.palbase.studio`); palbase deploy has the platform run them against each new version before it takes traffic.
 
 ```text
-      --db     with a database: a schema file (a table each user reads alone) and its routes
-      --print  print the files as JSON, write nothing ([dir] names the package)
+      --db         with a database: a schema file (a table each user reads alone) and its routes
+      --deploy     put it live at once, as palbase deploy does: with a project, a database and a machine of its own
+      --org <org>  the organization its project is made in (name or id), when you are in more than one
+      --print      print the files as JSON, write nothing ([dir] names the package)
+```
+
+### `palbase deploy`
+
+Put the backend in this directory (or in `<dir>`) live: its code is sent, built, tested and rolled out, and its address printed
+
+```sh
+palbase deploy [dir] [-E <env>] [--machine <name>] [--db <database>]
+```
+
+The first time, what it lacks is made: a project named as its package.json is, with its production environment, chosen for the directory from then on (palbase use); a database, when the app has a schema; and the machine. After that it goes to that environment, or to the one -P and -E name.
+A new version takes traffic once it is well: its database is brought to its schema and its tests pass first (a backend palbase init started). Until then, and when it fails, the version before it answers.
+It sends what git would keep: nothing .gitignore names, and never node_modules or an .env file (palbase secrets:set gives the app its secrets). 50 MiB at most, compressed.
+To deploy on each push instead, connect GitHub and give the machine its repository: palbase machines:update `<name>` --repo owner/name --branch main.
+
+```text
+      --machine <name>  the machine that runs it (default: backend, and backend-<env> in an environment beside production); made on its first deploy
+      --db <database>   the database it is given, opened when there is none of that name; "" for none (default: one of its own, when the app has a schema)
+      --org <org>       the organization its project is made in (name or id), when you are in more than one
 ```
 
 ### `palbase strings`
@@ -131,14 +153,16 @@ A table in the earlier format (version 2) is written in this one.
 Run a command with the environment's address and your own key in its environment, nothing written to disk
 
 ```sh
-palbase run [--no-push] -- <command> [args…]
+palbase run [--db <database>] [--no-push] -- <command> [args…]
 ```
 
 palbase run -- bun dev, palbase run -- npm test: the app reads the project's development secrets at boot (PALBASE_SECRETS=development). A production secret's value is never read back: only the machines that start with it are given it.
+--db main gives it that database of the project as well (PALBASE_DB_URL), as the app role a machine connects as, with the password this computer holds.
 While it runs, the app's palbase/skills/ and palbase/mcp.json go into the environment's project scope, as the CLI's, and again as they change — what its machines sync as they start (--no-push: neither).
 
 ```text
-      --no-push  push neither palbase/skills/ nor palbase/mcp.json
+      --db <database>  a database of the project the app is given (PALBASE_DB_URL)
+      --no-push        push neither palbase/skills/ nor palbase/mcp.json
 ```
 
 ### `palbase test`
@@ -153,7 +177,7 @@ palbase test --machine backend --base-url http://localhost:8080: the machine's o
 palbase test --users alice,bob --base-url http://localhost:8080 -- bun test: api.signInAs("alice") acts as a test user made for this run.
 The command gets what palbase run gives it, and PALBASE_TEST_AUTH_URL (the environment's address), PALBASE_TEST_IDENTITIES (the run's test users, each with its token) and, with --base-url, PALBASE_TEST_BASE_URL (where the app under test answers; without it HTTP tests skip themselves).
 The test users are deleted when the command ends, however it ends — Ctrl-C too: the command is stopped, they are deleted, and palbase test ends as the signal would have.
-With an environment's token (PALBASE_TOKEN, scope auth:test-users) the test users are made and deleted with the token, and no key is made: the command gets no PALBASE_SECRET_KEY, so test the app where it is deployed — palbase test --users alice,bob --base-url `https://<ref>.app.palbase.studio` -- bun test ./tests (the machine named backend; `https://<name>-<ref>.app.palbase.studio` for another, as machines:list shows).
+With PALBASE_TOKEN (an environment's token needs the scope auth:test-users) the test users are made and deleted with the token, and no key is made: the command gets no PALBASE_SECRET_KEY, so test the app where it is deployed — palbase test --users alice,bob --base-url `https://<ref>.app.palbase.studio` -- bun test ./tests (the machine named backend; `https://<name>-<ref>.app.palbase.studio` for another, as machines:list shows).
 
 ```text
       --machine <name>  a machine whose test command (when no command is given) and test users (when --users is not) are run
@@ -368,7 +392,7 @@ palbase orgs:billing:charges [--period <YYYY-MM>] [--csv] [--org <org>]
 
 ### `palbase orgs:billing:invoices`
 
-The invoices of an organization's payment account — each month's charge, each charge at its threshold and each domain name bought: Stripe makes one of each, and emails it
+The invoices of an organization's payment account — each month's charge, each charge at its threshold, each domain name bought and money put on an ad: Stripe makes one of each, and emails it
 
 ```sh
 palbase orgs:billing:invoices [--org <org>]
@@ -452,6 +476,37 @@ What an organization that pays for its own customers' organizations bills them b
       --org <org>         the organization (name or id; the one of the project chosen here, or your only one)
       --period <YYYY-MM>  the month (this one by default)
       --csv               print it as CSV
+```
+
+### `palbase orgs:ads`
+
+What an organization's apps earned with ads, what became of it and where it goes
+
+```sh
+palbase orgs:ads [--org <org>]
+```
+
+For its owners and admins. A project's months are in palbase ads:earnings.
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase orgs:ads:payout`
+
+Say where what an organization earns with ads goes, from the next closed month on
+
+```sh
+palbase orgs:ads:payout bill|ads|bank [--holder <name> --iban <iban>] [--org <org>]
+```
+
+bill: comes off the next Palbase invoice. ads: waits until you put it on an ad. bank: is paid on the 21st of the next month, from $50 on.
+A bank account is the organization's own, with its holder's name exactly as the bank knows it. A person at this terminal says yes to it, and the organization's owners and admins get an email.
+
+```text
+      --holder <name>  bank: the account holder, the organization's name as the bank has it
+      --iban <iban>    bank: the IBAN of the account
+      --org <org>      the organization (name or id; the one of the project chosen here, or your only one)
 ```
 
 ## `tokens`
@@ -5283,6 +5338,32 @@ palbase stores:apple:disconnect
       --apple-id  sign the Apple ID out, at Apple too, and forget its session; the key stays
 ```
 
+### `palbase stores:apple:developer-id`
+
+The Apple account's Developer ID, the certificate a Mac app given out from the web is signed with: whether Palbase has it
+
+```sh
+palbase stores:apple:developer-id
+```
+
+While Palbase waits for it, this looks for it at Apple. palbase stores:apple:developer-id:request writes the file it is made from.
+
+### `palbase stores:apple:developer-id:request`
+
+Write the signing request your team's Account Holder makes the Developer ID from, and open Apple's page for it
+
+```sh
+palbase stores:apple:developer-id:request [--out <file.certSigningRequest>] [--print-link]
+```
+
+Apple lets only the Account Holder make a Developer ID, on its website: there they choose Developer ID Application and upload the file. Palbase then finds the certificate at Apple by itself; there is nothing to bring back.
+It is made once for the Apple account: asked again, the same request is written. Its private key stays in Palbase, sealed.
+
+```text
+      --out <file>  where to write the request (default developer-id.certSigningRequest)
+      --print-link  print the address of Apple's page, and open no browser
+```
+
 ### `palbase stores:apple:keys`
 
 The keys Palbase made at Apple for the environment with its Apple ID, where each stands, and which keys the environment lacks
@@ -5362,14 +5443,30 @@ palbase stores:google
 
 ### `palbase stores:google:connect`
 
-Connect Google Play: Palbase makes a service account for the environment, which your Play Console invites
+Connect Google Play: an admin of your Play Console signs in with Google, and the environment reaches the apps they choose
 
 ```sh
 palbase stores:google:connect
 ```
 
-No key changes hands: Palbase manages a dedicated service account for your environment.
-Then, in Play Console → Users and permissions, invite the service account with the app (Release to testing tracks; for purchases also View financial data and Manage orders and subscriptions), link the Android app (stores:apps:link) and check: stores:google:check.
+No key changes hands: Palbase makes a service account for the environment, and the sign-in, used once, adds it to your developer account's users. The page asks which apps it reaches, and whether it handles their purchases.
+The link works once, for 30 minutes: send it to whoever runs your Play Console, if that is not you.
+--by-hand makes the service account alone. In Play Console → Users and permissions, invite it with the app (Release to testing tracks, Release to production; for purchases also View financial data and Manage orders and subscriptions), and check: stores:google:check.
+
+```text
+      --by-hand     only make the service account, to be invited in Play Console by hand
+      --print-link  print the link, and open no browser
+```
+
+### `palbase stores:google:apps`
+
+The apps Google Play lists for the environment, or where one package name stands there
+
+```sh
+palbase stores:google:apps [package name]
+```
+
+It asks Play itself: an app need not be linked, or have had a build.
 
 ### `palbase stores:google:check`
 
@@ -5434,7 +5531,7 @@ palbase stores:apps
 
 ### `palbase stores:apps:link`
 
-Link an app of the project to its store: an iOS app to the App Store, an Android app to Google Play (with an upload key Palbase makes)
+Link an app of the project to its store: an iOS app to the App Store, an Android app to Google Play (with an upload key Palbase makes); a Mac app gets the address it is downloaded from
 
 ```sh
 palbase stores:apps:link <app id> [--name <name in the store>]
@@ -5556,7 +5653,7 @@ Make a package of an app: its build number, and the URL and token its build is u
 palbase stores:packages:create <app id> --command-id <id> [--notes <text>] [--entitlements-file <json>]
 ```
 
-The build is made with the build number it answers (an iOS app's CFBundleVersion, an Android app's versionCode), then uploaded: palbase stores:packages:upload.
+The build is made with the build number it answers (an iOS or a Mac app's CFBundleVersion, an Android app's versionCode), then uploaded: palbase stores:packages:upload.
 The same --command-id again answers the same package, with a new upload token while it waits for its build: a build machine sends its run's id.
 
 ```text
@@ -5567,19 +5664,20 @@ The same --command-id again answers the same package, with a new upload token wh
 
 ### `palbase stores:packages:upload`
 
-Hand a package its build: the .ipa, .aab or .apk goes straight to the environment's address with the upload token
+Hand a package its build: the .ipa, .aab, .apk or zipped Mac app goes straight to the environment's address with the upload token
 
 ```sh
-palbase stores:packages:upload <package id> --file <app.ipa|app.aab|app.apk> --token <upload token>
+palbase stores:packages:upload <package id> --file <app.ipa|app.aab|app.apk|app.zip> --token <upload token>
 ```
 
 An Android app's App Bundle (.aab) goes to Play; its APK is installed directly on testers' phones (stores:deliver --channel development), signed with the app's upload key whatever it came signed with. The file is told by what it holds, not by its name.
+A Mac app is uploaded as its .app, zipped (ditto -c -k --keepParent Shop.app Shop.zip): unsigned, as Palbase replaces any signature it has.
 The token is the one stores:packages:create printed; PALBASE_UPLOAD_TOKEN stands in for --token, out of the process list.
 The file goes with its Content-Length. While the module is busy with another upload it is sent again, after the wait the module names, five times at most; a package that has its build already (this token's upload arrived before) counts as uploaded.
 
 ```text
-      --file <app.ipa|app.aab|app.apk>  the unsigned .ipa, the Android App Bundle (unsigned, or signed with the app's upload key) or the Android APK the build machine made
-      --token <upload token>            the package's upload token
+      --file <app.ipa|app.aab|app.apk|app.zip>  the unsigned .ipa, the Android App Bundle (unsigned, or signed with the app's upload key), the Android APK or the zipped Mac app the build machine made
+      --token <upload token>                    the package's upload token
 ```
 
 ### `palbase stores:packages:bundle`
@@ -5587,7 +5685,7 @@ The file goes with its Content-Length. While the module is busy with another upl
 Download a package's bundle as Palbase signed it for Play: to upload it in Play Console by hand
 
 ```sh
-palbase stores:packages:bundle <package id> --out <file.aab> [--channel play_internal]
+palbase stores:packages:bundle <package id> --out <file.aab> [--channel <channel>]
 ```
 
 stores:deliver sends every build to Play, an app's first too; when Play wants a release made in Play Console instead (Testing → Internal testing → Create new release), upload this file there: it is signed with the app's upload key.
@@ -5595,28 +5693,31 @@ The bytes come from the environment's address on a link the module sealed for th
 
 ```text
       --out <file.aab>     where to write it
-      --channel <channel>  the Play delivery (play_internal)
+      --channel <channel>  the delivery to Google Play it was signed for (default play_internal)
 ```
 
 ### `palbase stores:deliver`
 
-Send a package to a channel's testers: signed, handed to Apple or Play — or installed on their own phones directly
+Send a package to a channel's testers: signed, handed to Apple or Play — or installed on their own phones directly; a Mac app is put up for download
 
 ```sh
-palbase stores:deliver <package id> [--channel testflight|play_internal|development] [--groups <group,…>] [--what-to-test <text>] [--locale <locale>]
+palbase stores:deliver <package id> [--channel testflight|play_internal|play_closed|play_closed:<track>|play_open|development|download] [--groups <group,…>] [--what-to-test <text>] [--locale <locale>] [--restart-review]
 ```
 
 An iOS app goes to TestFlight: processed, then given to the groups; an export compliance question is answered with stores:export-compliance.
-An Android app goes to Play's internal testing track, to the testers it lists in Play Console. An invite given in Play Console just now takes a while to reach Play's API: a delivery Play refuses then (google_not_allowed) is sent again later.
+An Android app goes to Play's internal testing track unless --channel names another: play_closed (closed testing), `play_closed:<track>` (a closed testing track you made, by its name) or play_open (open testing) — to the testers Play Console lists for it. What Play has already is put on the next track as it is. A build goes to everyone on Google Play with stores:play:rollout.
+Play reviews an app's changes together: a delivery that would start a review under way again stops (play_in_review) unless --restart-review allows it. An invite given in Play Console just now takes a while to reach Play's API: a delivery Play refuses then (google_not_allowed) is sent again later.
 --channel development installs it directly, with no TestFlight: each person of the development groups named is mailed a link, their iPhone registers itself, and the package is signed for their phones — again, with no new build, when another phone comes. Sent again, it invites who joined the groups since. palbase stores:invitations `<package id>` shows where each person is.
 An Android app's APK goes to development alone (its default), its bundle to Play alone: the APK is signed with the app's upload key and is ready for everyone invited at once — an Android phone registers nowhere.
+A Mac app goes to download alone (its default): signed with the Apple account's Developer ID (stores:apple:developer-id), notarized by Apple, and given out to anyone at the app's address as soon as it is ready.
 palbase stores:deliveries `<package id>` follows it.
 
 ```text
-      --channel <channel>    where it goes: testflight, play_internal (default: the app's platform's), or development (direct install; an APK's default)
+      --channel <channel>    where it goes: testflight, play_internal (default: the app's platform's), another of Google Play's testing tracks, development (direct install; an APK's default), or download (a Mac app's)
       --groups <group,…>     the groups it goes to, by id or name: the channel's own kind (TestFlight groups, or development groups)
       --what-to-test <text>  the note testers read
       --locale <locale>      the note's locale (default: the app's primary one)
+      --restart-review       let Google Play's review of the app's other changes start over with this one
 ```
 
 ### `palbase stores:deliveries`
@@ -6008,6 +6109,36 @@ Plan pausing, resuming or completing the version's phased release (complete: eve
 palbase stores:version:phased <app id> <paused|active|complete>
 ```
 
+### `palbase stores:play:tracks`
+
+An Android app's tracks on Google Play: each track's releases, whom they are given to, and how far their review is
+
+```sh
+palbase stores:play:tracks <app id>
+```
+
+Google Play is read every 10 minutes, and after each delivery and each step of a release; this shows what it said last.
+
+### `palbase stores:play:rollout`
+
+Plan a release's next step on Google Play: given out to a share of the people, to more of them, to nobody new, or to everyone; it runs when confirmed
+
+```sh
+palbase stores:play:rollout <app id> start|update|halt|resume|complete [--build <n>] [--percent <n>] [--channel <channel>] [--notes-file <notes.json>] [--restart-review]
+```
+
+start gives a build Play has from a testing track to --percent of the people, or to everyone without it. update changes how many get it. halt gives it to nobody new: whoever has it keeps it. resume goes on with a halted one. complete gives it to everyone.
+Google Play itself unless --channel names a testing track. The track is read as the step is planned: one that changed before it is confirmed fails the plan, and it is planned again.
+--notes-file is a list of { "locale": "en-US", "text": "…" }: what people read of the release. Without it, the release keeps the notes of the testing track it comes from.
+
+```text
+      --build <n>                the build to start (a package's build number), or which release the step is for when the track has two
+      --percent <n>              how many of the people get it, above 0 and below 100 (start, update, resume)
+      --channel <channel>        the track: play_production (default), play_open, play_closed or play_closed:<track>
+      --notes-file <notes.json>  what people read of the release ('-': stdin)
+      --restart-review           let Google Play's review of the app's other changes start over with this one
+```
+
 ### `palbase stores:app-review`
 
 An iOS app's Resolution Center, read with the Apple ID: App Review's messages, the guidelines a rejection names, its attachments, the answer not sent yet
@@ -6058,7 +6189,7 @@ The file is the details' lines in Apple's words: [{"category":"USER_ID","purpose
 
 ### `palbase stores:actions`
 
-The actions planned at Apple, newest first: what each does, and whether it ran (running: a page still being written)
+The actions planned at Apple and on Google Play, newest first: what each does, and whether it ran (running: a page still being written)
 
 ```sh
 palbase stores:actions [--status planned|done|declined|failed] [--limit <n>]
@@ -6071,13 +6202,13 @@ palbase stores:actions [--status planned|done|declined|failed] [--limit <n>]
 
 ### `palbase stores:actions:confirm`
 
-Run a planned action at Apple: it names the hash of the plan that was shown, and is asked about first
+Run a planned action at Apple or on Google Play: it names the hash of the plan that was shown, and is asked about first
 
 ```sh
 palbase stores:actions:confirm <action id> --hash <hash>
 ```
 
-What it does is shown, then asked about — in every environment, as it cannot be undone at Apple. -y confirms without asking.
+What it does is shown, then asked about — in every environment, as the store does not undo it. -y confirms without asking.
 An App Store page's plan is written after the answer (its screenshots take minutes): the command waits for it to be done or failed, 15 minutes at most; stopping the wait does not stop the writing.
 
 ```text
@@ -6953,7 +7084,7 @@ Read Palbase's commission
 palbase palpay:commission
 ```
 
-What Palbase takes of this project's real sales, and what it came to this month. It is on the project's Palbase bill: nothing is taken from a sale. A sale owes the rate of the moment it is paid, on what the buyer paid with tax, and what goes back to the buyer takes its part of the commission with it. Test sales owe nothing.
+What Palbase takes of this project's real sales, and what it came to this month. It is on the project's Palbase bill: nothing is taken from a sale. A sale owes the rate of the moment it is paid, on what the buyer paid with tax, and what goes back to the buyer takes its part of the commission with it. A month (UTC) whose sales stay below `free_below_usd` owes nothing. One that comes to it owes the commission on all of its sales, a few minutes after it does. Test sales owe nothing.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:commission --json
 
@@ -8011,7 +8142,7 @@ Sell to a customer
 palbase palpay:customers:sell <id> --idempotency-key <string> --file <path | ->
 ```
 
-Sell a plan or a pack to a customer from your server, and send them to redirect_url to pay. The page is made by the payment provider: where the answer has no redirect_url yet, read the purchase until it does. The simulator has no page. A customer who already has a plan of the product is answered 409 already_subscribed. More seats than the plan is sold by are answered 409 quantity_unavailable. A page of the same product they left unpaid is closed for this one.
+Sell a plan or a pack to a customer from your server, and send them to redirect_url to pay. The page is made by the payment provider: where the answer has no redirect_url yet, read the purchase until it does. In a test environment without a payment account it is a test page of PalPay's. A customer who already has a plan of the product is answered 409 already_subscribed. More seats than the plan is sold by are answered 409 quantity_unavailable. A page of the same product they left unpaid is closed for this one.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:customers:sell --json
@@ -9483,7 +9614,7 @@ Open the shop
 palbase palpay:merchant:apply --idempotency-key <string> --file -
 ```
 
-Open the project's shop. Palbase opens its account at the provider: no key and no account of yours is needed. With sandbox=false this is how a project goes live. The same request returns the same shop. A detail the provider refuses is named in `shop_details_refused`: send it again corrected. What the provider still misses is named in `missing_details`. In test mode every project may, in live mode the organizations Palbase approved. When the answer needs information, give the shop's owner the approval page.
+Open the project's shop. Palbase opens its account at the provider: no key and no account of yours is needed. With sandbox=false this is how a project goes live. The same request returns the same shop. A detail the provider refuses is named in `shop_details_refused`: send it again corrected. What the provider still misses is named in `missing_details`, and what it could not verify in `unverified_details`. In test mode every project may, in live mode the organizations Palbase approved. When the answer needs information, give the shop's owner the approval page.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:merchant:apply --json
@@ -9506,7 +9637,7 @@ Get the owner's approval page
 palbase palpay:merchant:onboard
 ```
 
-Ask for the provider's page where the shop's owner confirms their phone, gives what is missing and agrees to the terms. Give the provider every detail you have first: once this page was made, only the owner changes them. The address works once and expires: give it to nobody else, and ask for a new one when it no longer opens. The shop opens by itself once the provider verified it. On a shop that already sells, its owner changes the bank account and the shop's details on the same page, after a code sent to their phone. A shop in Türkiye has no such page: ask Palbase.
+Ask for the provider's page where the shop's owner confirms their phone, gives what is missing and agrees to the terms. For a real shop Stripe may also ask them for an identity document and a selfie. Give the provider every detail you have first: once this page was made, only the owner changes them. The address works once and expires: give it to nobody else, and ask for a new one when it no longer opens. The shop opens by itself once the provider verified it. On a shop that already sells, its owner changes the bank account and the shop's details on the same page, after a code sent to their phone. A shop in Türkiye has no such page: ask Palbase.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 This operation requires an account or organization identity. An environment token cannot perform it.
 palbase palpay:describe palpay:merchant:onboard --json
@@ -11334,7 +11465,7 @@ Open your shop and take real payments
 palbase palpay:go-live [--file -] [--sandbox] [--out <new file>]
 ```
 
-Country, currency and business_type open the shop. Add site, activity and details (the company, its people, the IBAN) and its owner has nothing left to type on Stripe’s page: a code sent to their phone, then Agree.
+Country, currency and business_type open the shop. Add site, activity and details (the company, its people, the IBAN) and its owner has nothing left to type on Stripe’s page: a code sent to their phone, then Agree. For a real shop Stripe may also ask them for an identity document and a selfie.
 A shop in Türkiye is opened at iyzico, at once and with no page: give all its details. It takes one-time payments in lira. To sell subscriptions there, connect an iyzico account of your own.
 The details go to Stripe or iyzico and are not kept. Print their shape with palbase palpay:schema palpay:merchant:apply --json.
 Once the shop is verified, it takes every sale no account of yours takes, and real payments open. Nothing changes in your app.
@@ -13123,7 +13254,7 @@ palbase ads:setup [folder or Info.plist]
 ```
 
 Run it once in the app's folder, and again when Studio says a network was added: Apple tells an advertiser of an install only for the networks the app names.
-It adds what is missing under SKAdNetworkItems and AdNetworkIdentifiers and changes nothing else. A project with no Info.plist gets one.
+It adds what is missing under SKAdNetworkItems and AdNetworkIdentifiers and changes nothing else. A project with no Info.plist gets one, and an Expo app's are named in its app.json, which its Info.plist is written from.
 Android and web apps need nothing.
 
 ### `palbase ads:apps`
@@ -13152,6 +13283,20 @@ Google Play lets an app for children show ads of the SDKs on its own list alone,
       --agree <version>  agree to the terms of this version, without being asked
 ```
 
+### `palbase ads:live:agree`
+
+Agree to newer publisher terms for an app live ads are on in
+
+```sh
+palbase ads:live:agree <app>
+```
+
+Until its owner agrees, an app of older terms shows Palbase's own ads alone, which earn nothing. Nothing else of it changes, and it is not reviewed again.
+
+```text
+      --agree <version>  agree to the terms of this version, without being asked
+```
+
 ### `palbase ads:live:off`
 
 Show test ads in an app again, or take back what waits for a review
@@ -13161,6 +13306,17 @@ palbase ads:live:off <app>
 ```
 
 Turning live ads on again needs a new review.
+
+### `palbase ads:app-ads`
+
+Whether the app-ads.txt of an app's site names Palbase, and the lines it has to have
+
+```sh
+palbase ads:app-ads <app>
+```
+
+Who buys an app's showings looks in that file for who may sell them. Without Palbase's lines other ad networks pay less, or nothing.
+A site on Palbase that has no such file can lead to the one Palbase keeps: palbase hosting:sites:update `<site>` --app-ads.
 
 ### `palbase ads:devices`
 
@@ -13216,7 +13372,7 @@ Palbase reads the name, the text and the pictures there. Nobody sees the ad befo
 
 ### `palbase ads:own:get`
 
-One of your ads, and where it was shown in the last seven days
+One of your ads, where it was shown in the last seven days, and what it brought
 
 ```sh
 palbase ads:own:get <id>
@@ -13251,7 +13407,7 @@ A banner shows the icon and the title. A full-screen ad needs a tall or a wide p
 
 ### `palbase ads:own:send`
 
-Send an ad to Palbase for review; an approved ad starts by itself
+Send an ad to Palbase for review; an approved ad starts by itself once it has money
 
 ```sh
 palbase ads:own:send <id>
@@ -13291,10 +13447,168 @@ palbase ads:own:resume <id>
 
 ### `palbase ads:own:delete`
 
-Delete one of your ads and its numbers
+Delete one of your ads and its numbers; money left on it goes back to where it came from
 
 ```sh
 palbase ads:own:delete <id>
+```
+
+### `palbase ads:own:price`
+
+What a tap on one of your ads costs, and the most it spends in a day
+
+```sh
+palbase ads:own:price <id> [--tap <dollars>] [--day <dollars>]
+```
+
+You never pay more than this for a tap, and a higher price is shown more often. It needs no new review.
+A day starts at 00:00 UTC. The ad stops for the day when it reached its limit.
+
+```text
+      --tap <dollars>  what a tap costs, from 0.05 to 20
+      --day <dollars>  the most it spends in a day
+```
+
+### `palbase ads:own:money`
+
+Every move of one of your ads' money, the newest first
+
+```sh
+palbase ads:own:money <id>
+```
+
+### `palbase ads:own:add-money`
+
+Put money on one of your ads, from the organization's card or from what its apps earned
+
+```sh
+palbase ads:own:add-money <id> <dollars> [--from card|earnings]
+```
+
+The card is charged at once, with an invoice, and only once a person at this terminal says yes. Where VAT applies, it is added to the amount.
+At least $20 from a card, $1 from earnings. An approved ad starts by itself once it has money.
+What the ad does not spend comes back when you ask: palbase ads:own:money-back `<id>`.
+
+```text
+      --from <source>  card (unless given): the card of the organization's payment account. earnings: what its apps earned
+```
+
+### `palbase ads:own:money-back`
+
+Get back all that is left on one of your ads: the ad stops
+
+```sh
+palbase ads:own:money-back <id>
+```
+
+It goes back to where it came from, the card or your earnings. A phone that already loaded the ad may show it for up to 10 minutes; taps on it are not charged.
+
+### `palbase ads:earnings`
+
+What the project's apps earned with ads, by month
+
+```sh
+palbase ads:earnings [<month>]
+```
+
+A month closes on the 5th of the next one; until then it is an estimate. Name one (2027-01) for its apps, and for why some taps did not count.
+What other ad networks showed is an estimate until the network pays, a month or two later; it counts in the month the money came.
+Where the money goes is the organization's: palbase orgs:ads.
+
+### `palbase ads:google`
+
+Your project's ads on Google
+
+```sh
+palbase ads:google
+```
+
+### `palbase ads:google:create`
+
+Draft an ad on Google, for a page of the App Store or Google Play, a site, one of your apps, or an ad you show in apps
+
+```sh
+palbase ads:google:create <link> | --app <app> | --ad <id>
+```
+
+Palbase reads the page and writes a first draft. Nobody sees it, and nothing is charged, before a person sends it, Palbase approves it, and a person starts it in Studio.
+
+```text
+      --app <app>  one of the project's apps, by its bundle, package, origin or id
+      --ad <id>    an ad you show in apps (ads:own): its words and what it opens
+```
+
+### `palbase ads:google:get`
+
+One of your ads on Google, and what Google says it did
+
+```sh
+palbase ads:google:get <id>
+```
+
+The numbers are Google's own, read every hour. Google can lower them for a few days, when it takes out taps that were not real.
+
+### `palbase ads:google:change`
+
+Change an ad's titles, texts, search words, countries, languages or budget
+
+```sh
+palbase ads:google:change <id>
+```
+
+Titles and texts are given all together and take the place of the ones there: 3 to 5 titles of up to 30 characters, 2 to 5 texts of up to 90 (a site's ad takes 4).
+A changed ad needs a new review, which a person asks for in Studio. One that is on keeps showing its approved version until then.
+A budget is $50 to $10,000 over 3 to 90 days. Once it is paid, a person adds to it in Studio.
+
+```text
+      --title <text>       a title (repeat for each)
+      --text <text>        a text (repeat for each)
+      --words <words>      a site's ad: what people search for who should see it: meeting notes app,voice notes
+      --countries <codes>  where it shows: DE,AT
+      --languages <codes>  an app's ad: the languages of the people who see it: de,tr — or all
+      --url <url>          a site's ad: the page it opens
+      --budget <dollars>   what Google may take in all
+      --days <days>        how many days it runs
+```
+
+### `palbase ads:google:withdraw`
+
+Take an ad on Google back from its review, to change it
+
+```sh
+palbase ads:google:withdraw <id>
+```
+
+### `palbase ads:google:delete`
+
+Delete an ad on Google that never started, or one that ended and whose money went back
+
+```sh
+palbase ads:google:delete <id>
+```
+
+### `palbase ads:google:price`
+
+What an ad on Google costs: its budget, Palbase's fee, and what Google asks on top in some countries
+
+```sh
+palbase ads:google:price <id> [--budget <dollars>] [--days <days>]
+```
+
+Without them it is the ad's own budget and days. For an ad that runs, it is what is added to both: at least $20, and 0 days or more.
+It asks and charges nothing: a person pays in Studio. What the ad does not spend comes back 7 days after it ends, with its share of the fee.
+
+```text
+      --budget <dollars>  what Google may take in all
+      --days <days>       how many days it runs
+```
+
+### `palbase ads:google:money`
+
+Every move of an ad's money on Google, the newest first
+
+```sh
+palbase ads:google:money <id>
 ```
 
 ## `journeys`
@@ -13553,13 +13867,14 @@ palbase apps:sync [<app>…] [--check] [--types <env>] [--remove <app>]… [--ba
 The apps named join this checkout's (palbase/project.json); with none named, its apps are synced. --remove unlinks an app from palbase/project.json and removes its generated files.
 `palbase/environments/<env>/`: each app's settings (`<app>.json`), each backend's contract (`contracts/<machine>.openapi.json`) and Palbe client made from it — TypeScript for a web app, Swift for an iOS or Mac app (in `palbase/<app>.palbase`), Kotlin for an Android app. A web app imports pb from `palbase/<app>.ts` (or createBrowser / createServer from `palbase/<app>.ssr.ts` for Next.js / SSR): one environment's for the editor (--types), the build's mode's for the build (palbase() in vite.config), which type-checks the app against that environment.
 In a Flutter app (its pubspec.yaml depends on flutter) palbase/ is a Dart package, palbase_project, for its iOS and Android apps together: the app imports pb from package:palbase_project/palbase.dart, and each backend's types from `package:palbase_project/backends/<name>.dart`. A release runs in the production environment and any other build in the types' environment (--types); flutter build `--dart-define=PALBASE_ENVIRONMENT=<env>` names another. Only the settings of the environment a build runs in are in the app.
+In a React Native app (its package.json depends on react-native) palbase/ is one client for its iOS and Android apps together: the app imports pb from ./palbase, with each backend's types. A release runs in the production environment and any other build in the types' environment (--types); `EXPO_PUBLIC_PALBASE_ENVIRONMENT=<env>` names another.
 --check writes nothing: it exits 1 naming what differs from the project now — for CI. With an environment token (pbe_…), only that environment's files are synced or checked; other environments stay untouched.
 --backend makes a backend's Palbe from its checkout on this computer (its palbase/backend app writes its contract and exits; nothing is connected to), to try an endpoint before any machine serves it. It applies to one environment (-E, or the active/types non-production environment) and never overwrites production unless -E main is passed.
 A backend is `pb.<name>` in the apps — pb.shopApi.rooms.create() for the machine shop-api — unless --as names it (--as shop-api=shop): the name is the checkout's, the same in every environment, and none of the client's own (auth, flags, storage, …). Machines of different environments may take one name — Production's backend and Development's backend-dev both pb.backend with --as backend-dev=backend — so the app's code builds against either; two machines of one environment may not.
 
 ```text
       --check                          write nothing; exit 1 when the checkout is not what the project gives now
-      --types <env>                    the environment the editor's types and a Flutter app's backend clients are of (remembered in palbase/project.json)
+      --types <env>                    the environment the editor's types and a Flutter or React Native app's backend clients are of (remembered in palbase/project.json)
       --remove <app>                   unlink an app (slug or id) from palbase/project.json and remove its generated files
       --backend <[machine=]dir>        a backend's checkout here: its Palbe made from the contract it writes for one environment (-E or non-production), never overwriting production unasked
       --entry <file>                   with --backend, the backend's entry file (default src/main.ts)
@@ -13639,6 +13954,17 @@ The repositories the environment listens to, each with its newest run
 ```sh
 palbase workflows:list
 ```
+
+### `palbase workflows:init`
+
+Put a workflow in this repository to start from; without a name, list them
+
+```sh
+palbase workflows:init [name]
+```
+
+The file goes to .palbase/workflows of the repository the directory is in, for you to change and commit. The comment it opens with says what it needs before its first run.
+A file that is there is not written over.
 
 ### `palbase workflows:connect`
 
@@ -13819,6 +14145,20 @@ Artifacts are kept for 13 days. The address needs no key: whoever has it can dow
 ```text
       --job <name>         only this job
       --to <file>          where to save it; without it, the address it is downloaded at, good for an hour
+      --repo <owner/name>  the connected repository; without it, the one this directory's origin names; project for the runs of no repository
+```
+
+### `palbase workflows:deliveries`
+
+What a run delivered and where it is, or what is live
+
+```sh
+palbase workflows:deliveries [number] [--repo <owner/name|project>]
+```
+
+Of a run: every backend, site and app version made of its commit, whichever of its runs sent it. Without a number: what is live in the environment, what is on its way and what failed last.
+
+```text
       --repo <owner/name>  the connected repository; without it, the one this directory's origin names; project for the runs of no repository
 ```
 
@@ -14756,7 +15096,7 @@ The environment needs its GitHub link first: palbase github:connect.
 Change a site of the project, where it is bound: whether it is a single-page app, where it is built from, what its build runs, its server, who opens its previews
 
 ```sh
-palbase hosting:sites:update <name> [--spa | --no-spa] [--repo … --branch … --path …] [--no-source] [--build-command …] [--output …] [--build-env K=V]… [--previews | --no-previews] [--preview-forks | --no-preview-forks] [--server <machine>] [--server-path <prefix>]… [--no-server] [--protect-previews | --no-protect-previews]
+palbase hosting:sites:update <name> [--spa | --no-spa] [--repo … --branch … --path …] [--no-source] [--build-command …] [--output …] [--build-env K=V]… [--previews | --no-previews] [--preview-forks | --no-preview-forks] [--server <machine>] [--server-path <prefix>]… [--no-server] [--protect-previews | --no-protect-previews] [--app-ads | --no-app-ads]
 ```
 
 The site is the project's: the command acts in the environment it is bound to. -E picks it where two environments hold its name, and is refused when it names another.
@@ -14781,6 +15121,8 @@ The site is the project's: the command acts in the environment it is bound to. -
       --protect-previews           its previews — its pull requests' and its branches' — are its team's alone: a visitor signs in with Studio, or holds a share link (hosting:previews:link); the default
       --no-protect-previews        anyone with a preview's address opens it
       --no-server                  no machine answers for it any more: its files answer every path
+      --app-ads                    with no app-ads.txt of its own, it leads to Palbase's, which names who sells your apps' ads (palbase ads:app-ads); a network you use beside Palbase goes into a file of your own
+      --no-app-ads                 its /app-ads.txt is its own files' alone
 ```
 
 ### `palbase hosting:sites:move`
@@ -15146,7 +15488,7 @@ An organization's domain purchases, the newest first: what became of the money, 
 palbase domains:orders [--org <org>]
 ```
 
-With -P, those for that project alone.
+A renewal is among them. With -P, those for that project alone.
 
 ```text
       --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
@@ -15271,6 +15613,39 @@ As palbase domains:dns shows it. The value is needed only where the host has sev
       --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
 ```
 
+### `palbase domains:renew`
+
+Renew a domain name you bought here once, now: what it costs and until when it is kept is shown first, and a person's yes alone charges
+
+```sh
+palbase domains:renew <name> [--dry-run] [--org <org>]
+```
+
+Most registries take a renewal at any time; some take it in the last weeks alone, and the day it can be done from is said.
+A renewal cannot be cancelled or refunded. One the registrar refuses is given back in full.
+It follows the renewal until it is done. Ctrl-C ends the following, not the renewal.
+To have a name renewed by itself: palbase domains:auto-renew `<name>` on
+
+```text
+      --dry-run    show what it costs: renew nothing
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
+### `palbase domains:auto-renew`
+
+Have a domain name you bought here renewed by itself each time it ends, or not any more
+
+```sh
+palbase domains:auto-renew <name> on|off [--org <org>]
+```
+
+On: a person agrees to the most a renewal may cost, charged to the card of the account that pays about 25 days before the name's last day. It is mailed two weeks before that.
+Off: the name ends on its last day, and its site stops answering there.
+
+```text
+      --org <org>  the organization (name or id; the one of the project chosen here, or your only one)
+```
+
 ## `databases`
 
 ### `palbase databases:sizes`
@@ -15308,14 +15683,16 @@ The database is the project's: the command acts in the environment it is bound t
 Open a database of the project, kept by one of its environments; its passwords are kept on this computer (the platform shows them once)
 
 ```sh
-palbase databases:create [name] [-E <env>] [--size <size>] [--storage <GB>] [--storage-autoscaling] [--allow <ip/cidr,…>] [--backup-days <n>] [--show-passwords]
+palbase databases:create [name] [-E <env>] [--copy-of <database>] [--size <size>] [--storage <GB>] [--storage-autoscaling] [--allow <ip/cidr,…>] [--backup-days <n>] [--show-passwords]
 ```
 
 It is bound to the environment -E names, or to the one chosen for this directory: a person at the terminal is asked which, anyone else names it with -E. It is counted and paid for there; any machine of the project may be given it.
 A size that never sleeps holds the storage --storage says — 1 GB or a multiple of 5, up to 4,000 — or the size's own, billed by the GB-month past its first (palbase databases:sizes); with --storage-autoscaling it grows by half when 90% full. free and hobby hold their size's.
+--copy-of makes it a copy of another database of the same environment, as that one is now: its rows, its schema and its roles. The other serves on, nothing of it changes, and the copy goes its own way: its passwords, its address and its backups are its own. It is made in minutes, from the other's backups: a database opened minutes ago is copied once it has its first. It takes the other's size unless --size says one that holds as much.
 
 ```text
-      --size <size>          its size (palbase databases:sizes lists what is open)
+      --copy-of <database>   start with what another database of the environment holds now (default: empty)
+      --size <size>          its size (palbase databases:sizes lists what is open; default: free, or the size of the one it copies)
       --storage <GB>         what it holds, in GB: 1 or a multiple of 5, up to 4,000 (default: its size's) — a size that never sleeps
       --storage-autoscaling  grow its storage by itself: by half when 90% full, six hours at least apart (default: off, read-only once full)
       --allow <list>         who may connect, as addresses or CIDRs, comma-separated (default: anyone with the password)

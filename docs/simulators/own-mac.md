@@ -6,7 +6,7 @@ A customer can add their own Mac, and you open devices there for that customer a
 
 | Where | What it needs |
 |---|---|
-| Your Mac app | macOS 15 or newer, no App Sandbox: it is given out with a Developer ID, outside the App Store |
+| Your Mac app | macOS 15 or newer, no App Sandbox: it is given out with a Developer ID, outside the App Store ([Mac Apps](https://palbase.studio/docs/distribution/mac-apps)) |
 | Your server | `palbase` 0.182.0 or newer, and your app's client written again by `palbase apps:sync` after it |
 | The customer's Mac | Apple silicon. For iPhones, Xcode with an iOS Simulator runtime. For Android, the Android SDK with a `google_apis` system image. For browsers, nothing |
 

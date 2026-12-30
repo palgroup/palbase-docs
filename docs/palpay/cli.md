@@ -142,7 +142,7 @@ member palpay:me:offers:purchase --file "$work/join.json" --idempotency-key "$jo
 purchase=$(jq -er '.purchase | select(.mode == "simulator") | .id' "$work/joined.json")
 ```
 
-The purchase stays `pending` and unlocks nothing until its first payment. Confirm it, check the buyer's access, then renew it once. Each event names the version it was made on, so the helper reads the purchase first.
+The purchase stays `pending` and unlocks nothing until its first payment. In your app the buyer pays on the page `redirect_url` opens, with a test card that pays or one that is declined. The commands below do the same from the terminal: confirm the purchase, check the buyer's access, then renew it once. Each event names the version it was made on, so the helper reads the purchase first.
 
 ```sh
 simulate() {
@@ -290,7 +290,7 @@ jq -e --arg day "$REPORT_DATE" --arg id "$PAYMENT_ID" '
 ' "$statement/report.json"
 ```
 
-Amounts use the currency's minor units. For example, a sale of 2,500 cents with a provider fee of 63 cents leaves the shop 2,437 cents before refunds or disputes. Palbase's commission, where your project has one, is not in it: `palbase palpay:commission` says the rates and what this month came to. Payout permission establishes account eligibility. Check the individual charge against the payout report before marking it paid out. Sandbox transactions never transfer real funds.
+Amounts use the currency's minor units. For example, a sale of 2,500 cents with a provider fee of 63 cents leaves the shop 2,437 cents before refunds or disputes. Palbase's commission, where your project has one, is not in it: `palbase palpay:commission` says the rates, what this month sold and owes, and the sales a month is free below. Payout permission establishes account eligibility. Check the individual charge against the payout report before marking it paid out. Sandbox transactions never transfer real funds.
 
 Read the [payout schedule](https://docs.stripe.com/connect/manage-payout-schedule) from the last merchant sync. `payout_interval` is how often Stripe schedules payouts. `manual` means a payout requires a separate request. `payout_delay_days` is the settlement delay Stripe reported for the account. Stripe determines how to count the days. Leave missing values unknown.
 
@@ -388,13 +388,13 @@ palpay_demo palpay:stores:connect --file - --idempotency-key "$CONNECT_KEY" --dr
 
 ### Connect Google Play without a key
 
-Google Play needs no key from its publisher. Palbase makes an account for the environment, your Play Console invites it, and PalPay reads the app's purchases as that account. Register the Android app and its package first.
+Google Play needs no key from its publisher. Palbase makes an account for the environment, an admin of your Play Console lets it in, and PalPay reads the app's purchases as that account. Register the Android app and its package first.
 
 ```sh
-palbase stores:google:connect -P "$PROJECT_ID" -E "$ENV_REF" --non-interactive --json | jq -r '.service_account'
+palbase stores:google:connect -P "$PROJECT_ID" -E "$ENV_REF" --non-interactive --json | jq -r '.connect_url'
 ```
 
-In Play Console, open **Users and permissions**, invite that address with the app, **View financial data** and **Manage orders and subscriptions**. Then connect the app. Keep one idempotency key for retries.
+The admin opens that page, chooses the app, ticks **Read and manage orders and subscriptions too** and signs in with Google. ([By hand](https://palbase.studio/docs/distribution/google-play#invite-it-by-hand) works too.) Then connect the app. Keep one idempotency key for retries.
 
 ```sh
 jq -n --arg id "$APP_ID" '{source:"google", identifier:$id, revision:0, credentials:{}}' |
@@ -402,7 +402,7 @@ jq -n --arg id "$APP_ID" '{source:"google", identifier:$id, revision:0, credenti
 jq '{identifier, connected, service_account, notification_topic, listening}' "$store_work/play.json"
 ```
 
-`play_not_invited` means that Play does not let the account read the app yet. Google can take some time to apply an invitation. `app_not_registered` means that the environment has no Android app with this package.
+`play_not_invited` means that Play does not let the account read the app yet. Google can take up to two days to apply a new permission. `app_not_registered` means that the environment has no Android app with this package.
 
 ### Write the catalog to the stores
 

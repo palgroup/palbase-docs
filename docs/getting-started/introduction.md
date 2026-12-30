@@ -51,7 +51,7 @@ export class NotesController {
 }
 ```
 
-Push it to its branch, and the machine builds it and rolls it out beside the version that serves. The [Quickstart](https://palbase.studio/docs/getting-started/quickstart) does all three, end to end.
+`palbase deploy` puts it live: it sends the code, and the machine builds it and rolls it out beside the version that serves. The [Quickstart](https://palbase.studio/docs/getting-started/quickstart) does all of it, end to end.
 
 ## What every project has
 
@@ -74,9 +74,10 @@ And for code of your own:
 
 | | |
 |---|---|
-| **Machines** | Your program, built from a repository's branch and directory on every push; sizes that sleep and sizes that never do; logs, builds and rollback — [Machines](https://palbase.studio/docs/machines/overview) |
+| **Machines** | Your program, built from the code you send with `palbase deploy` or from a repository on every push; sizes that sleep and sizes that never do; logs, builds and rollback — [Machines](https://palbase.studio/docs/machines/overview) |
 | **Databases** | Postgres 18 with pgvector and PostGIS, backups and point-in-time restore, a read-only SQL console in Studio — [Databases](https://palbase.studio/docs/machines/databases) |
 | **`palbase/backend`** | Controllers, services and modules in TypeScript, secure by default, with the project's modules and its database built in — [Backend SDK](https://palbase.studio/docs/backend/overview) |
+| **Live answers** | A screen that reads a route of yours stays up to date by itself as rows change, and works without a network where the route says so — [Live Answers](https://palbase.studio/docs/backend/live) |
 
 ## The surfaces
 
@@ -88,7 +89,7 @@ And for code of your own:
 | `palgres` | The database half of the framework: the schema in TypeScript, typed queries, and migrations that run beside the version that serves | [Schema](https://palbase.studio/docs/backend/schema), [Schema changes](https://palbase.studio/docs/backend/migrations) |
 | Studio | Organizations, projects and environments; every module's screens; machines, databases, keys and secrets | [Organizations](https://palbase.studio/docs/getting-started/organizations) |
 
-Palbase has SDKs in TypeScript (`palbase/web`, `palbase/server`, `palbase/backend`), Swift and Kotlin. An iOS app takes the Swift SDK, `palbase-swift` with Swift Package Manager ([iOS SDK](https://palbase.studio/docs/ios/overview)), and an Android app the Kotlin one, `studio.palbase:palbase` and an artifact per module ([Android SDK](https://palbase.studio/docs/android/overview)). An app on another platform, such as a game engine, calls the modules over HTTPS with the publishable key in the `apikey` header and the user's access token as `Authorization: Bearer …`, the same requests the SDKs make.
+Palbase has SDKs in TypeScript (`palbase/web`, `palbase/server`, `palbase/backend`), Swift, Kotlin and Dart. An iOS app takes the Swift SDK, `palbase-swift` with Swift Package Manager ([iOS SDK](https://palbase.studio/docs/ios/overview)), and an Android app the Kotlin one, `studio.palbase:palbase` and an artifact per module ([Android SDK](https://palbase.studio/docs/android/overview)). A Flutter app takes the Dart package, `palbase_flutter`, for iPhone, iPad and Android ([Flutter SDK](https://palbase.studio/docs/flutter/overview)), and a React Native or Expo app `palbase/react-native` ([React Native SDK](https://palbase.studio/docs/react-native/overview)). An app on another platform, such as a game engine, calls the modules over HTTPS with the publishable key in the `apikey` header and the user's access token as `Authorization: Bearer …`, the same requests the SDKs make.
 
 The TypeScript SDKs are one npm package, `palbase`, whose parts are its subpaths — the CLI comes with it (`npx palbase`) — and `palgres`, which `palbase/backend` brings: `npm install palbase` (or `bun add palbase`). They ship compiled, under the Palbase SDK License ([Project Structure](https://palbase.studio/docs/getting-started/project-structure)).
 
@@ -121,13 +122,15 @@ Every request to the project carries one of them in the `apikey` header; a reque
 
 ## How code reaches a machine
 
-One way: **a push to the machine's branch.**
+One of two ways. **`palbase deploy`**, in the backend's directory, sends the code that is on your computer and prints the address it answers at. The first time it makes the project, the database and the machine too.
+
+Or **a push to the machine's branch**, for a repository several people work on:
 
 1. [Connect GitHub](https://palbase.studio/docs/machines/github) — install **Palbase Cloud** on the account that owns the repository, and connect it to the environment.
 2. Open a machine on a repository, a branch and a directory of it (**Cloud › Machines › New machine**).
 3. Push. A push that changes the machine's directory is built — using its `Dockerfile`, or automatically detected from the repository when no `Dockerfile` is present — and rolled out beside the version that serves; it takes traffic once it answers its health check.
 
-There is no deploy command and no tool to install. A release whose machine migrates a database runs the migration itself, beside the version that serves; a release that does not come up never takes a request; and any build that succeeded can be returned to ([Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds)).
+A release whose machine migrates a database runs the migration itself, beside the version that serves; a release that does not come up never takes a request; and any build that succeeded can be returned to ([Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds)).
 
 ## Related
 

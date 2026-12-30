@@ -4,16 +4,21 @@
 > flags, notifications, secrets, analytics, AI, payments, billing and wallets,
 > called from web apps with the publishable key (`palbase/web`), from iOS
 > (Swift) and Android (Kotlin) with the native SDKs, and from servers with the
-> secret key (`palbase/server`). Your own backend runs on a machine built from
-> a GitHub branch on every push, beside a Postgres database of its own.
+> secret key (`palbase/server`). Your own backend runs on a machine beside a
+> Postgres database of its own: `npx palbase init <name> --db --deploy` starts
+> one and puts it live in one command, and `npx palbase deploy` puts the next
+> version live (or a push to its branch, once it has a GitHub repository).
 > Backends are `palbase/backend`: `@Controller` classes whose methods are
 > routes, `@Injectable` services that arrive by constructor, a `@Module` that
 > lists what exists, `PalbaseFactory.create(AppModule)` in `src/main.ts`, and
-> the schema declared with Palgres in `src/db/public.ts`. A push to the branch
-> is the deploy; the CLI (`npx palbase`) does the rest — client apps, payment
-> channels, the IAP catalog, environments, tokens.
+> the schema declared with Palgres in `src/db/public.ts`. A screen reads a
+> route live (`useLive(pb.backend.notes.list)`, `.live()` in Swift, Kotlin
+> and Dart) and has each change as it is written: no polling, no channel; with
+> `offline: true` the route works without a network. The CLI (`npx palbase`)
+> also does client apps, payment channels, the IAP catalog, environments and
+> tokens.
 
-SDKs these pages teach: palbase 0.191.0, palbase-android 0.71.0, palbase-swift 0.87.0
+SDKs these pages teach: palbase 0.198.1, palbase-android 0.74.1, palbase-swift 0.91.1, palbase_flutter 0.3.0
 
 Every page is named below. What each one covers is in its section's index — the first link of each section — one fetch further.
 
@@ -61,6 +66,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Remote Config](https://palbase.studio/docs/backend/flags)
 - [Notifications](https://palbase.studio/docs/backend/notifications)
 - [Journeys](https://palbase.studio/docs/backend/journeys)
+- [Live Answers](https://palbase.studio/docs/backend/live)
 - [Realtime](https://palbase.studio/docs/backend/realtime)
 - [Gateways](https://palbase.studio/docs/backend/gateways)
 - [Channels](https://palbase.studio/docs/backend/channels)
@@ -146,6 +152,44 @@ Every page is named below. What each one covers is in its section's index — th
 - [AI Chats](https://palbase.studio/docs/android/ai)
 - [Voice](https://palbase.studio/docs/android/voice)
 - [Debug Console](https://palbase.studio/docs/android/debug-console)
+
+## Flutter SDK
+
+- [Flutter SDK: what each page covers](https://palbase.studio/llms/flutter.txt)
+- [Overview](https://palbase.studio/docs/flutter/overview)
+- [Auth](https://palbase.studio/docs/flutter/auth)
+- [Calling Your Backend](https://palbase.studio/docs/flutter/backend-calls)
+- [Gateways](https://palbase.studio/docs/flutter/gateways)
+- [Realtime](https://palbase.studio/docs/flutter/realtime)
+- [Messaging](https://palbase.studio/docs/flutter/messaging)
+- [Notifications](https://palbase.studio/docs/flutter/notifications)
+- [Calls](https://palbase.studio/docs/flutter/calls)
+- [PalPay](https://palbase.studio/docs/flutter/palpay)
+- [Support](https://palbase.studio/docs/flutter/support)
+- [Wallet](https://palbase.studio/docs/flutter/wallet)
+- [Commerce](https://palbase.studio/docs/flutter/commerce)
+- [Remote Config](https://palbase.studio/docs/flutter/flags)
+- [Storage](https://palbase.studio/docs/flutter/storage)
+- [Videos](https://palbase.studio/docs/flutter/videos)
+- [Analytics & Consent](https://palbase.studio/docs/flutter/analytics)
+- [AI](https://palbase.studio/docs/flutter/ai)
+- [Voice](https://palbase.studio/docs/flutter/voice)
+
+## React Native SDK
+
+- [React Native SDK: what each page covers](https://palbase.studio/llms/react-native.txt)
+- [Overview](https://palbase.studio/docs/react-native/overview)
+- [Auth](https://palbase.studio/docs/react-native/auth)
+- [Calling Your Backend](https://palbase.studio/docs/react-native/backend-calls)
+- [Files](https://palbase.studio/docs/react-native/files)
+- [Videos](https://palbase.studio/docs/react-native/videos)
+- [Notifications](https://palbase.studio/docs/react-native/notifications)
+- [Calls](https://palbase.studio/docs/react-native/calls)
+- [Voice](https://palbase.studio/docs/react-native/voice)
+- [PalPay](https://palbase.studio/docs/react-native/palpay)
+- [Wallet](https://palbase.studio/docs/react-native/wallet)
+- [Ads](https://palbase.studio/docs/react-native/ads)
+- [Analytics & Consent](https://palbase.studio/docs/react-native/analytics)
 
 ## Server SDK
 
@@ -282,6 +326,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Direct Install](https://palbase.studio/docs/distribution/direct-install)
 - [App Store](https://palbase.studio/docs/distribution/app-store)
 - [Google Play](https://palbase.studio/docs/distribution/google-play)
+- [Mac Apps](https://palbase.studio/docs/distribution/mac-apps)
 - [App Health](https://palbase.studio/docs/distribution/health)
 
 ## Ads
@@ -291,6 +336,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Ad Rewards](https://palbase.studio/docs/ads/rewards)
 - [Live Ads](https://palbase.studio/docs/ads/live-ads)
 - [Advertise](https://palbase.studio/docs/ads/advertise)
+- [Advertise on Google](https://palbase.studio/docs/ads/google)
 - [Ads in Flutter](https://palbase.studio/docs/ads/flutter)
 
 ## Simulators

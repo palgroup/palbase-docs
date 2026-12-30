@@ -57,7 +57,7 @@ func addNote(title: String) async {
 }
 ```
 
-`pb.backend` is the machine named `backend`; `notes.create` is `NotesController`'s `create`. The request is `NotesCreateRequest`, the answer `NotesCreateResponse`, and the call throws `NotesCreateError`, typed.
+`pb.backend` is the machine named `backend`; `notes.create` is `NotesController`'s `create`. The request is `NotesCreateRequest`, the answer the backend's own `Note`, and the call throws `NotesCreateError`, typed. A `GET` can also be [kept up to date on the screen](#live-answers).
 
 ## The generated client
 
@@ -73,7 +73,7 @@ func addNote(title: String) async {
 | `@QueryParams` | A `query:` argument of its own type |
 | The method's return | The response type, decoded. A route that answers `204` returns nothing. |
 
-The types are named by the route's operation: `NotesCreateRequest`, `NotesCreateResponse`, `NotesCreateError`, `NotesReadResponse`. Everything is `Codable` and `Sendable`. The names the client gives backends never collide with the client's own (`auth`, `flags`, `storage`, …): `apps:sync` refuses one that would.
+A type the backend names keeps its name: a route that answers `Note` or `Note[]` gives the app a `Note`, one for every route that has it. The rest are named by the route's operation: `NotesCreateRequest`, `NotesCreateError`. Everything is `Codable` and `Sendable`. The names the client gives backends never collide with the client's own (`auth`, `flags`, `storage`, …): `apps:sync` refuses one that would.
 
 A backend the environment does not name is not a build error: each of its calls throws `.transport`, saying which backends the environment has.
 
@@ -133,6 +133,101 @@ A code the route's contract declares is a case of its own, carrying the backend'
 | `.decode(CodecFailure)`, `.encode(CodecFailure)` | The answer is not the type the contract declares; the input could not be encoded, or a path parameter is not one segment. |
 
 `code`, `statusCode`, `requestId` and `failure` (the envelope, whichever case it is) are on every `BackendError`. The `requestId` is the line to look for in the machine's logs ([Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds)).
+
+## Live answers
+
+Every `GET` of the backend has a `live()`: the same answer, kept up to date. When something the route read is written, by this person or another, from the app or from anywhere, the route runs again as this person and the view gets what changed. The backend adds nothing for it; what it is told of and when is in [Live Answers](https://palbase.studio/docs/backend/live), whose `TasksController` the samples here call.
+
+```swift
+import Palbase
+import Palbe
+import SwiftUI
+
+struct TasksView: View {
+    var body: some View {
+        let tasks = pb.backend.tasks.list.live()
+        List(tasks.data ?? []) { task in
+            Text(task.title)
+        }
+        .overlay {
+            if tasks.loading { ProgressView() }
+            if tasks.data == nil, let error = tasks.error { Text(error.localizedDescription) }
+        }
+    }
+}
+```
+
+Reading it in a view's `body` is what keeps it. There is nothing to start, stop or store: the first view that reads it asks the backend, and once no view reads it any more it is let go of. The same question is the same object however many views ask it, and all of an app's live answers share one connection, which comes back by itself.
+
+| | |
+|---|---|
+| `data` | The last answer. It stays while a later try fails, and while there is no network. Where it is no longer this person's to have (`401`, `403`, `404`, `410`, or they signed out), it goes. |
+| `loading` | Until the first answer or error. |
+| `error` | Why there is no answer, or no newer one: the route's own typed error, as a call throws it. The SDK goes on asking where that may help. |
+| `offline` | The backend is not reached: `data` is what was last seen. |
+| `pending` | What waits to be added to the answer, for a route that works [without a network](#without-a-network). |
+
+Outside a view, `changes` gives the state now and each time it changes, for as long as the loop runs:
+
+```swift
+import Palbase
+import Palbe
+
+func countOpenTasks() async {
+    for await tasks in pb.backend.tasks.list.live().changes {
+        print("open:", tasks.data?.filter { !$0.done }.count ?? 0)
+    }
+}
+```
+
+## Without a network
+
+A route the backend marks [`offline: true`](https://palbase.studio/docs/backend/live#without-a-network-offline-true) works on the device when there is no network. A `GET`'s last answer is there when the app opens. A write returns at once with a `Write`, with nothing to `await`: it is shown in the live answers it changes, kept on the device, and sent when it can be, also after the app was closed.
+
+```swift
+import Foundation
+import Palbase
+import Palbe
+import SwiftUI
+
+struct OfflineTasksView: View {
+    @State private var title = ""
+
+    var body: some View {
+        let tasks = pb.backend.tasks.list.live()
+        List {
+            TextField("New task", text: $title).onSubmit {
+                pb.backend.tasks.create(.init(id: UUID().uuidString, title: title))
+                title = ""
+            }
+            ForEach(tasks.data ?? []) { task in
+                Button(task.title) { pb.backend.tasks.update(id: task.id, .init(done: !task.done)) }
+            }
+            ForEach(tasks.pending) { write in
+                Text(write.input.title).foregroundStyle(write.error == nil ? Color.secondary : Color.red)
+                    .swipeActions {
+                        Button("Remove", role: .destructive) { write.discard() }
+                        if write.error != nil { Button("Try again") { write.retry() } }
+                    }
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if !pb.outbox.waiting.isEmpty { Text("\(pb.outbox.waiting.count) to be sent") }
+        }
+    }
+}
+```
+
+| Of a `Write` | |
+|---|---|
+| `answer` | The backend's answer, whenever it comes: `let task = try await pb.backend.tasks.create(input).answer`. It throws where the backend refuses the write, or it is discarded. |
+| `error` | Why the backend refused it; `nil` while it waits. |
+| `retry()`, `discard()` | Sends a refused one again; takes it back. |
+| `input`, `id`, `name` | What was given, its own id, and the call that made it (`backend.tasks.create`). |
+
+`pb.outbox` has everything the device took and the backend has not, of every route: `waiting` and `refused`. Writes go in the order they were made. One the network or a busy backend kept from an answer is sent again, and done once. One the backend refuses is taken off the screen's answers and stays in `refused` until it is tried again or discarded.
+
+What a person wrote is sent as that person only. Signing out deletes what they did not get to send, with the answers kept for them: ask first when `pb.outbox.waiting` is not empty. It is kept in the app's own files, which iOS encrypts until the device is unlocked after a restart, and is left out of backups. What waits is sent while the app is open: one made just before it was closed goes the next time it is opened.
 
 ## Device attestation
 
@@ -217,6 +312,7 @@ Every call `pb.<name>` makes goes to the preview with the pass. Sign-in, storage
 
 - [Overview](https://palbase.studio/docs/ios/overview): setting up the app, `apps:sync` and the build
 - [Gateways](https://palbase.studio/docs/ios/gateways): a backend's realtime channels, and chats
+- [Live Answers](https://palbase.studio/docs/backend/live): when a live route runs again, and what works without a network
 - [Controllers & Routing](https://palbase.studio/docs/backend/controllers): the routes the client is made from
 - [Responses & Errors](https://palbase.studio/docs/backend/errors): the error envelope a refusal is read from
 - [`apps:sync`](https://palbase.studio/docs/cli/reference#palbase-appssync): its flags

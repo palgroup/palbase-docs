@@ -4,6 +4,8 @@
 
 Every project has realtime: **channels** its clients join over one socket, a **broadcast** on a channel that reaches every subscriber, and a **shared state** per channel — keyed entries every subscriber with state access reads, a snapshot when it joins and the changes after. Clients join and listen ([Web Realtime](https://palbase.studio/docs/web/realtime)). Your backend publishes as the project's server, with the secret key: `Palbase.realtime` in a `palbase/backend` app, `createServer(…).realtime` anywhere else. Who may join which channel is the project's [channel declaration](https://palbase.studio/docs/backend/channels).
 
+> **Note:** A screen that shows rows of your database needs no channel: the app asks for the route [live](https://palbase.studio/docs/backend/live). Channels are for what is never stored, and for telling something outside your app's screens.
+
 ## Quick example
 
 ```ts

@@ -126,6 +126,39 @@ Whoever sells to people who pay by card has duties under PCI DSS, the card netwo
 - Put no secret in `return_url` or `cancel_url`. Whoever holds the address of a recent payment's return page can follow it.
 - Support covers a card number a person writes in a message, a form answer or a note, except for its last four digits. It cannot read one in an attached picture.
 
+## Bill a company from your server
+
+Charge a company you keep an account for: its seats, or what it used in a month. The company goes by your own ID for it, so nobody has to be signed in. Save a card on PalPay's page first, then issue an invoice and ask the card for it at once.
+
+```ts
+import { createServer } from "palbase/server";
+
+export function billing(url: string, secretKey: string) {
+  const { companies, invoices } = createServer({ url, secretKey }).palpay.customers;
+  return {
+    // Once, when the company joins: its invoices are made out to this name.
+    add: (company: string, name: string, email: string) => companies.updateProfile(company, { name, email }),
+    // Send the company's administrator to the address this returns.
+    async cardPage(company: string, attempt: string) {
+      const { next_action } = await companies.addMethod(company, { currency: "USD" }, { idempotencyKey: attempt });
+      return next_action.url;
+    },
+    // One reference is one invoice, however many times it is asked for.
+    charge: (company: string, reference: string, cents: number) =>
+      invoices.issueCompany(company, {
+        reference,
+        currency: "USD",
+        lines: [{ description: "Seats", unit_amount: cents }],
+        pay: true,
+      }, { idempotencyKey: reference }),
+  };
+}
+```
+
+A card that declines, or a company with none, is a 402 whose body carries the open invoice. Ask again with `invoices.pay`. `companies.portal` opens the page where the company changes its cards and reads its invoices.
+
+`currency` picks the account you chose for payments in it. Name one with `channel` instead when you have several. In a test environment with no account connected, PalPay keeps the card and the invoice itself: its page offers a card that pays and one that is declined, so you can try both before you connect anything. Real payments need [an account of yours](#connect-your-own-account) or [a shop Palbase opens](#let-palbase-open-your-shop).
+
 ## Take real payments
 
 An environment takes test payments from its first day, and real ones beside them once you open them. Your apps and server run the same code for both, with the same project keys. PalPay decides which a purchase is, so there is no mode to pass and nothing to switch in a release.
@@ -137,7 +170,9 @@ The shortest way is to [have Palbase open your shop](#let-palbase-open-your-shop
 1. In Studio open **PalPay → Settings** and choose **Real payments** at the top of the page. [Connect a live account](#connect-your-own-account) there and choose the currencies it takes. An App Store or Google Play app you [connected](https://palbase.studio/docs/palpay/cli#connect-a-new-app) serves both already.
 2. Under **Real payments** choose **Start accepting payments**. PalPay asks each live account whether it can take payments first and says what is missing.
 
-The same place says what Palbase takes of your real sales, if anything. It is a line on the project's Palbase bill: nothing comes out of a sale, and what you give back to a buyer takes its part of the commission with it. A sale owes the rate of the moment it is paid, on what the buyer paid with tax. Stripe's, iyzico's and the stores' own fees are separate. While a rate applies, the organization's payment account needs a card: without one, or once a Palbase charge has been unpaid for 7 days, no new real order or subscription starts, and renewals go on.
+The same place says what Palbase takes of your real sales, if anything. It is a line on the project's Palbase bill: nothing comes out of a sale, and what you give back to a buyer takes its part of the commission with it. A sale owes the rate of the moment it is paid, on what the buyer paid with tax. Stripe's, iyzico's and the stores' own fees are separate. A month (UTC) whose sales stay below the free amount named there owes nothing. One that comes to it owes the commission on all of its sales. The amount counts what every way of paying sold in all the project's environments, in US dollars at the European Central Bank's rate of the day.
+
+You open real payments without a card while your months are free. Palbase mails the organization's owners and admins once a month's sales come to 80% of the free amount. A project that has owed a commission, or whose months are not free, needs a card on its organization's payment account: without one, or once a Palbase charge has been unpaid for 7 days, no new real order or subscription starts, and renewals go on.
 
 Nothing you tested is moved or deleted, and your catalog, purchase screens, offers, settings and store apps serve both. What you change in them changes for both at once.
 
@@ -212,7 +247,7 @@ It takes one-time payments in lira, in installments too. iyzico offers subscript
 
 ## Connect your own account
 
-The simulator needs no account. To take payments with your own Stripe or iyzico account, open **PalPay → Settings → Payment accounts** in Studio, choose the currencies it takes and choose **Connect**. Test payments take test keys and real payments live ones, each under its own choice at the top of the page. From the terminal:
+The simulator needs no account: a membership, or a purchase your server starts, opens a test page where you choose a card that pays or one that is declined. To take payments with your own Stripe or iyzico account, open **PalPay → Settings → Payment accounts** in Studio, choose the currencies it takes and choose **Connect**. Test payments take test keys and real payments live ones, each under its own choice at the top of the page. From the terminal:
 
 ```sh
 palbase palpay:connect stripe
@@ -387,7 +422,7 @@ export async function giveDays(palpay: PalPayServer, id: string, days: number, e
 
 - **An extension is free.** The customer keeps their access, the period's limits and its credits until the new end, and pays for the next period then. A subscription that is ending, or whose payment failed, is not extended. Neither is one at Stripe whose next periods are still discounted, or a free trial from the App Store.
 - **The App Store** takes a reason: `customer_satisfaction`, `service_issue` or `other`. Apple extends one customer's subscription at most twice a year.
-- **A refund at Google Play** gives back the whole latest payment with `mode: "full"`, or the rest of the period with `mode: "prorated"`. Either ends the subscription at once. The account your Play Console invited needs **View financial data** and **Manage orders and subscriptions**.
+- **A refund at Google Play** gives back the whole latest payment with `mode: "full"`, or the rest of the period with `mode: "prorated"`. Either ends the subscription at once. The account your Play Console let in needs **View financial data** and **Manage orders and subscriptions**.
 - **The answer** is 200 once the provider or the store has done it. A 202 means that it was asked and has not answered yet: read the purchase until the entry in its `history` is no longer `pending`. A 409 says who can do it instead, or what the store refused.
 
 ### Move a subscriber to another plan

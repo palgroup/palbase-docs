@@ -2,7 +2,7 @@
 
 # Schema changes
 
-There are no migration files. Your [schema files](https://palbase.studio/docs/backend/schema) are the declaration, and every release of your machine migrates its database to what they say — **beside the version still serving**, so no request waits for a migration and no request of the old version meets a table it cannot read. You change `src/db/public.ts`, commit and push. You run nothing yourself: the platform runs your new image once to **start** the migration, rolls the new version out next to the old one while both read and write the same tables, and runs it again to **complete** once the old one is gone. A change that both versions cannot run through is refused before anything changes, and the version serving keeps serving.
+There are no migration files. Your [schema files](https://palbase.studio/docs/backend/schema) are the declaration, and every release of your machine migrates its database to what they say — **beside the version still serving**, so no request waits for a migration and no request of the old version meets a table it cannot read. You change `src/db/public.ts` and deploy it. You run no migration yourself: the platform runs your new image once to **start** the migration, rolls the new version out next to the old one while both read and write the same tables, and runs it again to **complete** once the old one is gone. A change that both versions cannot run through is refused before anything changes, and the version serving keeps serving.
 
 ## The workflow at a glance
 
@@ -11,18 +11,17 @@ There are no migration files. Your [schema files](https://palbase.studio/docs/ba
 #    src/db/public.ts
 # 2. Regenerate the types, so Database.public.* matches what you wrote.
 npx palbase db:types
-# 3. Commit and push to the machine's branch. That push is the release.
-git commit -am "notes: pinned, and title is called subject"
-git push
+# 3. Deploy: that is the release. (A machine built from a repository: commit and push to its branch.)
+npx palbase deploy
 ```
 
-The machine builds the commit, and because it is given its database with **migrations on** (Studio: the machine's *Database* setting, "runs its migrations"), the release goes:
+The machine builds it, and because it is given its database with **migrations on** (as `palbase deploy` opens it; in Studio, the machine's *Database* setting, "runs its migrations"), the release goes:
 
 1. **start** — the new image runs once with `PALBASE_DB_MIGRATE=start` and the database owner's address. Everything the new version needs is added next to what the running version uses. The new version is not rolled out until start succeeds.
 2. **rollout** — the new version comes up beside the old one. Both read and write the same tables.
 3. **complete** — once the new version has served and no copy of the old one is left, the image runs with `PALBASE_DB_MIGRATE=complete`. Whatever only the old version used is removed; a renamed column takes its new name, a retyped one takes its place.
 
-A version that is abandoned before complete — its start failed, it did not come up, or a newer push took its place — gets **rollback**, which removes what start added and restores what it loosened. Data written meanwhile stays.
+A version that is abandoned before complete — its start failed, it did not come up, or a newer version took its place — gets **rollback**, which removes what start added and restores what it loosened. Data written meanwhile stays.
 
 A database's migrations are one machine's: a second machine that asks to run them is refused (`409 database_migrated_elsewhere`). Another machine may be given the same database without migrations; it binds to the schema version its own files describe, so it carries the same schema files and is released after the one that migrates.
 
@@ -62,7 +61,7 @@ How a run exits is all the platform reads of it:
 
 A run's lines are in the machine's logs, marked as a migration run's, and its last line is the reason the build shows — see [Builds, Logs & Rollback](https://palbase.studio/docs/machines/builds). A migration the process dies in picks up where it stopped: each step is recorded when it commits, and copying a large table records its place with every batch. A step has a day, its attempts together — not a measure of the work, only the end of a run that would never end.
 
-Only one migration is open at a time. A push that comes while one is open waits for its complete — or, when the version it belongs to has not rolled out yet, takes its place: that one is rolled back first.
+Only one migration is open at a time. A deploy that comes while one is open waits for its complete — or, when the version it belongs to has not rolled out yet, takes its place: that one is rolled back first.
 
 ## What start does, so nothing waits
 
@@ -75,7 +74,7 @@ Only one migration is open at a time. A push that comes while one is open waits 
 
 ## Adding things
 
-Adding a table, a nullable column, a column with a default, an index, a unique index, a `CHECK` or a foreign key is an ordinary release — declare it and push. Two things to know:
+Adding a table, a nullable column, a column with a default, an index, a unique index, a `CHECK` or a foreign key is an ordinary release — declare it and deploy. Two things to know:
 
 - **A new `NOT NULL` column needs `.default(…)` or `.fillWith(sql)`**: the version still serving inserts rows without it.
 - **Constraints apply at start.** A `CHECK`, unique index or foreign key added by a migration holds for every write once start is done — the old version's writes included. A row the old version writes that a new constraint refuses is refused.

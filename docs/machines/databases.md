@@ -18,6 +18,7 @@ In Studio, databases live under **Cloud › Databases**: the project's, every en
 | **Name** | `name` | Lowercase letters, digits and dashes, starting with a letter, 32 at most; `main` when left out. It answers at `<name>-<ref>.db.palbase.studio`. |
 | **Size** | `size` | One of the sizes below; `free` when left out. It can be changed later ([below](#changing-and-removing-one)) |
 | **Allowed addresses** | `allow` | Who may connect, as addresses or CIDRs (`203.0.113.7`, `203.0.113.0/24`), 50 at most. Empty: anyone with the password. |
+| **Starts with** | `copy_of` | Nothing, or [all that another database of the environment holds](#a-copy-of-another) |
 | **Backups kept** | `backup_days` | 1 to 35 days — 7 at most on Free: how far back a [restore](https://palbase.studio/docs/machines/backups) reaches |
 
 The database's volume is made and it starts; it answers once its state is `awake`. **The answer that opens it holds both of its passwords — the owner's and the application's — and no answer holds them again.** Studio shows them on the database's page once; copy them then. A password you did not keep is made new, not read back ([below](#passwords)).
@@ -34,7 +35,19 @@ const { data: db } = await palbase.machines.createDatabase({
 console.log(db.host, db.state); // main-<ref>.db.palbase.studio starting
 ```
 
-A project has **3 databases** at most — a deleted one counts until it is purged — and **one of a free size** at a time.
+An environment has as many databases as it needs, of any size. On Free they share the project's free hours, and against abuse alone are held to 20 in each environment (`409 too_many_databases`) — a deleted one counts until it is purged.
+
+### A copy of another
+
+`copy_of` names a database of the same environment, and the new one starts with all that one holds as you ask: its tables and rows, its extensions, what its roles may do. From then on the two share nothing — the copy has an address, passwords and backups of its own, and what is written to one is never seen in the other. Try a migration on it, or give a branch of your code data to work with, and delete it when you are done.
+
+```json
+{ "name": "main-try", "copy_of": "main" }
+```
+
+It is made from the other's backups. The one you copy serves on as it was, is not woken if it sleeps, and has nothing written to it. The copy takes that one's size and storage unless you say others; a size too small for what it holds is refused with `409 database_too_large`. Its `state` is `starting` while it is made — a few minutes, more for a large one — and `copied_at` says the moment it holds. A database opened minutes ago is copied once its first backup is taken. A pull request preview's own database keeps no backups and cannot be copied.
+
+A copy is billed as any database of its size; on Free its hours are the project's free hours. Deleted, it keeps its name and its volume for 7 days as any does — [purge it](https://palbase.studio/docs/machines/backups#purging-it-now) to be rid of both now.
 
 ## Sizes
 
@@ -56,7 +69,7 @@ A month is 730 hours, and a database is billed by the second it is awake. On alw
 
 The two connection columns are what each port takes at once ([Connecting](#connecting)); `direct_connections` and `pooled_connections` on each size (`listDatabaseSizes`, `GET /databases/sizes`) and in a database's metrics answer them too.
 
-`free` is the size every project may open — on Free as many as an environment has room for (3 databases of any size each) — and its free databases share the project's free hours. The others are sizes that are paid for: open to an environment of a project on Pay as you go whose payment account is not held ([Billing](https://palbase.studio/docs/getting-started/billing)); another is refused one with `403 size_not_available`.
+`free` is the size every project may open, as many as it needs, and its free databases share the project's free hours. The others are sizes that are paid for: open to an environment of a project on Pay as you go whose payment account is not held ([Billing](https://palbase.studio/docs/getting-started/billing)); another is refused one with `403 size_not_available`.
 
 A size that sleeps is put to sleep when it is idle and **woken by the next connection**, in about 10 seconds; the client's connection waits for it. A Free project's `free` and preview databases — every environment's together — are awake 400 hours a month between them, and read and write 100 GB of their disk: past either they all sleep until the month ends, and a client is told so (`free_database_hours_spent`, `free_database_traffic_spent`). A project on Pay as you go has no such stop: its `free` and preview databases run on past the free 400 hours, 100 GB, and a preview database's own 20 GB of disk traffic, the hours past them billed at $0.0151 an hour and the traffic at $0.02 a GB, up to the project's monthly limit — at it, or while its payment account is held, the project falls back to the free quotas until the month ends ([Billing](https://palbase.studio/docs/getting-started/billing)), and so do its databases' hours and traffic. Your organization's owners are emailed when the project's `free` and preview databases have been awake 80% of their 400 hours and all of them — on Free that they sleep at 400 until the month ends, on Pay as you go that each hour past 400 is billed at $0.0151 an hour — and your project receives `database.awake_hours_warning` and `database.awake_hours_spent`, or on Pay as you go `database.awake_hours_billed_warning` and `database.awake_hours_billed`, once a month each ([Webhooks](https://palbase.studio/docs/server/webhooks#the-events)); one on Pay as you go that falls back to the free quotas past 400 hours receives `database.awake_hours_spent` as its databases are put to sleep. A machine whose database sleeps so does not come up while it does: its requests are answered `503 machine_database_asleep`, which names nothing to whoever sent them ([Machines](https://palbase.studio/docs/machines/overview#its-address)), and its state — `palbase machines:get`, Studio's machine page — names the database and why. A `free` database asleep for a week is **archived**: what it holds is kept in its backups and its disk is released. Its next connection restores it — the same data — in a few minutes rather than seconds; a client that waits longer is told to connect again. A database's disk while it is asleep, or deleted and kept until it is purged, is billed at $0.25 a GiB-month on Pay as you go ([Usage & Limits](https://palbase.studio/docs/getting-started/usage-and-limits#what-compute-costs-past-its-free-quota)); disk traffic on `free`, preview and `hobby` sizes is free up to 100 GB a month, then $0.02 a GB on Pay as you go. The always-on sizes never sleep and include dedicated provisioned storage.
 

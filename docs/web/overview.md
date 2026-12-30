@@ -48,7 +48,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.191.0"
+    "palbase": "^0.198.1"
   }
 }
 ```
@@ -178,14 +178,14 @@ A session belongs to one user. When a tab finds another user's session in the sh
 
 ## Outside the browser
 
-`createClient` runs anywhere `fetch` does: a Node or Bun script, a test, a React Native app. With no `localStorage` the session lives in memory, and nothing keeps it between runs unless you give a `storage`. A script gives the project's address as `url`, as a page does.
+`createClient` runs anywhere `fetch` does: a Node or Bun script, a test. (A React Native app has a client of its own: [React Native SDK](https://palbase.studio/docs/react-native/overview).) With no `localStorage` the session lives in memory, and nothing keeps it between runs unless you give a `storage`. A script gives the project's address as `url`, as a page does.
 
 A server is a different job. It acts for the project, not for one signed-in person, and it holds the secret key. That is [`palbase/server`](https://palbase.studio/docs/server/overview), and `createClient` will not take its key. A server that renders one signed-in person's pages uses `createServerClient` from `palbase/web/ssr`, with the publishable key and the request's cookies: see [Next.js](https://palbase.studio/docs/web/nextjs#on-the-server).
 
 ## Related
 
 - [Auth](https://palbase.studio/docs/web/auth) — every sign-in flow, the session, passkeys and second factors
-- [Calling Your Backend](https://palbase.studio/docs/web/backend-calls) — your machine's routes, typed, with the user's access token
+- [Calling Your Backend](https://palbase.studio/docs/web/backend-calls) — your machine's routes, typed, with the user's access token: called once, or kept live on the screen
 - [Remote Config](https://palbase.studio/docs/web/flags) — the flags' values for this reader, kept current
 - [Analytics](https://palbase.studio/docs/web/analytics) and [Consent](https://palbase.studio/docs/web/consent) — events, and what the person allowed
 - [Notifications](https://palbase.studio/docs/web/notifications) — web push, the inbox and in-app messages

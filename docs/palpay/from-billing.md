@@ -69,7 +69,7 @@ export async function sellToTeam(team: string, order: string) {
 }
 ```
 
-`sell` answers `redirect_url`, the page the customer pays on. The provider makes that page, so the first answer can come without it: read `customers.purchase(customer.id, purchase.id)` until it is there.
+`sell` answers `redirect_url`, the page the customer pays on. The provider makes that page, so the first answer can come without it: read `customers.purchase(customer.id, purchase.id)` until it is there. Before you connect an account, the address opens a test page of PalPay's: choose a card that pays or one that is declined there. It asks for no real card, charges nothing and leads back to your `return_url`.
 
 | With Billing | With PalPay |
 | --- | --- |
