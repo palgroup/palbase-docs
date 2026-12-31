@@ -61,14 +61,14 @@ palbase stores:packages:upload "$PACKAGE" --file build/Notes.zip -E main -y
 
 An app made another way, with Electron or Tauri, is uploaded the same: one `.app`, zipped. A signature it already has is replaced.
 
-The upload is refused when the zip is not one Mac app (`not_a_mac_app`), when it is another app (`wrong_bundle`) or another build number (`wrong_build_number`), or when it says no version (`no_version`). What the app carries inside it, its extensions, helpers and frameworks, may have bundle ids of their own.
+The upload is refused when the zip is not one Mac app (`not_a_mac_app`), when it is another app (`wrong_bundle`) or another build number (`wrong_build_number`), when it says no version (`no_version`), or another than the package was [asked for with](https://palbase.studio/docs/distribution/overview#a-number-of-your-own) (`wrong_version`). What the app carries inside it, its extensions, helpers and frameworks, may have bundle ids of their own.
 
 `--entitlements-file` says what each bundle asks for, by bundle id, [as on iOS](https://palbase.studio/docs/distribution/testflight#entitlements). What the sandbox and the hardened runtime are told (`com.apple.security.…`) needs nothing at Apple. A bundle that asks for one of Apple's restricted entitlements, such as `keychain-access-groups` or `com.apple.developer.associated-domains`, gets its bundle id registered on the team and a provisioning profile inside it.
 
 ## Send it out
 
 ```sh
-palbase stores:deliver "$PACKAGE" -E main
+palbase stores:deliver "$PACKAGE" --follow -E main
 palbase stores:deliveries "$PACKAGE" -E main
 ```
 

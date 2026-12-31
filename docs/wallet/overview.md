@@ -32,7 +32,21 @@ Each customer's balance tracks five accounting numbers in minor units:
 
 ## Customer top-ups & live balance updates
 
-Customers top up their wallet via `pb.wallet.topUp()` (`POST /wallet/me/top-up`) or the drop-in `mountWalletTopUpSheet()` component from `palbase/web/wallet-ui`.
+A customer fills their own wallet with `pb.palpay.payments.topUp()`. It opens a [PalPay](https://palbase.studio/docs/palpay/overview) checkout for that wallet, and only a verified payment credits the balance:
+
+```ts
+import type { PalbaseClient } from "palbase/web";
+
+// Keep the key until the outcome is known, and send it again after an interruption.
+async function fillWallet(pb: PalbaseClient, amount: number, idempotencyKey: string) {
+  const { payments } = pb.palpay;
+  const checkout = await payments.topUp({ walletKey: "try", amount, currency: "TRY", idempotencyKey });
+  const payment = await payments.start(checkout);
+  if (payment.next_action?.url) location.assign(payment.next_action.url);
+}
+```
+
+Show the full amount before the buyer confirms, and the credited balance once the wallet reports it. The app SDKs have the same call: `topUp(walletKey:amount:currency:idempotencyKey:)` in [Swift](https://palbase.studio/docs/ios/palpay) and `topUp(walletKey, amount, currency, idempotencyKey)` in [Kotlin](https://palbase.studio/docs/android/palpay).
 
 Subscribe to live balance updates over Realtime (the customer's own `wallet:<ref>:<uid>` channel, where `wallet.balance_changed` and `wallet.hold_changed` are told) with zero polling:
 
@@ -52,23 +66,6 @@ const stop = pb.wallet.onChange((balances) => {
 });
 
 void stop;
-```
-
-### Optional Pay with iyzico funding
-
-Check [iyzico approval](https://palbase.studio/docs/payments/iyzico) specifically for wallet top-ups. Commerce approval alone leaves this option disabled. In an eligible TRY wallet, provide `iyzicoIdempotencyKey` on the top-up sheet. Persist a unique key per top-up until its outcome is known.
-
-For a custom screen read `pb.payments.iyzicoSession({ purpose: "top_up" })` first. Only when `available` is true, let the buyer choose a new or last method. Display the full funding amount before confirmation. Reuse the same key and choice after an interruption. Show the credited balance after the server reports it.
-
-```ts
-import type { IyzicoChoice, PalbaseClient } from "palbase/web";
-
-async function fundApproved(pb: PalbaseClient, walletKey: string, amount: number, choice: IyzicoChoice, key: string) {
-  const intent = await pb.wallet.topUp({
-    walletKey, amount, currency: "TRY", iyzico: choice, idempotencyKey: key,
-  });
-  return pb.payments.present(intent);
-}
 ```
 
 ## Two-phase holds (`withWalletHold`)
@@ -169,7 +166,7 @@ export async function chargeQrToken(spendToken: string, receiptId: string, amoun
 ## Amounts, currencies and keys
 
 - **An amount is read one way.** It is a JSON whole number of the currency's smallest unit (`1000` for 10.00 TRY), 1 to 10¹². `1000.00`, `1e3`, `"1000"`, `null`, a negative number, a member written twice or written in another case (`AMOUNT`) is refused with `400 invalid_amount` and the member's pointer in `field` — nothing moves.
-- **Send the currency with the amount.** Credit, charge, hold, commit (with an amount), transfer and spend tokens with `max_amount` take `currency`; one other than the wallet's is refused (`422 currency_mismatch`, with `expected` and `got`). A call without it is still taken in this contract and answered with `Palbase-Deprecated: currency-missing`; the project setting `strict_money` refuses it at once (`400 currency_required`), and so does the contract's next major version. A signed-in user's top-up (`POST /wallet/me/top-up`) and spend token (`POST /wallet/me/spend-tokens` with `max_amount`) name their wallet and so their currency: one sent without it is taken even under `strict_money`, so an app installed with an older SDK keeps working.
+- **Send the currency with the amount.** Credit, charge, hold, commit (with an amount), transfer and spend tokens with `max_amount` take `currency`; one other than the wallet's is refused (`422 currency_mismatch`, with `expected` and `got`). A call without it is still taken in this contract and answered with `Palbase-Deprecated: currency-missing`; the project setting `strict_money` refuses it at once (`400 currency_required`), and so does the contract's next major version. A signed-in user's spend token (`POST /wallet/me/spend-tokens` with `max_amount`) names its wallet and so its currency: one sent without it is taken even under `strict_money`, so an app installed with an older SDK keeps working.
 - **Too little in the wallet says what is there.** `409 insufficient_wallet_balance` carries `available`, `required`, `missing`, `currency` and `decimals`, so your app can ask the rest by card or say how much more to load.
 - **A key is one operation for good.** The same `Idempotency-Key` with the same body is the same operation at any age; with another amount, person or operation it is refused (`422 idempotency_key_reused`; on a credit, a charge or a transfer the answer's `original` says what the key made). A refusal that moved nothing (too little money, a wallet that does not exist yet, a busy wallet) is not the key's answer: top up and send the same key again. Keys beginning with `palbase:` are the module's own and are refused (`400 reserved_idempotency_key`); any other key is yours, `refund:<order>` included.
 - **A busy wallet is asked again.** Two changes to one wallet at once answer the second `503 wallet_busy` with `Retry-After: 1`; nothing was done, and retrying with the same key is safe.
@@ -180,6 +177,7 @@ A wallet can carry ceilings your company sets, all off unless set: `load_max` (t
 
 ## Related
 
+- [PalPay](https://palbase.studio/docs/palpay/overview)
 - [Ledger, Drift & Audit Export](https://palbase.studio/docs/payments/audit)
 - [Refunds & Disputes](https://palbase.studio/docs/payments/refunds-disputes)
 - [Web SDK](https://palbase.studio/docs/payments/web-sdk)

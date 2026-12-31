@@ -4,7 +4,7 @@
 
 Show ads in your app. You open no ad account, sign no contract and paste no key: Palbase brings the ads. A new project shows them at once.
 
-The first ads are **test ads**. They look and behave like live ones, cost nothing and earn nothing. When your app is ready, turn [live ads](https://palbase.studio/docs/ads/live-ads) on: the same code shows them, and you get 70% of what they bring. To show an ad of yours in other apps, see [Advertise](https://palbase.studio/docs/ads/advertise). To show one on Google, see [Advertise on Google](https://palbase.studio/docs/ads/google).
+The first ads are **test ads**. They look and behave like live ones, cost nothing and earn nothing. When your app is ready, turn [live ads](https://palbase.studio/docs/ads/live-ads) on: the same code shows them, and you get 70% of what they bring. To show an ad of yours in other apps, see [Advertise](https://palbase.studio/docs/ads/advertise). To show one outside Palbase's apps, see [Advertise on Google](https://palbase.studio/docs/ads/google) and [Advertise on Instagram and Facebook](https://palbase.studio/docs/ads/meta).
 
 ## Make a placement
 

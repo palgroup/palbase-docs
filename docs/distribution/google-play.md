@@ -99,6 +99,7 @@ Leave the release build unsigned, or sign it with the app's upload key. The uplo
 | `not_an_aab` | Not an Android App Bundle that can be read: build the release bundle (`bundleRelease`) |
 | `wrong_bundle` | The bundle is another package's |
 | `wrong_build_number` | Its `versionCode` is not the package's build number |
+| `wrong_version` | Its `versionName` is not the version the package was [asked for with](https://palbase.studio/docs/distribution/overview#a-number-of-your-own) |
 | `bad_signature` | It is signed, but its signature does not hold: upload it unsigned |
 
 A bundle signed by its maker is kept as it came, with its certificate's fingerprint (`signer_fingerprint`), for Play to compare with the app's upload key.
@@ -106,7 +107,7 @@ A bundle signed by its maker is kept as it came, with its certificate's fingerpr
 ## Send it to testers
 
 ```sh
-palbase stores:deliver "$PACKAGE" -E main                             # internal testing
+palbase stores:deliver "$PACKAGE" --follow -E main                    # internal testing
 palbase stores:deliver "$PACKAGE" --channel play_closed -E main       # closed testing
 palbase stores:deliveries "$PACKAGE" -E main
 ```
@@ -185,6 +186,7 @@ A step is refused while Play reviews other changes of the app (`play_in_review`)
 | `google_not_connected` | Connect Google Play (`palbase stores:google:connect`), invite the service account, and send again. |
 | `google_no_access` | Play Console has not invited the service account with this app: invite it, then send again. |
 | `google_not_allowed` | Play lets the account reach the app but not release it. An invite given just now takes a while to reach Play's API: send again in a while; otherwise give it **Release apps to testing tracks** for the app, and for Google Play itself **Release to production, exclude devices, and use Play App Signing**. |
+| `google_refused` | Play does not take the build. `error` has its reason in Play's own words, such as a Play Billing Library too old for a new release: fix it, and send a new package. |
 | `play_app_missing` | Play has no app by this package that the account may reach: create it in Play Console and invite the account with it. |
 | `first_release_manual` | Upload the signed bundle in Play Console once ([The first release](#the-first-release)), then send the next package. |
 | `no_upload_key` | The app has no upload key: link it again. |

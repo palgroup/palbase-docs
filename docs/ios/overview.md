@@ -54,8 +54,8 @@ In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/pa
 | `PalbaseBilling` | [Buying in the App Store](https://palbase.studio/docs/ios/billing), and what the signed-in customer has bought in any store. |
 | `PalbasePayments` | [Direct payments](https://palbase.studio/docs/payments/ios-sdk) (Stripe, iyzico, saved cards). |
 | `PalbasePaymentsUI` | Optional drop-in SwiftUI checkout (`PaymentSheet`, `SavedCardsView`). |
-| `PalbaseWallet` | [A customer's closed-loop wallets](https://palbase.studio/docs/wallet/overview): `pb.wallet` — live balances, top-ups, QR spend tokens. |
-| `PalbaseWalletUI` | Optional drop-in SwiftUI wallet views (`WalletTopUpSheet`, `SpendQRView`). |
+| `PalbaseWallet` | [A customer's closed-loop wallets](https://palbase.studio/docs/wallet/overview): `pb.wallet` — live balances, QR spend tokens. |
+| `PalbaseWalletUI` | Optional drop-in SwiftUI wallet view (`SpendQRView`). |
 | `PalbaseCommerce` | Storefront & marketplace commerce client (catalog, carts, checkout, orders, returns & seller portal). |
 | `PalbaseMessaging` | [Messaging](https://palbase.studio/docs/ios/messaging): direct and group conversations kept on the device and live, with client-side encrypted attachments. |
 | `PalbaseMessagingNotificationService` | Notification service extension for apps with messaging: downloads incoming messages onto the device while the app is closed. |

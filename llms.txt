@@ -18,7 +18,7 @@
 > also does client apps, payment channels, the IAP catalog, environments and
 > tokens.
 
-SDKs these pages teach: palbase 0.198.1, palbase-android 0.74.1, palbase-swift 0.91.1, palbase_flutter 0.3.0
+SDKs these pages teach: palbase 0.203.1, palbase-android 0.74.1, palbase-swift 0.91.1, palbase_flutter 0.3.0
 
 Every page is named below. What each one covers is in its section's index — the first link of each section — one fetch further.
 
@@ -337,7 +337,13 @@ Every page is named below. What each one covers is in its section's index — th
 - [Live Ads](https://palbase.studio/docs/ads/live-ads)
 - [Advertise](https://palbase.studio/docs/ads/advertise)
 - [Advertise on Google](https://palbase.studio/docs/ads/google)
+- [Advertise on Instagram and Facebook](https://palbase.studio/docs/ads/meta)
 - [Ads in Flutter](https://palbase.studio/docs/ads/flutter)
+
+## Games
+
+- [Games: what each page covers](https://palbase.studio/llms/games.txt)
+- [Games](https://palbase.studio/docs/games/overview)
 
 ## Simulators
 

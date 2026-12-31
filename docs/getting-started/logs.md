@@ -23,7 +23,7 @@ A request line holds metadata about the request, and nothing of its body or head
 | `ts` | When the request arrived |
 | `module` | The module it went to; empty for a request to a machine |
 | `machine` | The machine it went to (its name), for a request to one of the project's machines |
-| `method`, `path` | The path **without its query**: a signed URL's signature and a token travel in the query, so it is never kept. Past 2,048 bytes it is cut |
+| `method`, `path` | The path **without its query**: a signed URL's signature and a token travel in the query, so it is never kept. Past 2,048 bytes it is cut. A request to `messaging` keeps its route instead, `/messaging/conversations/:id/messages`, so that no line says who talks to whom or who blocked whom: find one by its `request_id` or its user. A failed transfer of a file that a module keeps for itself does the same |
 | `endpoint` | The route the path is: what reads as an id — a number, a uuid, a user's id, an email, a token — is `:id`, so `/v1/orders/8812` and `/v1/orders/8813` are one endpoint, `/v1/orders/:id` |
 | `status` | What the client was answered; `0` when it got no answer |
 | `duration_ms` | Until the last byte of the answer was sent |

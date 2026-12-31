@@ -136,6 +136,17 @@ A worker needs the open ticket assigned to them, `support.reply` and a separate 
 
 Use the [web desk](https://palbase.studio/docs/web/support#confirm-a-desk-action) for staff. Trusted server operations use the server identity. The server determines the customer from the ticket, checks ownership in the relevant module and keeps an action receipt. To review receipts from the CLI, run `palbase support:tickets:actions` with the ticket ID. Use `support:tickets:perform` only with a reviewed JSON file containing the same action ID on every retry.
 
+What a customer paid and holds in PalPay is read and changed at the desk like any other record. The card's `payments`, `refunds`, `disputes`, `subscriptions`, `entitlements` and `coupons` sections list PalPay's records with the older ones from Payments and Billing. The parameters say which record an action is for, and a row from PalPay carries them in its `fields`.
+
+| Action | Parameters for a PalPay record |
+|---|---|
+| `refund` | `payment_id`, `amount` in minor units, `currency` |
+| `cancel_subscription` | `purchase_id`, `version` |
+| `extend_subscription` | `purchase_id`, `version`, `days` |
+| `grant` | `entitlement`, `quantity`, and `expires_at` if it ends |
+
+A cancellation stops the renewal, and the customer keeps the subscription until its period ends. A changed `version` rejects the action, so read the card again before asking for a new one. A `grant` also works for a customer who has not bought anything yet.
+
 The internal desk audit identifies the worker by their staff account's user ID. The actor sent to project action hooks is their public staff alias. Match it to the assignee profile's `id` on the ticket. Keep customer data and internal staff identifiers out of any response you show to customers.
 
 A project can register separate [signed hooks](https://palbase.studio/docs/support/overview#customer-card) for three decisions.
@@ -189,7 +200,7 @@ The ticket stays in the staff queue. The model selects a prepared answer. When t
 An interrupted request can still have reached the server. Read the same ticket to check `assistant_state` before offering another choice.
 
 | State | What the customer sees |
-| --- | --- |
+|---|---|
 | No value | No confirmed choice yet. Keep the conversation and their unsent draft. |
 | `matching` | A reply is being selected. The customer can still ask for a person. |
 | `answered` | Show the approved answer from the conversation once. |

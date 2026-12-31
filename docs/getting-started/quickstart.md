@@ -139,7 +139,7 @@ Its `package.json` now names it:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.198.1"
+    "palbase": "^0.203.1"
   }
 }
 ```

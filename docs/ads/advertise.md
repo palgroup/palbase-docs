@@ -4,7 +4,7 @@
 
 Show an ad of yours in the apps and sites of other Palbase customers. You open no ad account: paste a link, look at the draft, send it, and put money on it. You pay for taps, never for being shown.
 
-To reach people outside Palbase's apps, see [Advertise on Google](https://palbase.studio/docs/ads/google).
+To reach people outside Palbase's apps, see [Advertise on Google](https://palbase.studio/docs/ads/google) and [Advertise on Instagram and Facebook](https://palbase.studio/docs/ads/meta).
 
 > **Note:** Ads are being sold to one organization after another. Until they are sold to yours, you can make an ad and have it looked at, and Studio says so where you would add money. Write to support to be among the first.
 
@@ -33,6 +33,23 @@ The ad shows where it has what the spot needs: a banner takes the icon and the t
 ```bash
 palbase ads:own:change <id> --title "Talk it out" --countries DE,AT --tall poster.png
 ```
+
+## Have Palbase AI write it
+
+**Write with AI** on a draft's page reads the page the ad opens and writes three versions of its title and text, each with another reason to tap. Say what it should say if you like, pick one, and ask for changes until it fits. It says only what the page or you said: a number, a price or an award that is in neither is left out.
+
+For an ad that never ran it also proposes a price for a tap and a daily limit. The price is the middle of what others' ads in the same countries pay now, or the $0.25 every ad starts with while too few are there to go by.
+
+**Make with AI**, beside the pictures, draws two pictures from the app's icon and its store pictures, or from your site's own, for a phone held upright or on its side. They carry no words, because the ad's title, text and button come on top.
+
+Nothing of the ad changes until you use what came, and it is still a draft then: you save it, and send it for review like any other. Palbase AI writes for a person signed in to Studio or the terminal, not for a key of your server, and for each person up to 30 texts and 20 pictures an hour. It costs you nothing.
+
+```bash
+palbase ads:own:write <id> --note "for people who are too shy to speak"
+palbase ads:own:draw <id> tall
+```
+
+Each asks whether what came goes into the draft.
 
 ## Send it
 
@@ -88,6 +105,22 @@ An ad's page also says what became of the people who came by it, under **Brought
 - **iPhone.** Apple tells it, for the whole ad and not for a person, some days after the install. It never tells the amounts. This starts once Apple has registered Palbase as an ad network; until then an ad to an App Store page shows only its taps. [iPhone](https://palbase.studio/docs/ios/ads#an-app-you-advertise) says what the app needs.
 
 What a person does counts for the ad that brought them last, for 30 days after they came. Numbers are counted again every hour. What was paid in a currency Palbase has no rate for is counted as a sale, and left out of the sum.
+
+## What to change of it
+
+Your own numbers can say that an ad should change. Its page then has **Suggestions** at the top, each with the numbers behind it and a button that does it:
+
+| It says | When |
+|---|---|
+| Show it in a country too | People there bring at least 10% of what your project earned in the last 90 days, and the ad does not show there |
+| Show it only in some countries | It shows everywhere, and at most five countries bring 80% of what you earn |
+| Leave a country out | Enough people came from there in 60 days for a few to have bought, going by the rest, and nobody did |
+| Pause it | It has cost $20 or more and nobody it brought bought, while your other ads for the same app or site bring buyers |
+| Raise its daily limit | It reached the limit on 4 of the last 7 days or more, and the people it brought paid you more than it spent |
+
+A country goes into the ad's draft, and you send the draft like any other change. Pausing and the limit hold at once. **Not now** puts a suggestion away for 60 days. `palbase ads:own:get <id>` ends with the suggestions too, each with the command that does it.
+
+Suggestions need Palbase Analytics and sales through PalPay. They come from your project's numbers alone, counted by country and never by person. A country with fewer than 5 buyers is never named, and people who did not allow ads to be measured are not counted. While too few people have bought there is nothing to suggest, and the page says nothing.
 
 ## Stop it
 

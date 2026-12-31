@@ -99,10 +99,10 @@ function followCart(pb: PalbaseClient, cartId: string, storeId: string, show: (c
 }
 
 // Call once on explicit confirmation. Keep the returned function until the outcome is known.
-function preparePurchase(pb: PalbaseClient, accepted: Cart, channel: string, returnUrl: string) {
+function preparePurchase(pb: PalbaseClient, accepted: Cart) {
   const { id, quote_hash } = accepted;
   const idempotencyKey = crypto.randomUUID();
-  const body = { payment_method: "card", payment_channel: channel, wallet_amount: 0, return_url: returnUrl };
+  const body = { payment_method: "card", wallet_amount: 0 };
   return () => pb.commerce.checkoutApproved({ id, quote_hash }, body, { idempotencyKey });
 }
 ```
@@ -117,13 +117,31 @@ A staff member with fulfillment rights in that store sends `POST /commerce/store
 
 ## How an order is paid
 
-A checkout's `payment_method` is `card` (the default) or `wallet`, paid through one of the project's payment channels, or one of the ways an order is made with nothing paid yet: `cod` (on delivery) and `bank_transfer`. A buyer picks one of those two only where the project sells that way — name them in the commerce settings' `offline_payment_methods` (`PUT /commerce/settings`); until then a buyer's checkout with one is refused (`403 payment_method_not_allowed`). `net_terms` is credit, and your server's to give: a checkout with the secret key takes it, and any of the others.
+A checkout's `payment_method` is `card` (the default) or `wallet`, paid through [PalPay](https://palbase.studio/docs/palpay/overview), or one of the ways an order is made with nothing paid yet: `cod` (on delivery) and `bank_transfer`. A buyer picks one of those two only where the project sells that way — name them in the commerce settings' `offline_payment_methods` (`PUT /commerce/settings`); until then a buyer's checkout with one is refused (`403 payment_method_not_allowed`). `net_terms` is credit, and your server's to give: a checkout with the secret key takes it, and any of the others.
 
 To pay fully from a wallet, send `payment_method: "wallet"` and `wallet_key` on the signed-in customer's cart. An omitted `wallet_amount` selects the full total. A short wallet fails the purchase. To split the payment, send `payment_method: "card"`, the wallet key, and a positive `wallet_amount` in minor units. A card payment with `wallet_amount: 0` clears a previous selection for this checkout.
 
-For physical goods provide `shipping_address` with `line1`, `city` and a two-letter `country` matching `shipping_country`. For in-store pickup, configure the store's address, city and country as the project's default buyer address in Payments. A live iyzico physical order without an address fails with `shipping_address_required`. The sample pickup address is for sandbox orders only.
+For physical goods provide `shipping_address` with `line1`, `city` and a two-letter `country` matching `shipping_country`. A card payment at iyzico also needs who pays: send `payment_contact` with the buyer's `name`, `surname`, `identity_number`, `email`, `phone`, `address`, `city` and `country`. Without it the checkout answers `422 payment_contact_required` and no order is placed. These details go to the payment alone and are not written on the order.
 
-Closing the payment sheet leaves the result open. If the buyer explicitly cancels, use `pb.payments.cancelIfUnpaid(intentId, { clientSecret })` or request cancellation with `POST /payments/intents/{intent_id}/cancel` and the buyer's session or payment client secret. Wait for the server outcome. A declined attempt can still be retried on that payment. Once Payments confirms cancellation or expiry, Commerce cancels the unpaid order, releases the reservations and reopens the cart. Read the cart again, show any changes and use the fresh `expected_quote_hash` and a new idempotency key. If the payment succeeded, show the paid order.
+An order still to be paid answers `checkout.palpay`, the buyer's own payment session. Leave out `payment_channel` and `return_url`: PalPay picks the account and takes the buyer back itself.
+
+```ts
+import type { PalbaseClient } from "palbase/web";
+
+type Placed = Awaited<ReturnType<PalbaseClient["commerce"]["checkoutApproved"]>>;
+
+// Call from the buyer's tap. An order with nothing left to pay has no session.
+async function pay(pb: PalbaseClient, placed: Placed) {
+  const session = placed.checkout?.palpay;
+  if (!session) return;
+  const payment = await pb.palpay.payments.start(session);
+  if (payment.next_action?.url) location.assign(payment.next_action.url);
+}
+```
+
+Follow the payment with `pb.palpay.payments.observe(session)`, as with [any PalPay order](https://palbase.studio/docs/palpay/overview#observe-before-confirming). Keep the session private, including in logs and analytics.
+
+Leaving the payment page leaves the result open. If the buyer explicitly cancels, call `pb.palpay.payments.cancel(session, revision)` with the revision they saw, and wait for the server's outcome. A declined card can be tried again on the same payment. An order can be canceled with its payment page still open: if the buyer pays on that page afterwards, PalPay gives the money back by itself. Once PalPay confirms cancellation or expiry, Commerce cancels the unpaid order, releases the reservations and reopens the cart. Read the cart again, show any changes and use the fresh `expected_quote_hash` and a new idempotency key. If the payment succeeded, show the paid order.
 
 An order sent before it is paid — on delivery — is marked paid when the money is in (`POST /commerce/orders/{order_id}/mark-paid`): it is paid as any order is — its stock taken, its promotions used, its sellers' shares held, `commerce.order.paid` emitted — and stays where its shipping brought it. An order whose card payment is still open is paid by hand only once that payment is closed — Palbase closes it first, so the buyer cannot pay twice: one the buyer paid already answers `409 order_paid_by_payment` (the payment marks the order paid), and one that cannot be closed right now `409 order_payment_open` (ask again). A line your server prices (`custom_unit_amount`, with the secret key) keeps the quantity your server gave it.
 

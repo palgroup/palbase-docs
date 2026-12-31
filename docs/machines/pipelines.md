@@ -178,7 +178,7 @@ palbase workflows:run release.yml undo        # the same, where there is more th
 
 In Studio it is **Cloud › Pipelines › Run**, with the workflows, jobs and values of the branch you choose.
 
-While machines are short, a run that has begun is finished before another begins. Of those that have not, one somebody started goes before a push's, and a push's before a scheduled one. `--background` says that nobody waits for this one either. None is passed over for long: an hour's wait makes up for all of it.
+While machines are short, a run that has begun is finished before another begins. Of those that have not, one somebody started, a pull request's and a merge queue's go before a push's, and a push's before a scheduled one. `--background` says that nobody waits for this one either. None is passed over for long: an hour's wait makes up for all of it.
 
 A run can ask for values. The workflow names them under `inputs`, and a job takes the ones it lists, as variables of its steps:
 

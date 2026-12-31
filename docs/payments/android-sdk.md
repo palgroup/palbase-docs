@@ -51,7 +51,7 @@ class CheckoutActivity : ComponentActivity() {
 
 Collect `pb.wallet.balances` and `pb.wallet.isLoaded` in Compose. The list and the loading flag share the current customer's wallet channel. An empty list with `isLoaded` true means the customer has no wallets. On account change the SDK clears both values before it loads the new balance.
 
-Call `balances()` or `balance(walletKey)` to fetch the latest amounts. Present the payment intent from `topUp(...)` with `pb.payments.present`. The module also provides `createSpendToken(walletKey, maxAmount, currency, ttlSeconds)`, `updates` and `events`.
+Call `balances()` or `balance(walletKey)` to fetch the latest amounts. A top-up is `pb.palpay.payments.topUp(...)` ([Wallets & QR](https://palbase.studio/docs/wallet/overview#customer-top-ups--live-balance-updates)). The module also provides `createSpendToken(walletKey, maxAmount, currency, ttlSeconds)`, `updates` and `events`.
 
 ```kotlin
 import studio.palbase.payments.PaymentResult
@@ -94,11 +94,9 @@ suspend fun payApproved(
 }
 ```
 
-Wallet funding needs its own approval. Query `IyzicoPurpose.TOP_UP` separately and pass `iyzicoIdempotencyKey` to `WalletTopUpSheet` only for an eligible top-up.
-
 ## Drop-in Compose components (`palbase-payments-ui`, `palbase-wallet-ui`)
 
-Every component in `palbase-payments-ui` and `palbase-wallet-ui` (the wallet's `SpendQRView` and `WalletTopUpSheet`) keeps the card number and security code out of your app: the buyer types them in a form of the provider. Your bank decides which PCI DSS self-assessment applies to you. Each is styled with `PaymentAppearance` (`LocalPaymentAppearance`):
+Every component in `palbase-payments-ui` and `palbase-wallet-ui` (the wallet's `SpendQRView`) keeps the card number and security code out of your app: the buyer types them in a form of the provider. Your bank decides which PCI DSS self-assessment applies to you. Each is styled with `PaymentAppearance` (`LocalPaymentAppearance`):
 
 ```kotlin
 import studio.palbase.payments.PaymentResult
@@ -108,7 +106,6 @@ import studio.palbase.payments.ui.PaymentAppearance
 import studio.palbase.payments.ui.SavedCardsView
 import studio.palbase.payments.ui.rememberPaymentSheet
 import studio.palbase.wallet.ui.SpendQRView
-import studio.palbase.wallet.ui.WalletTopUpSheet
 import studio.palbase.wallet.wallet
 
 @Composable
@@ -136,14 +133,6 @@ fun PaymentsScreen(intentId: String) {
         if (status.isNotEmpty()) Text(status)
         SpendQRView(client = pb, walletKey = "try", ttlSeconds = 60L)
         SavedCardsView(client = pb)
-        WalletTopUpSheet(client = pb, walletKey = "try", currency = "TRY") { result ->
-            status = when (result) {
-                is PaymentResult.Authorized -> "Awaiting capture ${result.intent.id}"
-                is PaymentResult.Succeeded -> "Topped up ${result.intent.id}"
-                PaymentResult.Canceled -> "Top-up canceled"
-                is PaymentResult.Failed -> result.message
-            }
-        }
     }
 }
 ```

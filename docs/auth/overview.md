@@ -137,7 +137,13 @@ The order in which they are used, and the pages your site needs, are in [Where e
 | `session_device_binding` | `false` | A session belongs to the device it was opened on: a refresh from another device, browser or operating system ends it. A change of network is only recorded in the audit trail. |
 | `inactive_user_days` | `0` | Ban accounts with no sign-in, refresh or session activity for this many days, with the reason `inactive`: `0` is never, otherwise 30 to 3650. Test users are left alone; unbanning lets them back in. |
 
-A refresh token is used once: each refresh answers a new pair. The same refresh token presented again, past a 30-second allowance for a retry, ends the session: someone else holds a copy of it.
+A refresh token is used once: each refresh answers a new pair. An app that never received the answer sends the same refresh token again, and stays signed in as long as the token that replaced it was not used:
+
+- within 30 seconds it gets the same new refresh token;
+- later, a session bound to a key of the device (DPoP, as the iOS and Android SDKs' sign-ins are) still gets the same one, since only that device can sign the request;
+- later, any other session gets another new refresh token for a day after the first answer, and the one answered before stops working.
+
+A refresh token presented again in any other case, or one that stopped working, ends the session: someone else holds a copy of it.
 
 ### Passkeys
 

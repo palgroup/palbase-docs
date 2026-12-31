@@ -88,12 +88,13 @@ jobs:
       - name: TestFlight
         run: |
           npx palbase stores:deliver "$NEEDS_IPHONE_PACKAGE" --groups Beta \
-            --what-to-test "$(git log -1 --format=%s)" --yes
+            --what-to-test "$(git log -1 --format=%s)" --follow --yes
       - name: Google Play
-        run: npx palbase stores:deliver "$NEEDS_ANDROID_PACKAGE" --yes
+        run: npx palbase stores:deliver "$NEEDS_ANDROID_PACKAGE" --follow --yes
 ```
 
 - **Neither job signs anything**, and neither holds a certificate: Palbase signs what they upload. [TestFlight](https://palbase.studio/docs/distribution/testflight#make-the-build) and [Google Play](https://palbase.studio/docs/distribution/google-play#make-the-build) say how each build takes its number.
+- **`--follow` waits for the store's answer**: the job is green when the testers have the build, and red with the store's reason when it refuses one. Without it the job ends as soon as Palbase has the delivery.
 - **The commit is the command id**, so a job that failed asks for the same package when it runs again, and builds with the same number. Run again what failed and what needs it, `palbase workflows:retry <run> --failed`: a package takes its build once, and an app that has arrived is not built a second time.
 - **A Mac app** is built by a job like `iphone`, and sent the same way: [Mac Apps](https://palbase.studio/docs/distribution/mac-apps#make-the-build) has its two commands.
 - **Which testers got which commit** is on the run's page and in `palbase workflows:deliveries`: [Where it went](https://palbase.studio/docs/machines/pipelines#where-it-went).
@@ -118,7 +119,7 @@ export PALBASE_UPLOAD_TOKEN=$(echo "$pkg" | jq -r .upload.token)
 ./build-unsigned.sh "$BUILD_NUMBER"   # writes build/Shop.ipa
 
 npx palbase stores:packages:upload "$PACKAGE" --file build/Shop.ipa -E main -y
-npx palbase stores:deliver "$PACKAGE" --groups "Beta" --what-to-test "$(git log -1 --format=%s)" -E main -y
+npx palbase stores:deliver "$PACKAGE" --groups "Beta" --what-to-test "$(git log -1 --format=%s)" --follow -E main -y
 ```
 
 - **The command id** names the request: the CI run's id. The same id again answers the same package, with a new upload token while it still waits for its build, so a job that is run again does not use up another build number.
@@ -133,9 +134,9 @@ A package is one build of one app: the build number the environment handed out, 
 
 | Field | What it is |
 |---|---|
-| `build_number` | Above every build number App Store Connect or Play has for the app, and every one the environment handed out for it. The build must say it: an iOS or a Mac build's `CFBundleVersion`, an Android build's `versionCode`. |
+| `build_number` | Above every build number App Store Connect or Play has for the app, and every one the environment handed out for it, unless you [asked for one](#a-number-of-your-own). The build must say it: an iOS or a Mac build's `CFBundleVersion`, an Android build's `versionCode`. |
 | `status` | `awaiting_upload` until the build arrives, then `uploaded` |
-| `version` | What the build says it is, once it arrived: `CFBundleShortVersionString`, or the Android `versionName` |
+| `version` | What the build says it is, once it arrived: `CFBundleShortVersionString`, or the Android `versionName`. A package asked for with a version has it from the start |
 | `bundles` | An iOS build's app and each extension, App Clip and watch app in it, by bundle id |
 | `sha256`, `size` | The uploaded file's |
 | `notes` | What `--notes` kept with it: a commit, a branch |
@@ -143,13 +144,28 @@ A package is one build of one app: the build number the environment handed out, 
 
 A package is made for a linked app (`404 app_not_linked` otherwise). The highest build number is read from App Store Connect, or from Play once the environment is connected to it. A Mac app's builds are counted from 1. An iOS app with no App Store Connect record gets its numbers from the environment's own count, and its packages reach testers by [Direct Install](https://palbase.studio/docs/distribution/direct-install) alone: TestFlight refuses them (`409 app_record_missing`) until the record is made and the app linked again.
 
-An upload is refused, and the package keeps waiting for the right file, when the build is not the app's (another bundle id or package, `wrong_bundle`) or says another build number (`wrong_build_number`). An `.ipa`, or a Mac app's zip, is 2 GiB at most. One upload of a package runs at a time, and two of an environment's at once; the CLI waits and sends again when the module says it is busy. An upload ends within an hour and keeps up 256 KiB a second on average after its first minute.
+An upload is refused, and the package keeps waiting for the right file, when the build is not the app's (another bundle id or package, `wrong_bundle`), says another build number (`wrong_build_number`), or another version than the package was asked for with (`wrong_version`). An `.ipa`, or a Mac app's zip, is 2 GiB at most. One upload of a package runs at a time, and two of an environment's at once; the CLI waits and sends again when the module says it is busy. An upload ends within an hour and keeps up 256 KiB a second on average after its first minute.
 
 A build is kept 90 days, as long as TestFlight keeps one. `palbase stores:packages` lists the newest packages (`--app` for one app's), and `palbase stores:packages:get <package id>` shows one.
 
+### A number of your own
+
+To give the same work one number in several apps, an iPhone app and its Android one, say the package's version and build number as you make it, with `POST /stores/apps/{app_id}/packages`:
+
+```json
+{ "command_id": "run-812", "version": "1.0.0", "build_number": 1 }
+```
+
+`version` is one to three numbers with dots, and `build_number` comes with one (`400 version_required`). A `version` alone gets the next build number.
+
+- **An iOS app** takes any version and build number it has not had, so a version may start over at 1. One a package of the app or a build at App Store Connect has already is `409 build_number_taken`: ask for the version's next.
+- **An Android or a Mac app's** build numbers only go up, whatever the version. One the app is past is `409 build_number_behind`, and the answer's `lowest_build_number` is the lowest it can take.
+
+A package made without one still gets a number above all of them.
+
 ## Deliveries
 
-`palbase stores:deliver <package id>` sends a package to its app's channel: `testflight` for an iOS app, `play_internal` for an Android app, `download` for a Mac app, unless `--channel` names another of [Google Play's tracks](https://palbase.studio/docs/distribution/google-play#send-it-to-testers). It answers at once; `palbase stores:deliveries <package id>` and Studio follow it.
+`palbase stores:deliver <package id>` sends a package to its app's channel: `testflight` for an iOS app, `play_internal` for an Android app, `download` for a Mac app, unless `--channel` names another of [Google Play's tracks](https://palbase.studio/docs/distribution/google-play#send-it-to-testers). It answers at once; `palbase stores:deliveries <package id>` and Studio say where it is. With `--follow` it says so itself until the delivery ends, and fails when the delivery does.
 
 | Status | What is happening |
 |---|---|

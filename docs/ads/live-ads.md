@@ -52,6 +52,8 @@ Some taps earn nothing: the same person's again, one made before the ad could be
 
 A month is counted in UTC and closed on the 5th of the next one. Under your organization's **Ad earnings** an owner or admin chooses where the earnings go: off the Palbase bill, to ads of your own, or to a bank account on the 21st, from $50 on.
 
+A payment to a bank account leaves in euros, at the European Central Bank's rate of that day, and arrives in the currency of the account, less what the bank takes for it. The account is the organization's own, named exactly as the bank knows it. A bank in Switzerland or Liechtenstein also asks for the city and the country the holder is in, and one in Israel for the whole address.
+
 ```bash
 palbase ads:earnings            # month by month
 palbase ads:earnings 2027-01    # one month: its apps, and why some taps did not count

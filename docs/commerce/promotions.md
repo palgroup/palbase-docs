@@ -2,7 +2,7 @@
 
 # Promotions
 
-Palbase **Promotions** (`/promotions/*`) is the deterministic discount and coupon engine shared by **Commerce** checkouts and standalone **Payments** integrations. It runs in the same ACID database as `commerce` so cart holds, budget deductions, and order redemptions commit atomically.
+Palbase **Promotions** (`/promotions/*`) is the deterministic discount and coupon engine shared by **Commerce** checkouts and orders you price on your own server. It runs in the same ACID database as `commerce` so cart holds, budget deductions, and order redemptions commit atomically.
 
 ## Capabilities
 

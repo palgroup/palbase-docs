@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.198.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.203.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-1083 commands in 49 groups.
+1104 commands in 50 groups.
 
 ## Global flags
 
@@ -497,16 +497,22 @@ For its owners and admins. A project's months are in palbase ads:earnings.
 Say where what an organization earns with ads goes, from the next closed month on
 
 ```sh
-palbase orgs:ads:payout bill|ads|bank [--holder <name> --iban <iban>] [--org <org>]
+palbase orgs:ads:payout bill|ads|bank [--holder <name> --iban <iban> [--person] [--city <city> --country <code>] [--street <street> --postal-code <code>]] [--org <org>]
 ```
 
 bill: comes off the next Palbase invoice. ads: waits until you put it on an ad. bank: is paid on the 21st of the next month, from $50 on.
-A bank account is the organization's own, with its holder's name exactly as the bank knows it. A person at this terminal says yes to it, and the organization's owners and admins get an email.
+A bank account is the organization's own, with its holder's name exactly as the bank knows it; --person when the account is a person's, not a company's. A person at this terminal says yes to it, and the organization's owners and admins get an email.
+The money arrives in the currency of the account. A bank in Switzerland or Liechtenstein asks for the city and the country the holder is in, one in Israel for the whole address.
 
 ```text
-      --holder <name>  bank: the account holder, the organization's name as the bank has it
-      --iban <iban>    bank: the IBAN of the account
-      --org <org>      the organization (name or id; the one of the project chosen here, or your only one)
+      --holder <name>       bank: the account holder, the organization's name as the bank has it
+      --iban <iban>         bank: the IBAN of the account
+      --person              bank: the account is a person's, not a company's: --holder is their first and last name
+      --street <street>     bank: the holder's street and number, for an account in Israel
+      --city <city>         bank: the holder's city, for an account in Switzerland, Liechtenstein or Israel
+      --postal-code <code>  bank: the holder's postal code, for an account in Israel
+      --country <code>      bank: the holder's country, as CH, for an account in Switzerland, Liechtenstein or Israel
+      --org <org>           the organization (name or id; the one of the project chosen here, or your only one)
 ```
 
 ## `tokens`
@@ -5701,7 +5707,7 @@ The bytes come from the environment's address on a link the module sealed for th
 Send a package to a channel's testers: signed, handed to Apple or Play — or installed on their own phones directly; a Mac app is put up for download
 
 ```sh
-palbase stores:deliver <package id> [--channel testflight|play_internal|play_closed|play_closed:<track>|play_open|development|download] [--groups <group,…>] [--what-to-test <text>] [--locale <locale>] [--restart-review]
+palbase stores:deliver <package id> [--channel testflight|play_internal|play_closed|play_closed:<track>|play_open|development|download] [--groups <group,…>] [--what-to-test <text>] [--locale <locale>] [--restart-review] [--follow]
 ```
 
 An iOS app goes to TestFlight: processed, then given to the groups; an export compliance question is answered with stores:export-compliance.
@@ -5710,7 +5716,7 @@ Play reviews an app's changes together: a delivery that would start a review und
 --channel development installs it directly, with no TestFlight: each person of the development groups named is mailed a link, their iPhone registers itself, and the package is signed for their phones — again, with no new build, when another phone comes. Sent again, it invites who joined the groups since. palbase stores:invitations `<package id>` shows where each person is.
 An Android app's APK goes to development alone (its default), its bundle to Play alone: the APK is signed with the app's upload key and is ready for everyone invited at once — an Android phone registers nowhere.
 A Mac app goes to download alone (its default): signed with the Apple account's Developer ID (stores:apple:developer-id), notarized by Apple, and given out to anyone at the app's address as soon as it is ready.
-palbase stores:deliveries `<package id>` follows it.
+--follow says where the delivery is until it ends, and fails when the store refuses the build, or when TestFlight waits for the export compliance answer: a build job that ends with it is green only when the testers have the build. Without it the command ends once the delivery is taken, and palbase stores:deliveries `<package id>` says how it went.
 
 ```text
       --channel <channel>    where it goes: testflight, play_internal (default: the app's platform's), another of Google Play's testing tracks, development (direct install; an APK's default), or download (a Mac app's)
@@ -5718,6 +5724,7 @@ palbase stores:deliveries `<package id>` follows it.
       --what-to-test <text>  the note testers read
       --locale <locale>      the note's locale (default: the app's primary one)
       --restart-review       let Google Play's review of the app's other changes start over with this one
+      --follow               say where the delivery is until it ends; the command fails when the delivery does
 ```
 
 ### `palbase stores:deliveries`
@@ -6287,6 +6294,81 @@ The app then starts it with SimulatorMac of the Swift package PalbaseSimulators.
       --web              the browser of a web device too, about 370 MB in the app
       --app <path>       a built app, in place of the one Xcode builds; the app is signed after
       --sign <identity>  the identity to sign the program with (the target's own, in Xcode)
+```
+
+## `games`
+
+### `palbase games:deploy`
+
+Put a Godot game's modes live and, where Palbase runs its server copies, the game itself
+
+```sh
+palbase games:deploy [folder] [--godot <path>] [--exported <folder>] [--prune]
+```
+
+The folder (this one, unless named) is your Godot project: the same project is the game your players have and its server copy.
+Its modes are in games.json beside project.godot, each as the API takes it: { "duel": { "scene": "res://duel.tscn", "players": { "least": 2, "most": 2 } } }
+Unless every mode says "hosts": "player" or "own", your own Godot exports the project with its Linux preset, and the build is sent and tried: it plays once a server copy of it came to a room server. Then the modes that differ are put live.
+The build and the modes are of the version the project setting palbase/games/version says: only players of that version meet in them, and those of another go on as they are.
+The same game sent again, from an older commit, takes its version back to the build it was.
+A match that is being played ends with the build it began with.
+
+```text
+      --godot <path>       the Godot that exports the project (default: godot, on PATH)
+      --exported <folder>  send this folder, exported for Linux x86_64 already, without Godot
+      --prune              take away the modes of this version that games.json does not name
+```
+
+### `palbase games:builds`
+
+The game's builds, the one sent last first: whether each plays, its version and its size
+
+```sh
+palbase games:builds
+```
+
+PLAYS says which build each version of the game is played with now. --json says why one failed, with the last words the game printed.
+
+### `palbase games:modes`
+
+The game's modes as they are live: what each plays, for how many, and where its server copy runs
+
+```sh
+palbase games:modes
+```
+
+--json prints each whole: how players are looked for, and how long a place and an empty room are kept.
+
+### `palbase games:rooms`
+
+The game's rooms that are not over, and the last twenty that are: what is played in each, by how many, and where its server copy runs
+
+```sh
+palbase games:rooms
+```
+
+PLAYERS is how many are in the room now, of how many fit; of one that is over, how many came.
+SINCE is when its first player came, or when it was made while nobody has; of one that is over, when it ended.
+palbase games:logs `<room>` prints what its server copy printed, where HOSTS is palbase.
+
+### `palbase games:logs`
+
+What a room's server copy printed on Palbase's machines, from the room's start or in a window of time (--since, --until); -f follows it until the room is over
+
+```sh
+palbase games:logs [room] [-f] [--since <time>] [--until <time>] [--lines <n>] [--search <text>]
+```
+
+Without a room: the newest one Palbase plays now or, when it plays none, the last it played. palbase games:rooms lists them.
+Each line says which server copy printed it: a room that lost its own was given another, and the last words of the lost one are there too. What a player's device or your own server ran is not here.
+A window that has ended, read directly: palbase games:logs `<room>` --since 2026-11-10T05:03:00Z --until 2026-11-10T05:08:00Z --search ERROR. Its newest lines, as many as --lines, printed oldest first; --until alone reads the hour before it. The log keeps a week.
+
+```text
+  -f, --follow         keep printing what the room writes
+      --since <time>   from when: an RFC 3339 time with its zone, or how long ago — 10m, 2h, 1d
+      --until <time>   until when (not with -f): an RFC 3339 time with its zone, or how long ago — --until 30m ends the window 30 minutes ago
+      --lines <n>      how many lines at most (default 200)
+      --search <text>  only the lines that hold this text
 ```
 
 ## `payments`
@@ -6989,7 +7071,7 @@ Cancel an open checkout
 palbase palpay:checkout:cancel <id> --file -
 ```
 
-Submit the revision the buyer saw. An untouched checkout or a Pay with iyzico challenge can be closed. For a late charge, follow charge_return on the canceled payment. Never fulfill a canceled order.
+Submit the revision the buyer saw. A checkout nobody has paid yet can be closed, its payment page open or not; a pending bank response cannot be overridden. For a late charge, follow charge_return on the canceled payment. Never fulfill a canceled order.
 Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACCESS_TOKEN.
 palbase palpay:describe palpay:checkout:cancel --json
 
@@ -9822,7 +9904,7 @@ Cancel a pending payment or authorization
 palbase palpay:payments:cancel <id> --idempotency-key <string>
 ```
 
-Close an untouched or declined checkout, or release an authorized hold. A pending bank response cannot be overridden. Capture and cancellation are mutually exclusive.
+Close a checkout nobody has paid yet, its payment page open or not, or release an authorized hold. A pending bank response cannot be overridden. A page at iyzico cannot be closed there: a charge it still makes is returned to the buyer, never captured. Capture and cancellation are mutually exclusive.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:payments:cancel --json
 
@@ -13372,7 +13454,7 @@ Palbase reads the name, the text and the pictures there. Nobody sees the ad befo
 
 ### `palbase ads:own:get`
 
-One of your ads, where it was shown in the last seven days, and what it brought
+One of your ads, where it was shown in the last seven days, what it brought, and what to change of it
 
 ```sh
 palbase ads:own:get <id>
@@ -13540,7 +13622,7 @@ Palbase reads the page and writes a first draft. Nobody sees it, and nothing is 
 
 ### `palbase ads:google:get`
 
-One of your ads on Google, and what Google says it did
+One of your ads on Google, what Google says it did, and what to change of it
 
 ```sh
 palbase ads:google:get <id>
@@ -13550,7 +13632,7 @@ The numbers are Google's own, read every hour. Google can lower them for a few d
 
 ### `palbase ads:google:change`
 
-Change an ad's titles, texts, search words, countries, languages or budget
+Change an ad's titles, texts, search words, countries, languages, whom it leaves out or its budget
 
 ```sh
 palbase ads:google:change <id>
@@ -13558,17 +13640,19 @@ palbase ads:google:change <id>
 
 Titles and texts are given all together and take the place of the ones there: 3 to 5 titles of up to 30 characters, 2 to 5 texts of up to 90 (a site's ad takes 4).
 A changed ad needs a new review, which a person asks for in Studio. One that is on keeps showing its approved version until then.
+A site's ad can be kept from people who have an account in your project: those who allowed you to share their data with ad companies. Google gets their email addresses as one-way codes, and needs at least 100.
 A budget is $50 to $10,000 over 3 to 90 days. Once it is paid, a person adds to it in Studio.
 
 ```text
-      --title <text>       a title (repeat for each)
-      --text <text>        a text (repeat for each)
-      --words <words>      a site's ad: what people search for who should see it: meeting notes app,voice notes
-      --countries <codes>  where it shows: DE,AT
-      --languages <codes>  an app's ad: the languages of the people who see it: de,tr — or all
-      --url <url>          a site's ad: the page it opens
-      --budget <dollars>   what Google may take in all
-      --days <days>        how many days it runs
+      --title <text>              a title (repeat for each)
+      --text <text>               a text (repeat for each)
+      --words <words>             a site's ad: what people search for who should see it: meeting notes app,voice notes
+      --countries <codes>         where it shows: DE,AT
+      --languages <codes>         an app's ad: the languages of the people who see it: de,tr — or all
+      --leave-out-users <yes|no>  a site's ad: whether people who have an account do not see it
+      --url <url>                 a site's ad: the page it opens
+      --budget <dollars>          what Google may take in all
+      --days <days>               how many days it runs
 ```
 
 ### `palbase ads:google:withdraw`
@@ -13610,6 +13694,210 @@ Every move of an ad's money on Google, the newest first
 ```sh
 palbase ads:google:money <id>
 ```
+
+### `palbase ads:meta`
+
+Your project's ads on Instagram and Facebook
+
+```sh
+palbase ads:meta
+```
+
+### `palbase ads:meta:create`
+
+Draft an ad on Instagram and Facebook that opens a page of your site
+
+```sh
+palbase ads:meta:create <link> | --ad <id>
+```
+
+Palbase takes its first words and its picture from the page. Nobody sees it, and nothing is charged, before a person sends it, Palbase approves it, and a person starts it in Studio.
+
+```text
+      --ad <id>  an ad you show in apps (ads:own) that opens a site: its words and that site
+```
+
+### `palbase ads:meta:get`
+
+One of your ads on Instagram and Facebook, what Meta says it did, and what to change of it
+
+```sh
+palbase ads:meta:get <id>
+```
+
+The numbers are Meta's own, read every hour. Meta can lower them for a few days, when it takes out taps that were not real.
+
+### `palbase ads:meta:change`
+
+Change an ad's titles, texts, picture, countries, whom it looks for or leaves out, or its budget
+
+```sh
+palbase ads:meta:change <id>
+```
+
+Titles and texts are given all together and take the place of the ones there: 3 to 5 titles of up to 30 characters, 2 to 4 texts of up to 90.
+A changed ad needs a new review, which a person asks for in Studio. One that is on keeps showing its approved version until then.
+It can look for people like your users, and be kept from those who have an account. Both go by the people who allowed you to share their data with ad companies: Meta gets their email addresses as one-way codes, and needs at least 100.
+A budget is $50 to $10,000 over 3 to 90 days. Once it is paid, a person adds to it in Studio.
+
+```text
+      --title <text>              a title (repeat for each)
+      --text <text>               a text (repeat for each)
+      --picture <file>            its picture, wider than tall: PNG, JPEG or WebP
+      --countries <codes>         where it shows: DE,AT
+      --like-users <yes|no>       whether Meta looks for people like your users
+      --leave-out-users <yes|no>  whether people who have an account do not see it
+      --url <url>                 the page it opens
+      --budget <dollars>          what Meta may take in all
+      --days <days>               how many days it runs
+```
+
+### `palbase ads:meta:withdraw`
+
+Take an ad on Instagram and Facebook back from its review, to change it
+
+```sh
+palbase ads:meta:withdraw <id>
+```
+
+### `palbase ads:meta:delete`
+
+Delete an ad on Instagram and Facebook that never started, or one that ended and whose money went back
+
+```sh
+palbase ads:meta:delete <id>
+```
+
+### `palbase ads:meta:price`
+
+What an ad on Instagram and Facebook costs: its budget, Palbase's fee, and what Meta asks on top in some countries
+
+```sh
+palbase ads:meta:price <id> [--budget <dollars>] [--days <days>]
+```
+
+Without them it is the ad's own budget and days. For an ad that runs, it is what is added to both: at least $20, and 0 days or more.
+It asks and charges nothing: a person pays in Studio. What the ad does not spend comes back 7 days after it ends, with its share of the fee.
+
+```text
+      --budget <dollars>  what Meta may take in all
+      --days <days>       how many days it runs
+```
+
+### `palbase ads:meta:money`
+
+Every move of an ad's money on Instagram and Facebook, the newest first
+
+```sh
+palbase ads:meta:money <id>
+```
+
+### `palbase ads:own:write`
+
+Have Palbase AI write one of your ads: three versions, and what to pay for a tap
+
+```sh
+palbase ads:own:write <id> [--note <text>]
+```
+
+It reads the page the ad opens and says only what the page or your note says. The ad stays as it was until you take one of the versions.
+Palbase AI writes for a person signed in with palbase login: an environment token is refused.
+
+```text
+      --note <text>  what it should say, in your own words: up to 500 characters
+```
+
+### `palbase ads:own:draw`
+
+Have Palbase AI draw a picture for one of your ads, for an upright screen or a sideways one
+
+```sh
+palbase ads:own:draw <id> tall|wide [--note <text>] [--from <picture>]
+```
+
+It draws from the app's icon and its store pictures, or the site's own. The picture carries no words: the ad's title, text and button come on top. The ad stays as it was until you take it.
+Palbase AI writes for a person signed in with palbase login: an environment token is refused.
+
+```text
+      --note <text>     what it should show, or what to change of --from, in your own words: up to 500 characters
+      --from <picture>  a picture it drew before, adf_…: it is changed as the note says
+```
+
+### `palbase ads:google:write`
+
+Have Palbase AI write one of your ads on Google: titles, texts, a site's search words, and a budget
+
+```sh
+palbase ads:google:write <id> [--note <text>]
+```
+
+It reads the page the ad opens and says only what the page or your note says. The ad stays as it was until you take the proposal.
+Palbase AI writes for a person signed in with palbase login: an environment token is refused.
+
+```text
+      --note <text>  what it should say, in your own words: up to 500 characters
+```
+
+### `palbase ads:meta:write`
+
+Have Palbase AI write one of your ads on Instagram and Facebook: titles, texts and a budget
+
+```sh
+palbase ads:meta:write <id> [--note <text>]
+```
+
+It reads the page the ad opens and says only what the page or your note says. The ad stays as it was until you take the proposal.
+Palbase AI writes for a person signed in with palbase login: an environment token is refused.
+
+```text
+      --note <text>  what it should say, in your own words: up to 500 characters
+```
+
+### `palbase ads:meta:draw`
+
+Have Palbase AI draw the picture of one of your ads on Instagram and Facebook
+
+```sh
+palbase ads:meta:draw <id> [--note <text>] [--from <picture>]
+```
+
+It draws from the site's own icon and pictures. The picture carries no words: the title, the text and the button come beside it. The ad stays as it was until you take it.
+Palbase AI writes for a person signed in with palbase login: an environment token is refused.
+
+```text
+      --note <text>     what it should show, or what to change of --from, in your own words: up to 500 characters
+      --from <picture>  a picture it drew before, adf_…: it is changed as the note says
+```
+
+### `palbase ads:own:not-now`
+
+Put away what your own numbers say to change of one of your ads, for 60 days
+
+```sh
+palbase ads:own:not-now <id> <suggestion>
+```
+
+ads:own:get lists the suggestions of an ad, each with its id.
+
+### `palbase ads:google:not-now`
+
+Put away what your own numbers say to change of an ad on Google, for 60 days
+
+```sh
+palbase ads:google:not-now <id> <suggestion>
+```
+
+ads:google:get lists the suggestions of an ad, each with its id.
+
+### `palbase ads:meta:not-now`
+
+Put away what your own numbers say to change of an ad on Instagram and Facebook, for 60 days
+
+```sh
+palbase ads:meta:not-now <id> <suggestion>
+```
+
+ads:meta:get lists the suggestions of an ad, each with its id.
 
 ## `journeys`
 

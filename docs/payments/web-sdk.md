@@ -12,7 +12,7 @@
 | Checkout | `getIntent(id)`, `confirm(id, opts)`, `submitOtp(id, opts)`, `present(intent, opts)`, `waitForIntent(id)` | Confirms server-created intents, drives canonical `NextAction` (redirect, 3DS iframe, OTP), and waits over Realtime. |
 | Saved cards | `methods.list()`, `methods.add(opts)`, `methods.remove(id)` | Lists, vaults, and removes tokenized payment methods. |
 | Billing profile | `profile.get()`, `profile.update(buyer)` | Saves buyer identity and address fields required by Turkish card processors. |
-| Wallets & QR | `wallet.balances()`, `wallet.balance(key)`, `wallet.topUp(opts)`, `wallet.createSpendToken(opts)`, `wallet.onChange(fn)` | Reads live balances, initiates card-to-wallet top-ups, mints single-use `pst_...` QR tokens, and subscribes over Realtime. |
+| Wallets & QR | `wallet.balances()`, `wallet.balance(key)`, `wallet.createSpendToken(opts)`, `wallet.onChange(fn)` | Reads live balances, mints single-use `pst_...` QR tokens, and subscribes over Realtime. |
 | Subscriptions | `subscriptions.list()`, `subscriptions.cancel(id)`, `portal(returnUrl)` | Lists/cancels recurring subscriptions and opens Stripe Customer Portal. |
 | Live events | `onEvent(fn)` | Subscribes to `payments:<ref>:<uid>` broadcasts on the shared Realtime socket. |
 
@@ -55,7 +55,7 @@ import {
   openPaymentSheet,
   type PaymentsAppearance,
 } from "palbase/web/payments-ui";
-import { mountSpendQRView, mountWalletTopUpSheet } from "palbase/web/wallet-ui";
+import { mountSpendQRView } from "palbase/web/wallet-ui";
 
 const pb = createClient({
   url: "https://k3xq81w4m.palbase.studio",
@@ -70,7 +70,6 @@ const appearance: PaymentsAppearance = {
 
 export function initPaymentsViews(opts: {
   checkoutEl: HTMLElement;
-  topUpEl: HTMLElement;
   cardsEl: HTMLElement;
   qrEl: HTMLElement;
   intent: { id: string; client_secret?: string };
@@ -81,14 +80,6 @@ export function initPaymentsViews(opts: {
     onSuccess: (intent) => {
       if (intent.status === "succeeded") console.log("Paid", intent.id);
     },
-  });
-
-  const topUp = mountWalletTopUpSheet(opts.topUpEl, pb, {
-    walletKey: "try",
-    currency: "TRY",
-    presets: [10000, 25000, 50000, 100000],
-    appearance,
-    onSuccess: (settled) => console.log("Top-up succeeded:", settled.id),
   });
 
   const cards = mountSavedCardsView(opts.cardsEl, pb.payments, {
@@ -106,7 +97,6 @@ export function initPaymentsViews(opts: {
 
   return () => {
     sheet.destroy();
-    topUp.destroy();
     cards.destroy();
     qr.destroy();
   };

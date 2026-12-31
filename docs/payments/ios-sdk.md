@@ -78,7 +78,7 @@ struct CheckoutScreen: View {
 
 Read `pb.wallet.balances`, `pb.wallet.isLoaded` or `pb.wallet.balance(for: "try")` inside a SwiftUI view. They share the current customer's wallet channel. While a new account loads, `isLoaded` is false and the balance list is empty. An empty list with `isLoaded` true means the customer has no wallets.
 
-Use `balances()` or `balance(_:)` to fetch the latest amounts. Present the payment intent from `topUp(_:)` with `pb.payments.present`. The module also provides `createSpendToken(walletKey:maxAmount:currency:ttlSeconds:)`, `balancesUpdates` and `events`.
+Use `balances()` or `balance(_:)` to fetch the latest amounts. A top-up is `pb.palpay.payments.topUp(…)` ([Wallets & QR](https://palbase.studio/docs/wallet/overview#customer-top-ups--live-balance-updates)). The module also provides `createSpendToken(walletKey:maxAmount:currency:ttlSeconds:)`, `balancesUpdates` and `events`.
 
 ```swift
 import Palbase
@@ -110,11 +110,9 @@ func payApproved(_ reviewed: Payments.IntentView, choice: IyzicoChoice, key: Str
 }
 ```
 
-Wallet funding needs its own approval. Query `.topUp` separately and pass `iyzicoIdempotencyKey` to `WalletTopUpSheet` only for an eligible top-up.
-
 ## Drop-in SwiftUI components (`PalbasePaymentsUI`)
 
-Every component in `PalbasePaymentsUI` and `PalbaseWalletUI` keeps the card number and security code out of your app: the buyer types them in a form of the provider. Your bank decides which PCI DSS self-assessment applies to you. Each is styled with `PaymentAppearance` (`.paymentAppearance(...)`). The wallet's views — `SpendQRView`, `WalletTopUpSheet` — are `PalbaseWalletUI`'s, reading `pb.wallet` (PalbaseWallet):
+Every component in `PalbasePaymentsUI` and `PalbaseWalletUI` keeps the card number and security code out of your app: the buyer types them in a form of the provider. Your bank decides which PCI DSS self-assessment applies to you. Each is styled with `PaymentAppearance` (`.paymentAppearance(...)`). The wallet's `SpendQRView` is `PalbaseWalletUI`'s, reading `pb.wallet` (PalbaseWallet):
 
 ```swift
 import Palbase
@@ -125,8 +123,6 @@ import PalbaseWalletUI
 import SwiftUI
 
 struct WalletHubView: View {
-    @State private var showTopUp = false
-
     var body: some View {
         VStack(spacing: 20) {
             if let wallet = pb.wallet.balance(for: "try") {
@@ -134,12 +130,6 @@ struct WalletHubView: View {
             }
             SpendQRView(walletKey: "try", ttlSeconds: 60)
             SavedCardsView()
-            Button("Top Up") { showTopUp = true }
-        }
-        .sheet(isPresented: $showTopUp) {
-            WalletTopUpSheet(walletKey: "try", currency: "TRY", presetAmounts: [10000, 25000, 50000]) { _ in
-                showTopUp = false
-            }
         }
         .paymentAppearance(PaymentAppearance(accent: .primary, cornerRadius: 12))
     }

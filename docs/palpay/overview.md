@@ -223,17 +223,20 @@ palbase palpay:go-live --file - < shop.json
 }
 ```
 
+- **The bank account.** `iban` is the account the shop is paid to. In a country without IBANs give `bank_account` instead: `{ "account_number": "000123456789", "routing_number": "110000000" }` in the United States. `routing_number` is the sort code in the United Kingdom, the transit and institution numbers in Canada, and the BSB in Australia.
 - **The owner agrees once.** Stripe's page opens. The person who may bind the business enters the code sent to their phone and agrees to Stripe's terms. For a real shop Stripe may also ask who they are: they show an identity document and take a selfie on the same page, so have the document and a phone at hand. What you left out of the file is asked for there. If somebody else is the owner, add `--out <new file>` and send them the address in it: it works once.
 - **Then you are live.** Once Stripe has verified the business, the shop takes every payment and subscription no account of yours takes, and real payments open. Your app and server stay as they are. If Stripe needs longer, the shop opens by itself later. Run `palbase palpay:go-live` again to see where it is, or read `palpay:merchant:application`.
 - **You are the seller.** The provider's fee, refunds and disputes come out of your shop's money, and the rest is paid to your bank. The buyer's statement names your shop. The tax of a sale is [yours](#know-who-pays-the-tax).
 - **The details go to the provider and are not kept by Palbase.** A detail it refuses is named in the answer, such as `/details/iban`: correct it and run the command again.
 - **What you left out is named too**, in `missing_details`. Run the command again with the whole file until nothing is missing, or leave the rest to the owner. What you gave and Stripe could not verify is in `unverified_details`: correct a mistake the same way. Where nothing is wrong, sending it again changes nothing, and the owner proves it with a document on their page. Once their page was made, the shop's details are theirs to change: a request with other details answers `shop_details_closed`.
-- **The bank account changes on the owner's page.** Run `palbase palpay:go-live --out <new file>` on an open shop and give its owner the address in the file. Stripe sends a code to their phone, then shows the bank account and the business details to edit. An API key cannot move the shop's money to another account.
-- **Try it first.** `--sandbox` opens a test shop in the same steps. Any project may open one. Palbase approves the organizations it opens real shops for: `shop_approval_required` means yours is not approved yet.
+- **The shop lives in Studio.** **PalPay › Shop** shows its owner what Stripe asks for, the business details and the bank account to edit, the balance and Stripe's invoices. Stripe sends a code to the owner's phone before it shows or changes anything: an API key cannot move the shop's money to another account. What Stripe warns of is also at the top of PalPay's overview, and its e-mails to the owner lead to the same page. Answer them there: a shop that does not may be stopped.
+- **Try it first.** `--sandbox` opens a test shop in the same steps.
 
 A project has one shop for test payments and one for real ones. When a shop may not sell for a while, new sales stop, and its refunds and disputes go on.
 
 ### A shop in Türkiye
+
+Palbase opens test shops in Türkiye, and no real ones yet: ask with `--sandbox`, or `merchant_unavailable` answers. To take real payments there today, [connect an iyzico account of your own](#connect-your-own-account).
 
 For a business in Türkiye, use `"country": "TR"` and `"currency": "TRY"`. The shop is opened at iyzico, at once and with no page for its owner. Everything iyzico asks for has to be in the file:
 

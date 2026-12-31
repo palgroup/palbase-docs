@@ -18,7 +18,7 @@
 > also does client apps, payment channels, the IAP catalog, environments and
 > tokens.
 
-SDKs these pages teach: palbase 0.198.1, palbase-android 0.74.1, palbase-swift 0.91.1, palbase_flutter 0.3.0
+SDKs these pages teach: palbase 0.203.1, palbase-android 0.74.1, palbase-swift 0.91.1, palbase_flutter 0.3.0
 
 
 
@@ -307,7 +307,7 @@ Its `package.json` now names it:
 ```json
 {
   "dependencies": {
-    "palbase": "^0.198.1"
+    "palbase": "^0.203.1"
   }
 }
 ```
@@ -993,7 +993,7 @@ An app with no database has no `src/db/`, and no `db` in its config.
   "type": "module",
   "scripts": { "start": "bun run src/main.ts" },
   "dependencies": {
-    "palbase": "^0.198.1"
+    "palbase": "^0.203.1"
   }
 }
 ```
@@ -1601,7 +1601,7 @@ A request line holds metadata about the request, and nothing of its body or head
 | `ts` | When the request arrived |
 | `module` | The module it went to; empty for a request to a machine |
 | `machine` | The machine it went to (its name), for a request to one of the project's machines |
-| `method`, `path` | The path **without its query**: a signed URL's signature and a token travel in the query, so it is never kept. Past 2,048 bytes it is cut |
+| `method`, `path` | The path **without its query**: a signed URL's signature and a token travel in the query, so it is never kept. Past 2,048 bytes it is cut. A request to `messaging` keeps its route instead, `/messaging/conversations/:id/messages`, so that no line says who talks to whom or who blocked whom: find one by its `request_id` or its user. A failed transfer of a file that a module keeps for itself does the same |
 | `endpoint` | The route the path is: what reads as an id — a number, a uuid, a user's id, an email, a token — is `:id`, so `/v1/orders/8812` and `/v1/orders/8813` are one endpoint, `/v1/orders/:id` |
 | `status` | What the client was answered; `0` when it got no answer |
 | `duration_ms` | Until the last byte of the answer was sent |
@@ -2102,9 +2102,9 @@ See [Remote Config](/docs/cli/remote-config) or the [command reference](/docs/cl
 
 # CLI reference
 
-Every command of `palbase` 0.198.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
+Every command of `palbase` 0.203.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](/docs/cli/overview).
 
-1083 commands in 49 groups.
+1104 commands in 50 groups.
 
 ## Global flags
 
@@ -2597,16 +2597,22 @@ For its owners and admins. A project's months are in palbase ads:earnings.
 Say where what an organization earns with ads goes, from the next closed month on
 
 ```sh
-palbase orgs:ads:payout bill|ads|bank [--holder <name> --iban <iban>] [--org <org>]
+palbase orgs:ads:payout bill|ads|bank [--holder <name> --iban <iban> [--person] [--city <city> --country <code>] [--street <street> --postal-code <code>]] [--org <org>]
 ```
 
 bill: comes off the next Palbase invoice. ads: waits until you put it on an ad. bank: is paid on the 21st of the next month, from $50 on.
-A bank account is the organization's own, with its holder's name exactly as the bank knows it. A person at this terminal says yes to it, and the organization's owners and admins get an email.
+A bank account is the organization's own, with its holder's name exactly as the bank knows it; --person when the account is a person's, not a company's. A person at this terminal says yes to it, and the organization's owners and admins get an email.
+The money arrives in the currency of the account. A bank in Switzerland or Liechtenstein asks for the city and the country the holder is in, one in Israel for the whole address.
 
 ```text
-      --holder <name>  bank: the account holder, the organization's name as the bank has it
-      --iban <iban>    bank: the IBAN of the account
-      --org <org>      the organization (name or id; the one of the project chosen here, or your only one)
+      --holder <name>       bank: the account holder, the organization's name as the bank has it
+      --iban <iban>         bank: the IBAN of the account
+      --person              bank: the account is a person's, not a company's: --holder is their first and last name
+      --street <street>     bank: the holder's street and number, for an account in Israel
+      --city <city>         bank: the holder's city, for an account in Switzerland, Liechtenstein or Israel
+      --postal-code <code>  bank: the holder's postal code, for an account in Israel
+      --country <code>      bank: the holder's country, as CH, for an account in Switzerland, Liechtenstein or Israel
+      --org <org>           the organization (name or id; the one of the project chosen here, or your only one)
 ```
 
 ## `tokens`
@@ -7801,7 +7807,7 @@ The bytes come from the environment's address on a link the module sealed for th
 Send a package to a channel's testers: signed, handed to Apple or Play — or installed on their own phones directly; a Mac app is put up for download
 
 ```sh
-palbase stores:deliver <package id> [--channel testflight|play_internal|play_closed|play_closed:<track>|play_open|development|download] [--groups <group,…>] [--what-to-test <text>] [--locale <locale>] [--restart-review]
+palbase stores:deliver <package id> [--channel testflight|play_internal|play_closed|play_closed:<track>|play_open|development|download] [--groups <group,…>] [--what-to-test <text>] [--locale <locale>] [--restart-review] [--follow]
 ```
 
 An iOS app goes to TestFlight: processed, then given to the groups; an export compliance question is answered with stores:export-compliance.
@@ -7810,7 +7816,7 @@ Play reviews an app's changes together: a delivery that would start a review und
 --channel development installs it directly, with no TestFlight: each person of the development groups named is mailed a link, their iPhone registers itself, and the package is signed for their phones — again, with no new build, when another phone comes. Sent again, it invites who joined the groups since. palbase stores:invitations `<package id>` shows where each person is.
 An Android app's APK goes to development alone (its default), its bundle to Play alone: the APK is signed with the app's upload key and is ready for everyone invited at once — an Android phone registers nowhere.
 A Mac app goes to download alone (its default): signed with the Apple account's Developer ID (stores:apple:developer-id), notarized by Apple, and given out to anyone at the app's address as soon as it is ready.
-palbase stores:deliveries `<package id>` follows it.
+--follow says where the delivery is until it ends, and fails when the store refuses the build, or when TestFlight waits for the export compliance answer: a build job that ends with it is green only when the testers have the build. Without it the command ends once the delivery is taken, and palbase stores:deliveries `<package id>` says how it went.
 
 ```text
       --channel <channel>    where it goes: testflight, play_internal (default: the app's platform's), another of Google Play's testing tracks, development (direct install; an APK's default), or download (a Mac app's)
@@ -7818,6 +7824,7 @@ palbase stores:deliveries `<package id>` follows it.
       --what-to-test <text>  the note testers read
       --locale <locale>      the note's locale (default: the app's primary one)
       --restart-review       let Google Play's review of the app's other changes start over with this one
+      --follow               say where the delivery is until it ends; the command fails when the delivery does
 ```
 
 ### `palbase stores:deliveries`
@@ -8387,6 +8394,81 @@ The app then starts it with SimulatorMac of the Swift package PalbaseSimulators.
       --web              the browser of a web device too, about 370 MB in the app
       --app <path>       a built app, in place of the one Xcode builds; the app is signed after
       --sign <identity>  the identity to sign the program with (the target's own, in Xcode)
+```
+
+## `games`
+
+### `palbase games:deploy`
+
+Put a Godot game's modes live and, where Palbase runs its server copies, the game itself
+
+```sh
+palbase games:deploy [folder] [--godot <path>] [--exported <folder>] [--prune]
+```
+
+The folder (this one, unless named) is your Godot project: the same project is the game your players have and its server copy.
+Its modes are in games.json beside project.godot, each as the API takes it: { "duel": { "scene": "res://duel.tscn", "players": { "least": 2, "most": 2 } } }
+Unless every mode says "hosts": "player" or "own", your own Godot exports the project with its Linux preset, and the build is sent and tried: it plays once a server copy of it came to a room server. Then the modes that differ are put live.
+The build and the modes are of the version the project setting palbase/games/version says: only players of that version meet in them, and those of another go on as they are.
+The same game sent again, from an older commit, takes its version back to the build it was.
+A match that is being played ends with the build it began with.
+
+```text
+      --godot <path>       the Godot that exports the project (default: godot, on PATH)
+      --exported <folder>  send this folder, exported for Linux x86_64 already, without Godot
+      --prune              take away the modes of this version that games.json does not name
+```
+
+### `palbase games:builds`
+
+The game's builds, the one sent last first: whether each plays, its version and its size
+
+```sh
+palbase games:builds
+```
+
+PLAYS says which build each version of the game is played with now. --json says why one failed, with the last words the game printed.
+
+### `palbase games:modes`
+
+The game's modes as they are live: what each plays, for how many, and where its server copy runs
+
+```sh
+palbase games:modes
+```
+
+--json prints each whole: how players are looked for, and how long a place and an empty room are kept.
+
+### `palbase games:rooms`
+
+The game's rooms that are not over, and the last twenty that are: what is played in each, by how many, and where its server copy runs
+
+```sh
+palbase games:rooms
+```
+
+PLAYERS is how many are in the room now, of how many fit; of one that is over, how many came.
+SINCE is when its first player came, or when it was made while nobody has; of one that is over, when it ended.
+palbase games:logs `<room>` prints what its server copy printed, where HOSTS is palbase.
+
+### `palbase games:logs`
+
+What a room's server copy printed on Palbase's machines, from the room's start or in a window of time (--since, --until); -f follows it until the room is over
+
+```sh
+palbase games:logs [room] [-f] [--since <time>] [--until <time>] [--lines <n>] [--search <text>]
+```
+
+Without a room: the newest one Palbase plays now or, when it plays none, the last it played. palbase games:rooms lists them.
+Each line says which server copy printed it: a room that lost its own was given another, and the last words of the lost one are there too. What a player's device or your own server ran is not here.
+A window that has ended, read directly: palbase games:logs `<room>` --since 2026-11-10T05:03:00Z --until 2026-11-10T05:08:00Z --search ERROR. Its newest lines, as many as --lines, printed oldest first; --until alone reads the hour before it. The log keeps a week.
+
+```text
+  -f, --follow         keep printing what the room writes
+      --since <time>   from when: an RFC 3339 time with its zone, or how long ago — 10m, 2h, 1d
+      --until <time>   until when (not with -f): an RFC 3339 time with its zone, or how long ago — --until 30m ends the window 30 minutes ago
+      --lines <n>      how many lines at most (default 200)
+      --search <text>  only the lines that hold this text
 ```
 
 ## `payments`
@@ -9089,7 +9171,7 @@ Cancel an open checkout
 palbase palpay:checkout:cancel <id> --file -
 ```
 
-Submit the revision the buyer saw. An untouched checkout or a Pay with iyzico challenge can be closed. For a late charge, follow charge_return on the canceled payment. Never fulfill a canceled order.
+Submit the revision the buyer saw. A checkout nobody has paid yet can be closed, its payment page open or not; a pending bank response cannot be overridden. For a late charge, follow charge_return on the canceled payment. Never fulfill a canceled order.
 Set PALBASE_PUBLISHABLE_KEY. For a signed-in customer, also set PALBASE_USER_ACCESS_TOKEN.
 palbase palpay:describe palpay:checkout:cancel --json
 
@@ -11922,7 +12004,7 @@ Cancel a pending payment or authorization
 palbase palpay:payments:cancel <id> --idempotency-key <string>
 ```
 
-Close an untouched or declined checkout, or release an authorized hold. A pending bank response cannot be overridden. Capture and cancellation are mutually exclusive.
+Close a checkout nobody has paid yet, its payment page open or not, or release an authorized hold. A pending bank response cannot be overridden. A page at iyzico cannot be closed there: a charge it still makes is returned to the buyer, never captured. Capture and cancellation are mutually exclusive.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
 palbase palpay:describe palpay:payments:cancel --json
 
@@ -15472,7 +15554,7 @@ Palbase reads the name, the text and the pictures there. Nobody sees the ad befo
 
 ### `palbase ads:own:get`
 
-One of your ads, where it was shown in the last seven days, and what it brought
+One of your ads, where it was shown in the last seven days, what it brought, and what to change of it
 
 ```sh
 palbase ads:own:get <id>
@@ -15640,7 +15722,7 @@ Palbase reads the page and writes a first draft. Nobody sees it, and nothing is 
 
 ### `palbase ads:google:get`
 
-One of your ads on Google, and what Google says it did
+One of your ads on Google, what Google says it did, and what to change of it
 
 ```sh
 palbase ads:google:get <id>
@@ -15650,7 +15732,7 @@ The numbers are Google's own, read every hour. Google can lower them for a few d
 
 ### `palbase ads:google:change`
 
-Change an ad's titles, texts, search words, countries, languages or budget
+Change an ad's titles, texts, search words, countries, languages, whom it leaves out or its budget
 
 ```sh
 palbase ads:google:change <id>
@@ -15658,17 +15740,19 @@ palbase ads:google:change <id>
 
 Titles and texts are given all together and take the place of the ones there: 3 to 5 titles of up to 30 characters, 2 to 5 texts of up to 90 (a site's ad takes 4).
 A changed ad needs a new review, which a person asks for in Studio. One that is on keeps showing its approved version until then.
+A site's ad can be kept from people who have an account in your project: those who allowed you to share their data with ad companies. Google gets their email addresses as one-way codes, and needs at least 100.
 A budget is $50 to $10,000 over 3 to 90 days. Once it is paid, a person adds to it in Studio.
 
 ```text
-      --title <text>       a title (repeat for each)
-      --text <text>        a text (repeat for each)
-      --words <words>      a site's ad: what people search for who should see it: meeting notes app,voice notes
-      --countries <codes>  where it shows: DE,AT
-      --languages <codes>  an app's ad: the languages of the people who see it: de,tr — or all
-      --url <url>          a site's ad: the page it opens
-      --budget <dollars>   what Google may take in all
-      --days <days>        how many days it runs
+      --title <text>              a title (repeat for each)
+      --text <text>               a text (repeat for each)
+      --words <words>             a site's ad: what people search for who should see it: meeting notes app,voice notes
+      --countries <codes>         where it shows: DE,AT
+      --languages <codes>         an app's ad: the languages of the people who see it: de,tr — or all
+      --leave-out-users <yes|no>  a site's ad: whether people who have an account do not see it
+      --url <url>                 a site's ad: the page it opens
+      --budget <dollars>          what Google may take in all
+      --days <days>               how many days it runs
 ```
 
 ### `palbase ads:google:withdraw`
@@ -15710,6 +15794,210 @@ Every move of an ad's money on Google, the newest first
 ```sh
 palbase ads:google:money <id>
 ```
+
+### `palbase ads:meta`
+
+Your project's ads on Instagram and Facebook
+
+```sh
+palbase ads:meta
+```
+
+### `palbase ads:meta:create`
+
+Draft an ad on Instagram and Facebook that opens a page of your site
+
+```sh
+palbase ads:meta:create <link> | --ad <id>
+```
+
+Palbase takes its first words and its picture from the page. Nobody sees it, and nothing is charged, before a person sends it, Palbase approves it, and a person starts it in Studio.
+
+```text
+      --ad <id>  an ad you show in apps (ads:own) that opens a site: its words and that site
+```
+
+### `palbase ads:meta:get`
+
+One of your ads on Instagram and Facebook, what Meta says it did, and what to change of it
+
+```sh
+palbase ads:meta:get <id>
+```
+
+The numbers are Meta's own, read every hour. Meta can lower them for a few days, when it takes out taps that were not real.
+
+### `palbase ads:meta:change`
+
+Change an ad's titles, texts, picture, countries, whom it looks for or leaves out, or its budget
+
+```sh
+palbase ads:meta:change <id>
+```
+
+Titles and texts are given all together and take the place of the ones there: 3 to 5 titles of up to 30 characters, 2 to 4 texts of up to 90.
+A changed ad needs a new review, which a person asks for in Studio. One that is on keeps showing its approved version until then.
+It can look for people like your users, and be kept from those who have an account. Both go by the people who allowed you to share their data with ad companies: Meta gets their email addresses as one-way codes, and needs at least 100.
+A budget is $50 to $10,000 over 3 to 90 days. Once it is paid, a person adds to it in Studio.
+
+```text
+      --title <text>              a title (repeat for each)
+      --text <text>               a text (repeat for each)
+      --picture <file>            its picture, wider than tall: PNG, JPEG or WebP
+      --countries <codes>         where it shows: DE,AT
+      --like-users <yes|no>       whether Meta looks for people like your users
+      --leave-out-users <yes|no>  whether people who have an account do not see it
+      --url <url>                 the page it opens
+      --budget <dollars>          what Meta may take in all
+      --days <days>               how many days it runs
+```
+
+### `palbase ads:meta:withdraw`
+
+Take an ad on Instagram and Facebook back from its review, to change it
+
+```sh
+palbase ads:meta:withdraw <id>
+```
+
+### `palbase ads:meta:delete`
+
+Delete an ad on Instagram and Facebook that never started, or one that ended and whose money went back
+
+```sh
+palbase ads:meta:delete <id>
+```
+
+### `palbase ads:meta:price`
+
+What an ad on Instagram and Facebook costs: its budget, Palbase's fee, and what Meta asks on top in some countries
+
+```sh
+palbase ads:meta:price <id> [--budget <dollars>] [--days <days>]
+```
+
+Without them it is the ad's own budget and days. For an ad that runs, it is what is added to both: at least $20, and 0 days or more.
+It asks and charges nothing: a person pays in Studio. What the ad does not spend comes back 7 days after it ends, with its share of the fee.
+
+```text
+      --budget <dollars>  what Meta may take in all
+      --days <days>       how many days it runs
+```
+
+### `palbase ads:meta:money`
+
+Every move of an ad's money on Instagram and Facebook, the newest first
+
+```sh
+palbase ads:meta:money <id>
+```
+
+### `palbase ads:own:write`
+
+Have Palbase AI write one of your ads: three versions, and what to pay for a tap
+
+```sh
+palbase ads:own:write <id> [--note <text>]
+```
+
+It reads the page the ad opens and says only what the page or your note says. The ad stays as it was until you take one of the versions.
+Palbase AI writes for a person signed in with palbase login: an environment token is refused.
+
+```text
+      --note <text>  what it should say, in your own words: up to 500 characters
+```
+
+### `palbase ads:own:draw`
+
+Have Palbase AI draw a picture for one of your ads, for an upright screen or a sideways one
+
+```sh
+palbase ads:own:draw <id> tall|wide [--note <text>] [--from <picture>]
+```
+
+It draws from the app's icon and its store pictures, or the site's own. The picture carries no words: the ad's title, text and button come on top. The ad stays as it was until you take it.
+Palbase AI writes for a person signed in with palbase login: an environment token is refused.
+
+```text
+      --note <text>     what it should show, or what to change of --from, in your own words: up to 500 characters
+      --from <picture>  a picture it drew before, adf_…: it is changed as the note says
+```
+
+### `palbase ads:google:write`
+
+Have Palbase AI write one of your ads on Google: titles, texts, a site's search words, and a budget
+
+```sh
+palbase ads:google:write <id> [--note <text>]
+```
+
+It reads the page the ad opens and says only what the page or your note says. The ad stays as it was until you take the proposal.
+Palbase AI writes for a person signed in with palbase login: an environment token is refused.
+
+```text
+      --note <text>  what it should say, in your own words: up to 500 characters
+```
+
+### `palbase ads:meta:write`
+
+Have Palbase AI write one of your ads on Instagram and Facebook: titles, texts and a budget
+
+```sh
+palbase ads:meta:write <id> [--note <text>]
+```
+
+It reads the page the ad opens and says only what the page or your note says. The ad stays as it was until you take the proposal.
+Palbase AI writes for a person signed in with palbase login: an environment token is refused.
+
+```text
+      --note <text>  what it should say, in your own words: up to 500 characters
+```
+
+### `palbase ads:meta:draw`
+
+Have Palbase AI draw the picture of one of your ads on Instagram and Facebook
+
+```sh
+palbase ads:meta:draw <id> [--note <text>] [--from <picture>]
+```
+
+It draws from the site's own icon and pictures. The picture carries no words: the title, the text and the button come beside it. The ad stays as it was until you take it.
+Palbase AI writes for a person signed in with palbase login: an environment token is refused.
+
+```text
+      --note <text>     what it should show, or what to change of --from, in your own words: up to 500 characters
+      --from <picture>  a picture it drew before, adf_…: it is changed as the note says
+```
+
+### `palbase ads:own:not-now`
+
+Put away what your own numbers say to change of one of your ads, for 60 days
+
+```sh
+palbase ads:own:not-now <id> <suggestion>
+```
+
+ads:own:get lists the suggestions of an ad, each with its id.
+
+### `palbase ads:google:not-now`
+
+Put away what your own numbers say to change of an ad on Google, for 60 days
+
+```sh
+palbase ads:google:not-now <id> <suggestion>
+```
+
+ads:google:get lists the suggestions of an ad, each with its id.
+
+### `palbase ads:meta:not-now`
+
+Put away what your own numbers say to change of an ad on Instagram and Facebook, for 60 days
+
+```sh
+palbase ads:meta:not-now <id> <suggestion>
+```
+
+ads:meta:get lists the suggestions of an ad, each with its id.
 
 ## `journeys`
 
@@ -28953,7 +29241,7 @@ Each `isolated()` is a container of its own: one instance of each class within i
 
 ## The services the code reads: `withServices()`
 
-`Database`, [`Cache`](/docs/backend/cache), `Secrets`, `Storage`, `Notifications`, `Flags`, `Realtime` and `Log` are read where the code needs them, not passed in — and so are the modules a service calls through `Palbase`: `Palbase.billing` is the `Billing` given, `Palbase.wallet` the `Wallet`. `withServices(given, fn)` runs `fn` as a request does, with the services given: `Database` is the client given (`fakeDatabase().raw`), each other service the object given. A service the code reads and the test did not give is refused **by name** — its real calls would reach a platform no test serves — and `Log` writes as it always does.
+`Database`, [`Cache`](/docs/backend/cache), `Secrets`, `Storage`, `Notifications`, `Flags`, `Realtime` and `Log` are read where the code needs them, not passed in — and so are the modules a service calls through `Palbase`: `Palbase.palpay` is the `PalPay` given, `Palbase.wallet` the `Wallet`. `withServices(given, fn)` runs `fn` as a request does, with the services given: `Database` is the client given (`fakeDatabase().raw`), each other service the object given. A service the code reads and the test did not give is refused **by name** — its real calls would reach a platform no test serves — and `Log` writes as it always does.
 
 ```ts
 // src/modules/notes/notes.service.ts
@@ -28998,7 +29286,7 @@ describe("NotesService", () => {
 });
 ```
 
-A service that calls a module of the project through `Palbase` is tested with a stand-in for it — here an adapter over billing's seats that tells a card asking for its holder's confirmation from one that declines:
+A service that calls a module of the project through `Palbase` is tested with a stand-in for it — here an adapter over PalPay's seats that tells a card asking for its holder's confirmation from one that declines:
 
 ```ts
 // tests/seats.test.ts
@@ -29006,12 +29294,13 @@ import { expect, it } from "vitest";
 import { Palbase } from "palbase/backend";
 import { withServices, type RuntimeServices } from "palbase/backend/test";
 
-async function addSeats(customer: string, subscription: string, seats: number, read: number) {
+async function addSeats(subscription: string, version: number, seats: number, order: string) {
   try {
-    await Palbase.billing.changeSubscriptionQuantity({
-      path: { customer_id: customer, subscription_id: subscription },
-      body: { quantity: seats, expected_quantity: read },
-    });
+    await Palbase.palpay.monetization.manage(
+      subscription,
+      { action: "seats_now", quantity: seats, version, event_ref: order },
+      { idempotencyKey: order },
+    );
     return "added";
   } catch (e) {
     if ((e as { status?: number }).status === undefined) throw e;
@@ -29020,16 +29309,18 @@ async function addSeats(customer: string, subscription: string, seats: number, r
 }
 
 it("tells a card that asks for its holder's confirmation", async () => {
-  const Billing = {
-    changeSubscriptionQuantity: async () => {
-      throw Object.assign(new Error("confirm"), { status: 402, code: "seat_payment_requires_action" });
+  const PalPay = {
+    monetization: {
+      manage: async () => {
+        throw Object.assign(new Error("confirm"), { status: 402, code: "seat_payment_requires_action" });
+      },
     },
-  } as unknown as RuntimeServices["Billing"];
-  expect(await withServices({ Billing }, () => addSeats("team_42", "5f0c", 6, 5))).toBe("seat_payment_requires_action");
+  } as unknown as RuntimeServices["PalPay"];
+  expect(await withServices({ PalPay }, () => addSeats("5f0c", 3, 6, "order_81"))).toBe("seat_payment_requires_action");
 });
 ```
 
-Not given, `Palbase.billing` is refused by name: `Palbase.billing was read, but this test did not provide Billing`.
+Not given, `Palbase.palpay` is refused by name: `Palbase.palpay was read, but this test did not provide PalPay`.
 
 `withServices` also carries a string table for `t()` ([Translations](/docs/backend/translations)): `withServices(given, fn, { strings, acceptLanguage: "en" })`, with `loadStringsTable(root)` reading the project's `palbase/strings`.
 
@@ -29422,7 +29713,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.198.1"
+    "palbase": "^0.203.1"
   }
 }
 ```
@@ -29441,7 +29732,7 @@ The package's web entry points:
 | `palbase/web/palbe` | What the module `palbase apps:sync` writes registers your backend with. Your own code does not import it. |
 | `palbase/web/push-sw.js` | The service worker that shows the project's pushes. See [Notifications](/docs/web/notifications#the-service-worker). |
 | `palbase/web/payments-ui` | Drop-in, themeable checkout UI components: `mountPaymentSheet`, `openPaymentSheet` and `mountSavedCardsView`. See [Payments Web SDK](/docs/payments/web-sdk). |
-| `palbase/web/wallet-ui` | Drop-in wallet UI components, in payments-ui's look: `mountWalletTopUpSheet` (its payment a PaymentSheet) and `mountSpendQRView`. See [Wallets & QR](/docs/wallet/overview). |
+| `palbase/web/wallet-ui` | Drop-in wallet UI components, in payments-ui's look: `mountSpendQRView`. See [Wallets & QR](/docs/wallet/overview). |
 | `palbase/web/paywall` | A paywall's definition resolved and drawn in the page (`renderPaywall`), and its prices formatted: what `pb.billing.paywall(placement)` draws with (its `render(container, options)`), for an app that draws one itself. |
 | `palbase/web/message` | An in-app message's definition resolved and drawn: over the page (`presentMessage`) or as an inbox card (`renderMessage`). What `pb.notify` draws with, for an app that draws one itself. |
 
@@ -29482,7 +29773,7 @@ What comes back:
 | `pb.support` | Open a support ticket (`open`), list the signed-in customer’s tickets (`tickets`), follow a thread (`ticket`) or check a notification against the current account (`fromNotification`). |
 | `pb.palpay` | Use `payments` to follow an order, `monetization` to buy a plan and `subscribe` to observe access and credits. Build your own screens with [PalPay](/docs/palpay/overview). |
 | `pb.payments` | Direct card checkout (`confirm`, `present`, `submitOtp`, `waitForIntent`), capabilities, Turkish BIN installments, saved cards, buyer-approved Pay with iyzico (`iyzicoSession`), billing profile and portal. See [Payments Web SDK](/docs/payments/web-sdk). |
-| `pb.wallet` | The customer's closed-loop wallets: `balances()`, `topUp()` (its payment presented with `pb.payments`), single-use QR spend tokens (`createSpendToken()`), and live balances (`onChange`) and events (`onEvent`) on their own channel. See [Wallets & QR](/docs/wallet/overview). |
+| `pb.wallet` | The customer's closed-loop wallets: `balances()`, filled with `pb.palpay.payments.topUp()`, single-use QR spend tokens (`createSpendToken()`), and live balances (`onChange`) and events (`onEvent`) on their own channel. See [Wallets & QR](/docs/wallet/overview). |
 | `pb.commerce` | Storefront product discovery (`listProducts`, `getProduct`), guest & customer carts (`createCart`, `addItem`, `applyPromoCode`, `checkout`), customer orders & returns, and user-pinned Seller Portal (`pb.commerce.seller(storeId)`). See [Commerce](/docs/commerce/overview). |
 | `pb.billing` | What the signed-in customer has, kept current; the catalog's offerings and paywalls; buying catalog products on the web through Payments, and turning a web subscription's renewal off (`cancelSubscription`). See [Billing on the web](/docs/billing/web). |
 | `pb.installation` | This browser's install of the app: `pb.installation.id`, the same until the site's storage is cleared. Analytics, flags, consent and pushes say it with what they send. |
@@ -34162,8 +34453,8 @@ In Xcode, **File › Add Package Dependencies…**, enter `https://github.com/pa
 | `PalbaseBilling` | [Buying in the App Store](/docs/ios/billing), and what the signed-in customer has bought in any store. |
 | `PalbasePayments` | [Direct payments](/docs/payments/ios-sdk) (Stripe, iyzico, saved cards). |
 | `PalbasePaymentsUI` | Optional drop-in SwiftUI checkout (`PaymentSheet`, `SavedCardsView`). |
-| `PalbaseWallet` | [A customer's closed-loop wallets](/docs/wallet/overview): `pb.wallet` — live balances, top-ups, QR spend tokens. |
-| `PalbaseWalletUI` | Optional drop-in SwiftUI wallet views (`WalletTopUpSheet`, `SpendQRView`). |
+| `PalbaseWallet` | [A customer's closed-loop wallets](/docs/wallet/overview): `pb.wallet` — live balances, QR spend tokens. |
+| `PalbaseWalletUI` | Optional drop-in SwiftUI wallet view (`SpendQRView`). |
 | `PalbaseCommerce` | Storefront & marketplace commerce client (catalog, carts, checkout, orders, returns & seller portal). |
 | `PalbaseMessaging` | [Messaging](/docs/ios/messaging): direct and group conversations kept on the device and live, with client-side encrypted attachments. |
 | `PalbaseMessagingNotificationService` | Notification service extension for apps with messaging: downloads incoming messages onto the device while the app is closed. |
@@ -38482,8 +38773,8 @@ dependencies {
 | `palbase-billing` | What the customer has, in any store, and buying on Google Play (Play Billing 9) | `pb.billing` ([Billing](/docs/android/billing)) |
 | `palbase-payments` | Direct payments (Stripe, iyzico, saved cards) | `pb.payments` ([Payments](/docs/payments/android-sdk)) |
 | `palbase-payments-ui` | Optional drop-in Compose checkout (`PaymentSheet`, `SavedCardsView`) | `rememberPaymentSheet`, `PaymentSheet` ([Payments](/docs/payments/android-sdk)) |
-| `palbase-wallet` | A customer's closed-loop wallets: live balances, top-ups, QR spend tokens | `pb.wallet` ([Wallets & QR](/docs/wallet/overview)) |
-| `palbase-wallet-ui` | Optional drop-in Compose wallet views (`WalletTopUpSheet`, `SpendQRView`) | `WalletTopUpSheet`, `SpendQRView` ([Payments](/docs/payments/android-sdk)) |
+| `palbase-wallet` | A customer's closed-loop wallets: live balances, QR spend tokens | `pb.wallet` ([Wallets & QR](/docs/wallet/overview)) |
+| `palbase-wallet-ui` | Optional drop-in Compose wallet view (`SpendQRView`) | `SpendQRView` ([Payments](/docs/payments/android-sdk)) |
 | `palbase-commerce` | Storefront & marketplace commerce client (catalog, carts, checkout, orders, returns & seller portal) | `pb.commerce` ([Commerce](/docs/commerce/overview)) |
 | `palbase-messaging` | Direct and group conversations kept on the device and live, with encrypted attachments | `pb.messaging` ([Messaging](/docs/android/messaging)) |
 | `palbase-ai` | Guardrailed client AI templates (decision templates among them; where the project lets its apps, a signed-in person's direct calls to a model or a decision model too: `POST /ai/client/ask`, `POST /ai/client/decide`, [An app's direct calls](/docs/backend/ai#an-apps-direct-calls)), and a member's chats with no gateway — followed live, written to, stopped; the person's own machines, watched live | `pb.ai` ([Gateways](/docs/android/gateways#a-chat-with-no-gateway), [machines](/docs/android/gateways#a-persons-own-machines)) |
@@ -47618,6 +47909,7 @@ It answers a `PalbaseServer`:
 | `wallet` | a customer's closed-loop wallets: definitions, balances, credits and charges, holds (`withWalletHold`), transfers ([Wallets & QR](/docs/wallet/overview)) | wallet |
 | `realtime` | broadcast, state, the channel declaration, limits ([Realtime](/docs/backend/realtime)) | realtime |
 | `secrets` | the project's secrets, by environment ([Secrets](/docs/backend/secrets)) | secrets |
+| `games` | rooms that are played, matches that are over, a room's log, the modes, a ticket for a server copy of your own ([Games](/docs/games/overview)) | games |
 | `sim` | live iOS, Android and web devices, the builds they open, each customer's limits ([Simulators](/docs/simulators/overview)) | sim |
 | `storage` | buckets, objects, signed URLs ([Storage](/docs/backend/storage)) | storage |
 | `stores` | builds, TestFlight and Google Play distribution ([App Distribution](/docs/distribution/overview)) | stores |
@@ -48351,7 +48643,13 @@ The order in which they are used, and the pages your site needs, are in [Where e
 | `session_device_binding` | `false` | A session belongs to the device it was opened on: a refresh from another device, browser or operating system ends it. A change of network is only recorded in the audit trail. |
 | `inactive_user_days` | `0` | Ban accounts with no sign-in, refresh or session activity for this many days, with the reason `inactive`: `0` is never, otherwise 30 to 3650. Test users are left alone; unbanning lets them back in. |
 
-A refresh token is used once: each refresh answers a new pair. The same refresh token presented again, past a 30-second allowance for a retry, ends the session: someone else holds a copy of it.
+A refresh token is used once: each refresh answers a new pair. An app that never received the answer sends the same refresh token again, and stays signed in as long as the token that replaced it was not used:
+
+- within 30 seconds it gets the same new refresh token;
+- later, a session bound to a key of the device (DPoP, as the iOS and Android SDKs' sign-ins are) still gets the same one, since only that device can sign the request;
+- later, any other session gets another new refresh token for a day after the first answer, and the one answered before stops working.
+
+A refresh token presented again in any other case, or one that stopped working, ends the session: someone else holds a copy of it.
 
 ### Passkeys
 
@@ -51837,17 +52135,20 @@ palbase palpay:go-live --file - < shop.json
 }
 ```
 
+- **The bank account.** `iban` is the account the shop is paid to. In a country without IBANs give `bank_account` instead: `{ "account_number": "000123456789", "routing_number": "110000000" }` in the United States. `routing_number` is the sort code in the United Kingdom, the transit and institution numbers in Canada, and the BSB in Australia.
 - **The owner agrees once.** Stripe's page opens. The person who may bind the business enters the code sent to their phone and agrees to Stripe's terms. For a real shop Stripe may also ask who they are: they show an identity document and take a selfie on the same page, so have the document and a phone at hand. What you left out of the file is asked for there. If somebody else is the owner, add `--out <new file>` and send them the address in it: it works once.
 - **Then you are live.** Once Stripe has verified the business, the shop takes every payment and subscription no account of yours takes, and real payments open. Your app and server stay as they are. If Stripe needs longer, the shop opens by itself later. Run `palbase palpay:go-live` again to see where it is, or read `palpay:merchant:application`.
 - **You are the seller.** The provider's fee, refunds and disputes come out of your shop's money, and the rest is paid to your bank. The buyer's statement names your shop. The tax of a sale is [yours](#know-who-pays-the-tax).
 - **The details go to the provider and are not kept by Palbase.** A detail it refuses is named in the answer, such as `/details/iban`: correct it and run the command again.
 - **What you left out is named too**, in `missing_details`. Run the command again with the whole file until nothing is missing, or leave the rest to the owner. What you gave and Stripe could not verify is in `unverified_details`: correct a mistake the same way. Where nothing is wrong, sending it again changes nothing, and the owner proves it with a document on their page. Once their page was made, the shop's details are theirs to change: a request with other details answers `shop_details_closed`.
-- **The bank account changes on the owner's page.** Run `palbase palpay:go-live --out <new file>` on an open shop and give its owner the address in the file. Stripe sends a code to their phone, then shows the bank account and the business details to edit. An API key cannot move the shop's money to another account.
-- **Try it first.** `--sandbox` opens a test shop in the same steps. Any project may open one. Palbase approves the organizations it opens real shops for: `shop_approval_required` means yours is not approved yet.
+- **The shop lives in Studio.** **PalPay › Shop** shows its owner what Stripe asks for, the business details and the bank account to edit, the balance and Stripe's invoices. Stripe sends a code to the owner's phone before it shows or changes anything: an API key cannot move the shop's money to another account. What Stripe warns of is also at the top of PalPay's overview, and its e-mails to the owner lead to the same page. Answer them there: a shop that does not may be stopped.
+- **Try it first.** `--sandbox` opens a test shop in the same steps.
 
 A project has one shop for test payments and one for real ones. When a shop may not sell for a while, new sales stop, and its refunds and disputes go on.
 
 ### A shop in Türkiye
+
+Palbase opens test shops in Türkiye, and no real ones yet: ask with `--sandbox`, or `merchant_unavailable` answers. To take real payments there today, [connect an iyzico account of your own](#connect-your-own-account).
 
 For a business in Türkiye, use `"country": "TR"` and `"currency": "TRY"`. The shop is opened at iyzico, at once and with no page for its owner. Everything iyzico asks for has to be in the file:
 
@@ -54028,7 +54329,7 @@ See [Commerce Overview](/docs/commerce/overview) for how multi-seller carts and 
 | Checkout | `getIntent(id)`, `confirm(id, opts)`, `submitOtp(id, opts)`, `present(intent, opts)`, `waitForIntent(id)` | Confirms server-created intents, drives canonical `NextAction` (redirect, 3DS iframe, OTP), and waits over Realtime. |
 | Saved cards | `methods.list()`, `methods.add(opts)`, `methods.remove(id)` | Lists, vaults, and removes tokenized payment methods. |
 | Billing profile | `profile.get()`, `profile.update(buyer)` | Saves buyer identity and address fields required by Turkish card processors. |
-| Wallets & QR | `wallet.balances()`, `wallet.balance(key)`, `wallet.topUp(opts)`, `wallet.createSpendToken(opts)`, `wallet.onChange(fn)` | Reads live balances, initiates card-to-wallet top-ups, mints single-use `pst_...` QR tokens, and subscribes over Realtime. |
+| Wallets & QR | `wallet.balances()`, `wallet.balance(key)`, `wallet.createSpendToken(opts)`, `wallet.onChange(fn)` | Reads live balances, mints single-use `pst_...` QR tokens, and subscribes over Realtime. |
 | Subscriptions | `subscriptions.list()`, `subscriptions.cancel(id)`, `portal(returnUrl)` | Lists/cancels recurring subscriptions and opens Stripe Customer Portal. |
 | Live events | `onEvent(fn)` | Subscribes to `payments:<ref>:<uid>` broadcasts on the shared Realtime socket. |
 
@@ -54071,7 +54372,7 @@ import {
   openPaymentSheet,
   type PaymentsAppearance,
 } from "palbase/web/payments-ui";
-import { mountSpendQRView, mountWalletTopUpSheet } from "palbase/web/wallet-ui";
+import { mountSpendQRView } from "palbase/web/wallet-ui";
 
 const pb = createClient({
   url: "https://k3xq81w4m.palbase.studio",
@@ -54086,7 +54387,6 @@ const appearance: PaymentsAppearance = {
 
 export function initPaymentsViews(opts: {
   checkoutEl: HTMLElement;
-  topUpEl: HTMLElement;
   cardsEl: HTMLElement;
   qrEl: HTMLElement;
   intent: { id: string; client_secret?: string };
@@ -54097,14 +54397,6 @@ export function initPaymentsViews(opts: {
     onSuccess: (intent) => {
       if (intent.status === "succeeded") console.log("Paid", intent.id);
     },
-  });
-
-  const topUp = mountWalletTopUpSheet(opts.topUpEl, pb, {
-    walletKey: "try",
-    currency: "TRY",
-    presets: [10000, 25000, 50000, 100000],
-    appearance,
-    onSuccess: (settled) => console.log("Top-up succeeded:", settled.id),
   });
 
   const cards = mountSavedCardsView(opts.cardsEl, pb.payments, {
@@ -54122,7 +54414,6 @@ export function initPaymentsViews(opts: {
 
   return () => {
     sheet.destroy();
-    topUp.destroy();
     cards.destroy();
     qr.destroy();
   };
@@ -54240,7 +54531,7 @@ struct CheckoutScreen: View {
 
 Read `pb.wallet.balances`, `pb.wallet.isLoaded` or `pb.wallet.balance(for: "try")` inside a SwiftUI view. They share the current customer's wallet channel. While a new account loads, `isLoaded` is false and the balance list is empty. An empty list with `isLoaded` true means the customer has no wallets.
 
-Use `balances()` or `balance(_:)` to fetch the latest amounts. Present the payment intent from `topUp(_:)` with `pb.payments.present`. The module also provides `createSpendToken(walletKey:maxAmount:currency:ttlSeconds:)`, `balancesUpdates` and `events`.
+Use `balances()` or `balance(_:)` to fetch the latest amounts. A top-up is `pb.palpay.payments.topUp(…)` ([Wallets & QR](/docs/wallet/overview#customer-top-ups--live-balance-updates)). The module also provides `createSpendToken(walletKey:maxAmount:currency:ttlSeconds:)`, `balancesUpdates` and `events`.
 
 ```swift
 import Palbase
@@ -54272,11 +54563,9 @@ func payApproved(_ reviewed: Payments.IntentView, choice: IyzicoChoice, key: Str
 }
 ```
 
-Wallet funding needs its own approval. Query `.topUp` separately and pass `iyzicoIdempotencyKey` to `WalletTopUpSheet` only for an eligible top-up.
-
 ## Drop-in SwiftUI components (`PalbasePaymentsUI`)
 
-Every component in `PalbasePaymentsUI` and `PalbaseWalletUI` keeps the card number and security code out of your app: the buyer types them in a form of the provider. Your bank decides which PCI DSS self-assessment applies to you. Each is styled with `PaymentAppearance` (`.paymentAppearance(...)`). The wallet's views — `SpendQRView`, `WalletTopUpSheet` — are `PalbaseWalletUI`'s, reading `pb.wallet` (PalbaseWallet):
+Every component in `PalbasePaymentsUI` and `PalbaseWalletUI` keeps the card number and security code out of your app: the buyer types them in a form of the provider. Your bank decides which PCI DSS self-assessment applies to you. Each is styled with `PaymentAppearance` (`.paymentAppearance(...)`). The wallet's `SpendQRView` is `PalbaseWalletUI`'s, reading `pb.wallet` (PalbaseWallet):
 
 ```swift
 import Palbase
@@ -54287,8 +54576,6 @@ import PalbaseWalletUI
 import SwiftUI
 
 struct WalletHubView: View {
-    @State private var showTopUp = false
-
     var body: some View {
         VStack(spacing: 20) {
             if let wallet = pb.wallet.balance(for: "try") {
@@ -54296,12 +54583,6 @@ struct WalletHubView: View {
             }
             SpendQRView(walletKey: "try", ttlSeconds: 60)
             SavedCardsView()
-            Button("Top Up") { showTopUp = true }
-        }
-        .sheet(isPresented: $showTopUp) {
-            WalletTopUpSheet(walletKey: "try", currency: "TRY", presetAmounts: [10000, 25000, 50000]) { _ in
-                showTopUp = false
-            }
         }
         .paymentAppearance(PaymentAppearance(accent: .primary, cornerRadius: 12))
     }
@@ -54368,7 +54649,7 @@ class CheckoutActivity : ComponentActivity() {
 
 Collect `pb.wallet.balances` and `pb.wallet.isLoaded` in Compose. The list and the loading flag share the current customer's wallet channel. An empty list with `isLoaded` true means the customer has no wallets. On account change the SDK clears both values before it loads the new balance.
 
-Call `balances()` or `balance(walletKey)` to fetch the latest amounts. Present the payment intent from `topUp(...)` with `pb.payments.present`. The module also provides `createSpendToken(walletKey, maxAmount, currency, ttlSeconds)`, `updates` and `events`.
+Call `balances()` or `balance(walletKey)` to fetch the latest amounts. A top-up is `pb.palpay.payments.topUp(...)` ([Wallets & QR](/docs/wallet/overview#customer-top-ups--live-balance-updates)). The module also provides `createSpendToken(walletKey, maxAmount, currency, ttlSeconds)`, `updates` and `events`.
 
 ```kotlin
 import studio.palbase.payments.PaymentResult
@@ -54411,11 +54692,9 @@ suspend fun payApproved(
 }
 ```
 
-Wallet funding needs its own approval. Query `IyzicoPurpose.TOP_UP` separately and pass `iyzicoIdempotencyKey` to `WalletTopUpSheet` only for an eligible top-up.
-
 ## Drop-in Compose components (`palbase-payments-ui`, `palbase-wallet-ui`)
 
-Every component in `palbase-payments-ui` and `palbase-wallet-ui` (the wallet's `SpendQRView` and `WalletTopUpSheet`) keeps the card number and security code out of your app: the buyer types them in a form of the provider. Your bank decides which PCI DSS self-assessment applies to you. Each is styled with `PaymentAppearance` (`LocalPaymentAppearance`):
+Every component in `palbase-payments-ui` and `palbase-wallet-ui` (the wallet's `SpendQRView`) keeps the card number and security code out of your app: the buyer types them in a form of the provider. Your bank decides which PCI DSS self-assessment applies to you. Each is styled with `PaymentAppearance` (`LocalPaymentAppearance`):
 
 ```kotlin
 import studio.palbase.payments.PaymentResult
@@ -54425,7 +54704,6 @@ import studio.palbase.payments.ui.PaymentAppearance
 import studio.palbase.payments.ui.SavedCardsView
 import studio.palbase.payments.ui.rememberPaymentSheet
 import studio.palbase.wallet.ui.SpendQRView
-import studio.palbase.wallet.ui.WalletTopUpSheet
 import studio.palbase.wallet.wallet
 
 @Composable
@@ -54453,14 +54731,6 @@ fun PaymentsScreen(intentId: String) {
         if (status.isNotEmpty()) Text(status)
         SpendQRView(client = pb, walletKey = "try", ttlSeconds = 60L)
         SavedCardsView(client = pb)
-        WalletTopUpSheet(client = pb, walletKey = "try", currency = "TRY") { result ->
-            status = when (result) {
-                is PaymentResult.Authorized -> "Awaiting capture ${result.intent.id}"
-                is PaymentResult.Succeeded -> "Topped up ${result.intent.id}"
-                PaymentResult.Canceled -> "Top-up canceled"
-                is PaymentResult.Failed -> result.message
-            }
-        }
     }
 }
 ```
@@ -54838,7 +55108,21 @@ Each customer's balance tracks five accounting numbers in minor units:
 
 ## Customer top-ups & live balance updates
 
-Customers top up their wallet via `pb.wallet.topUp()` (`POST /wallet/me/top-up`) or the drop-in `mountWalletTopUpSheet()` component from `palbase/web/wallet-ui`.
+A customer fills their own wallet with `pb.palpay.payments.topUp()`. It opens a [PalPay](/docs/palpay/overview) checkout for that wallet, and only a verified payment credits the balance:
+
+```ts
+import type { PalbaseClient } from "palbase/web";
+
+// Keep the key until the outcome is known, and send it again after an interruption.
+async function fillWallet(pb: PalbaseClient, amount: number, idempotencyKey: string) {
+  const { payments } = pb.palpay;
+  const checkout = await payments.topUp({ walletKey: "try", amount, currency: "TRY", idempotencyKey });
+  const payment = await payments.start(checkout);
+  if (payment.next_action?.url) location.assign(payment.next_action.url);
+}
+```
+
+Show the full amount before the buyer confirms, and the credited balance once the wallet reports it. The app SDKs have the same call: `topUp(walletKey:amount:currency:idempotencyKey:)` in [Swift](/docs/ios/palpay) and `topUp(walletKey, amount, currency, idempotencyKey)` in [Kotlin](/docs/android/palpay).
 
 Subscribe to live balance updates over Realtime (the customer's own `wallet:<ref>:<uid>` channel, where `wallet.balance_changed` and `wallet.hold_changed` are told) with zero polling:
 
@@ -54858,23 +55142,6 @@ const stop = pb.wallet.onChange((balances) => {
 });
 
 void stop;
-```
-
-### Optional Pay with iyzico funding
-
-Check [iyzico approval](/docs/payments/iyzico) specifically for wallet top-ups. Commerce approval alone leaves this option disabled. In an eligible TRY wallet, provide `iyzicoIdempotencyKey` on the top-up sheet. Persist a unique key per top-up until its outcome is known.
-
-For a custom screen read `pb.payments.iyzicoSession({ purpose: "top_up" })` first. Only when `available` is true, let the buyer choose a new or last method. Display the full funding amount before confirmation. Reuse the same key and choice after an interruption. Show the credited balance after the server reports it.
-
-```ts
-import type { IyzicoChoice, PalbaseClient } from "palbase/web";
-
-async function fundApproved(pb: PalbaseClient, walletKey: string, amount: number, choice: IyzicoChoice, key: string) {
-  const intent = await pb.wallet.topUp({
-    walletKey, amount, currency: "TRY", iyzico: choice, idempotencyKey: key,
-  });
-  return pb.payments.present(intent);
-}
 ```
 
 ## Two-phase holds (`withWalletHold`)
@@ -54975,7 +55242,7 @@ export async function chargeQrToken(spendToken: string, receiptId: string, amoun
 ## Amounts, currencies and keys
 
 - **An amount is read one way.** It is a JSON whole number of the currency's smallest unit (`1000` for 10.00 TRY), 1 to 10¹². `1000.00`, `1e3`, `"1000"`, `null`, a negative number, a member written twice or written in another case (`AMOUNT`) is refused with `400 invalid_amount` and the member's pointer in `field` — nothing moves.
-- **Send the currency with the amount.** Credit, charge, hold, commit (with an amount), transfer and spend tokens with `max_amount` take `currency`; one other than the wallet's is refused (`422 currency_mismatch`, with `expected` and `got`). A call without it is still taken in this contract and answered with `Palbase-Deprecated: currency-missing`; the project setting `strict_money` refuses it at once (`400 currency_required`), and so does the contract's next major version. A signed-in user's top-up (`POST /wallet/me/top-up`) and spend token (`POST /wallet/me/spend-tokens` with `max_amount`) name their wallet and so their currency: one sent without it is taken even under `strict_money`, so an app installed with an older SDK keeps working.
+- **Send the currency with the amount.** Credit, charge, hold, commit (with an amount), transfer and spend tokens with `max_amount` take `currency`; one other than the wallet's is refused (`422 currency_mismatch`, with `expected` and `got`). A call without it is still taken in this contract and answered with `Palbase-Deprecated: currency-missing`; the project setting `strict_money` refuses it at once (`400 currency_required`), and so does the contract's next major version. A signed-in user's spend token (`POST /wallet/me/spend-tokens` with `max_amount`) names its wallet and so its currency: one sent without it is taken even under `strict_money`, so an app installed with an older SDK keeps working.
 - **Too little in the wallet says what is there.** `409 insufficient_wallet_balance` carries `available`, `required`, `missing`, `currency` and `decimals`, so your app can ask the rest by card or say how much more to load.
 - **A key is one operation for good.** The same `Idempotency-Key` with the same body is the same operation at any age; with another amount, person or operation it is refused (`422 idempotency_key_reused`; on a credit, a charge or a transfer the answer's `original` says what the key made). A refusal that moved nothing (too little money, a wallet that does not exist yet, a busy wallet) is not the key's answer: top up and send the same key again. Keys beginning with `palbase:` are the module's own and are refused (`400 reserved_idempotency_key`); any other key is yours, `refund:<order>` included.
 - **A busy wallet is asked again.** Two changes to one wallet at once answer the second `503 wallet_busy` with `Retry-After: 1`; nothing was done, and retrying with the same key is safe.
@@ -54986,6 +55253,7 @@ A wallet can carry ceilings your company sets, all off unless set: `load_max` (t
 
 ## Related
 
+- [PalPay](/docs/palpay/overview)
 - [Ledger, Drift & Audit Export](/docs/payments/audit)
 - [Refunds & Disputes](/docs/payments/refunds-disputes)
 - [Web SDK](/docs/payments/web-sdk)
@@ -55093,10 +55361,10 @@ function followCart(pb: PalbaseClient, cartId: string, storeId: string, show: (c
 }
 
 // Call once on explicit confirmation. Keep the returned function until the outcome is known.
-function preparePurchase(pb: PalbaseClient, accepted: Cart, channel: string, returnUrl: string) {
+function preparePurchase(pb: PalbaseClient, accepted: Cart) {
   const { id, quote_hash } = accepted;
   const idempotencyKey = crypto.randomUUID();
-  const body = { payment_method: "card", payment_channel: channel, wallet_amount: 0, return_url: returnUrl };
+  const body = { payment_method: "card", wallet_amount: 0 };
   return () => pb.commerce.checkoutApproved({ id, quote_hash }, body, { idempotencyKey });
 }
 ```
@@ -55111,13 +55379,31 @@ A staff member with fulfillment rights in that store sends `POST /commerce/store
 
 ## How an order is paid
 
-A checkout's `payment_method` is `card` (the default) or `wallet`, paid through one of the project's payment channels, or one of the ways an order is made with nothing paid yet: `cod` (on delivery) and `bank_transfer`. A buyer picks one of those two only where the project sells that way — name them in the commerce settings' `offline_payment_methods` (`PUT /commerce/settings`); until then a buyer's checkout with one is refused (`403 payment_method_not_allowed`). `net_terms` is credit, and your server's to give: a checkout with the secret key takes it, and any of the others.
+A checkout's `payment_method` is `card` (the default) or `wallet`, paid through [PalPay](/docs/palpay/overview), or one of the ways an order is made with nothing paid yet: `cod` (on delivery) and `bank_transfer`. A buyer picks one of those two only where the project sells that way — name them in the commerce settings' `offline_payment_methods` (`PUT /commerce/settings`); until then a buyer's checkout with one is refused (`403 payment_method_not_allowed`). `net_terms` is credit, and your server's to give: a checkout with the secret key takes it, and any of the others.
 
 To pay fully from a wallet, send `payment_method: "wallet"` and `wallet_key` on the signed-in customer's cart. An omitted `wallet_amount` selects the full total. A short wallet fails the purchase. To split the payment, send `payment_method: "card"`, the wallet key, and a positive `wallet_amount` in minor units. A card payment with `wallet_amount: 0` clears a previous selection for this checkout.
 
-For physical goods provide `shipping_address` with `line1`, `city` and a two-letter `country` matching `shipping_country`. For in-store pickup, configure the store's address, city and country as the project's default buyer address in Payments. A live iyzico physical order without an address fails with `shipping_address_required`. The sample pickup address is for sandbox orders only.
+For physical goods provide `shipping_address` with `line1`, `city` and a two-letter `country` matching `shipping_country`. A card payment at iyzico also needs who pays: send `payment_contact` with the buyer's `name`, `surname`, `identity_number`, `email`, `phone`, `address`, `city` and `country`. Without it the checkout answers `422 payment_contact_required` and no order is placed. These details go to the payment alone and are not written on the order.
 
-Closing the payment sheet leaves the result open. If the buyer explicitly cancels, use `pb.payments.cancelIfUnpaid(intentId, { clientSecret })` or request cancellation with `POST /payments/intents/{intent_id}/cancel` and the buyer's session or payment client secret. Wait for the server outcome. A declined attempt can still be retried on that payment. Once Payments confirms cancellation or expiry, Commerce cancels the unpaid order, releases the reservations and reopens the cart. Read the cart again, show any changes and use the fresh `expected_quote_hash` and a new idempotency key. If the payment succeeded, show the paid order.
+An order still to be paid answers `checkout.palpay`, the buyer's own payment session. Leave out `payment_channel` and `return_url`: PalPay picks the account and takes the buyer back itself.
+
+```ts
+import type { PalbaseClient } from "palbase/web";
+
+type Placed = Awaited<ReturnType<PalbaseClient["commerce"]["checkoutApproved"]>>;
+
+// Call from the buyer's tap. An order with nothing left to pay has no session.
+async function pay(pb: PalbaseClient, placed: Placed) {
+  const session = placed.checkout?.palpay;
+  if (!session) return;
+  const payment = await pb.palpay.payments.start(session);
+  if (payment.next_action?.url) location.assign(payment.next_action.url);
+}
+```
+
+Follow the payment with `pb.palpay.payments.observe(session)`, as with [any PalPay order](/docs/palpay/overview#observe-before-confirming). Keep the session private, including in logs and analytics.
+
+Leaving the payment page leaves the result open. If the buyer explicitly cancels, call `pb.palpay.payments.cancel(session, revision)` with the revision they saw, and wait for the server's outcome. A declined card can be tried again on the same payment. An order can be canceled with its payment page still open: if the buyer pays on that page afterwards, PalPay gives the money back by itself. Once PalPay confirms cancellation or expiry, Commerce cancels the unpaid order, releases the reservations and reopens the cart. Read the cart again, show any changes and use the fresh `expected_quote_hash` and a new idempotency key. If the payment succeeded, show the paid order.
 
 An order sent before it is paid — on delivery — is marked paid when the money is in (`POST /commerce/orders/{order_id}/mark-paid`): it is paid as any order is — its stock taken, its promotions used, its sellers' shares held, `commerce.order.paid` emitted — and stays where its shipping brought it. An order whose card payment is still open is paid by hand only once that payment is closed — Palbase closes it first, so the buyer cannot pay twice: one the buyer paid already answers `409 order_paid_by_payment` (the payment marks the order paid), and one that cannot be closed right now `409 order_payment_open` (ask again). A line your server prices (`custom_unit_amount`, with the secret key) keeps the quantity your server gave it.
 
@@ -55191,7 +55477,7 @@ See [Promotions](/docs/commerce/promotions) and [Marketplace Payments](/docs/pay
 
 # Promotions
 
-Palbase **Promotions** (`/promotions/*`) is the deterministic discount and coupon engine shared by **Commerce** checkouts and standalone **Payments** integrations. It runs in the same ACID database as `commerce` so cart holds, budget deductions, and order redemptions commit atomically.
+Palbase **Promotions** (`/promotions/*`) is the deterministic discount and coupon engine shared by **Commerce** checkouts and orders you price on your own server. It runs in the same ACID database as `commerce` so cart holds, budget deductions, and order redemptions commit atomically.
 
 ## Capabilities
 
@@ -57936,6 +58222,17 @@ A worker needs the open ticket assigned to them, `support.reply` and a separate 
 
 Use the [web desk](/docs/web/support#confirm-a-desk-action) for staff. Trusted server operations use the server identity. The server determines the customer from the ticket, checks ownership in the relevant module and keeps an action receipt. To review receipts from the CLI, run `palbase support:tickets:actions` with the ticket ID. Use `support:tickets:perform` only with a reviewed JSON file containing the same action ID on every retry.
 
+What a customer paid and holds in PalPay is read and changed at the desk like any other record. The card's `payments`, `refunds`, `disputes`, `subscriptions`, `entitlements` and `coupons` sections list PalPay's records with the older ones from Payments and Billing. The parameters say which record an action is for, and a row from PalPay carries them in its `fields`.
+
+| Action | Parameters for a PalPay record |
+|---|---|
+| `refund` | `payment_id`, `amount` in minor units, `currency` |
+| `cancel_subscription` | `purchase_id`, `version` |
+| `extend_subscription` | `purchase_id`, `version`, `days` |
+| `grant` | `entitlement`, `quantity`, and `expires_at` if it ends |
+
+A cancellation stops the renewal, and the customer keeps the subscription until its period ends. A changed `version` rejects the action, so read the card again before asking for a new one. A `grant` also works for a customer who has not bought anything yet.
+
 The internal desk audit identifies the worker by their staff account's user ID. The actor sent to project action hooks is their public staff alias. Match it to the assignee profile's `id` on the ticket. Keep customer data and internal staff identifiers out of any response you show to customers.
 
 A project can register separate [signed hooks](/docs/support/overview#customer-card) for three decisions.
@@ -57989,7 +58286,7 @@ The ticket stays in the staff queue. The model selects a prepared answer. When t
 An interrupted request can still have reached the server. Read the same ticket to check `assistant_state` before offering another choice.
 
 | State | What the customer sees |
-| --- | --- |
+|---|---|
 | No value | No confirmed choice yet. Keep the conversation and their unsent draft. |
 | `matching` | A reply is being selected. The customer can still ask for a person. |
 | `answered` | Show the approved answer from the conversation once. |
@@ -58035,7 +58332,30 @@ What a person said and read is kept by the project, not by a phone. Signing out,
 
 ## Kept encrypted
 
-Every conversation has a key of its own, kept wrapped by the project's key: its messages' words, its title and its files' keys are stored sealed, and a copy of the database or a backup holds none of them in the clear. A file is encrypted on the device, with a key of its own, before it is uploaded: storage holds only what it cannot read. This is not end-to-end encryption: Palbase opens a conversation's messages to deliver them, your server reads them with the secret key, and your organization's owners and admins read them in Studio — each read recorded, with who read it ([Your server](#your-server)). Your team's members see the conversations and the reports, not what was said.
+Every conversation has a key of its own, kept wrapped by the project's key: its messages' words, its title and its files' keys are stored sealed, and a copy of the database or a backup holds none of them in the clear. A file is encrypted on the device, with a key of its own, before it is uploaded: storage holds only what it cannot read. This is not end-to-end encryption, which is a [setting of its own](#end-to-end-encryption): Palbase opens a conversation's messages to deliver them, your server reads them with the secret key, and your organization's owners and admins read them in Studio — each read recorded, with who read it ([Your server](#your-server)). Your team's members see the conversations and the reports, not what was said.
+
+## End-to-end encryption
+
+A standard conversation, as above, is one your project can read. An end-to-end encrypted one is opened on its people's devices alone: neither Palbase nor your project reads, searches or removes what is said in it. It is not offered to every environment yet: Studio says whether it is to yours.
+
+Which of the two your people open is the environment's setting. Your organization's owners and admins change it in Studio (**Messaging › Encryption**), each time with their passkey; the whole team sees what it is, and who changed it when.
+
+| | New conversations | Conversations there are |
+|---|---|---|
+| `off` (the default) | Standard | Encrypted ones take nothing new while it is off. They are never opened to the project |
+| `optional` | Standard or encrypted, as your app opens them | Go on |
+| `required` | Encrypted alone | Standard ones close **for good**: they are read, and nobody writes in them again, whatever you choose later |
+
+Before anything changes, Studio counts what the change does to what there is today: the conversations that close, the scheduled messages that are not sent, how many of the people who write today have a device that can. Requiring encryption is confirmed by typing how many conversations close for good. It is not offered while the project has standard conversations of its people's that are not closed for good, archived ones too.
+
+- **Who can use one.** People who signed in to your app themselves, in a version of it that has encrypted conversations. A guest makes an account first. People [another system signs in](/docs/auth/external-sign-in) cannot yet.
+- **Your server** says nothing in an encrypted conversation. It makes one read-only, and takes someone out of a group.
+- **Your hook** is asked about encrypted conversations too (`encryption: "e2ee"`). While it does not answer none is opened and nobody is added, whatever `on_error` says.
+- **Your settings hold.** `retention_days` and `deleted_user_messages` reach the copies on people's devices and in their backups. A device that is off follows once it connects.
+- **Support** conversations are standard, and the project reads them. Where encryption is required you say whether they go on.
+- **Reports.** What is reported is what the reporter's device shows. Studio says of each message whether it is proven to be what was sent. An owner or an admin opens such a report by name; a secret key sees the list alone.
+
+**For a lawful request**, an owner or an admin counts what there is of one person in Studio (**Messaging › What there is of a person**): how many conversations, messages and files the project can open, and how many are encrypted, which no one can open for you. It is counts alone, and each look is in the access log.
 
 ## What people do
 
@@ -58110,9 +58430,9 @@ With the secret key, your server makes conversations for people, adds and remove
 
 Your organization's owners and admins read the same in Studio (**Messaging › Conversations**, a person's conversations by their user ID) and with the CLI (`palbase messaging:conversations:list --user <id>`, `palbase messaging:messages:list <conversation_id>`). A member of your team sees the conversations, not what was said: the platform refuses them. Every read of people's messages — a file opened too — is recorded with who read it: a developer by name, a key or a token by its id. Studio's **Access log** and `GET /messaging/admin/access-log` (`palbase messaging:access-log`) list them, 400 days.
 
-**Who may write to whom** is everyone, unless the project's hook says otherwise: set `hook` in the settings and the project's endpoint is asked, signed as a webhook is, before a direct conversation is opened, someone is added to a group, a space's open groups are listed or one is joined — `messaging.can_message`, answering whether they may. The question's `encryption` says what kind of conversation it is about: `standard`, as every conversation is today. When it does not answer, `on_error` says what happens: deny (the default; the app tries again) or allow — for a direct conversation and people added to a group alone: a space's open groups (making one, listing, joining) are refused while the hook is silent, whatever `on_error` says, as the hook is all that keeps one organization's groups from another's people. The hook is not asked for each message: a conversation already open stays open until your server closes it.
+**Who may write to whom** is everyone, unless the project's hook says otherwise: set `hook` in the settings and the project's endpoint is asked, signed as a webhook is, before a direct conversation is opened, someone is added to a group, a space's open groups are listed or one is joined — `messaging.can_message`, answering whether they may. When it does not answer, `on_error` says what happens: deny (the default; the app tries again) or allow — for a direct conversation and people added to a group alone: a space's open groups (making one, listing, joining) are refused while the hook is silent, whatever `on_error` says, as the hook is all that keeps one organization's groups from another's people; so is an encrypted conversation ([End-to-end encryption](#end-to-end-encryption)). The hook is not asked for each message: a conversation already open stays open until your server closes it.
 
-The hook is POSTed `{ event: "messaging.can_message", action, encryption, from_user_id, to_user_ids, conversation_id, space }` and answers `200 { allowed_user_ids: [...] }`: whom of `to_user_ids` the person may reach — `direct` (a direct conversation), `group_add` (people added to a group); or, `to_user_ids` being the person alone, whether they may have an open group in a space (`open_group`: making one, or opening theirs), find a space's open groups (`list_open`) or join one (`join`) — naming them lets them in. `space` is the conversation's (absent: none). `encryption` is how the conversation is kept: `server`, as every conversation is today. A workspace app answers "only people of the same organization".
+The hook is POSTed `{ event: "messaging.can_message", action, encryption, from_user_id, to_user_ids, conversation_id, space }` and answers `200 { allowed_user_ids: [...] }`: whom of `to_user_ids` the person may reach — `direct` (a direct conversation), `group_add` (people added to a group); or, `to_user_ids` being the person alone, whether they may have an open group in a space (`open_group`: making one, or opening theirs), find a space's open groups (`list_open`) or join one (`join`) — naming them lets them in. `space` is the conversation's (absent: none). `encryption` is how the conversation is kept: `server`, a standard one, or `e2ee`, an end-to-end encrypted one. A workspace app answers "only people of the same organization".
 
 **Writing as someone.** An assistant your server runs (no session of the person's) sends their words when they ask: `POST /messaging/admin/conversations/{conversation_id}/messages` with `as_user_id` and `via` (`"pal"`; required with `as_user_id`, so the others always know it was not their own hand). The message is theirs as if they sent it — what they may send there, the others' unread counts and pushes from them ("Ayşe (via pal): …", the push's `data.via`) — though not their reading: what they had not read stays unread. Every app shows `via` with it. `thread_id` answers in a thread. Not one of the conversation's people: `403 not_a_member`. Each is in the access log, the person named. From `palbase/server`: `palbase.messaging.adminSendMessage(…)`.
 
@@ -59517,12 +59837,13 @@ jobs:
       - name: TestFlight
         run: |
           npx palbase stores:deliver "$NEEDS_IPHONE_PACKAGE" --groups Beta \
-            --what-to-test "$(git log -1 --format=%s)" --yes
+            --what-to-test "$(git log -1 --format=%s)" --follow --yes
       - name: Google Play
-        run: npx palbase stores:deliver "$NEEDS_ANDROID_PACKAGE" --yes
+        run: npx palbase stores:deliver "$NEEDS_ANDROID_PACKAGE" --follow --yes
 ```
 
 - **Neither job signs anything**, and neither holds a certificate: Palbase signs what they upload. [TestFlight](/docs/distribution/testflight#make-the-build) and [Google Play](/docs/distribution/google-play#make-the-build) say how each build takes its number.
+- **`--follow` waits for the store's answer**: the job is green when the testers have the build, and red with the store's reason when it refuses one. Without it the job ends as soon as Palbase has the delivery.
 - **The commit is the command id**, so a job that failed asks for the same package when it runs again, and builds with the same number. Run again what failed and what needs it, `palbase workflows:retry <run> --failed`: a package takes its build once, and an app that has arrived is not built a second time.
 - **A Mac app** is built by a job like `iphone`, and sent the same way: [Mac Apps](/docs/distribution/mac-apps#make-the-build) has its two commands.
 - **Which testers got which commit** is on the run's page and in `palbase workflows:deliveries`: [Where it went](/docs/machines/pipelines#where-it-went).
@@ -59547,7 +59868,7 @@ export PALBASE_UPLOAD_TOKEN=$(echo "$pkg" | jq -r .upload.token)
 ./build-unsigned.sh "$BUILD_NUMBER"   # writes build/Shop.ipa
 
 npx palbase stores:packages:upload "$PACKAGE" --file build/Shop.ipa -E main -y
-npx palbase stores:deliver "$PACKAGE" --groups "Beta" --what-to-test "$(git log -1 --format=%s)" -E main -y
+npx palbase stores:deliver "$PACKAGE" --groups "Beta" --what-to-test "$(git log -1 --format=%s)" --follow -E main -y
 ```
 
 - **The command id** names the request: the CI run's id. The same id again answers the same package, with a new upload token while it still waits for its build, so a job that is run again does not use up another build number.
@@ -59562,9 +59883,9 @@ A package is one build of one app: the build number the environment handed out, 
 
 | Field | What it is |
 |---|---|
-| `build_number` | Above every build number App Store Connect or Play has for the app, and every one the environment handed out for it. The build must say it: an iOS or a Mac build's `CFBundleVersion`, an Android build's `versionCode`. |
+| `build_number` | Above every build number App Store Connect or Play has for the app, and every one the environment handed out for it, unless you [asked for one](#a-number-of-your-own). The build must say it: an iOS or a Mac build's `CFBundleVersion`, an Android build's `versionCode`. |
 | `status` | `awaiting_upload` until the build arrives, then `uploaded` |
-| `version` | What the build says it is, once it arrived: `CFBundleShortVersionString`, or the Android `versionName` |
+| `version` | What the build says it is, once it arrived: `CFBundleShortVersionString`, or the Android `versionName`. A package asked for with a version has it from the start |
 | `bundles` | An iOS build's app and each extension, App Clip and watch app in it, by bundle id |
 | `sha256`, `size` | The uploaded file's |
 | `notes` | What `--notes` kept with it: a commit, a branch |
@@ -59572,13 +59893,28 @@ A package is one build of one app: the build number the environment handed out, 
 
 A package is made for a linked app (`404 app_not_linked` otherwise). The highest build number is read from App Store Connect, or from Play once the environment is connected to it. A Mac app's builds are counted from 1. An iOS app with no App Store Connect record gets its numbers from the environment's own count, and its packages reach testers by [Direct Install](/docs/distribution/direct-install) alone: TestFlight refuses them (`409 app_record_missing`) until the record is made and the app linked again.
 
-An upload is refused, and the package keeps waiting for the right file, when the build is not the app's (another bundle id or package, `wrong_bundle`) or says another build number (`wrong_build_number`). An `.ipa`, or a Mac app's zip, is 2 GiB at most. One upload of a package runs at a time, and two of an environment's at once; the CLI waits and sends again when the module says it is busy. An upload ends within an hour and keeps up 256 KiB a second on average after its first minute.
+An upload is refused, and the package keeps waiting for the right file, when the build is not the app's (another bundle id or package, `wrong_bundle`), says another build number (`wrong_build_number`), or another version than the package was asked for with (`wrong_version`). An `.ipa`, or a Mac app's zip, is 2 GiB at most. One upload of a package runs at a time, and two of an environment's at once; the CLI waits and sends again when the module says it is busy. An upload ends within an hour and keeps up 256 KiB a second on average after its first minute.
 
 A build is kept 90 days, as long as TestFlight keeps one. `palbase stores:packages` lists the newest packages (`--app` for one app's), and `palbase stores:packages:get <package id>` shows one.
 
+### A number of your own
+
+To give the same work one number in several apps, an iPhone app and its Android one, say the package's version and build number as you make it, with `POST /stores/apps/{app_id}/packages`:
+
+```json
+{ "command_id": "run-812", "version": "1.0.0", "build_number": 1 }
+```
+
+`version` is one to three numbers with dots, and `build_number` comes with one (`400 version_required`). A `version` alone gets the next build number.
+
+- **An iOS app** takes any version and build number it has not had, so a version may start over at 1. One a package of the app or a build at App Store Connect has already is `409 build_number_taken`: ask for the version's next.
+- **An Android or a Mac app's** build numbers only go up, whatever the version. One the app is past is `409 build_number_behind`, and the answer's `lowest_build_number` is the lowest it can take.
+
+A package made without one still gets a number above all of them.
+
 ## Deliveries
 
-`palbase stores:deliver <package id>` sends a package to its app's channel: `testflight` for an iOS app, `play_internal` for an Android app, `download` for a Mac app, unless `--channel` names another of [Google Play's tracks](/docs/distribution/google-play#send-it-to-testers). It answers at once; `palbase stores:deliveries <package id>` and Studio follow it.
+`palbase stores:deliver <package id>` sends a package to its app's channel: `testflight` for an iOS app, `play_internal` for an Android app, `download` for a Mac app, unless `--channel` names another of [Google Play's tracks](/docs/distribution/google-play#send-it-to-testers). It answers at once; `palbase stores:deliveries <package id>` and Studio say where it is. With `--follow` it says so itself until the delivery ends, and fails when the delivery does.
 
 | Status | What is happening |
 |---|---|
@@ -59760,7 +60096,7 @@ cp -R build/Shop.xcarchive/Products/Applications/Shop.app build/Payload/
 palbase stores:packages:upload "$PACKAGE" --file build/Shop.ipa -E main -y
 ```
 
-The upload is checked before it is taken, and refused otherwise: one app in `Payload/` (`not_an_ipa`), the app's bundle id, with every bundle inside it under it (`com.acme.shop.widget`, `wrong_bundle`), the package's build number as `CFBundleVersion` (`wrong_build_number`), and a `CFBundleShortVersionString` (`no_version`), whose value is yours to set.
+The upload is checked before it is taken, and refused otherwise: one app in `Payload/` (`not_an_ipa`), the app's bundle id, with every bundle inside it under it (`com.acme.shop.widget`, `wrong_bundle`), the package's build number as `CFBundleVersion` (`wrong_build_number`), and a `CFBundleShortVersionString` (`no_version`), whose value is yours to set, unless the package was [asked for with a version](/docs/distribution/overview#a-number-of-your-own) (`wrong_version`).
 
 ### Entitlements
 
@@ -59796,7 +60132,7 @@ Apple lets an account hold only a few distribution certificates. Connecting the 
 ## Send it to TestFlight
 
 ```sh
-palbase stores:deliver "$PACKAGE" --groups Beta --what-to-test "The new checkout" -E main
+palbase stores:deliver "$PACKAGE" --groups Beta --what-to-test "The new checkout" --follow -E main
 palbase stores:deliveries "$PACKAGE" -E main
 ```
 
@@ -60448,6 +60784,7 @@ Leave the release build unsigned, or sign it with the app's upload key. The uplo
 | `not_an_aab` | Not an Android App Bundle that can be read: build the release bundle (`bundleRelease`) |
 | `wrong_bundle` | The bundle is another package's |
 | `wrong_build_number` | Its `versionCode` is not the package's build number |
+| `wrong_version` | Its `versionName` is not the version the package was [asked for with](/docs/distribution/overview#a-number-of-your-own) |
 | `bad_signature` | It is signed, but its signature does not hold: upload it unsigned |
 
 A bundle signed by its maker is kept as it came, with its certificate's fingerprint (`signer_fingerprint`), for Play to compare with the app's upload key.
@@ -60455,7 +60792,7 @@ A bundle signed by its maker is kept as it came, with its certificate's fingerpr
 ## Send it to testers
 
 ```sh
-palbase stores:deliver "$PACKAGE" -E main                             # internal testing
+palbase stores:deliver "$PACKAGE" --follow -E main                    # internal testing
 palbase stores:deliver "$PACKAGE" --channel play_closed -E main       # closed testing
 palbase stores:deliveries "$PACKAGE" -E main
 ```
@@ -60534,6 +60871,7 @@ A step is refused while Play reviews other changes of the app (`play_in_review`)
 | `google_not_connected` | Connect Google Play (`palbase stores:google:connect`), invite the service account, and send again. |
 | `google_no_access` | Play Console has not invited the service account with this app: invite it, then send again. |
 | `google_not_allowed` | Play lets the account reach the app but not release it. An invite given just now takes a while to reach Play's API: send again in a while; otherwise give it **Release apps to testing tracks** for the app, and for Google Play itself **Release to production, exclude devices, and use Play App Signing**. |
+| `google_refused` | Play does not take the build. `error` has its reason in Play's own words, such as a Play Billing Library too old for a new release: fix it, and send a new package. |
 | `play_app_missing` | Play has no app by this package that the account may reach: create it in Play Console and invite the account with it. |
 | `first_release_manual` | Upload the signed bundle in Play Console once ([The first release](#the-first-release)), then send the next package. |
 | `no_upload_key` | The app has no upload key: link it again. |
@@ -60615,14 +60953,14 @@ palbase stores:packages:upload "$PACKAGE" --file build/Notes.zip -E main -y
 
 An app made another way, with Electron or Tauri, is uploaded the same: one `.app`, zipped. A signature it already has is replaced.
 
-The upload is refused when the zip is not one Mac app (`not_a_mac_app`), when it is another app (`wrong_bundle`) or another build number (`wrong_build_number`), or when it says no version (`no_version`). What the app carries inside it, its extensions, helpers and frameworks, may have bundle ids of their own.
+The upload is refused when the zip is not one Mac app (`not_a_mac_app`), when it is another app (`wrong_bundle`) or another build number (`wrong_build_number`), when it says no version (`no_version`), or another than the package was [asked for with](/docs/distribution/overview#a-number-of-your-own) (`wrong_version`). What the app carries inside it, its extensions, helpers and frameworks, may have bundle ids of their own.
 
 `--entitlements-file` says what each bundle asks for, by bundle id, [as on iOS](/docs/distribution/testflight#entitlements). What the sandbox and the hardened runtime are told (`com.apple.security.…`) needs nothing at Apple. A bundle that asks for one of Apple's restricted entitlements, such as `keychain-access-groups` or `com.apple.developer.associated-domains`, gets its bundle id registered on the team and a provisioning profile inside it.
 
 ## Send it out
 
 ```sh
-palbase stores:deliver "$PACKAGE" -E main
+palbase stores:deliver "$PACKAGE" --follow -E main
 palbase stores:deliveries "$PACKAGE" -E main
 ```
 
@@ -60840,7 +61178,7 @@ The stores publish a day's crash data once a day. Palbase reads each app's healt
 
 Show ads in your app. You open no ad account, sign no contract and paste no key: Palbase brings the ads. A new project shows them at once.
 
-The first ads are **test ads**. They look and behave like live ones, cost nothing and earn nothing. When your app is ready, turn [live ads](/docs/ads/live-ads) on: the same code shows them, and you get 70% of what they bring. To show an ad of yours in other apps, see [Advertise](/docs/ads/advertise). To show one on Google, see [Advertise on Google](/docs/ads/google).
+The first ads are **test ads**. They look and behave like live ones, cost nothing and earn nothing. When your app is ready, turn [live ads](/docs/ads/live-ads) on: the same code shows them, and you get 70% of what they bring. To show an ad of yours in other apps, see [Advertise](/docs/ads/advertise). To show one outside Palbase's apps, see [Advertise on Google](/docs/ads/google) and [Advertise on Instagram and Facebook](/docs/ads/meta).
 
 ## Make a placement
 
@@ -61084,6 +61422,8 @@ Some taps earn nothing: the same person's again, one made before the ad could be
 
 A month is counted in UTC and closed on the 5th of the next one. Under your organization's **Ad earnings** an owner or admin chooses where the earnings go: off the Palbase bill, to ads of your own, or to a bank account on the 21st, from $50 on.
 
+A payment to a bank account leaves in euros, at the European Central Bank's rate of that day, and arrives in the currency of the account, less what the bank takes for it. The account is the organization's own, named exactly as the bank knows it. A bank in Switzerland or Liechtenstein also asks for the city and the country the holder is in, and one in Israel for the whole address.
+
 ```bash
 palbase ads:earnings            # month by month
 palbase ads:earnings 2027-01    # one month: its apps, and why some taps did not count
@@ -61136,7 +61476,7 @@ Say in your privacy policy that the app shows ads. In the App Store's privacy an
 
 Show an ad of yours in the apps and sites of other Palbase customers. You open no ad account: paste a link, look at the draft, send it, and put money on it. You pay for taps, never for being shown.
 
-To reach people outside Palbase's apps, see [Advertise on Google](/docs/ads/google).
+To reach people outside Palbase's apps, see [Advertise on Google](/docs/ads/google) and [Advertise on Instagram and Facebook](/docs/ads/meta).
 
 > **Note:** Ads are being sold to one organization after another. Until they are sold to yours, you can make an ad and have it looked at, and Studio says so where you would add money. Write to support to be among the first.
 
@@ -61165,6 +61505,23 @@ The ad shows where it has what the spot needs: a banner takes the icon and the t
 ```bash
 palbase ads:own:change <id> --title "Talk it out" --countries DE,AT --tall poster.png
 ```
+
+## Have Palbase AI write it
+
+**Write with AI** on a draft's page reads the page the ad opens and writes three versions of its title and text, each with another reason to tap. Say what it should say if you like, pick one, and ask for changes until it fits. It says only what the page or you said: a number, a price or an award that is in neither is left out.
+
+For an ad that never ran it also proposes a price for a tap and a daily limit. The price is the middle of what others' ads in the same countries pay now, or the $0.25 every ad starts with while too few are there to go by.
+
+**Make with AI**, beside the pictures, draws two pictures from the app's icon and its store pictures, or from your site's own, for a phone held upright or on its side. They carry no words, because the ad's title, text and button come on top.
+
+Nothing of the ad changes until you use what came, and it is still a draft then: you save it, and send it for review like any other. Palbase AI writes for a person signed in to Studio or the terminal, not for a key of your server, and for each person up to 30 texts and 20 pictures an hour. It costs you nothing.
+
+```bash
+palbase ads:own:write <id> --note "for people who are too shy to speak"
+palbase ads:own:draw <id> tall
+```
+
+Each asks whether what came goes into the draft.
 
 ## Send it
 
@@ -61220,6 +61577,22 @@ An ad's page also says what became of the people who came by it, under **Brought
 - **iPhone.** Apple tells it, for the whole ad and not for a person, some days after the install. It never tells the amounts. This starts once Apple has registered Palbase as an ad network; until then an ad to an App Store page shows only its taps. [iPhone](/docs/ios/ads#an-app-you-advertise) says what the app needs.
 
 What a person does counts for the ad that brought them last, for 30 days after they came. Numbers are counted again every hour. What was paid in a currency Palbase has no rate for is counted as a sale, and left out of the sum.
+
+## What to change of it
+
+Your own numbers can say that an ad should change. Its page then has **Suggestions** at the top, each with the numbers behind it and a button that does it:
+
+| It says | When |
+|---|---|
+| Show it in a country too | People there bring at least 10% of what your project earned in the last 90 days, and the ad does not show there |
+| Show it only in some countries | It shows everywhere, and at most five countries bring 80% of what you earn |
+| Leave a country out | Enough people came from there in 60 days for a few to have bought, going by the rest, and nobody did |
+| Pause it | It has cost $20 or more and nobody it brought bought, while your other ads for the same app or site bring buyers |
+| Raise its daily limit | It reached the limit on 4 of the last 7 days or more, and the people it brought paid you more than it spent |
+
+A country goes into the ad's draft, and you send the draft like any other change. Pausing and the limit hold at once. **Not now** puts a suggestion away for 60 days. `palbase ads:own:get <id>` ends with the suggestions too, each with the command that does it.
+
+Suggestions need Palbase Analytics and sales through PalPay. They come from your project's numbers alone, counted by country and never by person. A country with fewer than 5 buyers is never named, and people who did not allow ads to be measured are not counted. While too few people have bought there is nothing to suggest, and the page says nothing.
 
 ## Stop it
 
@@ -61279,6 +61652,7 @@ One ad opens one page. To advertise an app in both stores, make two.
 | Search words | A site's ad: up to 20, each up to 10 words. What people type who should see it |
 | Countries | At least one, up to 50 |
 | Languages | An app's ad: up to 20, or everyone |
+| Leave out people who have an account | A site's ad: Google shows it to people you do not have yet. See [below](#leave-out-people-who-have-an-account) |
 | Budget | $50 to $10,000 in all, over 3 to 90 days, and at least $2 for each day |
 
 Google puts one title with one text as it goes, and shows more often what people tap more. Write each so that it makes sense beside any other.
@@ -61290,6 +61664,35 @@ palbase ads:google:change <id> \
 ```
 
 `--title` and `--text` are given all together and take the place of the ones there.
+
+## Have Palbase AI write it
+
+**Write with AI** on the ad's page reads the page it opens and proposes all of it at once:
+
+- the titles and texts, in the page's language, which say only what the page or you said
+- for a site, what to show it beside: searches people really make in the ad's countries, with how often they make them
+- a budget, with its reason: what a tap on those searches costs, and about how many people a day it brings
+
+Say what the ad should say if you like, take out a search word that does not fit, and ask for changes. The ad stays as it was until you use the proposal, and you can still change every word before you send it. An ad that is paid for gets new words, never a new budget. It is asked by a person signed in to Studio or the terminal, up to 30 times an hour, and costs you nothing.
+
+```bash
+palbase ads:google:write <id> --note "for small teams"
+```
+
+## Leave out people who have an account
+
+A site's ad can be kept from people who already have an account in your project, so that its budget goes to new ones.
+
+- Only people who allowed you to share their data with ad companies can be left out: those whose latest choice of [`ads_personalization`](/docs/web/consent) is yes, with a confirmed email address. Test users are not counted.
+- Google gets a one-way code (SHA-256) of each email address, never the address. Google matches the codes with its own accounts, so it knows some of these people, not all.
+- Google needs at least 100 people. You can switch it on before that: they are left out once there are enough. A new account at Google may not take a list yet. The ad still runs, and Palbase asks again each day.
+- The list is made anew each day while the ad runs. A person who takes the permission back or deletes their account is off it within seven days.
+
+Say in your privacy policy that you share a code of the email address with Google to choose who sees your ads. Google's [customer match policy](https://support.google.com/adspolicy/answer/6299717) applies.
+
+```bash
+palbase ads:google:change <id> --leave-out-users yes
+```
 
 ## Send it
 
@@ -61327,6 +61730,19 @@ palbase ads:google:money <id>
 
 What people did after the tap is under **Brought so far**, as for [an ad in apps](/docs/ads/advertise#what-it-brought). It needs Palbase Analytics in what you advertise.
 
+### Google learns who signs up and who buys
+
+Google shows a site's ad to the people likeliest to tap it. Palbase also tells it which taps became a sign-up or a sale, so that it can look for people likelier to do that. There is nothing to turn on. **Learns from** on the ad's page counts what Google was told in the last 30 days.
+
+- Your site needs `palbase` 0.203.0 or later, with [Palbase Analytics](/docs/web/analytics) in it. Sales are those paid through PalPay.
+- Google is told of a visitor only when they [allowed](/docs/web/consent) `ads_measurement` themselves. What a site starts with before anybody chose does not count.
+- It gets its own number of the tap, that it became a sign-up or a sale, when, and what the sale was worth in US dollars. It gets no name, no address and nothing of what was bought.
+- It is told a day after the tap or later.
+
+From 15 a month that Google itself counted, the ad goes to the people likeliest to sign up or buy. Before that it goes for the most taps your budget buys. Say in your site's privacy policy that Google is told this.
+
+When your own sales say that the ad should show in another country, only in some, not in one of them, or not at all, its page has [Suggestions](/docs/ads/advertise#what-to-change-of-it) too.
+
 ## Change, pause and end it
 
 | What you do | What happens |
@@ -61357,6 +61773,103 @@ for (const campaign of data.campaigns) console.log(campaign.content.titles[0], c
 ```
 
 Google explains what to expect from a company that runs your ads in [its guide to working with third parties](https://support.google.com/adspolicy/answer/16489093).
+
+
+
+<!-- ===== ads/meta ===== -->
+
+# Advertise on Instagram and Facebook
+
+Show an ad for your site on Instagram and Facebook. You open no ad account at Meta and learn no console: Palbase takes the words and the picture from your page, you send the ad and pay its budget. Palbase runs it at Meta, and Studio shows what Meta says it did.
+
+> **Note:** Ads on Instagram and Facebook are being opened to one organization after another. Until they are open to yours, Studio says so where you would start one. Write to support to be among the first.
+
+The ad is a post with a picture, among the posts people look at. It opens a page of your site, over `https`. For an ad that opens an app's page in a store, see [Advertise on Google](/docs/ads/google).
+
+## Make the ad
+
+In Studio, open **Ads → Advertise → New ad**, choose **Instagram and Facebook**, and give the address of the page. Palbase reads it and writes a first draft, with the page's own picture. An ad you already show in apps that opens a site has **Show it on Instagram and Facebook too**, which starts from its words.
+
+```bash
+palbase ads:meta:create https://kora.so/teams
+```
+
+| Part | What it is |
+|---|---|
+| Picture | One, wider than tall: PNG, JPEG or WebP, 600 to 4096 pixels a side, up to 5 MB |
+| Titles | 3 to 5, up to 30 characters each |
+| Texts | 2 to 4, up to 90 characters each |
+| Countries | At least one, up to 50 |
+| People like your users | Meta looks for them. See [below](#people-like-your-users) |
+| Leave out people who have an account | Meta shows it to people you do not have yet. See [below](#people-like-your-users) |
+| Budget | $50 to $10,000 in all, over 3 to 90 days, and at least $2 for each day |
+
+Meta puts one title with one text as it goes, and shows more often what people tap more. Write each so that it makes sense beside any other. The button always says "Learn more". Meta shows the ad to people of 18 and older.
+
+```bash
+palbase ads:meta:change <id> --picture team.jpg --countries US,GB --budget 300 --days 14
+```
+
+## Have Palbase AI make it
+
+**Write with AI** on the ad's page reads the page it opens and proposes the titles, the texts and a budget. It says only what the page or you said. **Make with AI**, beside the picture, draws two from the page's own icon and pictures. They carry no words, since the title, the text and the button come beside them. The ad stays as it was until you use what was made, and you can ask for changes.
+
+```bash
+palbase ads:meta:write <id> --note "For small teams."
+palbase ads:meta:draw <id> --note "A team at a table."
+```
+
+## People like your users
+
+Two switches go by the people who have an account in your project:
+
+- **Show it to people like your users**: Meta looks for people who are like them. Until it has found them, everybody in the countries sees the ad.
+- **Leave out people who have an account**: the budget goes to people you do not have yet.
+
+Both go by some of your users only:
+
+- Only people who allowed you to share their data with ad companies count: those whose latest choice of [`ads_personalization`](/docs/web/consent) is yes, with a confirmed email address. Test users are not counted.
+- Meta gets a one-way code (SHA-256) of each email address, never the address. Meta matches the codes with its own accounts, so it knows some of these people, not all.
+- Meta needs at least 100 people. You can switch either on before that: it holds once there are enough.
+- The list is brought up to date each day. A person who takes the permission back or deletes their account is off it within seven days. When no ad of yours goes by the list any more, Palbase has Meta delete it.
+
+Say in your privacy policy that you share a code of the email address with Meta to choose who sees your ads. [Meta's customer list terms](https://www.facebook.com/legal/terms/customaudience) apply.
+
+## Send it and start it
+
+Send the ad for review on its page in Studio. Palbase looks at it first, under the [ad rules](/legal/ads-rules), and the owners of the organization get an email with the answer. Nothing is charged for a review. As you send it you say that it is not political: Palbase shows no political ads on Instagram and Facebook.
+
+An approved ad has **Start on Instagram and Facebook** on its page. Studio shows every part of the price before you pay:
+
+| Part | What it is |
+|---|---|
+| Budget | All of it goes to Meta |
+| Palbase fee | 15% of what Meta takes |
+| Meta's charge | What Meta asks on top for ads shown in some countries. Palbase adds nothing to it |
+
+```bash
+palbase ads:meta:price <id> --budget 300 --days 14
+```
+
+It is paid at once, with an invoice, from your organization's card or from what its own apps [earned](/docs/ads/live-ads#what-you-earn). Only an owner or admin can.
+
+Then Meta looks at the ad too, usually within a day, and it starts by itself. If Meta refuses it, the ad's page says why: change the ad and send it again, or end it and get the money back.
+
+## Follow, change and end it
+
+The ad's page has what Meta counted, by day and by country, read every hour. Meta can lower the numbers for a few days, when it takes out taps that were not real, and the money for those goes back on the ad. What Meta took is shown apart from Palbase's fee.
+
+```bash
+palbase ads:meta
+palbase ads:meta:get <id>
+palbase ads:meta:money <id>
+```
+
+What people did after the tap is under **Brought so far**, as for [an ad in apps](/docs/ads/advertise#what-it-brought), and what your own sales would change of the ad is under [Suggestions](/docs/ads/advertise#what-to-change-of-it). Both need Palbase Analytics on your site.
+
+Editing, adding to the budget, pausing and ending work as for [an ad on Google](/docs/ads/google#change-pause-and-end-it). An ad ends on its last day too, or when its budget is spent, and seven days later what Meta did not take goes back where it came from.
+
+In the European Union, people who ask why they see the ad are told that it is for your organization, and that PALLASITE OÜ, the company behind Palbase, paid Meta for it.
 
 
 
@@ -61460,6 +61973,141 @@ Run it once in the Flutter project's folder. It writes the ad networks Palbase w
 ## Other platforms
 
 On the web, macOS, Windows and Linux the package shows nothing: a banner takes no room, and `show` answers `AdReason.unavailable`. For a website there is [the web SDK](/docs/web/ads).
+
+
+
+<!-- ===== games/overview ===== -->
+
+# Games
+
+A multiplayer game made with Godot, played through Palbase: players are matched or meet with a code, every device sees the same match, and a server decides what happened in it. That server is your own game, the same project your players have, run without a screen. You write no second program for it.
+
+Games is open to selected projects for now: write to us to have it opened for yours. The Godot add-on your game plays through comes with it.
+
+| You write | Palbase does |
+|---|---|
+| The game, in Godot | Matching players, rooms and their codes, carrying the match between the devices and its server copy |
+| `games.json`: the ways to play it | A server copy of your game for each match, started and ended |
+| What a match is worth to a player | Telling your backend what came of every match |
+
+## The ways to play
+
+`games.json` stands beside `project.godot` and names each mode of the game:
+
+```json
+{
+  "duel": {
+    "scene": "res://duel.tscn",
+    "players": { "least": 2, "most": 2 },
+    "rate": 60
+  },
+  "teams": {
+    "scene": "res://arena.tscn",
+    "players": { "least": 4, "most": 8 },
+    "teams": 2,
+    "search": { "seconds": 20, "then": "start" }
+  },
+  "friends": {
+    "scene": "res://arena.tscn",
+    "players": { "least": 1, "most": 8 },
+    "hosts": "player"
+  }
+}
+```
+
+| Field | What it says | Left out |
+|---|---|---|
+| `scene` | The scene a match is played in | It has to be there |
+| `players` | How many a match has when it is full, and from how many on it may start | It has to be there |
+| `teams` | How many teams share the places | 1: everyone for themselves |
+| `rate` | How many times a second the match moves on, up to 128 | 30 |
+| `hold` | For how many seconds the place of a player who is gone is kept | 30 |
+| `empty` | For how many seconds a room stays in which nobody has a place | 60 |
+| `hosts` | Who runs the server copy | `palbase` |
+| `search` | How long players are looked for, and what is done then: `start` with those there, or `give_up` | 60 seconds, then `give_up` |
+
+`hosts` is the choice that matters most:
+
+- **`palbase`**: we run it. Nobody who plays can change what it decides.
+- **`player`**: it runs on the device of the player who made the room. The other players still reach it through Palbase, never each other's address. That player's device decides what happened, so use it among friends and give nothing of worth for its result.
+- **`own`**: you run it, on a server of yours.
+
+## Put it live
+
+In the game's folder:
+
+```sh
+npx palbase games:deploy
+```
+
+It puts the modes of `games.json` live. When a mode is hosted by Palbase, it also exports the project for Linux with your own Godot, sends it, and waits until a server copy of it plays. Only then do the modes change for your players. When the build does not play, nothing changes, and the command prints the last words the game said.
+
+The project needs an export preset for Linux: add one in Godot under **Project › Export…**, with **Export as dedicated server** so that pictures and sounds stay out of it. `--godot <path>` says where Godot is, and `--exported <folder>` sends an export you made elsewhere, in a CI job for example.
+
+### An app that was not updated yet
+
+Not every player has your newest app on the day you ship it. The project setting `palbase/games/version` is a text of yours, and only players whose apps say the same one meet. Change it when an older app can no longer play with a newer one, and deploy: the older apps go on with their own modes and their own build.
+
+A match that is being played ends with the build it began with. To go back, deploy the older commit again.
+
+## See what is played
+
+```sh
+npx palbase games:rooms
+npx palbase games:logs -f
+npx palbase games:builds
+```
+
+`games:rooms` lists the rooms that are not over and the last twenty that are, with who hosts each. `games:logs` prints what a server copy printed: with a room's id that room's, without one the newest. It is kept for a week. Studio shows the same on the **Games** page of the project. Every command is in [the CLI reference](/docs/cli/reference).
+
+## Reward a match
+
+Your backend hears of every match that is over, with what its server copy said came of it:
+
+```ts
+// src/modules/matches/match-rewards.ts
+import { Injectable, Log, On, z, type WebhookEvent } from "palbase/backend";
+import type { GameMatch } from "palbase/server";
+
+// What your game gives as its result.
+const Result = z.object({ winner: z.number().int() });
+
+@Injectable()
+export class MatchRewards {
+  @On("games.match.ended")
+  ended(event: WebhookEvent<GameMatch>): void {
+    const match = event.data;
+    // A player's own device said what came of this one.
+    if (match.hosts === "player" || match.why !== "done") return;
+    const { winner } = Result.parse(match.result);
+    const player = match.players.find((p) => p.number === winner);
+    // The room's id is the same however often the event arrives: give once for each.
+    if (player) Log.info("a match was won", { room: match.room, user: player.user });
+  }
+}
+```
+
+`why` says how it ended: `done` when the match was over, `empty` when nobody had a place in it any more, `no_copy` when nothing played it, `stopped` when you ended it, and `lost` when it was no longer heard of. A server that is not a `palbase/backend` app takes the same event as [a webhook](/docs/server/webhooks), and `isGamesEvent` of `palbase/server` recognizes it.
+
+## From your server
+
+```ts
+import { createServer, pages } from "palbase/server";
+
+const palbase = createServer({ url: process.env.PALBASE_URL!, secretKey: process.env.PALBASE_SECRET_KEY! });
+
+const { rooms } = (await palbase.games.listLiveRooms()).data;
+for (const room of rooms) console.log(room.mode, room.state, `${room.players.length}/${room.most}`);
+
+// Every duel that is over, the newest first.
+for await (const page of pages((cursor) => palbase.games.listResults({ query: { mode: "duel", cursor } }))) {
+  for (const match of page.results) console.log(match.room, match.why, match.result);
+}
+```
+
+`endRoom` ends a room by hand, `readRoomLogs` reads what its server copy printed, and `putMode` changes a mode without a deploy. For a mode that says `"hosts": "own"`, `makeCopyTicket` gives a server copy of yours its way in to a room. A `palbase/backend` app has the same calls as `Palbase.games`.
+
+The calls a player makes, such as looking for a match, are not here: the game makes them with the player's own session.
 
 
 
@@ -63100,7 +63748,7 @@ palbase workflows:run release.yml undo        # the same, where there is more th
 
 In Studio it is **Cloud › Pipelines › Run**, with the workflows, jobs and values of the branch you choose.
 
-While machines are short, a run that has begun is finished before another begins. Of those that have not, one somebody started goes before a push's, and a push's before a scheduled one. `--background` says that nobody waits for this one either. None is passed over for long: an hour's wait makes up for all of it.
+While machines are short, a run that has begun is finished before another begins. Of those that have not, one somebody started, a pull request's and a merge queue's go before a push's, and a push's before a scheduled one. `--background` says that nobody waits for this one either. None is passed over for long: an hour's wait makes up for all of it.
 
 A run can ask for values. The workflow names them under `inputs`, and a job takes the ones it lists, as variables of its steps:
 

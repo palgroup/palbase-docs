@@ -30,6 +30,7 @@ One ad opens one page. To advertise an app in both stores, make two.
 | Search words | A site's ad: up to 20, each up to 10 words. What people type who should see it |
 | Countries | At least one, up to 50 |
 | Languages | An app's ad: up to 20, or everyone |
+| Leave out people who have an account | A site's ad: Google shows it to people you do not have yet. See [below](#leave-out-people-who-have-an-account) |
 | Budget | $50 to $10,000 in all, over 3 to 90 days, and at least $2 for each day |
 
 Google puts one title with one text as it goes, and shows more often what people tap more. Write each so that it makes sense beside any other.
@@ -41,6 +42,35 @@ palbase ads:google:change <id> \
 ```
 
 `--title` and `--text` are given all together and take the place of the ones there.
+
+## Have Palbase AI write it
+
+**Write with AI** on the ad's page reads the page it opens and proposes all of it at once:
+
+- the titles and texts, in the page's language, which say only what the page or you said
+- for a site, what to show it beside: searches people really make in the ad's countries, with how often they make them
+- a budget, with its reason: what a tap on those searches costs, and about how many people a day it brings
+
+Say what the ad should say if you like, take out a search word that does not fit, and ask for changes. The ad stays as it was until you use the proposal, and you can still change every word before you send it. An ad that is paid for gets new words, never a new budget. It is asked by a person signed in to Studio or the terminal, up to 30 times an hour, and costs you nothing.
+
+```bash
+palbase ads:google:write <id> --note "for small teams"
+```
+
+## Leave out people who have an account
+
+A site's ad can be kept from people who already have an account in your project, so that its budget goes to new ones.
+
+- Only people who allowed you to share their data with ad companies can be left out: those whose latest choice of [`ads_personalization`](https://palbase.studio/docs/web/consent) is yes, with a confirmed email address. Test users are not counted.
+- Google gets a one-way code (SHA-256) of each email address, never the address. Google matches the codes with its own accounts, so it knows some of these people, not all.
+- Google needs at least 100 people. You can switch it on before that: they are left out once there are enough. A new account at Google may not take a list yet. The ad still runs, and Palbase asks again each day.
+- The list is made anew each day while the ad runs. A person who takes the permission back or deletes their account is off it within seven days.
+
+Say in your privacy policy that you share a code of the email address with Google to choose who sees your ads. Google's [customer match policy](https://support.google.com/adspolicy/answer/6299717) applies.
+
+```bash
+palbase ads:google:change <id> --leave-out-users yes
+```
 
 ## Send it
 
@@ -77,6 +107,19 @@ palbase ads:google:money <id>
 ```
 
 What people did after the tap is under **Brought so far**, as for [an ad in apps](https://palbase.studio/docs/ads/advertise#what-it-brought). It needs Palbase Analytics in what you advertise.
+
+### Google learns who signs up and who buys
+
+Google shows a site's ad to the people likeliest to tap it. Palbase also tells it which taps became a sign-up or a sale, so that it can look for people likelier to do that. There is nothing to turn on. **Learns from** on the ad's page counts what Google was told in the last 30 days.
+
+- Your site needs `palbase` 0.203.0 or later, with [Palbase Analytics](https://palbase.studio/docs/web/analytics) in it. Sales are those paid through PalPay.
+- Google is told of a visitor only when they [allowed](https://palbase.studio/docs/web/consent) `ads_measurement` themselves. What a site starts with before anybody chose does not count.
+- It gets its own number of the tap, that it became a sign-up or a sale, when, and what the sale was worth in US dollars. It gets no name, no address and nothing of what was bought.
+- It is told a day after the tap or later.
+
+From 15 a month that Google itself counted, the ad goes to the people likeliest to sign up or buy. Before that it goes for the most taps your budget buys. Say in your site's privacy policy that Google is told this.
+
+When your own sales say that the ad should show in another country, only in some, not in one of them, or not at all, its page has [Suggestions](https://palbase.studio/docs/ads/advertise#what-to-change-of-it) too.
 
 ## Change, pause and end it
 

@@ -48,7 +48,7 @@ The web SDK is `palbase/web`, a part of the npm package `palbase`: `npm install 
 ```json
 {
   "dependencies": {
-    "palbase": "^0.198.1"
+    "palbase": "^0.203.1"
   }
 }
 ```
@@ -67,7 +67,7 @@ The package's web entry points:
 | `palbase/web/palbe` | What the module `palbase apps:sync` writes registers your backend with. Your own code does not import it. |
 | `palbase/web/push-sw.js` | The service worker that shows the project's pushes. See [Notifications](https://palbase.studio/docs/web/notifications#the-service-worker). |
 | `palbase/web/payments-ui` | Drop-in, themeable checkout UI components: `mountPaymentSheet`, `openPaymentSheet` and `mountSavedCardsView`. See [Payments Web SDK](https://palbase.studio/docs/payments/web-sdk). |
-| `palbase/web/wallet-ui` | Drop-in wallet UI components, in payments-ui's look: `mountWalletTopUpSheet` (its payment a PaymentSheet) and `mountSpendQRView`. See [Wallets & QR](https://palbase.studio/docs/wallet/overview). |
+| `palbase/web/wallet-ui` | Drop-in wallet UI components, in payments-ui's look: `mountSpendQRView`. See [Wallets & QR](https://palbase.studio/docs/wallet/overview). |
 | `palbase/web/paywall` | A paywall's definition resolved and drawn in the page (`renderPaywall`), and its prices formatted: what `pb.billing.paywall(placement)` draws with (its `render(container, options)`), for an app that draws one itself. |
 | `palbase/web/message` | An in-app message's definition resolved and drawn: over the page (`presentMessage`) or as an inbox card (`renderMessage`). What `pb.notify` draws with, for an app that draws one itself. |
 
@@ -108,7 +108,7 @@ What comes back:
 | `pb.support` | Open a support ticket (`open`), list the signed-in customer’s tickets (`tickets`), follow a thread (`ticket`) or check a notification against the current account (`fromNotification`). |
 | `pb.palpay` | Use `payments` to follow an order, `monetization` to buy a plan and `subscribe` to observe access and credits. Build your own screens with [PalPay](https://palbase.studio/docs/palpay/overview). |
 | `pb.payments` | Direct card checkout (`confirm`, `present`, `submitOtp`, `waitForIntent`), capabilities, Turkish BIN installments, saved cards, buyer-approved Pay with iyzico (`iyzicoSession`), billing profile and portal. See [Payments Web SDK](https://palbase.studio/docs/payments/web-sdk). |
-| `pb.wallet` | The customer's closed-loop wallets: `balances()`, `topUp()` (its payment presented with `pb.payments`), single-use QR spend tokens (`createSpendToken()`), and live balances (`onChange`) and events (`onEvent`) on their own channel. See [Wallets & QR](https://palbase.studio/docs/wallet/overview). |
+| `pb.wallet` | The customer's closed-loop wallets: `balances()`, filled with `pb.palpay.payments.topUp()`, single-use QR spend tokens (`createSpendToken()`), and live balances (`onChange`) and events (`onEvent`) on their own channel. See [Wallets & QR](https://palbase.studio/docs/wallet/overview). |
 | `pb.commerce` | Storefront product discovery (`listProducts`, `getProduct`), guest & customer carts (`createCart`, `addItem`, `applyPromoCode`, `checkout`), customer orders & returns, and user-pinned Seller Portal (`pb.commerce.seller(storeId)`). See [Commerce](https://palbase.studio/docs/commerce/overview). |
 | `pb.billing` | What the signed-in customer has, kept current; the catalog's offerings and paywalls; buying catalog products on the web through Payments, and turning a web subscription's renewal off (`cancelSubscription`). See [Billing on the web](https://palbase.studio/docs/billing/web). |
 | `pb.installation` | This browser's install of the app: `pb.installation.id`, the same until the site's storage is cleared. Analytics, flags, consent and pushes say it with what they send. |

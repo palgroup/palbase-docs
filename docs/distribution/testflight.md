@@ -65,7 +65,7 @@ cp -R build/Shop.xcarchive/Products/Applications/Shop.app build/Payload/
 palbase stores:packages:upload "$PACKAGE" --file build/Shop.ipa -E main -y
 ```
 
-The upload is checked before it is taken, and refused otherwise: one app in `Payload/` (`not_an_ipa`), the app's bundle id, with every bundle inside it under it (`com.acme.shop.widget`, `wrong_bundle`), the package's build number as `CFBundleVersion` (`wrong_build_number`), and a `CFBundleShortVersionString` (`no_version`), whose value is yours to set.
+The upload is checked before it is taken, and refused otherwise: one app in `Payload/` (`not_an_ipa`), the app's bundle id, with every bundle inside it under it (`com.acme.shop.widget`, `wrong_bundle`), the package's build number as `CFBundleVersion` (`wrong_build_number`), and a `CFBundleShortVersionString` (`no_version`), whose value is yours to set, unless the package was [asked for with a version](https://palbase.studio/docs/distribution/overview#a-number-of-your-own) (`wrong_version`).
 
 ### Entitlements
 
@@ -101,7 +101,7 @@ Apple lets an account hold only a few distribution certificates. Connecting the 
 ## Send it to TestFlight
 
 ```sh
-palbase stores:deliver "$PACKAGE" --groups Beta --what-to-test "The new checkout" -E main
+palbase stores:deliver "$PACKAGE" --groups Beta --what-to-test "The new checkout" --follow -E main
 palbase stores:deliveries "$PACKAGE" -E main
 ```
 
