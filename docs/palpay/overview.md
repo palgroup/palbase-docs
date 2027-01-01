@@ -401,6 +401,52 @@ On the web, subscribe to `pb.palpay.monetization.offerings("upgrade")`. Present 
 
 Keep the subscription active while the view is visible. Signing in can change which offers a customer sees. Publishing a catalog, editing a placement or publishing a [purchase screen](https://palbase.studio/docs/palpay/purchase-screens#update-an-open-screen) can also refresh a view. Only customer state confirms access.
 
+## Decide what a product gives
+
+A product of any kind can give entitlements, credits, or both, with several kinds of credit in one sale. `credits` holds the first kind and `more_credits` the others, each kind once:
+
+```json
+{
+  "key": "dragon_chest", "type": "consumable",
+  "entitlements": ["dragon_skin"],
+  "credits": { "currency": "gems", "amount": 50 },
+  "more_credits": [{ "currency": "gold", "amount": 2000 }],
+  "plans": [{ "key": "chest", "price": { "currency": "EUR", "amount": 499 } }],
+  "channels": { "ios": {}, "android": {} },
+  "locales": { "en": { "name": "Dragon chest", "description": "50 gems, 2,000 gold and the dragon" } }
+}
+```
+
+- **A `consumable`** gives its credits with every purchase. An entitlement it gives is kept, but a store does not restore a consumable: the customer has it back by signing in to the same account.
+- **A `non_consumable`** is bought once, gives its credits once and is restored by its store. One the customer bought before your app sold through PalPay gives its entitlements and no credits, because no store says whether they were used.
+- **A subscription** gives its credits every period. Each kind has its own `rollover`.
+- **A refund** takes back what that sale gave and nothing else. An entitlement another sale gave too stays active. Credits already spent become a debt that the next credits pay first.
+
+- **A sheet keeps its terms for a while.** What a customer saw in the App Store holds for a purchase within 24 hours of it, the time a parent has to approve it, and what they saw in Google Play for one within three days. A purchase the store dates later gives what your catalog says on that day. So does a plan change that waited for the renewal.
+
+Existing [Billing](https://palbase.studio/docs/billing/catalog) projects sell one thing with each product: credits with a consumable, entitlements with a non-consumable, and one kind of credit. Billing refuses a catalog that asks for more.
+
+## Bring a guest's purchases to their account
+
+When a guest signs up, their purchases stay where they are: the account keeps the guest's ID. When a guest signs in to an account that already exists, link the two. Call `prepareGuestLink()` before you leave the guest's session and `linkGuest` once the account is signed in.
+
+Everything the guest paid for moves, also when the account already has the same product. If both had a subscription of one product, both are in `subscriptions` and both renew, so show each with its own way to cancel.
+
+What a guest got for nothing moves too, unless the account had the same. A person has an offer or a trial once, however many guests they were:
+
+- **A free offer the account already used** ends as you link.
+- **A trial the account already had** ends as you link, and costs nothing. On the web it is not renewed. A store goes on with it, and it gives its plan from the first payment on.
+- **Rewards for ads** count for the person's day, so what is above [`--per-day`](https://palbase.studio/docs/ads/rewards#given-once) ends.
+
+A purchase the guest is still paying is the account's too, from the moment you link. You do not have to wait for it or keep the guest signed in:
+
+- **On the web**, it is in the account's `purchases` with the state `pending` or `review`, and the account can finish it. What it gives arrives when it is paid.
+- **In a store**, for example while a parent has to approve it, it arrives when the store reports the payment.
+- **In a store, with an offer the account already used**, the purchase is refused with `store_offer_used` and gives nothing. PalPay has Google Play cancel it and return the money at once. Apple returns the money when the buyer [asks for it](https://support.apple.com/118223), and renews the subscription until they cancel it. The first period paid in full then gives the plan, from the day it begins. An account that was switching plans in Google Play keeps the plan it had until the day it was paid to. See [refused purchases](#see-refused-purchases).
+- **If the payment fails**, nothing is given.
+
+After the link, a write with the guest's session answers `403 guest_closed`.
+
 ## Help a subscriber
 
 Open a subscription under **PalPay**, **Purchases** in Studio, or send the action from your server. Who charges the subscription decides what support can do to it:
@@ -427,6 +473,28 @@ export async function giveDays(palpay: PalPayServer, id: string, days: number, e
 - **The App Store** takes a reason: `customer_satisfaction`, `service_issue` or `other`. Apple extends one customer's subscription at most twice a year.
 - **A refund at Google Play** gives back the whole latest payment with `mode: "full"`, or the rest of the period with `mode: "prorated"`. Either ends the subscription at once. The account your Play Console let in needs **View financial data** and **Manage orders and subscriptions**.
 - **The answer** is 200 once the provider or the store has done it. A 202 means that it was asked and has not answered yet: read the purchase until the entry in its `history` is no longer `pending`. A 409 says who can do it instead, or what the store refused.
+
+### See refused purchases
+
+A purchase made in a store with an offer its buyer had used gives nothing, so it is in no invoice and no report. **PalPay**, **Purchases** in Studio lists each one, and says what became of its money:
+
+| Money | What it means |
+| --- | --- |
+| **Being returned** | PalPay asked Google Play to cancel the subscription and return the payment, and asks again until it answers |
+| **Returned** | The buyer has the money back, or the free period has ended |
+| **Not returned** | Google Play did not do it when asked. The reason is beside it |
+| **The buyer asks Apple** | Only the buyer can ask Apple for the money |
+
+The account your Play Console let in needs **View financial data** and **Manage orders and subscriptions** for this too. Without them the purchase is **Not returned**, with **Store permission** beside it. Google Play then cancels it and returns the money by itself after three days, because nobody acknowledged it. Your app must not acknowledge a refused purchase: Google Play then keeps the money until you refund it in Play Console.
+
+A buyer can use the offer to switch from a plan that is still running. Google Play ends the old plan at the switch, also when PalPay refuses the new one. The buyer paid for the old plan, so PalPay keeps it going:
+
+- **Until when**: the day Google Play says it was paid to. It does not renew after that, and nothing more is charged. **Plan kept** in the list names the plan and the day.
+- **What goes back**: only what the switch cost. Your reports do not change.
+- **What is not kept**: a free trial, a plan whose payment failed, and one that was refunded.
+- **If the buyer buys another plan**: that one starts at once and counts alone. The kept plan runs on beneath it, and its day does not move. If the newer plan ends or is refunded before that day, the kept plan counts again until then. The list shows this as **Under a newer plan**.
+- **The same plan again**: the buyer cannot buy the kept plan while it counts.
+- **To give the old plan's money back**: refund its order in Play Console. The plan then ends at once.
 
 ### Move a subscriber to another plan
 

@@ -52,6 +52,11 @@ Every member of the organization reads it ([Organizations](https://palbase.studi
 | `analytics.events` | **Analytics events**: captures, identifies, aliases, screens and page views (setting a person's properties is not counted) |
 | `analytics.perf`, `analytics.traces`, `analytics.console` | Performance samples kept, request traces taken, console records kept ([Analytics](https://palbase.studio/docs/analytics/overview)) |
 | `ads.shown` | **Ads shown**: each ad that came on a person's screen, test ads too ([Ads](https://palbase.studio/docs/ads/overview)) |
+| `saves.bytes` | **Saves storage**: what the people's saves weigh, their older ones with them, the month's largest. A large save is in the project's storage and counts as stored data |
+| `commerce.orders` | **Orders** placed through [Commerce](https://palbase.studio/docs/commerce/overview) |
+| `promotions.redemptions` | **Promotions used**: each time a held [promotion](https://palbase.studio/docs/commerce/promotions) was redeemed |
+| `campaigns.broadcast_recipients` | **Campaign recipients**: each person a [campaign](https://palbase.studio/docs/campaigns/overview)'s broadcast was sent to |
+| `campaigns.link_clicks` | **Campaign link clicks**: each click on a tracking link, a bot's not counted |
 | `machines.seconds` | **Machine hours**: how long the machines were awake, each copy counted; `machines.seconds.<size>` the same by size |
 | `machines.egress` | **Machine internet traffic**: what the machines sent to the internet |
 | `edge.egress` | **Response traffic**: what the environment's answers sent its clients, its modules' and its machines' alike |
@@ -184,7 +189,7 @@ Each item's free quota is the project's, its environments together.
 | Storage | 5 GiB a file unless the bucket says otherwise, 256 GiB at most; 10,000 unfinished uploads at once, 100 of them one user's; a signed URL lives 7 days at most ([Storage](https://palbase.studio/docs/backend/storage)) |
 | Cache | 25 MiB of entries, the ones nearest their end dropped to make room; 512 KiB a value ([Cache](https://palbase.studio/docs/backend/cache)) |
 | Tasks | 100,000 tasks not yet done, or 256 MiB of what they carry ([Tasks](https://palbase.studio/docs/backend/tasks)) |
-| Machines | As many as you need: on Free they share the project's free hours and run one copy each, on Pay as you go up to 100 copies each (against abuse, a project on Free is held to 50 machines, and 3.5 vCPU and 22.5 GiB between them and its databases); 50 builds a day, logs kept 7 days; 20 custom domains a project on Free, 100 on Pay as you go ([Machines](https://palbase.studio/docs/machines/overview#limits)) |
+| Machines | As many as you need: on Free they share the project's free hours and run one copy each, on Pay as you go up to 100 copies each (against abuse, a project on Free is held to 50 machines, and 3.5 vCPU and 22.5 GiB between them and its databases); builds held by the minute, logs kept 7 days; 20 custom domains a project on Free, 100 on Pay as you go ([Machines](https://palbase.studio/docs/machines/overview#limits)) |
 | Sites | 50 in each environment; 10 GiB of files a project on Free, 100 GiB on Pay as you go, past 10 billed ([Hosting](https://palbase.studio/docs/machines/hosting)) |
 | Databases | As many as you need: on Free they share the project's free hours (against abuse, 20 in each environment); a database full to its storage turns read-only, or grows by itself with storage autoscaling on, to 4,000 GB ([Databases](https://palbase.studio/docs/machines/databases#storage)) |
 | Analytics | Events kept 90 days unless changed, 365 at most ([Analytics](https://palbase.studio/docs/analytics/overview#how-long-it-is-kept)) |

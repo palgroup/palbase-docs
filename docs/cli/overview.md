@@ -114,7 +114,7 @@ palbase env:tokens:create --minutes 120 --name coding-agent
 palbase env:tokens:create --scope machines:read,machines:logs   # only read machines and their logs
 ```
 
-Give the agent the value as `PALBASE_TOKEN`. `--scope` narrows it to `machines:read`, `machines:logs`, `machines:previews`, `machines:deploy`, `sites:deploy`, `secrets:read-names`, `apps:sync`, `auth:test-users` or `support` (`machines:deploy` and `sites:deploy` are non-production environments only). `palbase env:tokens:list` lists the live ones and `palbase env:tokens:revoke <id>` ends one at its next request. The docs an agent reads are at `/llms.txt`, with every page in one file at `/llms-full.txt`.
+Give the agent the value as `PALBASE_TOKEN`. `--scope` narrows it to the [permissions](https://palbase.studio/docs/getting-started/access-tokens#narrowing-it) you name: `analytics:read`, `flags:write`, `machines:deploy`; every module has `:read` and `:write`, and what releases is refused in a production environment. `palbase env:tokens:list` lists the live ones and `palbase env:tokens:revoke <id>` ends one at its next request. The docs an agent reads are at `/llms.txt`, with every page in one file at `/llms-full.txt`.
 
 ## Searching the docs
 

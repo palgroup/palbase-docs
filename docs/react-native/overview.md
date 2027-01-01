@@ -111,7 +111,7 @@ The plugin sets what the system asks of the app: its permissions with their word
 | `pb.analytics`, `pb.consent` | Events, screens, performance and errors, each while the person allows it ([Analytics & Consent](https://palbase.studio/docs/react-native/analytics)) |
 | `pb.config` | Remote config, and in `pb.config.content` the words and pictures you write in Studio ([Remote Config](https://palbase.studio/docs/web/flags)) |
 | `pb.socket` | Channels ([Realtime](https://palbase.studio/docs/web/realtime)) |
-| `pb.messaging` | The person's direct and group conversations, kept on the phone too ([Messaging](https://palbase.studio/docs/web/messaging)) |
+| `pb.messaging` | The person's direct and group conversations, kept on the phone too ([Messaging](https://palbase.studio/docs/web/messaging)). No app opens an [end-to-end encrypted one](https://palbase.studio/docs/messaging/encrypted#today) yet. Written against `palbase` before 0.204.0? [Moving to the New Messaging](https://palbase.studio/docs/messaging/upgrade) |
 | `pb.calls` | The person's voice and video calls ([Calls](https://palbase.studio/docs/react-native/calls)) |
 | `pb.support` | The person's tickets with your team ([Support](https://palbase.studio/docs/web/support)) |
 | `pb.ai`, `pb.voice` | Chats with the project's agents, templates, and a question asked of a model ([Agent Chats](https://palbase.studio/docs/web/chats)), and talking with an agent out loud ([Voice](https://palbase.studio/docs/react-native/voice)) |

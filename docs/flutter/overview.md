@@ -6,7 +6,7 @@
 
 It needs Flutter 3.50, iOS 18 and Android 8 (`minSdk = 26`).
 
-The version on this page is **0.3.0**.
+The version on this page is **0.3.1**.
 
 ## Quick example
 

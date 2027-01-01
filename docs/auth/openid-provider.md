@@ -63,8 +63,9 @@ Without it, `/oauth/authorize` refuses: there is nowhere to sign the person in. 
 
 1. The client sends the browser to `GET /oauth/authorize` with its `client_id`, `redirect_uri`, `scope`, `state` and PKCE challenge.
 2. The provider sends the browser to your page with `?auth_request_id=…`.
-3. Your page signs the person in, naming the `auth_request_id`, with any sign-in it offers: a password (`POST /auth/login`), a new account (`POST /auth/signup`), a provider (Google, Apple, GitHub, Microsoft: `POST /auth/oauth/transactions`, then the transaction's completion), a passkey (`POST /auth/webauthn/login/begin`, then `…/finish`), an email link (`POST /auth/magic-link`, then `…/verify`) or a phone code (`POST /auth/otp`, then `…/verify`). The answer that signs them in carries `oidc_callback_url`: where the browser goes next. A sign-in that asks for a second factor carries the request in its `mfa_token`, and the challenge's answer carries `oidc_callback_url`.
-4. From there, the provider sends the browser back to the client's `redirect_uri` with the `code`, the `state` and the issuer (`iss`). The client exchanges the code at `POST /oauth/token`.
+3. Your page says who asks, when the client asks to reach one of your servers (`resource`), and takes the person's yes: [an app the person must allow](#an-app-the-person-must-allow).
+4. Your page signs the person in, naming the `auth_request_id`, with any sign-in it offers: a password (`POST /auth/login`), a new account (`POST /auth/signup`), a provider (Google, Apple, GitHub, Microsoft: `POST /auth/oauth/transactions`, then the transaction's completion), a passkey (`POST /auth/webauthn/login/begin`, then `…/finish`), an email link (`POST /auth/magic-link`, then `…/verify`) or a phone code (`POST /auth/otp`, then `…/verify`). The answer that signs them in carries `oidc_callback_url`: where the browser goes next. A sign-in that asks for a second factor carries the request in its `mfa_token`, and the challenge's answer carries `oidc_callback_url`.
+5. From there, the provider sends the browser back to the client's `redirect_uri` with the `code`, the `state` and the issuer (`iss`). The client exchanges the code at `POST /oauth/token`.
 
 The request answers the browser that opened it and completed it, once. `/oauth/authorize` leaves a cookie on the project's address (`__Host-palbase_oauth_…`, five minutes, `SameSite=Lax`) naming the request, and the sign-in that completes it is given a secret, carried in `oidc_callback_url` (`done=`) and nowhere else. The callback answers only a browser that holds both: someone who opened a request and sent its sign-in page to another person has the cookie but never the secret, and the person who signed in has the secret but not their cookie — each is answered `400 auth_request_other_browser` and no code. Once the callback sends the browser back to the client, the request is gone; visiting it again gives nothing. So the page signs the person in within the browser the flow started in, and goes to `oidc_callback_url` there, as it is, as a top-level navigation.
 
@@ -225,6 +226,17 @@ What the client asks of the sign-in is held to it, as other providers hold it:
 A request asking for a sensitive scope (`cli:admin` by default) needs `urn:nist:800-63:aal2` the same way. A second factor's code that cannot reach the level a request needs — a recovery code, an email code — is refused before it is spent.
 
 A request no sign-in can complete, unknown, expired (five minutes after `/oauth/authorize`) or completed already, is refused when the sign-in names it: `POST /auth/login` answers `400 auth_request_invalid` before it checks the password, `POST /auth/signup` before the account is opened, `POST /auth/oauth/transactions` before the person goes to the provider, `POST /auth/webauthn/login/begin` before the person is asked for a passkey, and `POST /auth/magic-link` and `POST /auth/otp` before an email or a text is sent. Only a browser client's sign-in (`purpose: "sign_in"`) takes one; linking a provider to an account signs no one in. A request that expires while the person is at the provider or typing their code ends that sign-in with `400 auth_request_invalid`, and the client starts again. Completing a transaction again with the same body answers the same `oidc_callback_url`, and the callback answers once: two visits of it at the same moment (a double navigation, a prefetch) give one code, and the other is answered `409 auth_request_in_progress`.
+
+## An app the person must allow
+
+An AI assistant that connects to your [MCP server](https://palbase.studio/docs/backend/mcp) signs people in without being registered: its `client_id` is the address of a document that describes it, and it names the server it wants to reach as `resource`. A registered client may name one too. The person must allow such a sign-in on your page before any sign-in completes it: until then each answers `403 auth_request_approval_required`.
+
+- `GET /auth/oauth/requests/{id}`, with the publishable key, says who asks: the client's name, the host it describes itself at (`client_host`, absent for a client you registered), the host the answer goes to, whether that is the person's own device, the server it would reach (`resource`), and whether it must be allowed.
+- `POST /auth/oauth/requests/{id}/approve` is the person's yes. Send it when they press your button, never by yourself.
+
+`pb.auth.signInRequest()` in `palbase/web` does both ([The sign-in page](https://palbase.studio/docs/backend/mcp#the-sign-in-page)). Show the host beside the name: nobody checked the name.
+
+The servers a client may name are the project's `oauth_resources`, up to 20 addresses. Any other is refused at once with `invalid_target`. A token made for one is taken by that server alone, never by the project's API, and each such sign-in is a session of the person's: they see it in their list of sessions, by the app's name, and end it there.
 
 ## Signing in a device
 

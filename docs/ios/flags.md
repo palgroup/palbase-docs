@@ -180,6 +180,7 @@ The flag `palbase.debug_console`, given to one user as their own value, opens th
 
 ## Related
 
+- [Content collections](https://palbase.studio/docs/ios/content): a blog, a help center or a catalogue
 - [Remote Config in your backend](https://palbase.studio/docs/backend/flags): defining flags and giving users their own values
 - [Analytics](https://palbase.studio/docs/ios/analytics): `$flag_exposure`, and the audiences conditions read
 - [Realtime](https://palbase.studio/docs/ios/realtime): the socket the change notices travel on

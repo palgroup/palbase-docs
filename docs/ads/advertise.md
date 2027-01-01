@@ -22,6 +22,7 @@ palbase ads:own:create https://apps.apple.com/app/id6470000001
 | Title | Up to 30 characters. A banner shows only this and the icon |
 | Text | A sentence, up to 90 characters |
 | Button | Get, Open, Play, Learn more or Shop, written in the person's language |
+| What it is about | One of 14 subjects, such as games, health or money. An app's owner can leave out whole subjects. Palbase fills it in for an app from its store page and checks it in the review |
 | Icon | A square PNG, JPEG or WebP, 128 pixels or more |
 | Tall and wide picture | For a phone held upright and on its side: 600 to 4096 pixels a side, up to 5 MB |
 | Video | An MP4 (H.264, AAC) of 5 to 60 seconds, up to 50 MB |
@@ -70,7 +71,7 @@ An ad's page in Studio has its money:
 | Price of a tap | $0.05 to $20. $0.25 unless you say. A higher price is shown more |
 | Most in a day | Up to $10,000, and at least the price of one tap. $5 unless you say. The day is in UTC |
 
-**Add money** puts $20 or more on the ad from your organization's card, with an invoice, or $1 or more from what its own apps [earned](https://palbase.studio/docs/ads/live-ads#what-you-earn). Only an owner or admin of the organization can. The price and the limit can be changed at any time, without a new look.
+**Add money** puts $20 or more on the ad from your organization's card, with an invoice, or $1 or more from what its own apps [earned](https://palbase.studio/docs/ads/live-ads#what-you-earn). Only an owner or admin of the organization can. Where VAT is due on it, Studio shows the VAT and the total before you pay, worked out from your organization's billing address; the whole amount you typed goes on the ad. Money from earnings carries none. The price and the limit can be changed at any time, without a new look.
 
 The ad never spends more than it has, or than its day allows. When its money ends it stops within seconds. A phone that had already loaded it may show it for up to 10 more minutes, and those taps cost nothing. Taps that are not a person's own doing are counted and cost nothing either: the same person's again, one made before the ad could be seen, one in an app of your own.
 
@@ -87,7 +88,7 @@ palbase ads:own:money-back <id>
 
 ## Follow it
 
-An ad's page shows how often it was shown and tapped on each of the last 7 days, on which platforms and in which countries. `palbase ads:own:get <id>` prints the same. Each time counts once for you and once for the app that showed it, so both sides read the same number. You do not see the names of those apps.
+An ad's page shows how often it was shown and tapped, on which platforms and in which countries, over the last 7, 30 or 90 days. The button beside the chart downloads the days as a CSV file. `palbase ads:own:get <id>` prints the same. Each time counts once for you and once for the app that showed it, so both sides read the same number. You do not see the names of those apps.
 
 ## What it brought
 

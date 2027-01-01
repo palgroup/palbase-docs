@@ -21,7 +21,7 @@ An owner or admin opens it in Studio, on the organization's **Billing** page, by
 
 ## Linking organizations to a payment account
 
-One payment account pays for many organizations: an organization that opens an organization for each of its customers pays for all of them from one account, and bills each customer from the account's monthly report. On an organization's **Billing › Paid by**, an owner or an admin of it who also manages a payment account (an owner or an admin of the organization it is) links it to that account, or stops it being paid for. Stopped, its projects on Pay as you go go Free; what they owed until then stays the account's.
+One payment account pays for many organizations: an organization that opens an organization for each of its customers pays for all of them from one account, and bills each customer from the account's monthly report. On an organization's **Billing › Paid by**, an owner or an admin of it who also manages a payment account (an owner or an admin of the organization it is) links it to that account, or stops it being paid for. Stopped, its projects on Pay as you go go Free; what they owed until then stays the account's. Its [domain names](https://palbase.studio/docs/machines/domains#renewal) are not renewed by themselves once another account pays: turn that on again on each name's page.
 
 A linked organization's people see their own projects, plans and usage, never the account's cards or invoices. The account's **Billing › Paid organizations** lists every organization it pays for.
 

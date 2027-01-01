@@ -22,7 +22,7 @@ Every conversation has a key of its own, kept wrapped by the project's key: its 
 
 ## End-to-end encryption
 
-A standard conversation, as above, is one your project can read. An end-to-end encrypted one is opened on its people's devices alone: neither Palbase nor your project reads, searches or removes what is said in it. It is not offered to every environment yet: Studio says whether it is to yours.
+A standard conversation, as above, is one your project can read. An end-to-end encrypted one is opened on its people's devices alone: neither Palbase nor your project reads, searches or removes what is said in it. It is not offered to every environment yet: Studio says whether it is to yours. No version of the web, iOS, Android, React Native or Flutter SDK opens one yet, so leave the setting `off` until [End-to-end Encryption](https://palbase.studio/docs/messaging/encrypted#today) says that one does.
 
 Which of the two your people open is the environment's setting. Your organization's owners and admins change it in Studio (**Messaging › Encryption**), each time with their passkey; the whole team sees what it is, and who changed it when.
 

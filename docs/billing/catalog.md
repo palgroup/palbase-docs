@@ -185,7 +185,7 @@ A limit's `window` is `calendar_month` or `calendar_day` — from midnight in th
 | `plans` | How it is paid for (below): a subscription's plans, one plan for anything else. |
 | `channels` | Where it is sold — `ios`, `android`, `web` — each with what is its own there; `{}` when it is sold there as it is. At least one. |
 | `entitlements` | The entitlements it gives. A consumable gives none. |
-| `credits` | The credits it gives: per purchase for a consumable, per period for a subscription — `{ "currency", "amount" }`, and for a subscription `rollover`: `none` (a period's credits end with it) or `all` (they stay). Credits bought never end. |
+| `credits` | The credits it gives: per purchase for a consumable, per period for a subscription — `{ "currency", "amount" }`, and for a subscription `rollover`: `none` (a period's credits end with it) or `all` (they stay). Credits bought never end. [PalPay](https://palbase.studio/docs/palpay/overview#decide-what-a-product-gives) takes several kinds in one product. |
 | `quota` | How much of each limit it gives in each window: `[{ "limit", "max" }]`. A customer holding several products gets the largest. |
 | `group`, `tier` | A subscription's group — the subscriptions a customer moves between — and its level in it, 1 or more, higher is more. The App Store sells every subscription in a group. |
 | `retired` | Off sale: [what a customer bought stays](#what-a-customer-bought-stays). A plan can be retired on its own. |

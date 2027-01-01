@@ -90,13 +90,13 @@ An approved ad has **Start on Google** on its page. Studio shows every part of t
 palbase ads:google:price <id> --budget 300 --days 14
 ```
 
-It is paid at once, with an invoice, from your organization's card or from what its own apps [earned](https://palbase.studio/docs/ads/live-ads#what-you-earn). Only an owner or admin can.
+It is paid at once, with an invoice, from your organization's card or from what its own apps [earned](https://palbase.studio/docs/ads/live-ads#what-you-earn). Where VAT is due, it and the total are shown before you pay. Only an owner or admin can.
 
 Then Google looks at the ad too, usually within a business day, and it starts by itself. If Google refuses it, the ad's page says which of its rules it met: change the ad and send it again, or end it and get the money back.
 
 ## Follow it
 
-The ad's page has what Google counted: how often it was shown, tapped and, for an app, installed, by day and by country, and for a site by search word. The numbers are Google's own, read every hour. Google can lower them for a few days, when it takes out taps that were not real, and the money for those goes back on the ad.
+The ad's page has what Google counted: how often it was shown, tapped and, for an app, installed, by day and by country over 7, 30 or 90 days, and for a site by search word. The days download as a CSV file. The numbers are Google's own, read every hour. Google can lower them for a few days, when it takes out taps that were not real, and the money for those goes back on the ad.
 
 What Google took is shown apart from Palbase's fee, also to the cent in the currency Google takes it, with the number of your account at Google.
 

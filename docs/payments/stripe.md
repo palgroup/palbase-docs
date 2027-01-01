@@ -4,6 +4,8 @@
 
 Connect your environment's own Stripe account to accept international cards, 3D Secure payments, Apple Pay / Google Pay through Checkout, saved cards, recurring subscriptions, refunds, disputes, and the Stripe Customer Portal — as well as web checkouts for [Billing](https://palbase.studio/docs/billing/web).
 
+> **Note:** Payments takes no new environments: one with no account in Payments yet connects it to [PalPay](https://palbase.studio/docs/palpay/overview#connect-your-own-account).
+
 ## Connecting Stripe
 
 ### Option 1: One-click Palbase Stripe App (recommended)

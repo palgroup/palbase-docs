@@ -87,7 +87,7 @@ A push to the branch is built for a machine **when it changes a file in what tha
 | `README.md` | — | — | built |
 | `serverless/x.ts` | — (not `server/`) | — | built |
 
-A push that changes nothing a machine is built from leaves it as it runs, and does not count against the project's builds for the day. A machine built from the repository's root is built by every push.
+A push that changes nothing a machine is built from leaves it as it runs, and uses none of the project's build minutes. A machine built from the repository's root is built by every push.
 
 Where GitHub's account of a push may not be everything it changed, every machine built from the branch is built: a forced push, a branch's first push, a push of 2,048 commits or more, and a commit that names no files (an empty commit among them) or 3,000 or more.
 

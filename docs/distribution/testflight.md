@@ -118,6 +118,13 @@ palbase stores:actions:confirm <action id> --hash <hash> -E main
 
 `no` says the app uses no encryption beyond HTTPS and what iOS provides. Once the plan is confirmed, the delivery goes on to `ready`. In Studio, **Answer export compliance** on the package's page plans it, and **Actions** confirms it.
 
+The question is about all that the app contains, [the libraries it links](https://developer.apple.com/documentation/security/complying-with-encryption-export-regulations) included. These parts of Palbase bring an encryption library of their own, beside what iOS provides:
+
+- **Calls and voice**: `PalbaseCalls` and `PalbaseVoice`, Flutter's `palbase_calls` and `palbase_voice`, and React Native's `calls` and `voice`. The library is WebRTC's, and encrypts what is said and shown.
+- **Messaging and support**: `PalbaseMessaging` and `PalbaseSupport` from palbase-swift 0.94.0 on, and Flutter's `palbase_messaging` and `palbase_support`, which take them. The library is for [end-to-end encrypted conversations](https://palbase.studio/docs/messaging/encrypted), and is there though no app opens one yet.
+
+Their algorithms are industry-standard ones. For those Apple lists one document, a [French encryption declaration](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption), and only where the app is on the App Store in France. The answer is yours to determine: [Apple's overview](https://developer.apple.com/help/app-store-connect/manage-app-information/overview-of-export-compliance) says how.
+
 ### What testers read
 
 `--what-to-test` sets the note with the delivery. `palbase stores:what-to-test:set <package id> --text <text>` changes it once Apple holds the build (`409 build_not_at_apple` before), in the app's primary locale or `--locale`'s: 4000 characters at most.

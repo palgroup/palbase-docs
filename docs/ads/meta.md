@@ -73,13 +73,13 @@ An approved ad has **Start on Instagram and Facebook** on its page. Studio shows
 palbase ads:meta:price <id> --budget 300 --days 14
 ```
 
-It is paid at once, with an invoice, from your organization's card or from what its own apps [earned](https://palbase.studio/docs/ads/live-ads#what-you-earn). Only an owner or admin can.
+It is paid at once, with an invoice, from your organization's card or from what its own apps [earned](https://palbase.studio/docs/ads/live-ads#what-you-earn). Where VAT is due, it and the total are shown before you pay. Only an owner or admin can.
 
 Then Meta looks at the ad too, usually within a day, and it starts by itself. If Meta refuses it, the ad's page says why: change the ad and send it again, or end it and get the money back.
 
 ## Follow, change and end it
 
-The ad's page has what Meta counted, by day and by country, read every hour. Meta can lower the numbers for a few days, when it takes out taps that were not real, and the money for those goes back on the ad. What Meta took is shown apart from Palbase's fee.
+The ad's page has what Meta counted, by day and by country over 7, 30 or 90 days, read every hour. The days download as a CSV file. Meta can lower the numbers for a few days, when it takes out taps that were not real, and the money for those goes back on the ad. What Meta took is shown apart from Palbase's fee.
 
 ```bash
 palbase ads:meta
@@ -88,6 +88,17 @@ palbase ads:meta:money <id>
 ```
 
 What people did after the tap is under **Brought so far**, as for [an ad in apps](https://palbase.studio/docs/ads/advertise#what-it-brought), and what your own sales would change of the ad is under [Suggestions](https://palbase.studio/docs/ads/advertise#what-to-change-of-it). Both need Palbase Analytics on your site.
+
+### Meta learns who signs up and who buys
+
+Meta shows an ad to the people likeliest to tap it. Palbase also tells it which taps became a sign-up or a sale, so that it can look for people likelier to do that. There is nothing to turn on. **Learns from** on the ad's page counts what Meta was told in the last 30 days.
+
+- Your site needs `palbase` 0.203.2 or later, with [Palbase Analytics](https://palbase.studio/docs/web/analytics) in it. Sales are those paid through PalPay.
+- Meta is told of a visitor only when they [allowed](https://palbase.studio/docs/web/consent) both `ads_measurement` and `ads_personalization` themselves. It asks for more than Google does because Meta may also use what it is told to choose the ads of others. What a site starts with before anybody chose does not count.
+- It gets its own number of the tap, that it became a sign-up or a sale, when, what the sale was worth in US dollars, the page your ad opens and the name and version of the person's browser. It gets no name, no address and nothing of what was bought.
+- It is told a day after the tap or later, and once: a later purchase or a refund does not change it.
+
+From 50 in one week that Meta itself counted, the ad goes to the people likeliest to buy, or to sign up when the sales are fewer. Meta looks at the ad again as it changes over, and the ad needs at least a week left to run. Before that it goes for the most taps your budget buys. Say in your site's privacy policy that Meta is told this. [Meta's business tools terms](https://www.facebook.com/legal/businesstech) apply.
 
 Editing, adding to the budget, pausing and ending work as for [an ad on Google](https://palbase.studio/docs/ads/google#change-pause-and-end-it). An ad ends on its last day too, or when its budget is spent, and seven days later what Meta did not take goes back where it came from.
 

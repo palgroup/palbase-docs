@@ -214,6 +214,10 @@ func continueAsGuest() async throws {
 
 `signInAnonymously(locale:)` (`POST /auth/anonymous`) makes an account with no email or password and signs it in on this device. Its session is held and renewed like any other, and what the guest buys or writes is theirs. The project turns guests on (the auth setting `anonymous_sign_ins`); off, the call is refused with `403 anonymous_sign_ins_disabled`.
 
+While a guest is [banned](https://palbase.studio/docs/auth/users#banning), the call throws `user_banned` on their device and makes no other guest. Once the ban is lifted, it signs in the same guest.
+
+The keychain cannot be read before the device's first unlock after a restart. The call then throws `keychain_unavailable` and makes no guest. Call it again later: whoever was signed in on the device still is.
+
 A guest becomes an account, keeping its id, with an address and a password: `pb.auth.api.convertAnonymousUser(body: .init(email:password:))` mails a code to the address (`POST /auth/anonymous/convert`), and `pb.auth.api.verifyAnonymousConversion(body: .init(code:))` confirms it.
 
 ## Passkeys

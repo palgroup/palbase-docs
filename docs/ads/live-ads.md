@@ -37,6 +37,16 @@ Palbase chooses among the ads that fit the placement, the platform and the count
 - A full-screen spot shows a picture that fits the way the screen is held, or a video.
 - A rewarded spot shows only ads that have a video.
 
+## Leave ads out
+
+**Ads → Ads shown** lists every live ad your apps showed in the last 7 or 30 days: who advertises it, what it opens, how often it was shown and tapped, and what it brought. An ad of another network is named by the site it opens.
+
+- **Block** beside an ad keeps its advertiser out of all your apps, whatever else they advertise. Of another network's ad it blocks the site.
+- **Block a site** does the same for a site you name, with its subdomains. No ad that opens it is shown, whoever advertises it.
+- **Kinds you do not want** leaves out ads about whole subjects: business, dating, education, entertainment, food, games, health, money, news, religion, shopping, technology and travel. Once you choose one, an ad that does not say what it is about is left out too.
+
+It holds from the next ad on, in every app of the environment, and **Unblock** takes it back. The fewer ads may show, the less a placement can earn.
+
 ## What you earn
 
 | The ad | What it brings | What you get |
@@ -45,7 +55,7 @@ Palbase chooses among the ads that fit the placement, the platform and the count
 | Another network's | What the network pays for showing it | 70%, once the network has paid |
 | Palbase's own | Nothing | Nothing |
 
-Some taps earn nothing: the same person's again, one made before the ad could be seen, one from a test device, and one whose phone or browser did not show it is a real one with your app on it. **Ads → Earnings** shows how many there were, and why.
+Some taps earn nothing: the same person's again, one made before the ad could be seen, one from a test device, and one whose phone or browser did not show it is a real one with your app on it. **Ads → Earnings** shows how many there were, and why. Under **Where it came from** it splits a month by app, placement, country or day, and downloads the split as a CSV file.
 
 - An iPhone app proves itself through App Attest and needs nothing from you.
 - An Android app needs its [signing certificate](https://palbase.studio/docs/apps/overview) in **Apps**. Without one its ads show and earn nothing.

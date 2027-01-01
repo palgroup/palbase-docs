@@ -4,7 +4,7 @@
 
 Use a content collection for a blog, a help centre or anything else you keep adding entries to. You describe the fields once in a file. Each entry then has its own draft, translations, publication and history. For a fixed set of titles, buttons and images, use [translations](https://palbase.studio/docs/cli/remote-config#publish-a-translation) instead.
 
-Collections are managed from the CLI and the project's management API. The app SDKs do not read published entries yet.
+This page manages collections from the CLI. Your app reads the published entries on the [web](https://palbase.studio/docs/web/content), [iOS](https://palbase.studio/docs/ios/content) and [Android](https://palbase.studio/docs/android/content), and the people you choose can edit them in a panel of your own.
 
 Start in staging. Give scripts both `-P` and `-E` and use `--json --non-interactive`. Developers can save and review drafts. Applying a schema, publishing, unpublishing, restoring and archiving need an administrator.
 
@@ -40,7 +40,7 @@ palbase remote:content:schema:apply --if-version 0 -E staging
 }
 ```
 
-A field with `localized` has a value for each language. Every language shares the others. A required field can stay empty in a draft and is checked when you publish. `id`, `locale`, `revision`, `publishedAt` and `updatedAt` are on every entry already, so leave them out.
+A field with `localized` has a value for each language. Every language shares the others. A required field can stay empty in a draft and is checked when you publish. `id`, `locale`, `revision`, `publishedAt` and `updatedAt` are on every entry already, so leave them out. `included` is taken too.
 
 `schema:diff` shows the active version, which you pass to `--if-version`. If a colleague applied another schema in the meantime, your file is refused and theirs stays. Applying the same file twice changes nothing.
 
@@ -79,6 +79,42 @@ When `ready` is `false`, `issues` names each language and field that stops the p
 
 If a response is lost, run the same `publish` command again. It takes effect once and returns the same release.
 
+## Test two versions of an entry
+
+Publish the entry first. Then save the other version as a draft in every published language and keep it as a candidate:
+
+```sh
+palbase remote:content:entries:review posts "$ENTRY_ID" --locale en,tr --revision 6 --json -E staging
+palbase remote:content:entries:prepare posts "$ENTRY_ID" --locale en,tr --revision 6 --review "$REVIEW" --json -E staging
+```
+
+Readers keep getting the published entry. The answer holds the numbers an experiment asks for. `published` goes under variant `a`, `candidate` under `b`, and `published.revision` is also `expected_revision`:
+
+```json
+{
+  "key": "reader_intro",
+  "unit": "user",
+  "variants": [{ "key": "a", "weight": 50 }, { "key": "b", "weight": 50 }],
+  "targets": [
+    { "type": "entry", "collection": "posts", "id": "5b0f3b0e-8a39-4c2b-9d8e-2f6a1c7d4e10", "expected_revision": 4,
+      "values": {
+        "a": { "release": 7, "revision": 4 },
+        "b": { "release": "9c1d5a52-6e0b-4d8f-a1c3-7b2e4f6a8d90", "revision": 6 }
+      } }
+  ],
+  "exposure": "reader_intro_visible",
+  "goal": { "event": "article_saved", "window_days": 7 }
+}
+```
+
+Add a parameter or a translated text to `targets` and each person gets all of it from one variant. Check, start and read the results as for [a plan and its button](https://palbase.studio/docs/cli/remote-config#change-a-plan-and-its-button-together).
+
+- The candidate needs every published language and the same slug. Order, filters and dates stay those of the published entry.
+- While the experiment runs you can edit drafts. Publishing, restoring and unpublishing the entry are refused until it is stopped.
+- After you publish the entry again, prepare the candidate again.
+- An entry target is always Live. It cannot be in an experiment with a Next launch group.
+- An app needs `palbase` 0.208.0, palbase-swift 0.95.0 or palbase-android 0.77.0. An earlier version shows what is published for every target of the experiment.
+
 ## Take back a publication
 
 ```sh
@@ -93,6 +129,32 @@ Restoring publishes an earlier release again in the languages you name. Drafts, 
 If the response to `restore` or `unpublish` is lost, the error names a `--review`. Run the same command with it to get the original receipt.
 
 A published entry that others require cannot be unpublished. Once every language is unpublished, `entries:archive` takes the entry out of the lists. `entries:archive --undo` brings it back.
+
+## Let users of your app edit
+
+```sh
+palbase remote:content:access:grant --user ece@example.com --collection posts --locale en --role editor -E staging
+palbase remote:content:access:list --collection posts -E staging
+palbase remote:content:access:revoke --user ece@example.com --collection posts --locale en -E staging
+```
+
+The user has an account in your app and none in Palbase. An address they have not confirmed is refused with `email_not_confirmed`, because anyone could have signed up with it. An `editor` saves drafts in that language. A `publisher` also publishes, unpublishes and restores. Add `--shared` to let them change the fields every language shows. `--resource` in place of `--collection` gives one [translated text or image](https://palbase.studio/docs/cli/remote-config#publish-a-translation) by its key.
+
+A revoked right is refused from the next call on, in tabs that are already open too. [Build the panel](https://palbase.studio/docs/web/content#let-your-customers-edit) in your own app.
+
+## Move entries
+
+```sh
+palbase remote:content:entries:export posts --out posts.json -E staging
+palbase remote:content:entries:import posts --file posts.json --dry-run -E main
+palbase remote:content:entries:import posts --file posts.json --plan "$PLAN" -E main
+```
+
+The file holds the current drafts in every language. The dry run shows what each entry would become and prints a `plan`. Importing with it does exactly that, and is refused if the file or the environment changed since. The entries arrive as drafts with the same ids. Nothing is published or deleted.
+
+A draft that says something else in the target is left alone and reported. `--update` replaces it. The file names images by their place in Storage: copy the files with `palbase storage:cp`.
+
+You can write such a file from another system. Its own ids always stand for the same entry, so importing again updates the entries it made.
 
 ## Generate types
 

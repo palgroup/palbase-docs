@@ -4,6 +4,8 @@
 
 An environment can connect multiple payment channels simultaneously — for example `iyzico_tr` for Turkish Lira cards with installments and 3DS, and `stripe_global` for international USD/EUR payments — and route every PaymentIntent deterministically by currency, country, or payment kind.
 
+> **Note:** Payments takes no new environments: one with no account in Payments yet connects it to [PalPay](https://palbase.studio/docs/palpay/overview#connect-your-own-account).
+
 ## Managing channels
 
 Use Studio (**Payments › Channels**) or the CLI:

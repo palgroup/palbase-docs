@@ -58,7 +58,7 @@ export class AdRewards {
 
 - The ad has to run its whole time, counted from when it came on the screen. Closing it early gives nothing: the person is asked first, and the video waits for the answer.
 - One ad gives one reward, however often it is asked for.
-- A person gets at most `--per-day` rewards a day from a placement. A day starts at midnight UTC.
+- A person gets at most `--per-day` rewards a day from a placement. A day starts at midnight UTC. Credits a person got as a guest count too, once the guest is [linked to their account](https://palbase.studio/docs/palpay/overview#bring-a-guests-purchases-to-their-account).
 - One ad at a time. Of two ads run side by side, one gives its reward.
 - If the network drops at the end, `rewarded` is still true. The app claims the reward again the next time ads are used, for up to 2 days.
 
@@ -70,7 +70,7 @@ export class AdRewards {
 |---|---|
 | `given` | PalPay added the credits, or the reward is your app's and the ad ended |
 | `waiting` | PalPay has not answered yet. Palbase keeps trying, and adds the credits once |
-| `refused` | The credits cannot be added: the catalog has the credit no longer, or the person's account is gone |
+| `refused` | The credits cannot be added: the catalog has the credit no longer, the person's account is gone, or they had the day's rewards as a guest before |
 
 Your server reads the same list:
 

@@ -52,6 +52,8 @@ The calls go from the browser straight to the project's address, which answers a
 
 An event is the signed-in user's when someone is signed in, and this browser's anonymous visitor's otherwise; once they sign in, their anonymous history is theirs. A session is half an hour without an event.
 
+What could not be sent — no network, a project that could not answer — is kept and goes by itself: after 5 seconds, 30 seconds and then every 2 minutes, when the page is come back to, when the network is, and on the next page. An event keeps the time it happened, and is counted once however often it is sent. Up to 1,000 events and 1,000 timings wait; past them the oldest go first. Where the session is kept in memory, so is what waits.
+
 What the client reads on its own goes as the page's **route**, not its address: no query, no fragment, and a path segment that is not a word of the route (a number, an id, an email, a token) becomes `:id`. `/orders/8f1c…/receipt?token=…` is sent as `/orders/:id/receipt`. The browser's referrer is cut the same way, since on a same-site arrival it is the whole previous address. What your code passes to `page()` is sent as you passed it. To send an address of your own the same way, pass it through `routeOf` from `palbase/web`: ``pb.analytics.page({ referrer: `${location.origin}${routeOf(previousPath)}` })``.
 
 The browser's own measures, once started:
@@ -70,7 +72,7 @@ The client makes these calls for you. They are the analytics module's, with the 
 
 | Call | What it is | Body |
 |---|---|---|
-| `POST /analytics/capture` | One event | `{ event, distinct_id, properties?, session_id?, app_version?, timestamp?, sent_at? }` |
+| `POST /analytics/capture` | One event | `{ event, distinct_id, event_id?, resent?, properties?, session_id?, app_version?, timestamp?, sent_at? }` |
 | `POST /analytics/batch` | Up to 100 events, 3 MiB | `{ events: [<capture bodies>] }` |
 | `POST /analytics/page` | A `$pageview` | `{ distinct_id, url, title?, referrer?, properties?, session_id?, … }` |
 | `POST /analytics/screen` | A `$screen` | `{ distinct_id, screen_name, properties?, session_id?, … }` |
@@ -82,6 +84,7 @@ The client makes these calls for you. They are the analytics module's, with the 
 - **`event`**: a letter or `$`, then letters, digits and `_.:-$`, 64 characters at most.
 - **`distinct_id`**: who did it, 256 characters at most, with no NUL character. With a user's token the user's id is the distinct id, whatever the body says, so a signed-in user's events are theirs however the app wrote them.
 - **`properties`** and **`traits`**: 100 at most, 8 KiB each as JSON, 32 KiB in all.
+- **`event_id`** and **`resent`** (capture and batch): the event's own id, a UUID you make once (`400 invalid_event_id` for anything else), and `true` when an earlier request that carried it was never answered. Sent again with both, however much later, the event is kept once. Without an id the server makes one.
 - **`timestamp`** and **`sent_at`**: unix milliseconds on the device's clock. The difference between `sent_at` and the server's clock is the device clock's error, and it is taken off `timestamp`. An event queued offline keeps its own `timestamp` and gets a fresh `sent_at` when it goes out.
 - **`identify`'s `anonymous_id`** and **`alias`'s `from`**: the id linked to the person. Its history before is theirs, and if they are deleted, it goes too. An app links only to its signed-in user (with their token); with no one signed in it links none (`400 distinct_id_not_yours`). A user's id is never linked to another person (`400 invalid_distinct_id`). `$identify` and `$alias` are not sent through `capture` or `batch` (`400 reserved_event_name`).
 - **`user_id`** (capture and batch): your server, with its secret key, says whose an event is — something a user did that your backend saw (a document approved, an order shipped). The event is that user's, as if their app had sent it signed in: on their timeline (source `server`), in their funnels, and acted on by their [journeys](https://palbase.studio/docs/backend/journeys#from-your-backend). `distinct_id` may be left out then. An app's event is its signed-in user's: one that names `user_id` is refused (`400 invalid_user_id`).

@@ -124,6 +124,10 @@ pb.auth.refreshSession() // the next tokens no longer say is_anonymous
 
 The project must have turned guests on (its `anonymous_sign_ins` setting): otherwise sign-in is refused with `403 anonymous_sign_ins_disabled`. Until the code is redeemed the account is still a guest, and five wrong codes end the conversion.
 
+While a guest is [banned](https://palbase.studio/docs/auth/users#banning), `signInAnonymously` throws `user_banned` on their device and makes no other guest. Once the ban is lifted, it signs in the same guest.
+
+When the device's keystore does not answer, `signInAnonymously` throws `store_unavailable` and makes no guest. Call it again later: whoever was signed in on the device still is.
+
 ## Second factors
 
 A sign-in that needs a second factor answers `MfaRequired(mfaToken, factors)`. Finish it with one of these, each of which starts the session and returns the user:

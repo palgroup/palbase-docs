@@ -33,7 +33,7 @@ Studio, the CLI and the Auth API read and update the same environment.
 
 The pages of this section:
 
-- [Sign-in Providers](https://palbase.studio/docs/auth/providers): email, phone, Google, Apple, GitHub and Microsoft, and guest accounts.
+- [Sign-in Providers](https://palbase.studio/docs/auth/providers): email, phone, Google, Apple, GitHub and Microsoft, Apple's Game Center and Google Play Games for games, and guest accounts.
 - [Users & Roles](https://palbase.studio/docs/auth/users): the users list, banning, signing out, deleting and exporting a user, roles, and bringing users over from another project.
 - [Blocking Hooks](https://palbase.studio/docs/auth/hooks): an endpoint of yours that auth asks, and waits for, before a sign-up, a sign-in or a token.
 - [Audit Trail](https://palbase.studio/docs/auth/audit): who did what, chained so a change to the record shows.
@@ -135,7 +135,7 @@ The order in which they are used, and the pages your site needs, are in [Where e
 | `max_concurrent_sessions` | `0` | The most live sessions one user may hold; `0` is no limit. |
 | `concurrent_session_strategy` | `revoke_oldest` | Past the limit: end the user's oldest sessions (`revoke_oldest`), or refuse the new sign-in with `409 max_sessions_reached` (`deny_new`). |
 | `session_device_binding` | `false` | A session belongs to the device it was opened on: a refresh from another device, browser or operating system ends it. A change of network is only recorded in the audit trail. |
-| `inactive_user_days` | `0` | Ban accounts with no sign-in, refresh or session activity for this many days, with the reason `inactive`: `0` is never, otherwise 30 to 3650. Test users are left alone; unbanning lets them back in. |
+| `inactive_user_days` | `0` | Ban accounts with no sign-in, refresh or session activity for this many days, with the reason `inactive`: `0` is never, otherwise 30 to 3650. Test users are left alone; [unbanning](https://palbase.studio/docs/auth/users#banning) lets them back in, and the days are counted anew from then. |
 
 A refresh token is used once: each refresh answers a new pair. An app that never received the answer sends the same refresh token again, and stays signed in as long as the token that replaced it was not used:
 
@@ -144,6 +144,10 @@ A refresh token is used once: each refresh answers a new pair. An app that never
 - later, any other session gets another new refresh token for a day after the first answer, and the one answered before stops working.
 
 A refresh token presented again in any other case, or one that stopped working, ends the session: someone else holds a copy of it.
+
+A [guest](https://palbase.studio/docs/auth/providers#guests) has no way back but their session. One that is bound to a key of the device goes on for as long as that device signs its requests: past the end of its refresh token, and with one that was used before, so that a lost answer or a phone restored from a backup ends nothing. Each refresh still answers a new one. Where you set `refresh_token_ttl_seconds`, a guest's session ends with it as any other does. Once the guest is an account, the session is as any other.
+
+`POST /auth/token/revoke` ends the session of a refresh token. For one that is bound to a key it wants that key's signature too (`401 invalid_dpop_proof`), so a copied refresh token cannot sign anybody out.
 
 ### Passkeys
 
@@ -191,7 +195,7 @@ Those two, and [Have I Been Pwned](https://haveibeenpwned.com), are connected wi
 
 `app_attest_mode` is `off` (the default), `monitor` or `enforce`: the switch of the backend routes marked `attest: true` ([Device attestation](https://palbase.studio/docs/backend/authentication#device-attestation)), read by the environment's machines every 30 seconds. `monitor` and `enforce` need an iOS or Android app registered with the environment (`palbase apps:env:set`).
 
-Auth enrols a device when the app proves it: an iOS device's App Attest key (`POST /auth/devices/attest/ios`), or an Android device's Keystore key, whose attestation chain must end in one of Google's hardware attestation roots with no certificate on Google's revocation list, the key in the phone's secure hardware, the phone locked with a verified boot, and the app the registered package signed with a registered certificate (`POST /auth/devices/attest/android`). Both take the challenge of `POST /auth/devices/challenge` and need no session. The three are limited to 10 calls in 15 minutes per installation (or signed-in user) at an address, and 600 per address over every installation behind it: one install retrying does not stop the next phone behind the same carrier's address. Past either: `429 rate_limit_exceeded` with `Retry-After`, which the SDKs report as `enrolment_rate_limited`. Auth verifies a request's proof when a server asks it to (`POST /admin/attest/devices/assert`, with the secret key; a passing verdict names the device, its `device_id` and `platform`), and answers the mode at `GET /admin/attest/devices/attest-policy` and the last hours' counts at `GET /admin/attest/devices/observations`. Palbase's iOS and Android SDKs do the enrolment and the proofs by themselves.
+Auth enrols a device when the app proves it: an iOS device's App Attest key (`POST /auth/devices/attest/ios`), or an Android device's Keystore key, whose attestation chain must end in one of Google's hardware attestation roots with no certificate on Google's revocation list, the key in the phone's secure hardware, the phone locked with a verified boot, and the app the registered package signed with a registered certificate (`POST /auth/devices/attest/android`). Both take the challenge of `POST /auth/devices/challenge` and need no session. The three are limited to 10 calls in 15 minutes per installation (or signed-in user) at an address: past that, `429 rate_limit_exceeded` with `Retry-After`, which the SDKs report as `enrolment_rate_limited`. An address has no limit over its installations, since a carrier puts thousands of phones behind one: past 1,500 calls in 15 minutes each further one answers a [proof of work](https://palbase.studio/docs/web/auth#proof-of-work) first. Auth verifies a request's proof when a server asks it to (`POST /admin/attest/devices/assert`, with the secret key; a passing verdict names the device, its `device_id` and `platform`), and answers the mode at `GET /admin/attest/devices/attest-policy` and the last hours' counts at `GET /admin/attest/devices/observations`. Palbase's iOS and Android SDKs do the enrolment and the proofs by themselves.
 
 ## Signing keys
 

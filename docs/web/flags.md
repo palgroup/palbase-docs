@@ -206,6 +206,7 @@ A read never throws: it answers the fallback. `refresh()` rejects with a `Palbas
 
 ## Related
 
+- [Content collections](https://palbase.studio/docs/web/content) — a blog, a help center or a catalogue
 - [Remote Config in your backend](https://palbase.studio/docs/backend/flags) — defining flags and giving users their own values
 - [Realtime](https://palbase.studio/docs/web/realtime) — the socket the change notices travel on
 - [Consent](https://palbase.studio/docs/web/consent) — personalization, which audience conditions need

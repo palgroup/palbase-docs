@@ -37,7 +37,9 @@ Nothing is collected for a key the person has not granted, and nothing for one w
 
 Every event, screen and session start carries `$locale`, the app's locale (`Locale.current`: the language the person set for the app in Settings, else the device's, with the region); an event that names its own `$locale` keeps it. An audience's `language` condition reads it ([Audiences](https://palbase.studio/docs/web/analytics#audiences)).
 
-An event is held for up to 5 seconds, or until 20 are held, and they go together; what is held when the app goes to the background goes then, and what is held when it closes offline is kept on disk and sent at the next launch. With no one signed in, events are an anonymous id's, made the first time one is needed; after a sign-in they are the user's, and the anonymous id's are tied to them. A session is a run of events with no gap of 30 minutes.
+An event is held for up to 5 seconds, or until 20 are held, and they go together; what is held when the app goes to the background goes then. What could not be sent — no network, a project that could not answer — waits on the device and goes by itself: after 5 seconds, 30 seconds and then every 2 minutes while the app runs, when the app comes back to the front, and at its next launch. An event keeps the time it happened, and is counted once however often it is sent. Up to about 1,000 events and 1,000 timings wait; past them the oldest go first.
+
+With no one signed in, events are an anonymous id's, made the first time one is needed; after a sign-in they are the user's, and the anonymous id's are tied to them. A session is a run of events with no gap of 30 minutes.
 
 ## The person's properties
 

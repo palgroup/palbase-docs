@@ -18,7 +18,7 @@
 > also does client apps, payment channels, the IAP catalog, environments and
 > tokens.
 
-SDKs these pages teach: palbase 0.203.1, palbase-android 0.74.1, palbase-swift 0.91.1, palbase_flutter 0.3.0
+SDKs these pages teach: palbase 0.208.0, palbase-android 0.78.0, palbase-swift 0.95.0, palbase_flutter 0.3.1
 
 Every page is named below. What each one covers is in its section's index — the first link of each section — one fetch further.
 
@@ -27,6 +27,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [Getting Started: what each page covers](https://palbase.studio/llms/getting-started.txt)
 - [Introduction](https://palbase.studio/docs/getting-started/introduction)
 - [Quickstart](https://palbase.studio/docs/getting-started/quickstart)
+- [Palbase in AI Assistants](https://palbase.studio/docs/getting-started/mcp)
 - [Organizations](https://palbase.studio/docs/getting-started/organizations)
 - [Architecture](https://palbase.studio/docs/getting-started/architecture)
 - [Project Structure](https://palbase.studio/docs/getting-started/project-structure)
@@ -73,6 +74,7 @@ Every page is named below. What each one covers is in its section's index — th
 - [AI](https://palbase.studio/docs/backend/ai)
 - [AI on Your Own Machines](https://palbase.studio/docs/backend/ai-machines)
 - [AI Variables & Secrets](https://palbase.studio/docs/backend/ai-env)
+- [MCP Servers](https://palbase.studio/docs/backend/mcp)
 - [Webhooks](https://palbase.studio/docs/backend/webhooks)
 - [Event Hooks](https://palbase.studio/docs/backend/hooks)
 - [Cron](https://palbase.studio/docs/backend/cron)
@@ -92,8 +94,10 @@ Every page is named below. What each one covers is in its section's index — th
 - [Uploads](https://palbase.studio/docs/web/uploads)
 - [Videos](https://palbase.studio/docs/web/videos)
 - [Remote Config](https://palbase.studio/docs/web/flags)
+- [Content collections](https://palbase.studio/docs/web/content)
 - [Realtime](https://palbase.studio/docs/web/realtime)
 - [Messaging](https://palbase.studio/docs/web/messaging)
+- [Encrypted Conversations](https://palbase.studio/docs/web/encrypted-messaging)
 - [Support](https://palbase.studio/docs/web/support)
 - [Calls](https://palbase.studio/docs/web/calls)
 - [Gateways](https://palbase.studio/docs/web/gateways)
@@ -114,9 +118,11 @@ Every page is named below. What each one covers is in its section's index — th
 - [Gateways](https://palbase.studio/docs/ios/gateways)
 - [Realtime](https://palbase.studio/docs/ios/realtime)
 - [Messaging](https://palbase.studio/docs/ios/messaging)
+- [Encrypted Conversations](https://palbase.studio/docs/ios/encrypted-messaging)
 - [Support](https://palbase.studio/docs/ios/support)
 - [Calls](https://palbase.studio/docs/ios/calls)
 - [Remote Config](https://palbase.studio/docs/ios/flags)
+- [Content collections](https://palbase.studio/docs/ios/content)
 - [Ads](https://palbase.studio/docs/ios/ads)
 - [Simulators](https://palbase.studio/docs/ios/simulators)
 - [Analytics](https://palbase.studio/docs/ios/analytics)
@@ -138,9 +144,11 @@ Every page is named below. What each one covers is in its section's index — th
 - [Gateways](https://palbase.studio/docs/android/gateways)
 - [Realtime](https://palbase.studio/docs/android/realtime)
 - [Messaging](https://palbase.studio/docs/android/messaging)
+- [Encrypted Conversations](https://palbase.studio/docs/android/encrypted-messaging)
 - [Support](https://palbase.studio/docs/android/support)
 - [Calls](https://palbase.studio/docs/android/calls)
 - [Remote Config](https://palbase.studio/docs/android/flags)
+- [Content collections](https://palbase.studio/docs/android/content)
 - [Ads](https://palbase.studio/docs/android/ads)
 - [Simulators](https://palbase.studio/docs/android/simulators)
 - [Analytics](https://palbase.studio/docs/android/analytics)
@@ -295,6 +303,8 @@ Every page is named below. What each one covers is in its section's index — th
 
 - [Messaging: what each page covers](https://palbase.studio/llms/messaging.txt)
 - [Overview](https://palbase.studio/docs/messaging/overview)
+- [End-to-end Encryption](https://palbase.studio/docs/messaging/encrypted)
+- [Moving to the New Messaging](https://palbase.studio/docs/messaging/upgrade)
 
 ## Calls
 
@@ -344,6 +354,21 @@ Every page is named below. What each one covers is in its section's index — th
 
 - [Games: what each page covers](https://palbase.studio/llms/games.txt)
 - [Games](https://palbase.studio/docs/games/overview)
+- [Your first match](https://palbase.studio/docs/games/first-match)
+- [Inside a match](https://palbase.studio/docs/games/in-a-match)
+- [Shots](https://palbase.studio/docs/games/shots)
+- [Find a match](https://palbase.studio/docs/games/find-a-match)
+- [Play with friends](https://palbase.studio/docs/games/play-with-friends)
+- [Sign players in](https://palbase.studio/docs/games/sign-in)
+- [Saves](https://palbase.studio/docs/games/saves)
+- [Rankings, friends, invites](https://palbase.studio/docs/games/social)
+- [Players talk to each other](https://palbase.studio/docs/games/voice)
+- [Sell in a game](https://palbase.studio/docs/games/purchases)
+- [Ads in a game](https://palbase.studio/docs/games/ads)
+- [Call your backend](https://palbase.studio/docs/games/backend-calls)
+- [What happens when](https://palbase.studio/docs/games/what-happens-when)
+- [Test a match](https://palbase.studio/docs/games/test-a-match)
+- [Limits](https://palbase.studio/docs/games/limits)
 
 ## Simulators
 

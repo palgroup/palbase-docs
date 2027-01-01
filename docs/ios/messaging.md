@@ -2,14 +2,18 @@
 
 # Messaging
 
-`pb.messaging` is the signed-in person's conversations on iOS: their list, each conversation's timeline and its threads, as `@Observable` objects SwiftUI draws, kept in the app's SQLite between launches and current over the project's socket. The app writes; it opens no socket, appends nothing and syncs nothing itself. With the notification service extension, a message that arrives while the app is closed is already on the phone when it opens. What the module is — history, encryption, timers, moderation, prices — is [Messaging](https://palbase.studio/docs/messaging/overview).
+`pb.messaging` is the signed-in person's conversations on iOS: their list, each conversation's timeline and its threads, as `@Observable` objects SwiftUI draws, kept in the app's SQLite between launches and current over the project's socket. The app writes; it opens no socket, appends nothing and syncs nothing itself. With the notification service extension, a message that arrives while the app is closed is already on the phone when it opens. What the module is — history, encryption, timers, moderation, prices — is [Messaging](https://palbase.studio/docs/messaging/overview). An app that used `pb.messaging` before it had this shape moves over with [Moving to the New Messaging](https://palbase.studio/docs/messaging/upgrade#ios), which says from which version on it has.
+
+> **Note:** The calls have room for end-to-end encrypted conversations, and no app opens one yet: every conversation on this page is a standard one today. What an encrypted one adds, once a version opens them, is in [Encrypted Conversations](https://palbase.studio/docs/ios/encrypted-messaging).
 
 ## Install
 
-Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.91.1 or later:
+Add `https://github.com/palgroup/palbase-swift` with Swift Package Manager, at 0.95.0 or later:
 
 - the app's target: `Palbase` and `PalbaseMessaging`;
 - the notification service extension's target (below): `PalbaseMessagingNotificationService`.
+
+`PalbaseMessaging` carries the encryption library of the conversations that no app opens yet, and `PalbaseSupport`, which is built on it, does too. App Store Connect asks about it: [Export compliance](https://palbase.studio/docs/distribution/testflight#export-compliance).
 
 ## Quick example
 
@@ -40,9 +44,11 @@ struct Chat: View {
         VStack {
             List(view.entries) { entry in
                 switch entry {
-                case .message(let m): Text(m.text ?? "a file")
-                case .pending(let item): Text(item.request.text ?? "a file").foregroundStyle(.secondary) // on its way
-                @unknown default: EmptyView()   // a kind of entry a later SDK adds
+                case .message(let m), .unverified(let m): Text(m.text ?? "a file")
+                case .pending(_, let m): Text(m.text ?? "a file").foregroundStyle(.secondary) // on its way
+                case .system: Text("The conversation changed").font(.footnote)   // a name changed, somebody joined
+                case .security: Text("The security of this chat changed").font(.footnote)   // in an encrypted one alone: none today
+                @unknown default: EmptyView()   // a kind of line a later SDK adds
                 }
             }
             TextField("Message", text: $text)
@@ -50,7 +56,7 @@ struct Chat: View {
                     let words = text
                     text = ""
                     // Drawn at once, sent now or when the network is back — once.
-                    Task { _ = try? await view.send(words) }
+                    Task { try? await view.send(words) }
                 }
         }
         .onAppear { view.onScreen(true) }
@@ -60,32 +66,60 @@ struct Chat: View {
 }
 ```
 
-`pb.messaging.direct(with: userId)` is the direct conversation with someone (the one there is, or a new one, shown to them with its first message); `group(title:memberIds:)` makes a group. Each of `ConversationList`'s `items` has the last message the person sees in it (`lastMessage`, kept current as messages come, are edited or removed). `ConversationView` has `entries`, `members`, `typing`, `hasEarlier` (false once a page says nothing is before, or the device's copy holds every message of it from the first) and `loadEarlier()`; `thread(_:)` is a message's thread, `scheduled()` the person's messages for later.
+`pb.messaging.direct(with: userId)` is the direct conversation with someone (the one there is, or a new one, shown to them with its first message); `group(title:memberIds:)` makes a group, and answers its `conversation` and who is not in it (`notAdded`, each with the `reason`). Both take `encryption`: leave it out, for `.e2ee` is refused [today](https://palbase.studio/docs/messaging/encrypted#today).
+
+Each of `ConversationList`'s `items` has the last line the person sees in it (`last`, an entry, kept current as messages come, are edited or removed), whom it is with (`userId`) or its `title` and `photo`, and how it stands for them (`me`: `unreadCount`, `mutedUntil`). `ConversationView` has `entries`, `userId` or `group` (its title, members and settings), `me`, `typing`, `security` (which kind it is, and `canSend`), `hasEarlier` (false once a page says nothing is before, or the device's copy holds every message of it from the first) and `loadEarlier()`; `thread(_:)` is a message's thread, `scheduled()` the person's messages for later. In a direct conversation with somebody the person blocked (`pb.messaging.block(_:)`), `security.status` is `.blocked` and `canSend` is `false` until they unblock them; that the other blocked them, nothing says.
 
 ## Spaces and open groups
 
 A conversation may belong to a place of your app's — an organization, a workspace — when it is made with a `space` your app names (`org:<id>`), for good: `direct(with: userId, space: org)` opens the pair's conversation there (the two have one in each space, and one with none), `group(title:space:visibility:)` makes a group there, `conversations(spaces: [org])` lists a space's — its `unread` that space's — and `search(_:space:)` searches one. Each conversation says its `space` (`nil`: none).
 
-An open group (`visibility: .open`; `isOpen` on the conversation) is a channel: `openGroups(space:)` lists a space's, each with whether the person is in it (`joined`), and `join(_:)` lets the person in — the group then in their list at once. Making one, listing and joining ask the project's hook (`open_group`, `list_open`, `join`): refused, a `PalbaseError` with code `not_allowed`; an open group names its space (`space_required`). One an admin removed does not join again by themselves (`removed`).
+An open group (`visibility: .open`) is a channel: `openGroups(space:)` lists a space's, each with how the person stands in it (`me`: `.none`, `.pending` or `.joined`), and `join(_:)` lets the person in — the group then in their list at once (its `state` is `.joined`; `.pending` is what an encrypted group alone will say). Making one, listing and joining ask the project's hook (`open_group`, `list_open`, `join`): refused, a `PalbaseError` with code `not_allowed`. One an admin removed does not join again by themselves (`removed`), a full group takes nobody (`group_full`), and one your server made read-only takes nobody meanwhile (`read_only`). An open group names its space (`space_required`).
 
 ```swift
 // Sources/Workspace/Channels.swift
 let org = "org:2f6c0c1e-8a3b-4c1d-9e5f-0a1b2c3d4e5f"
 let sidebar = pb.messaging.conversations(spaces: [org])
 let channels = try await pb.messaging.openGroups(space: org)
-for c in channels.items where !c.joined { _ = try await pb.messaging.join(c.id) }
+for c in channels.items where c.me == .none { _ = try await pb.messaging.join(c.id) }
 let dm = try await pb.messaging.direct(with: "usr_01a1684c796e7394aa8ec75d893a8fe2", space: org)
 ```
 
-A message your server wrote as someone (an assistant sending their words) says what wrote it: `message.via` (`"pal"`) — show it beside the message.
+A message your server wrote as someone (an assistant sending their words) says what wrote it: `message.via` (`"pal"`) — show it beside the message. It is `nil` where they wrote it themselves.
 
 ## Writing
 
-`send(_:_:)` takes text, or `SendOptions`: `replyTo`, `threadId` and `alsoInConversation`, `mentions`, `files` (encrypted on the phone before they are uploaded), `expiresIn` with `expiresFrom`, `viewOnce`, and `sendAt` for a message the server sends later. A message waits in the outbox while the phone is offline and goes once it can, once. `edit`, `remove`, `react`, `unreact`, `markRead`, `typing`, `cancelScheduled` and `editScheduled` change what was said; `open(_:attachment:)` downloads and decrypts a file, and a message seen once gives its files by `viewOnce(_:)` alone — held by the app, never by the phone's copy.
+A conversation's `send(_:)` takes text, or `SendOptions`: `replyTo`, `threadId` and `alsoInConversation`, `mentions`, `files` (encrypted on the phone before they are uploaded), `expiresIn` with `expiresFrom`, `viewOnce`, and `sendAt` for a message the server sends later, words alone (`scheduled_files` otherwise). The SDK makes the small picture of a photo or a video and reads its size and length by itself. A message waits in the outbox while the phone is offline and goes once it can, once; `retry(_:)` sends one that failed again and `discard(_:)` lets it go, by its `clientMessageId`. `edit`, `remove`, `react`, `unreact`, `cancelScheduled` and `editScheduled` of `pb.messaging` change what was said, and answer nothing: the screens change by themselves. `markRead()` and `typingNow()` are the conversation's, and a thread's; `open(_:attachment:)` downloads and decrypts a file, and a message seen once gives its files by `viewOnce(_:)` alone — held by the app, never by the phone's copy.
+
+## Sent, delivered, read
+
+A message of the person's own says how far it came: `status` is `.sent` once the server has it, `.delivered` once everyone else in the conversation has it, and `.read` once all of them read it.
+
+```swift
+/// Beside a message of the person's own; nothing beside somebody else's.
+func tick(_ message: Messaging.Message) -> String {
+    guard let status = message.status else { return "" }
+    switch status {
+    case .sent: return "✓"
+    case .delivered: return "✓✓"
+    case .read: return "✓✓ read"
+    @unknown default: return ""
+    }
+}
+
+/// A group's "seen by": the ids of who read it. `readers(of:)` has who it was `delivered` to as well.
+@MainActor func seenBy(_ message: Messaging.Message, in chat: ConversationView) -> [String] {
+    chat.readers(of: message.id).read
+}
+```
+
+`status` is kept current while the conversation or the thread is open, and `nil` elsewhere: in the list, in what a search found, and in somebody else's message. In a group of more than 32 people nobody is told how far the others are: it stays `.sent`, and both lists of `readers(of:)` are empty. In a direct conversation where one of the two hides their read receipts it stays `.sent`.
 
 ## Search
 
-`search(_:)` finds the person's messages that say every word asked — a word's beginning finds it, "toplanti" finds "Toplantıda" — the newest first, across their conversations or in one (`in:`). Each `SearchHit` carries what a result row draws: the conversation's `title` and `photo` (a group's, or the other person's in a direct one), its `sender`, `peer`, and its `matches` — where its text or a file's name says what was asked, in UTF-16 code units. The first page also lists the person's conversations whose name says it (`conversations`), found on the phone. What the module finds and never finds: [Messaging](https://palbase.studio/docs/messaging/overview#search).
+`search(_:)` finds the person's messages that say every word asked — a word's beginning finds it, "toplanti" finds "Toplantıda" — the newest first, across their conversations or in one (`in:`). Each `SearchHit` carries what a result row draws: the conversation's `title` (a group's, or the other person's name), its `sender`, `peer` (a direct one's other person, with their `image`) and `conversation` (a group's `photo`), and its `matches` — where its text or a file's name says what was asked, in UTF-16 code units. The first page also lists the person's conversations whose name says it (`conversations`), found on the phone. What the module finds and never finds: [Messaging](https://palbase.studio/docs/messaging/overview#search).
+
+A search asks the server today. Once encrypted conversations are open, one across conversations looks on the phone where the environment has them, for the server cannot read them ([End-to-end Encryption](https://palbase.studio/docs/messaging/encrypted#search)); `scope: .server` asks the server then too.
 
 ```swift
 let found = try await pb.messaging.search("toplanti")
@@ -116,11 +150,11 @@ if let root = hit.threadRootId {
 
 ### By meaning
 
-With the project's `search_by_meaning` on ([Messaging](https://palbase.studio/docs/messaging/overview#by-meaning)), `search(_:by: .meaning)` finds the messages nearest what the question means, in none of its words: "uçuş saati kaçta" finds "Uçağımız sabah dokuzda Sabiha Gökçen'den kalkıyor". The nearest come first, one page (`nextCursor` is nil), each with `score` — how near, 0.3 to 1 — and no `matches`; `conversations` is empty. A hit opens as any does: `conversation(_:at:)`.
+With the project's `search_by_meaning` on ([Messaging](https://palbase.studio/docs/messaging/overview#by-meaning)), `search(_:by: .meaning)` finds the messages nearest what the question means, in none of its words: "uçuş saati kaçta" finds "Uçağımız sabah dokuzda Sabiha Gökçen'den kalkıyor". The nearest come first, one page (`nextCursor` is nil), each with `score` — how near, 0.3 to 1 — and no `matches`; `conversations` is empty. A hit opens as any does: `conversation(_:at:)`. The server alone does it: say `scope: .server` with it, and it goes on once other searches stay on the phone (`search_scope_required` otherwise).
 
 ```swift
 do {
-    let found = try await pb.messaging.search("uçuş saati kaçta", by: .meaning)
+    let found = try await pb.messaging.search("uçuş saati kaçta", by: .meaning, scope: .server)
     for hit in found.messages { print(hit.score ?? 0, hit.title ?? "", hit.message.text ?? "") }
 } catch let e as PalbaseError {
     // search_by_meaning_off: the project searches by words alone. too_many_searches: a person asks
@@ -172,9 +206,32 @@ struct Root<Content: View>: View {
             .overlay(alignment: .top) { if let banner { Text(banner.message.text ?? "a file") } }
             .task {
                 for await m in pb.messaging.incoming() where !m.onScreen {
-                    banner = m // m.message, m.conversation: draw it; a tap opens pb.messaging.conversation(m.message.conversationId)
+                    banner = m // draw m.message; a tap opens pb.messaging.conversation(m.message.conversationId)
                 }
             }
+    }
+}
+```
+
+A tap on the system's notification: `pb.messaging.opened(userInfo)` says which conversation it is of:
+
+<!-- given: @MainActor func open(conversation: String) -->
+
+```swift
+import PalbaseNotify
+import UIKit
+import UserNotifications
+
+final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        pb.notify.didReceive(response)
+        let push = response.notification.request.content.userInfo
+        Task {
+            // nil: the notification is not a message's.
+            if let about = await pb.messaging.opened(push) { open(conversation: about.conversationId) }
+        }
+        completionHandler()
     }
 }
 ```
@@ -203,11 +260,21 @@ The extension's `Info.plist` is Xcode's: `NSExtensionPointIdentifier` `com.apple
 
 ## Screenshots
 
-iOS cannot stop a screenshot. A conversation's screen says it is shown (`onScreen(true)` as it appears, `onScreen(false)` as it goes): when a screenshot is taken while it shows a conversation in vanish mode or a message seen once, the others are told. A conversation in vanish mode drops what the person read when they leave it: call `close()` as its screen goes.
+iOS cannot stop a screenshot. A conversation's screen says it is shown (`onScreen(true)` as it appears, `onScreen(false)` as it goes): when a screenshot is taken while it shows a conversation in vanish mode or a message seen once, the others are told. A conversation in vanish mode (`update(_:_:)` with `vanish: true`) drops what the person read when they leave it: once the app holds no `ConversationView` of it any more.
+
+## Whom the person blocked
+
+`pb.messaging.blockedUsers()` answers the ids of everybody they blocked, at once: a page of the app's settings lists them, each with a button that calls `pb.messaging.unblock(_:)`.
+
+```swift
+let blocked = try await pb.messaging.profiles(pb.messaging.blockedUsers())
+```
+
+`name` is `nil` where they gave none. Somebody with no profile at all is in `blockedUsers()` alone: list them by the id, so that they can be unblocked too.
 
 ## A deleted group
 
-When a group's owner or an admin deletes it — or its last member leaves — it goes from everyone's `conversations()` at once, and those who were in it can still report it for 14 days ([Messaging](https://palbase.studio/docs/messaging/overview#moderation)). `pb.messaging.deletedGroups()` is `@Observable`: its `items` are the groups the person can still report, the latest to stop first, each with `id`, `title`, `deletedBy` and `reportableUntil`, and one goes at its `reportableUntil`. `report(_:)` names it by its id with no message; the last 30 messages the person saw in it go with the report. A group the project's server deleted is not among them.
+When a group's owner or an admin deletes it — or its last member leaves — it goes from everyone's `conversations()` at once, and those who were in it can still report it for 14 days ([Messaging](https://palbase.studio/docs/messaging/overview#moderation)). `pb.messaging.deletedGroups()` is `@Observable`: its `items` are the groups the person can still report, the latest to stop first, each with `id`, `title`, `deletedBy` and `reportableUntil`, and one goes at its `reportableUntil`. `report(_:reason:)` names it by its id with no message; the last 30 messages the person saw in it go with the report. A group the project's server deleted is not among them.
 
 ```swift
 let deleted = pb.messaging.deletedGroups()
@@ -215,7 +282,7 @@ for group in deleted.items {
     print(group.title ?? "a group", group.reportableUntil)
 }
 if let group = deleted.items.first {
-    try await pb.messaging.report(.init(conversationId: group.id, reason: .harassment, userId: group.deletedBy))
+    try await pb.messaging.report(group.id, reason: .harassment, userId: group.deletedBy)
 }
 ```
 
@@ -223,4 +290,4 @@ The title is the one the device had; it is nil when the device no longer had the
 
 ## Signing out
 
-When the person signs out, what the phone kept of their conversations is dropped, unless `pb.messaging.keepOnSignOut` is true — then it is theirs again when they sign back in. Kept or not, no one else who signs in on the phone reads it.
+When the person signs out, what the phone kept of their conversations is dropped, unless `pb.messaging.keepOnSignOut` is true — then it is theirs again when they sign back in. Set it as the app starts, not where a conversation is first shown. A deleted account leaves nothing on the phone even then. Kept or not, no one else who signs in on the phone reads it.

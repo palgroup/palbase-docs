@@ -61,7 +61,7 @@ The platform reads the lockfile next to the site (or at the repository's root, f
 
 **Node.js.** A build runs the Node.js its `.nvmrc` or `.node-version` names — the site's directory's, else the repository root's — else the newest line its `package.json`'s `engines.node` allows, else Node.js 24. The lines are 20 (past its end of life), 22, 24 and 26; a version no build runs is refused with the ones that do. The build's log starts with `node --version`.
 
-**Install cache.** The files an install reads — `package.json`, the lockfile, `.npmrc`, `.yarnrc.yml`, `.yarn/`, `patches/` — are copied before the rest of the source, so a push that changes no package takes the installed ones from the site's build cache and skips the install. A package with its own `preinstall`, `install`, `postinstall` or `prepare` script, a workspace's root, and a site given its own install command install with the whole source there, as before.
+**Install cache.** The files an install reads — `package.json`, the lockfile, `.npmrc`, `.yarnrc.yml`, `.yarn/`, `patches/` — are copied before the rest of the source, so a push that changes no package takes the installed ones from the site's build cache and skips the install. The build command itself runs in every build, so a deploy hook that builds the same commit again picks up what was published since. A package with its own `preinstall`, `install`, `postinstall` or `prepare` script, a workspace's root, and a site given its own install command install with the whole source there, as before.
 
 **Which pushes build it.** A site at the repository's root is built by every push. One in a directory is built by a push that changes a file in it — or, when it installs at the repository's root (a workspace's member), in any of the workspace's packages or at the root itself (a lockfile, a workspace's configuration): what its build may read. A push to another app of the repository builds nothing (Vercel's skipping of a monorepo's unaffected projects), and a pull request is previewed the same way: only the sites and machines whose directories its files change get a preview.
 
@@ -74,9 +74,9 @@ palbase hosting:hooks --site web
 palbase hosting:hooks:delete <hook> --site web
 ```
 
-A **deploy hook** (Vercel's, Netlify's) is a URL — `https://deploy-hooks.palbase.studio/pbh_…` — that builds the site's branch's head when anything POSTs to it: a CMS's *publish*, another service's schedule. It takes no key: the URL is the secret, shown once as it is made. Delete it if it leaks; its URL builds nothing from then on. A site or a machine has five at most, each called at most once in five seconds, and the build it asks for counts as a push's. In Studio: **Deploy hooks** on the site's or machine's page.
+A **deploy hook** (Vercel's, Netlify's) is a URL — `https://deploy-hooks.palbase.studio/pbh_…` — that builds the site's branch's head when anything POSTs to it: a CMS's *publish*, another service's schedule. It takes no key: the URL is the secret, shown once as it is made. Delete it if it leaks; its URL builds nothing from then on. A site or a machine has five at most, each called at most once in five seconds, and the build it asks for counts as a push's. A [content collection](https://palbase.studio/docs/web/content#build-a-static-site) can call it after every publication. In Studio: **Deploy hooks** on the site's or machine's page.
 
-A build counts against the environment's builds for the day, with its machines'. A failed build changes nothing: the site serves what it served, and `hosting:builds <build>` shows why.
+A build uses the project's build minutes, with its machines'. A failed build changes nothing: the site serves what it served, and `hosting:builds <build>` shows why.
 
 ## A web app that runs on a server
 

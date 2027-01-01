@@ -216,7 +216,7 @@ export class CheckoutFlowController {
 
 ## Localized resources and shared experiments
 
-Use `Palbase.config.content` for the language catalogue, individual translations, personal overrides, release review and publication. Use `Palbase.config.experiments` for shared trials. The same groups are on `createServer(…).config` and `cloud.project(ref).config`. These management calls require a trusted server or authorized access token.
+Use `Palbase.config.content` for the language catalogue, individual translations, personal overrides, release review and publication. Use `Palbase.config.experiments` for shared trials. The same groups are on `createServer(…).config` and `cloud.project(ref).config`. These management calls require a trusted server or authorized access token. `config.content.collection` and `snapshot` read [published entries](https://palbase.studio/docs/web/content#read-on-a-server) there.
 
 ```ts
 // src/modules/checkout/config-review.ts

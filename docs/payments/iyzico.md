@@ -4,6 +4,8 @@
 
 Connect **iyzico** (Sandbox or Live) to accept Turkish cards with 3D Secure support, BIN-based installment tables, recurring subscriptions, same-day cancellations, partial refunds, and signed webhook verification.
 
+> **Note:** Payments takes no new environments: one with no account in Payments yet connects it to [PalPay](https://palbase.studio/docs/palpay/overview#connect-your-own-account).
+
 ## Connecting iyzico
 
 - **In Studio**: Open **Payments › Channels**, click **Connect iyzico / Key**, choose **iyzico**, set your channel key (e.g. `iyzico_tr`), enter your iyzico API Key and Secret Key, and toggle Sandbox/Live mode.

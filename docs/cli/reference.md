@@ -2,9 +2,9 @@
 
 # CLI reference
 
-Every command of `palbase` 0.203.1 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
+Every command of `palbase` 0.208.0 — the CLI in the `palbase` npm package — as its own help prints it. Run it with `npx palbase <command>`, or `palbase <command>` once the package is installed; `palbase help <command>` prints the same in a terminal. Signing in, choosing an environment and using a token in CI are in [the CLI overview](https://palbase.studio/docs/cli/overview).
 
-1104 commands in 50 groups.
+1112 commands in 50 groups.
 
 ## Global flags
 
@@ -248,11 +248,14 @@ palbase env:tokens:create [--scope <scope>[,<scope>]] [--minutes <n>] [--name <n
 ```
 
 It does in this environment what your role does — as your own CLI would — but never makes or shows a standing credential (a key, a token), changes people or roles, or deletes a project or an environment; nothing beyond this environment.
---scope narrows it to: machines:read, machines:logs, machines:previews, machines:deploy, sites:deploy, stores:deploy, storage:read, storage:write, workspaces:read, workspaces:write, secrets:read-names, apps:sync, auth:test-users, support — machines:read reads the machines, their builds, crons, queues and pull requests' previews; machines:logs their logs; machines:previews opens a pull request's preview again (machines:previews:open: what a push to it would build anyway); machines:deploy deploys and rolls back existing machines and reads database connection info/schema in non-production environments; sites:deploy deploys and rolls back existing sites and reads builds/previews in non-production environments; stores:deploy uploads an app's builds and sends them to its testers and stores; storage:read lists a bucket's files and downloads them; storage:write uploads and deletes them; secrets:read-names lists secret key names without values; apps:sync what palbase apps:sync reads; auth:test-users makes and deletes test users; support asks Palbase's support line (palbase support:ask).
+--scope narrows it to what it names, a read as much as a change. A module by its name: `<module>:read` reads it, `<module>:write` does everything its calls do — ads, ai, analytics, auth, cache, calls, campaigns, commerce, content, databases, domains, experiments, flags, games, journeys, messaging, notify, palpay, pipelines, realtime, secrets, simulators, sites, stores, support, wallet.
+Parts of a module: machines:read the machines, their builds, crons, queues and pull requests' previews; machines:logs their logs; machines:previews opens a pull request's preview again; machines:deploy, sites:deploy and stores:deploy ship what is there already; machines:write everything of the machines; storage:read and storage:write a bucket's files, storage:manage the buckets too; workspaces:read and workspaces:write a workspace's files, workspaces:manage the workspaces too; secrets:read-names the secrets' names without their values; apps:sync what palbase apps:sync reads; auth:test-users the test users alone; support a question to Palbase's support line (palbase support:ask).
+palpay:accounts connects the accounts your money goes to and carries the shop's configuration from one environment to another: only a token it was named for does, not one of palpay:write nor one that is not narrowed.
+What ships — machines:deploy, machines:write, pipelines:write, sites:deploy, sites:write, stores:deploy, stores:write — is refused for a production environment.
 Give it to the program as PALBASE_TOKEN: the CLI acts in this environment alone with it. It ends after --minutes (default 60, at most 240), and with what minted it.
 
 ```text
-      --scope <scope>  narrow it to: machines:read, machines:logs, machines:previews, machines:deploy, sites:deploy, stores:deploy, storage:read, storage:write, workspaces:read, workspaces:write, secrets:read-names, apps:sync, auth:test-users, support (comma-separated, or given again); none: your role
+      --scope <scope>  narrow it to these, above (comma-separated, or given again); none: your role
       --minutes <n>    how long it lives (default 60, at most 240)
       --name <name>    what it is for, as the environment lists it
 ```
@@ -733,7 +736,7 @@ The sign-in methods: email, phone and the social providers, whether each is on, 
 palbase auth:providers:list
 ```
 
-Each social provider sends its people back to a callback at the address the environment signs in at — its own, or one of its own domains (auth:domains): register it at the provider (Google's Authorized redirect URIs, Apple's Services ID Return URLs, Microsoft's and GitHub's redirect URIs).
+Each social provider but Game Center and Play Games, which sign in on the device, sends its people back to a callback at the address the environment signs in at — its own, or one of its own domains (auth:domains): register it at the provider (Google's Authorized redirect URIs, Apple's Services ID Return URLs, Microsoft's and GitHub's redirect URIs).
 
 ### `palbase auth:providers:set`
 
@@ -747,6 +750,7 @@ email is always on. phone: --enable/--disable, and its code settings as setting=
 google, apple, github, microsoft: --client-id sets the browser client --client names (default web), made when the provider has none of that name.
 --secret-stdin reads the client's secret from stdin (Apple: the .p8 signing key, with --team-id and --key-id) and keeps it under --credential (default: the provider's name). It is never taken from the command line and never printed.
 --clients-file replaces the provider's clients with the file's {"browser_clients": […], "native_clients": […]} (native apps, several clients).
+game_center, play_games: their apps are native_clients, from --clients-file. Play Games has a secret, its Google client's (--secret-stdin); Game Center has none.
 
 ```text
       --enable               turn it on
@@ -766,7 +770,7 @@ google, apple, github, microsoft: --client-id sets the browser client --client n
 
 ### `palbase auth:providers:disable`
 
-Turn a sign-in provider off (phone, google, apple, github, microsoft); its clients and secrets stay
+Turn a sign-in provider off (phone, google, apple, github, microsoft, game_center, play_games); its clients and secrets stay
 
 ```sh
 palbase auth:providers:disable <provider>
@@ -1999,12 +2003,12 @@ palbase remote:content:entries:get <collection> <id> --locale <tag>
 List entries, most recently edited first
 
 ```sh
-palbase remote:content:entries:list <collection> [--locale <tag>] [--status draft|changed|published|archived]
+palbase remote:content:entries:list <collection> [--locale <tag>] [--status missing|draft|changed|published|archived]
 ```
 
 ```text
       --locale <tag>     language tag, for example tr or en-US
-      --status <status>  draft, changed or published in --locale, or archived
+      --status <status>  missing, draft, changed or published in --locale, or archived
       --limit <n>        entries per page
       --cursor <cursor>  next_cursor of the preceding page
 ```
@@ -2034,6 +2038,25 @@ palbase remote:content:entries:review <collection> <id> --locale <tags> --revisi
       --locale <tags>         language, or several separated by commas
       --revision <n>          the draft revision to publish
       --shared-locale <tags>  published languages that also take the changed shared fields
+```
+
+### `palbase remote:content:entries:prepare`
+
+Keep the reviewed revision as an experiment candidate and leave what is published live
+
+```sh
+palbase remote:content:entries:prepare <collection> <id> --locale <tags> --revision <n> --review <id>
+```
+
+Prints the target to put in an experiment definition. Every published language needs the candidate, and the address stays the same.
+
+```text
+      --locale <tags>          language, or several separated by commas
+      --review <id>            the review to carry out
+      --revision <n>           the draft revision to publish
+      --shared-locale <tags>   published languages that also take the changed shared fields
+  -m, --reason <text>          record a reason in the change history
+      --idempotency-key <key>  repeat an earlier attempt safely: the same key and input take effect once
 ```
 
 ### `palbase remote:content:entries:publish`
@@ -2116,6 +2139,94 @@ palbase remote:content:entries:archive <collection> <id> [--undo]
 ```text
       --undo           bring the entry back
   -m, --reason <text>  record a reason in the change history
+```
+
+### `palbase remote:content:entries:export`
+
+Save the current drafts of a collection in every language as an importable file
+
+```sh
+palbase remote:content:entries:export <collection> [--out <path>]
+```
+
+Archived entries, editor access and who edited what stay behind. An image is exported as its place in Storage: copy the files with palbase storage:cp.
+
+```text
+      --out <path>  write the file here instead of printing it
+```
+
+### `palbase remote:content:entries:import`
+
+Create or update drafts from a file, without publishing or deleting anything
+
+```sh
+palbase remote:content:entries:import <collection> --file <path> [--update] (--dry-run | --plan <id>)
+```
+
+An entry keeps its id. Another system's id always stands for the same entry, so a second import updates it, and references by that id follow.
+Invalid entries are reported and left out. The rest is saved.
+
+```text
+      --file <path>    read JSON from a file or - for stdin
+      --update         replace drafts that say something else here
+      --dry-run        show what would change and save nothing
+      --plan <id>      the plan a dry run showed. A changed file or environment is refused
+  -m, --reason <text>  record a reason in the change history
+```
+
+### `palbase remote:content:access:grant`
+
+Let a user of your app edit or publish one collection or resource in one language
+
+```sh
+palbase remote:content:access:grant --user <id|email> (--collection <name> | --resource <key>) --locale <tag> --role editor|publisher [--shared]
+```
+
+An editor saves drafts. A publisher also publishes, unpublishes and restores.
+The new role replaces what they had for the same collection or resource and language. It takes effect on their next request.
+
+```text
+      --user <id|email>    a user of the environment's own Auth
+      --collection <name>  the collection they edit
+      --resource <key>     or the one resource key they translate
+      --locale <tag>       language tag, for example tr or en-US
+  -m, --reason <text>      record a reason in the change history
+      --role <role>        editor or publisher
+      --shared             also let them change the fields every language shows
+```
+
+### `palbase remote:content:access:list`
+
+List who may edit and publish what
+
+```sh
+palbase remote:content:access:list [--user <id|email>] [--collection <name> | --resource <key>]
+```
+
+```text
+      --user <id|email>    a user of the environment's own Auth
+      --collection <name>  the collection they edit
+      --resource <key>     or the one resource key they translate
+      --limit <n>          entries per page
+      --cursor <cursor>    next_cursor of the preceding page
+```
+
+### `palbase remote:content:access:revoke`
+
+Take back everything a user may do in one collection or resource and language
+
+```sh
+palbase remote:content:access:revoke --user <id|email> (--collection <name> | --resource <key>) --locale <tag>
+```
+
+Their next save or publication is refused, in open tabs too.
+
+```text
+      --user <id|email>    a user of the environment's own Auth
+      --collection <name>  the collection they edit
+      --resource <key>     or the one resource key they translate
+      --locale <tag>       language tag, for example tr or en-US
+  -m, --reason <text>      record a reason in the change history
 ```
 
 ### `palbase remote:experiments:catalog`
@@ -6298,6 +6409,18 @@ The app then starts it with SimulatorMac of the Swift package PalbaseSimulators.
 
 ## `games`
 
+### `palbase games:add`
+
+Put Palbase into a Godot project, or bring its add-on up to date
+
+```sh
+palbase games:add [folder]
+```
+
+The folder (this one, unless named) is your Godot project. Palbase is in addons/palbase then, with its libraries for every platform, and project.godot has the two lines that turn it on.
+Run again, it brings the newest add-on. What you wrote in addons/palbase stays there; a file of the add-on that you changed is kept beside it.
+What is fetched is checked against Palbase's signature before anything is written.
+
 ### `palbase games:deploy`
 
 Put a Godot game's modes live and, where Palbase runs its server copies, the game itself
@@ -7385,7 +7508,7 @@ palbase palpay:configuration:get
 
 Read the current revision, catalog, branding, published screen references, asset checksums and placements in one snapshot. Draft content, store review notes and customer records stay private.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:configuration:get --json
 
 ```text
@@ -7404,7 +7527,7 @@ palbase palpay:configuration:preview --file <path | ->
 
 Validate the target revision, catalog, placements, paywalls and registered assets together without committing them. Return the digest for approval. Use the same plan and target for publication.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:configuration:preview --json
 
 ```text
@@ -7424,7 +7547,7 @@ palbase palpay:configuration:publish --idempotency-key <string> --file <path | -
 
 Supply the digest and exact plan from the preview. A changed target or an unsaved screen edit blocks the entire publication. Only the approved changes and their events commit together. The request limit is one MiB.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:configuration:publish --json
 
 ```text
@@ -7465,7 +7588,7 @@ palbase palpay:connections:archive <id> --idempotency-key <string>
 
 Remove all routing rules first. Keep credentials available for existing payments, billing periods and refunds. The account comes back when its owner enters its keys on a new connection page.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:connections:archive --json
 
 ```text
@@ -7485,7 +7608,7 @@ palbase palpay:connections:check <id>
 
 Verify the original account and report charge and payout permissions separately. Unknown means the provider did not attest to a permission. This check cannot confirm individual payment methods, webhook delivery or bank deposits.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:connections:check --json
 
 ```text
@@ -7504,7 +7627,7 @@ palbase palpay:connections:check-iyzico-pwi-sandbox <id> --idempotency-key <stri
 
 Request a test checkout page with a fixed synthetic basket. The page is discarded. No charge, order or buyer session is created. A page confirms initialization only. This check never enables the payment method.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:connections:check-iyzico-pwi-sandbox --json
 
 ```text
@@ -7542,7 +7665,7 @@ palbase palpay:connections:grant --file <path | ->
 
 Make a one-time page where an account's owner enters its keys, to connect a new account or renew the keys of the same one. Keys of an account this project already knows renew that connection, also one you archived. You choose the currencies the account takes. The page cannot change them, create a managed account or disable signed notifications.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:connections:grant --json
 
 ```text
@@ -7564,7 +7687,7 @@ palbase palpay:connections:iyzico-pwi <id>
 
 This account binding covers one credential generation. Check approved and enabled uses separately. A sandbox page check does not grant access.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:connections:iyzico-pwi --json
 
 ```text
@@ -7583,7 +7706,7 @@ palbase palpay:connections:iyzico-pwi:set <id> --idempotency-key <string> --file
 
 Use the binding and revision just read. Each use requires independent approval. Disabling a use retires its buyer sessions.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:connections:iyzico-pwi:set --json
 
 ```text
@@ -9046,7 +9169,7 @@ palbase palpay:links:policy:set <id> --idempotency-key <string> --file <path | -
 
 Enabling requires a fresh probe of this verified account and no outstanding suspension. This does not approve a live merchant.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:links:policy:set --json
 
 ```text
@@ -9163,7 +9286,7 @@ Link verified guest purchases
 palbase palpay:me:guest:link --file -
 ```
 
-Present the proof after signing in to a permanent account. Never transfers payment methods, billing addresses or Wallet balances. Duplicate delivery to the same account is safe.
+Present the proof after signing in to a permanent account. Everything the guest paid for moves, also where the account already has the same: two running subscriptions of one product are then both in `subscriptions`, each managed where it was bought. What the guest got for nothing moves unless the account had the same: a person has a free offer or a trial once, and the day's rewards for ads count over both. What is above that ends at the link and is never charged on the web; a store's trial goes on and gives its plan from the first payment on. A purchase still being paid is the account's from then on, also when the guest is deleted before it is paid: one begun at a store arrives once the store reports it, and one on the web is in `purchases` with the state `pending` or `review` until it is paid or closed. Nothing is given for a payment that fails. Never transfers saved payment methods, billing addresses or Wallet balances. Duplicate delivery to the same account is safe. After the link the guest answers 403 `guest_closed` to every write.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:guest:link --json
 
@@ -9636,7 +9759,7 @@ Verify a store purchase or restore
 palbase palpay:me:stores:report --file -
 ```
 
-Replay a verified receipt without repeating its benefits. Finish an Apple transaction only after a successful response. Play confirmation is handled by the server. A purchase that belongs to another account answers 409 store_other_account and gives this account nothing: on a shared store account, skip it when restoring. One made before the app sold through PalPay, or in the store itself, belongs to the first account that reports it while it gives access; 409 store_product_unknown says the published catalog does not sell its product.
+Replay a verified receipt without repeating its benefits. Finish an Apple transaction only after a successful response. Play confirmation is handled by the server. A purchase that belongs to another account answers 409 store_other_account and gives this account nothing: on a shared store account, skip it when restoring. One made before the app sold through PalPay, or in the store itself, belongs to the first account that reports it while it gives access; 409 store_product_unknown says the published catalog does not sell its product. A sale with an offer this customer had used already, on a sheet kept since before, answers 409 store_offer_used and gives nothing: do not acknowledge, consume or finish it. While an unpaid web checkout of theirs holds the offer it answers 409 offer_unavailable instead: report it again once that checkout is paid or closed. For store_offer_used, error_description says how the money comes back: PalPay has Google Play cancel the subscription and return the money at once. Apple returns it when the customer asks, and renews the subscription until they cancel it: its first period paid in full gives the plan, from the day it begins. Where Google Play sold it in place of a plan that runs, the customer keeps that one until the day it was paid to, and error_description says so.
 Set PALBASE_PUBLISHABLE_KEY and PALBASE_USER_ACCESS_TOKEN for the signed-in customer.
 palbase palpay:describe palpay:me:stores:report --json
 
@@ -10610,7 +10733,7 @@ palbase palpay:routes:replace --idempotency-key <string> --file <path | ->
 
 Send the current revision and all explicit overrides. Omitted routes revert to their defaults. Stale edits, duplicate destinations and unavailable accounts leave the current rules intact. So does an iyzico account given subscriptions without iyzico's subscription service (subscriptions_unavailable).
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:routes:replace --json
 
 ```text
@@ -10633,7 +10756,7 @@ palbase palpay:routes:set --idempotency-key <string> --file <path | ->
 
 Route future payments, marketplace orders or subscriptions. Marketplace orders inherit the payment route until you explicitly choose a separate destination or simulator. Existing transactions keep their connection. Set simulator to true to clear a route. Test clocks are available on Stripe sandbox subscriptions.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:routes:set --json
 
 ```text
@@ -11035,7 +11158,7 @@ palbase palpay:stores:check --channel <string>
 
 Check the connection without sending a notification, publishing products or changing a purchase.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:stores:check --json
 
 ```text
@@ -11078,7 +11201,7 @@ palbase palpay:stores:disconnect --idempotency-key <string> --file <path | ->
 
 Remove the encrypted key at the supplied revision. Preserve purchase history and existing rights.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:stores:disconnect --json
 
 ```text
@@ -11099,7 +11222,7 @@ palbase palpay:stores:grant --file <path | ->
 
 Choose the app and the revision before issuing a private URL. Only the key owner enters credentials. A new invitation invalidates the previous one for this platform.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:stores:grant --json
 
 ```text
@@ -11128,6 +11251,29 @@ palbase palpay:describe palpay:stores:recheck-invoice --json
       --request-timeout-ms <ms>   Limit each HTTP request, including the response body (default 60000 ms)
 ```
 
+### `palbase palpay:stores:refused-sales`
+
+Read refused sales
+
+```sh
+palbase palpay:stores:refused-sales
+```
+
+Newest 50 first. The purchases a store sold with an offer their buyer had used already (`store_offer_used`). They gave nothing, so they are in no purchase, invoice or report. PalPay gives one from Google Play back at once: refund says how that stands. The App Store takes that request from the buyer alone. Google Play ends the running plan that such a purchase was to replace: kept_plan is that one, which its buyer keeps until the day it was paid to.
+Use your Palbase login or a permitted PALBASE_TOKEN for this project.
+palbase palpay:describe palpay:stores:refused-sales --json
+
+```text
+      --dry-run                  Check input and show the selected project and environment offline, without sending a request or writing a file
+      --out <new file>           Write the complete response to a new private file (0600). Sensitive fields are omitted from the terminal
+      --customer-id <string>     Filter by customer.
+      --limit <integer>          Number of records to return.
+      --cursor <string>          Opaque next_cursor from the previous page.
+      --sandbox                  The test payments of the environment, once real ones are open too
+      --live                     Its real payments, to set them up before they are open
+      --request-timeout-ms <ms>  Limit each HTTP request, including the response body (default 60000 ms)
+```
+
 ### `palbase palpay:stores:test-notification`
 
 Request or check an Apple test
@@ -11138,7 +11284,7 @@ palbase palpay:stores:test-notification --idempotency-key <string> --file -
 
 Send an empty object to request delivery or supply the previous token for its status. A TEST event does not grant access.
 Use your Palbase login or a permitted PALBASE_TOKEN for this project.
-This operation requires an account or organization identity. An environment token cannot perform it.
+An environment token makes it with the permission palpay:accounts.
 palbase palpay:describe palpay:stores:test-notification --json
 
 ```text
@@ -11573,6 +11719,7 @@ Opens a one-time page in the browser. For Stripe it offers a new key with the pe
 PalPay adds its notification address to the Stripe account. For iyzico the address is shown to enter in its panel.
 Test payments take test keys and need no account of yours: the simulator stands in. Real payments take live keys: use --live to connect the account before they are open.
 Without a person at the terminal, use --out. The page works once, for 30 minutes.
+An environment token opens the page with the permission palpay:accounts.
 
 ```text
       --sandbox                  The test payments of the environment, once real ones are open too
@@ -11591,7 +11738,7 @@ Check payment routes, account permissions and optional seller balances without c
 palbase palpay:merchant:status [--connection <id>] [--seller <id>] [--sandbox | --live]
 ```
 
-Use a signed-in developer or an authorized organization token. Reads the active connections and asks each selected provider for its current status.
+Use a signed-in developer, an authorized organization token, or an environment token with the permission palpay:accounts beside palpay:read. Reads the active connections and asks each selected provider for its current status.
 Real payments that are closed or paused use real credentials but take no new sale. Run palpay:live:preview to check the next transition.
 An account’s permissions say nothing of its marketplace sellers’. Unknown means the provider gave no evidence.
 A payout permission does not confirm a bank payment. Seller balances are the last recorded values. See palpay:sellers:ledger for individual entries.

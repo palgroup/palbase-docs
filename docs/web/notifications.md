@@ -45,11 +45,26 @@ The device is the signed-in user's, or this install's (`pb.installation.id`) whi
 
 ### The service worker
 
-The pushes are shown by the SDK's service worker, served from your site's own origin. Copy `node_modules/palbase/dist/web/push-sw.js` (the package exports it as `palbase/web/push-sw.js`) into the folder your site serves as it is, as `palbase-sw.js`: `public/palbase-sw.js` in Next.js or Vite. Copy it again when you update `palbase`. To serve it elsewhere, name its path: `subscribe({ serviceWorker: "/sw/palbase.js" })`.
+The pushes are shown by the SDK's service worker, served from your site's own origin. Copy `node_modules/palbase/dist/web/push-sw.js` (the package exports it as `palbase/web/push-sw.js`) into the folder your site serves as it is, as `palbase-sw.js`: `public/palbase-sw.js` in Next.js or Vite. Copy it again each time you update `palbase`: `onOpened`, below, needs the copy of 0.204.0 or later. To serve it elsewhere, name its path: `subscribe({ serviceWorker: "/sw/palbase.js" })`.
 
 Palbase touches only its own worker and subscription. A scope holds one worker, so where your app's own worker (an offline cache, another service's pushes) holds the folder's scope, Palbase's registers at `palbase-push/` beside it: a push reaches its worker whatever pages that controls, and yours stays as it is. A worker is Palbase's for this project when its URL carries this project's key.
 
-`subscribe()` registers it with the project's address and publishable key in its URL, which it reports with. The worker shows each push, opens its link when it is tapped (an `https` address, or one of your site's; a tab of your app at that address is focused rather than opened again), and tells the project how each went — delivered, opened, dismissed — with the push's own receipt as the credential. It tells your open pages too:
+`subscribe()` registers it with the project's address and publishable key in its URL, which it reports with. The worker shows each push, opens its link when it is tapped (an `https` address, or one of your site's; a tab of your app at that address is focused rather than opened again), and tells the project how each went — delivered, opened, dismissed — with the push's own receipt as the credential.
+
+A push with no link, a chat message's for one, brings the app's open tab forward, or opens the app. `onOpened` tells the page in front which push it was, within ten minutes of the tap, also when the tap is what opened the app:
+
+```ts
+// src/push-opened.ts
+import { pb } from "./lib/palbase";
+
+// One listener is enough. It returns the call that stops it.
+const stop = pb.notify.onOpened(({ data, deepLink }) => {
+  console.log("tapped", deepLink ?? "no link", data);
+});
+stop();
+```
+
+A push that arrives is told to every open page of the app:
 
 ```ts
 // src/push-events.ts
@@ -59,6 +74,8 @@ navigator.serviceWorker?.addEventListener("message", (e: MessageEvent) => {
   if (m.type === "palbase.push" && m.event === "received") console.log("a push arrived", m.data);
 });
 ```
+
+When somebody signs in or out, the pushes still on the screen are closed and one that was tapped is forgotten: they were not for the next person. Notifications your app shows itself stay.
 
 ## Inbox
 

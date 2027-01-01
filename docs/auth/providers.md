@@ -2,7 +2,7 @@
 
 # Sign-in Providers
 
-An environment's users sign in with email, a phone number, or an account at Google, Apple, GitHub or Microsoft, and visitors can have a guest account before they sign up. Email is always on. Every other way is off until you turn it on, in Studio's **Auth › Providers** or with `palbase auth:providers:set`.
+An environment's users sign in with email, a phone number, an account at Google, Apple, GitHub or Microsoft, or as a game's player with Apple's Game Center or Google Play Games, and visitors can have a guest account before they sign up. Email is always on. Every other way is off until you turn it on, in Studio's **Auth › Providers** or with `palbase auth:providers:set` ([Game Center and Google Play Games](#game-center-and-google-play-games) in Studio alone).
 
 ```sh
 palbase auth:providers:list
@@ -102,6 +102,103 @@ A provider account that is already linked signs in to its user. One that is not:
 
 A signed-in user links another provider to their own account with the same flow (`purpose: "link"`). The app's side of the browser flow is in [Social sign-in](https://palbase.studio/docs/web/auth#social-sign-in).
 
+## Game Center and Google Play Games
+
+A player of a game is already known to the device: Apple's Game Center on iOS and macOS, Google Play Games on Android. Neither has a page to sign in at, so there is nothing to type and no browser: the game asks the device for a proof, auth checks it with Apple or Google, and the player has an account. Both are off until you turn them on in Studio's **Auth › Providers**.
+
+**Do not make Play Games the only way into your game.** Google's rule is that Play Games Services "must not be used as your game's primary identity system" ([Google's guide](https://developer.android.com/games/pgs/migration/overview)): it brings a returning player back on a new device, beside an identity such as Sign in with Google. Turn on [Google](#google-apple-github-and-microsoft) too, and let your players link it. The same is wise for Game Center: a player who leaves Apple's devices has no Game Center to sign in with.
+
+### What each needs
+
+| | Game Center | Google Play Games |
+|---|---|---|
+| Where | iOS, macOS | Android |
+| At Apple or Google | The app's **Game Center** capability, and Game Center turned on for it in App Store Connect | A **Game server** credential in the Play Console (**Play Games Services › Setup and management › Configuration**): it is a **Web application** OAuth client in Google Cloud. Beside it, the **Android** credential your build signs in with |
+| The client's fields | **Bundle ID** | **Server Client ID**: the Web application client's id, and the **Stored credential** that holds its secret |
+| A secret | None: Apple signs what the device sends | That client's secret, saved under **Credentials** first. Its JSON file from Google Cloud can be imported |
+
+In Studio, open the provider, press **Add client**, and give the client a key of your choosing, your app's application key, the platform and the variant, as for [every other client](#google-apple-github-and-microsoft). Then turn on **Provider enabled** and save. There is no callback URL to register.
+
+### The sign-in
+
+The calls are the ones every provider's sign-in takes, with the publishable key as `apikey`.
+
+1. **Read the client.** `GET /auth/oauth/config` with your `application_key`, `platform` and `variant`, and the provider by name: `provider=game_center` or `provider=play_games`. These two are answered only when they are named. Play Games' client carries the `server_client_id` the device needs next.
+2. **Begin.** `POST /auth/oauth/transactions` with the client's key and a challenge: the SHA-256 of a secret only this sign-in holds, base64url without padding. The answer names the `transaction_id`, open for 10 minutes.
+
+```json
+{ "client_key": "gc-ios", "purpose": "sign_in", "completion_challenge": "<challenge>", "completion_challenge_method": "S256" }
+```
+
+3. **Ask the device for a proof**, after you began. A Game Center signature made before the sign-in is refused.
+   - **Game Center:** once `GKLocalPlayer.local` is authenticated and `scopedIDsArePersistent()` answers `true`, call `fetchItems(forIdentityVerificationSignature:)`. It gives the address of Apple's key, a signature, a salt and a timestamp.
+   - **Play Games:** once the player is signed in, call `requestServerSideAccess(serverClientId, false)`. It gives a server auth code, good once.
+4. **Complete.** `POST /auth/oauth/transactions/{id}/complete` with the secret and the proof. The answer is a session, as with any provider.
+
+Game Center's, with the signature and the salt in base64 and the timestamp as the number GameKit gave:
+
+```json
+{
+  "completion_verifier": "<the secret>",
+  "team_player_id": "T:_5f0c2d6b1a9e4f7d8c3b2a1908f7e6d5",
+  "public_key_url": "https://static.gc.apple.com/public-key/gc-prod-12.cer",
+  "signature": "<base64>",
+  "salt": "<base64>",
+  "timestamp": 1798646400000
+}
+```
+
+Play Games':
+
+```json
+{ "completion_verifier": "<the secret>", "server_auth_code": "<the code>" }
+```
+
+An answer that was lost is asked for again with the same body, and is the same.
+
+### From guest to a paired account
+
+Start a new player as a [guest](#guests), so that the game opens at once, and add the rest behind it:
+
+1. **Link the game service.** Begin with `"purpose": "link"` and the guest's session. The guest becomes an account and keeps its id, and everything saved under it.
+2. **Offer Google sign-in**, for instance in the settings or after the first level. A link is refused to the session the guest began with (`403 reauthentication_required`). Sign in with the game service first, which asks the player nothing, then begin Google with `"purpose": "link"` from that session.
+
+### When the player already has an account
+
+A player with a new phone starts as a guest, and the game service they link is their old account's. The link answers `409 identity_already_linked` (`409 email_exists` when it is the provider's address that the other account holds), and the guest stays as it was. For five minutes the guest may go on in that account, and proves nothing again:
+
+```http
+POST /auth/oauth/transactions/{id}/switch
+Authorization: Bearer <the guest's access token>
+
+{ "completion_verifier": "<the secret>" }
+```
+
+It answers that account's session, as a sign-in does, and `mfa_required` when the account asks for a second factor. Only the guest that began the link can ask, and once.
+
+**Ask the player first.** Nothing is merged: the guest and what it saved stay behind, so say which progress is kept ("Continue with your saved game, or stay in this one?"). To stay, do nothing: the guest's session goes on.
+
+### What auth keeps
+
+Auth keeps the player's ID at Apple or Google as the account's identity, and nothing else: no name, picture, email address or token. A name shown to other players is your game's to ask for and to check. Do not show a player's ID at Apple or Google to other players.
+
+A game on Apple Arcade cannot use Game Center here. Apple signs the player's `gamePlayerID` for it in place of the `teamPlayerID`, and auth refuses that signature. Offer Sign in with Apple there.
+
+Apple's ID is `teamPlayerID`, which is the same in all games of your Apple developer account. It is another one after a game moves to another developer's account, so let players link a second provider before you transfer a game.
+
+### Refusals
+
+| Answer | Why, and what to do |
+|---|---|
+| `401 invalid_identity_token` | The Game Center signature is not Apple's, not for this app and player, used before, or made before the sign-in began. Begin again, then ask GameKit for a new one |
+| `422 player_id_not_persistent` | The ID sent lasts for this run of the game alone, or is not a `teamPlayerID`. Offer another sign-in |
+| `422 oauth_provider_rejected` | Google did not take the code, which is good once and for a short time, or not the client's id and secret. The message says which |
+| `422 oauth_exchange_failed` | Google took the code and did not say who the player is. Begin again |
+| `409 identity_already_linked` | A link: the player is another account's. A guest may [go on in it](#when-the-player-already-has-an-account) |
+| `409 no_account_to_switch_to` | A switch of a link that was not refused, or whose account let go of the player meanwhile |
+| `503 identity_provider_unavailable` | Apple or Google did not answer. The sign-in stays open: complete it again |
+| `403 pow_required` | More than 600 steps of social sign-ins came from this address within 5 minutes. Answer the [proof of work](https://palbase.studio/docs/web/auth#proof-of-work) and send the same request again. The apps' SDKs and the add-on for Godot do it by themselves. `createServer` of `palbase/server` does not, unless you set [`solveProofOfWork`](https://palbase.studio/docs/server/overview#createserveroptions) |
+
 ## Your own sign-in domain
 
 A provider's consent screen names the domain it sends people back to. Google's says *Choose an account to continue to palbase.studio* until it is told otherwise, and so does every browser tab of your sign-in, and the passkey sheet. A subdomain of yours — `auth.example.com` — can answer the environment's sign-in instead: the social providers' callbacks, its [OpenID provider](https://palbase.studio/docs/auth/openid-provider), the pages its emails link to, and its passkeys. Google then says *continue to example.com*; it says your app's name once Google has verified your brand, which asks that you show in Google Search Console the domain is yours and that your home page is on it — that step is yours, at Google.
@@ -142,7 +239,7 @@ A guest is an account with no address, password or credential: only its session.
 palbase auth:settings:set anonymous_sign_ins=true
 ```
 
-Off, a guest sign-in answers `403 anonymous_sign_ins_disabled`. A guest is held to what holds a sign-up: the environment's user limit, proof of work, the risk engine and your `before.user.create` [hook](https://palbase.studio/docs/auth/hooks) (told `is_anonymous: true`), and 30 guests an hour from one address. Its access token says `is_anonymous: true`.
+Off, a guest sign-in answers `403 anonymous_sign_ins_disabled`. A guest is held to what holds a sign-up: the environment's user limit, proof of work, the risk engine and your `before.user.create` [hook](https://palbase.studio/docs/auth/hooks) (told `is_anonymous: true`), and 300 guests an hour from one address, 600 from one IPv6 /56 ([phones that prove themselves](#guests-behind-one-address) have more). Its access token says `is_anonymous: true`.
 
 ```ts
 // src/lib/palbase.ts
@@ -178,6 +275,14 @@ export async function confirmAccount(code: string): Promise<void> {
 ```
 
 The address is the account's only once its owner confirms it: with the emailed code (`POST /auth/anonymous/convert/verify`, in the guest's own session) or, when the environment confirms by link, the link's token (`POST /auth/verify-email`). Until then the account is still a guest. An address another account holds is `409 email_exists`, and the guest stays signed in. A guest also becomes an account by adding a passkey, or by linking a social provider with its session; either way it keeps its id. Your backends hear `user.converted`.
+
+### Guests behind one address
+
+A phone carrier puts up to a few thousand phones behind one address, and an office or a school shares one too. So an address opens 300 guests an hour: every tenth of three thousand phones may install your app in the same hour. Under IPv6 an address is a /64, and the /56 it is in opens 600.
+
+Where the environment uses [App Attest](https://palbase.studio/docs/auth/overview#app-attest) (`monitor` or `enforce`), a phone goes on past that. One that proves it runs your app, as you published it, is counted by itself: 5 guests an hour for the phone, and 3000 more for its address.
+
+The phone is asked only when its address is full, so that a first start waits for nothing. A client that can prove itself says so with `X-Palbase-Attest-Capable: yes`, and is then answered `401 app_attest_required` in place of the `429`: the body's `data.reason` says what is missing, and the `X-Palbase-Attest-Challenge` header what to sign. It enrols if it has not (`POST /auth/devices/challenge`, then `POST /auth/devices/attest/ios` or `/android`), and sends the request again with its proof, as to a [backend's attested route](https://palbase.studio/docs/backend/authentication#device-attestation). A computer, a browser and a phone without a hardware key stay under the 300.
 
 ## Related
 

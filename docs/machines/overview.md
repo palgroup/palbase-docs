@@ -310,7 +310,7 @@ Every machine reaches the internet from one small range of addresses, the platfo
 | Machines per environment | as many as you need; on Free 50 at most, against abuse |
 | Copies per machine | 1 on Free; 1 to 100 on Pay as you go |
 | What machines and databases reserve between them | 3.5 vCPU and 22.5 GiB an environment on Free, against abuse; no limit on Pay as you go |
-| Builds | 50 a day (UTC) per project; one build at a time; 20 minutes at most each. On Free, 500 build minutes a month — builds, sites' builds and test and migration runs together — then no build until the month ends (`429 quota_exceeded`); on Pay as you go, past them, $0.021 a minute |
+| Builds | As many as you need, held by the minute; one build at a time; 20 minutes at most each. On Free, 500 build minutes a month — builds, sites' builds and test and migration runs together — then no build until the month ends (`429 quota_exceeded`); on Pay as you go, past them, $0.021 a minute |
 | Idle before a shared size sleeps | 15 minutes |
 | Environment variables | 100, 64 KiB in all |
 | Logs kept | 7 days, up to 1,200 lines a minute per machine; on Free, 1 GiB a month, then no new line kept until the month ends |

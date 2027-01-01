@@ -2,7 +2,7 @@
 
 # Messaging
 
-`pb.messaging` is the signed-in person's conversations: direct ones and groups, kept on the device, live, their files encrypted before they leave it. It is a package of its own, `palbase_messaging`. What the module does, and what your server sets up, is in [Messaging](https://palbase.studio/docs/messaging/overview).
+`pb.messaging` is the signed-in person's conversations: direct ones and groups, kept on the device, live, their files encrypted before they leave it. It is a package of its own, `palbase_messaging`. What the module does, and what your server sets up, is in [Messaging](https://palbase.studio/docs/messaging/overview). Its conversations are standard ones: no app opens an [end-to-end encrypted one](https://palbase.studio/docs/messaging/encrypted#today) yet, and this package has no calls for them.
 
 ```sh
 flutter pub add palbase_messaging

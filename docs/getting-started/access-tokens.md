@@ -74,7 +74,7 @@ Outside its environment it does nothing. Another environment of the project answ
 **A full token of the admin role, or one minted with the secret key, is, in what it can reach, an admin of its environment.** It deploys machines, and the code it deploys runs with a secret key of the environment (`PALBASE_SECRET_KEY`, which the platform gives every machine) and reads the environment's secrets. What that code takes, it keeps after the token has ended. So:
 
 - give a full token only to an agent you would trust as an admin of that environment;
-- for narrow work, mint a token with [`scopes`](#narrowing-it): read, log, sync, test-user, secret-name and support scopes deploy nothing; the deploy scopes (`machines:deploy`, `sites:deploy`, `stores:deploy`) are limited to non-production environments and deploy existing machines, sites or apps without creating, editing or deleting resources;
+- for narrow work, mint a token with [`scopes`](#narrowing-it): a module's `:read` changes nothing, and its `:write` reaches that module alone. What releases (`machines:deploy`, `sites:write` and the like) is refused in production environments;
 - the closed list below closes the routes that make or show a credential in their own answer, not what deployed code can do.
 
 ### What no environment token can do
@@ -119,36 +119,61 @@ An app's roles are the token's in any environment but a production one: in a dev
 
 ### Narrowing it
 
-`scopes` narrows a token to what they name, and nothing else is reached, a read as much as a change:
+`scopes` narrows a token to the permissions they name, and nothing else is reached, a read as much as a change:
 
 ```json
-{ "scopes": ["machines:read", "machines:logs", "auth:test-users"], "expires_in_minutes": 60, "name": "agent" }
+{ "scopes": ["analytics:read", "flags:write"], "expires_in_minutes": 60, "name": "agent" }
 ```
 
-| Scope | What it reaches |
+A call the token has no permission for answers `403 token_out_of_scope` and names the one it needs. Every module has two:
+
+| Permission | What it reaches |
+|---|---|
+| `<module>:read` | Everything that reads the module, and changes nothing |
+| `<module>:write` | Everything the module does, its settings included, but [what no token can do](#what-no-environment-token-can-do) |
+
+The modules are `ads`, `ai`, `analytics`, `auth`, `cache`, `calls`, `campaigns`, `commerce`, `content`, `databases`, `domains`, `experiments`, `flags`, `games`, `journeys`, `messaging`, `notify`, `palpay`, `pipelines`, `realtime`, `secrets`, `simulators`, `sites`, `stores`, `support` and `wallet`. `databases:read` reads schemas and rows, and runs SQL that only reads. What people wrote to each other, and the files and recordings they keep, are not a module's `:read`: they take a token that is not narrowed.
+
+Some have more, or finer, permissions:
+
+| Permission | What it reaches |
 |---|---|
 | `machines:read` | The environment's machines, their builds, crons and queues (not a task's payload), contracts, metrics and pull requests' previews |
 | `machines:logs` | A machine's logs and its builds' logs |
 | `machines:previews` | A machine's pull request preview opened again (`palbase machines:previews:open`): what a push to the pull request would build anyway — never a commit the token's holder chooses |
-| `machines:deploy` | **Non-production environments only.** Deploying and rolling back existing machines (starting or canceling builds, reading build logs, rolling back) and reading existing databases' connection info and schema metadata (`GET /databases/{name}/credentials`, `GET /databases/{name}/schema`; never passwords or SQL). Never creates, updates or deletes machines or databases, or runs `exec`, hooks, tasks, domains or GitHub routes |
-| `sites:deploy` | **Non-production environments only.** Deploying and rolling back existing sites (creating releases, uploading content-addressed files by 64-character hex digest, finishing releases, starting or canceling builds, rolling back, listing previews). Never creates, updates or deletes sites, moves them, or touches hooks, preview passes, links, authorizations or domains |
-| `stores:deploy` | **Non-production environments only.** An app's package made, uploaded and sent to its testers (TestFlight, a Google Play track, the app's groups), its delivery followed, and what to test said. Never a store's listing, a version's review or release, a tester, a group, or a store's account |
+| `machines:deploy` | Deploying and rolling back existing machines (starting or canceling builds, reading build logs, rolling back) and reading existing databases' connection info and schema metadata (`GET /databases/{name}/credentials`, `GET /databases/{name}/schema`; never passwords or SQL). Never creates, updates or deletes machines or databases, or runs `exec`, hooks, tasks, domains or GitHub routes |
+| `machines:write` | Everything the machines do: made, changed, deployed and deleted. Never a command run in one (`exec`) |
+| `sites:deploy` | Deploying and rolling back existing sites (creating releases, uploading content-addressed files by 64-character hex digest, finishing releases, starting or canceling builds, rolling back, listing previews). Never creates, updates or deletes sites, moves them, or touches hooks, preview passes, links, authorizations or domains |
+| `stores:deploy` | An app's package made, uploaded and sent to its testers (TestFlight, a Google Play track, the app's groups), its delivery followed, and what to test said. Never a store's listing, a version's review or release, a tester, a group, or a store's account |
 | `storage:read` | The buckets and their files: listed, read, and a link to a file, which ends with the token |
 | `storage:write` | What `storage:read` reaches, and files put, copied, moved and deleted. Never a bucket made, changed or deleted |
+| `storage:manage` | Everything the module does: buckets made, changed and deleted too |
 | `workspaces:read` | The project's [workspaces](https://palbase.studio/docs/backend/workspaces) and their files, listed and read, and a key that follows one into a folder (`POST /workspaces/{id}/tokens` with `kind: sync` and `access: ro`), which ends with the token |
 | `workspaces:write` | What `workspaces:read` reaches, and a workspace made, its files put and deleted, its locks, and a key that writes it. Never a workspace deleted, or where its bytes are kept changed |
+| `workspaces:manage` | Everything the module does: a workspace deleted too |
+| `palpay:accounts` | **Whose account the money goes to.** The page a payment account or a store is connected on, which account a sale goes to, and the shop's settings carried from one environment to another. Only a token given this permission by its name has it: neither `palpay:write` nor a token that is not narrowed does |
 | `secrets:read-names` | Listing secret key names in the development or production secret set (`GET /secrets/{environment}` for `development` and `production` only) — never values, individual secrets, writes, audit logs, fields or transit. Allowed in any environment |
 | `apps:sync` | What `palbase apps:sync` reads: the project's apps as they are in this environment, their client settings, the machines' contracts |
 | `auth:test-users` | The environment's test users: made with their sign-ins, listed, deleted, their kept mail and texts read (`palbase auth:test-users:messages`), a sign-up address made (`palbase auth:test-users:address`). Not other users |
 | `support` | A question to Palbase's support line (`palbase support:ask`, `POST /ai/support-questions`): an agent asks Palbase what it cannot find out, not the person it works for |
 
-`machines:deploy`, `sites:deploy` and `stores:deploy` are refused on production environments (`main`) both when minting a token (`400 invalid_request`) and at the edge (`403 token_out_of_scope`), and a token capped to the `member` role can only make their `GET` reads (`POST` and `PUT` writes answer `403`). `secrets:read-names` works in any environment and at the `member` role.
+**What deploys a machine's code is as strong as the environment's secret key.** The code runs with that key. Give `machines:deploy` and `machines:write` only to whom you would trust with it.
 
-A job of a [workflow](https://palbase.studio/docs/machines/pipelines#a-key-to-the-project) needs no token of yours: it is given one of its own for the scopes its file names, in production too, and it ends with the job.
+**What releases to your users is not a token's in production.** `machines:deploy`, `machines:write`, `sites:deploy`, `sites:write`, `stores:deploy`, `stores:write` and `pipelines:write` are refused on a production environment (`main`), both when a token is minted (`400 invalid_request`) and at the edge (`403 token_out_of_scope`): a push to the branch the machine is tied to releases there, or a person does. A permission never adds to a role: a token capped to `member` changes only what a member may, whatever it names.
 
-### Auth settings: no scope reaches them
+A job of a [workflow](https://palbase.studio/docs/machines/pipelines#a-key-to-the-project) needs no token of yours: it is given one of its own for the permissions its file names, in production too, and it ends with the job. A workflow's file cannot ask for `palpay:accounts`.
 
-A narrowed token answers `403 token_out_of_scope` for `GET` and `PUT /admin/auth-settings` (`palbase auth:settings:get`, `auth:settings:set`) — whether an address is confirmed before its first sign-in (`confirm_email_required`), and how: a one-time `code` in the email or a `link` (`email_verification_method`, `code` unless set), the password's rules, the tokens' lives — and for the other modules' settings. A token's reach is its minter's role: mint it with no `scopes` and it reads and sets them as that role does (an admin's token sets every one), or have a person set them, signed in, in Studio (**Auth › Settings**) or with the CLI. Narrow a token when the program it is for must reach no more than its scopes; give an agent that configures the product a full one ([What it can do](#what-it-can-do)).
+In Studio, **Settings › API keys › Access tokens** makes a token the same way: choose a level for each module, and copy the token once. It lists the live ones and ends them.
+
+### Tokens for the people of your own product
+
+A platform that opens a Palbase environment for each of its customers mints a token for each **person** that works on one, with the environment's secret key and the permissions your own roles give them:
+
+```json
+{ "scopes": ["databases:read", "content:write"], "on_behalf_of": "ada@acme.example", "expires_in_minutes": 60, "name": "Acme editor" }
+```
+
+`on_behalf_of` is who the token is for, in your own words: what it changes is in the audit log under that name. Give it to the person's assistant as the key of [Palbase's MCP server](https://palbase.studio/docs/getting-started/mcp#a-program-with-no-one-signed-in), and the assistant is shown, and can do, only that. When your customer takes the role back, revoke the token: it stops at its next request.
 
 ### When it stops working
 

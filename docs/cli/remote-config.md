@@ -64,7 +64,7 @@ If a response is lost, check the history for the author, user, key, locale and r
 
 For a shared experiment, run `palbase remote:experiments:validate --file trial.json` before `palbase remote:experiments:start --file trial.json --request-id "$UUID"`. If the start response is lost, retry with the same file and UUID. Running trials reserve their targets against conflicting edits.
 
-Use `palbase remote:experiments:results "$TRIAL_ID"` to distinguish assignments, actual viewers and verified conversions. A zero-view report has no conversion rate. `palbase remote:experiments:stop "$TRIAL_ID"` keeps existing measurement windows open. `palbase remote:experiments:cancel "$TRIAL_ID"` closes them. The current [Web](https://palbase.studio/docs/web/flags), [Swift](https://palbase.studio/docs/ios/flags) and [Android](https://palbase.studio/docs/android/flags) readers handle shared Config and localized resource targets automatically.
+Use `palbase remote:experiments:results "$TRIAL_ID"` to distinguish assignments, actual viewers and verified conversions. A zero-view report has no conversion rate. `palbase remote:experiments:stop "$TRIAL_ID"` keeps existing measurement windows open. `palbase remote:experiments:cancel "$TRIAL_ID"` closes them. The current [Web](https://palbase.studio/docs/web/flags), [Swift](https://palbase.studio/docs/ios/flags) and [Android](https://palbase.studio/docs/android/flags) readers handle Config, localized resource and [collection entry](https://palbase.studio/docs/cli/content-collections#test-two-versions-of-an-entry) targets automatically.
 
 ## Change a plan and its button together
 

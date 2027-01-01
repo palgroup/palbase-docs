@@ -67,6 +67,8 @@ On iPhone, tracking across other companies' apps also needs Apple's question. `p
 | `people` | What is kept of the person beside their events: `set`, `setOnce`, `add`, `unset` |
 | `flush()` | Sends what is waiting. It goes by itself every few seconds, and as the app leaves the screen |
 
+What could not be sent — no network, a project that could not answer — waits on the phone and goes by itself: after 5 seconds, 30 seconds and then every 2 minutes while the app runs, when the app comes back to the front, and at its next launch. An event keeps the time it happened, and is counted once however often it is sent. Up to about 1,000 events and 1,000 timings wait; past them the oldest go first.
+
 ## Performance and the log
 
 ```dart

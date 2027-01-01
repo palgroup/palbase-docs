@@ -138,6 +138,10 @@ palbase auth:users:unban usr_01J…
 
 A banned user's sessions end, and their sign-ins are refused with `403 user_banned` until they are unbanned. The reason is kept as `ban_reason`, and Studio shows it. **Ban user** and **Unban user** on the user's page do the same; the admin calls are `POST /admin/users/{uid}/ban` (`{ reason? }`) and `POST /admin/users/{uid}/unban`.
 
+Once unbanned, a user signs in again. A [guest](https://palbase.studio/docs/auth/providers#guests) has nothing to sign in with, so a ban leaves their device a way back: once it is lifted, the device refreshes with the token it kept, and gets a new session of the same guest. This takes a session that is bound to a key of the device (DPoP), and a ban of less than a year. A guest without such a key does not come back, and neither does one who was banned before Palbase had this way back.
+
+While the ban stands, the refresh is answered `401 session_revoked` with the `reason` `user_banned`. The [Godot add-on](https://palbase.studio/docs/games/sign-in#when-you-ban-a-guest) and the [iOS](https://palbase.studio/docs/ios/auth#guests) and [Android](https://palbase.studio/docs/android/auth#guests) SDKs keep the guest's token then. If your app calls the API itself, keep it too.
+
 The environment can ban idle accounts by itself: `inactive_user_days` in the [auth settings](https://palbase.studio/docs/auth/overview#sessions-and-tokens).
 
 ## Sessions

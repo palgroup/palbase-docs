@@ -4,6 +4,8 @@
 
 Palbase **Payments** is the provider-agnostic payment processing, closed-loop double-entry wallet, and recurring billing module. Every project gets a single canonical **PaymentIntent** model, **1:N attempt history**, deterministic multi-provider routing across **Stripe** and **iyzico**, plus double-entry closed-loop wallets with QR spend tokens and zero-drift accounting verification.
 
+> **Note:** Payments takes no new environments. One with no Stripe or iyzico account in Payments yet sells with [PalPay](https://palbase.studio/docs/palpay/overview), and connecting the first account here is refused with `409 payments_closed`. An environment that already sells through Payments goes on as before.
+
 ## Payments vs Billing
 
 Palbase separates direct payment rails from app-store entitlements into two clean modules:

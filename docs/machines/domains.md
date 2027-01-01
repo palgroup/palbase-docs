@@ -99,7 +99,7 @@ A name belongs to its registrant, the person or company it is registered to. The
 
 The details are kept once for the organization, by an owner or an admin, and used for the names it buys next. A name's public record shows its registrant's company, state or province, and country. Their own name, address, phone and e-mail address are not published.
 
-A mistake in the details of a name you have is corrected on its own page: **Domains › the name › Correct details**. The registrar takes the new details, and a new address is mailed a link to confirm. Whom your next names are registered to does not change with it. Another person or company cannot be put in their place there; write to support for that.
+A mistake in the details of a name you have is corrected on its own page: **Domains › the name › Correct details**. The registrar takes the new details, and a new address is mailed a link to confirm. Whom your next names are registered to does not change with it. Another person or company takes their place by [handing the name over](#hand-the-name-over).
 
 ## DNS
 
@@ -131,14 +131,46 @@ A name is bought for its ending's term, a year for most, and is not renewed unle
 
 **Once, now.** **Renew now** on the same page shows what it costs and until when the name is kept. Most registries take a renewal at any time. Some, such as those of `.de` and `.it`, take one in the last weeks alone, and the page says from which day.
 
-A renewal cannot be cancelled or refunded. One the registrar refuses is given back in full. Without renewal the owners and admins are mailed a month and a week before the name ends. On its last day its site stops answering there, and somebody else can register it later.
+**When another account pays for the organization.** Your yes was to charge the account that paid then: no name is renewed by itself from there on, until you turn it on again. The names stay yours, and you are mailed before each one's last day.
+
+A renewal cannot be cancelled or refunded. One the registrar refuses is given back in full. Without renewal the owners and admins are mailed a month and a week before the name's last day. On that day its site and mail stop being reached.
+
+**After its last day.** Under most endings the name can be brought back for a while: **Bring it back** on its page, or `palbase domains:renew <name>`. That renews it as well. Where the registrar still keeps the name it costs what a renewal does. Once the registry has it, the registry takes a fee of its own, and the offer you buy a name by says how much that comes to. The page says until which day each holds, and the owners and admins are mailed. What the name leads to and its DNS records are kept until then, and answer again as they did. After that the name is gone, and anybody can register it.
+
+## When its project moves to another organization
+
+A name is the organization's that bought it, not the project's. When the project a name leads to is moved to another organization, the name stays, renewed and changed where it was, and goes on answering for the project. A connection that did not answer yet is taken off. To have the name go too, [hand it over](#hand-the-name-over).
+
+## Move it to another registrar
+
+The name is yours to take elsewhere: **Domains › the name › Move the name**. The name is unlocked and you see its transfer code, which the registrar you are moving to asks for. Whoever has the code can take the name, so Studio asks for a sign-in or your passkey from the last 5 minutes, and the owners and admins are mailed.
+
+A name may go for 30 days, then it is locked again. **Show the code** shows it again until then. **Keep it here** locks the name at once and changes its code; where a registry does neither, the page says that the code you were shown is good still.
+
+Some registries have another way, and the page says which: a few mail the code to the registrant, `.uk` names go to the registrar whose tag you give, and under some countries' endings Palbase's support sees to it. Under `.com` and most endings that are no country's, other registrars take a name only once it is 60 days old. A name that ran out is renewed first.
+
+Nothing here stops when the name moves. What it leads to keeps answering, and Palbase's name servers answer for it for 30 days more: copy its DNS records to your new registrar by then. It is renewed there from then on, never here.
+
+## Hand the name over
+
+**Domains › the name › Hand it over** gives a name to somebody else, without it leaving Palbase. Studio asks for a sign-in or your passkey from the last 5 minutes, and the owners and admins are mailed. Everybody has 7 days to say yes, and until they have, nothing changes: **Take it back** ends the offer.
+
+**To another organization.** Give the e-mail address of whoever takes it, or choose another organization of yours. They sign in with that address, say which of their organizations takes the name, and whom it is registered to. The name goes with the time it is paid for and the DNS records you added. Your sites and machines stop answering at it. It is not renewed until its new organization turns that on, and taking it costs them nothing.
+
+**To another registrant.** The name stays in your organization with its connections and its renewal, and somebody else becomes its owner. Give their details; they are mailed a link and say yes there, without an account.
+
+A name is not handed over while another registrar can take it with its transfer code: **Keep it here** comes first.
+
+**What it costs.** Nothing, under most endings. Some registries take a fee for another registrant: the page shows it with the offer, whoever the name goes to, and asks for your yes. The default card that pays for your organization is charged once everybody has said yes, and not at all if the registrant stays the same. If the bank wants the payment approved, there are 3 days for that; without it nothing is charged, and the name stays as it is. If the change is not made, all of it is given back.
+
+A few registries want papers for another registrant. The page says so, and support has the change made there. The registrar may mail the new registrant one more link, to confirm their address.
 
 ## Who may do what
 
 | | Owner, admin | Member | Access token |
 |---|---|---|---|
 | Look a name up, see the names and orders | yes | yes | yes |
-| Buy, renew, turn renewal on or off | yes | no | no |
+| Buy, renew, turn renewal on or off, move the name to another registrar, hand it over | yes | no | no |
 | DNS, where the name and its subdomains lead, the registrant | yes | no | an admin's |
 
 A name is connected by an owner or an admin of the organization, wherever they do it: at the name, or by adding a domain to a site, a machine or an environment. A domain under it that anybody else adds there — someone who is an environment's Developer alone, a call with the environment's own key — has no DNS written: it says that an owner or an admin connects it, and waits.

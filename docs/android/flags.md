@@ -175,6 +175,7 @@ The debug console is opened for one user the same way ([Debug Console](https://p
 
 ## Related
 
+- [Content collections](https://palbase.studio/docs/android/content): a blog, a help center or a catalogue
 - [Remote Config in your backend](https://palbase.studio/docs/backend/flags): defining flags, conditions and users' own values
 - [Realtime](https://palbase.studio/docs/android/realtime): the socket the changes come over
 - [Overview](https://palbase.studio/docs/android/overview): the client and its observable state

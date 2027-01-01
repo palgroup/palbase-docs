@@ -7,7 +7,7 @@
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(platform("studio.palbase:palbase-bom:0.74.1"))
+    implementation(platform("studio.palbase:palbase-bom:0.78.0"))
     implementation("studio.palbase:palbase-ads")
 }
 ```
