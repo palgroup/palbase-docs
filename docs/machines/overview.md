@@ -32,6 +32,14 @@ A project's machines, [databases](https://palbase.studio/docs/machines/databases
 - **An environment's own credentials.** An environment's token, and an environment's secret key, reach what is bound to their environment alone: a machine of another environment is not found with them.
 - **A new one** is bound to the environment you choose, and is made at its address. In the CLI: the one `-E` names, else the one chosen for the directory (`palbase use`), else you are asked (a script without either is refused). In Studio: the **Environment** of the new machine's, site's or database's sheet, asked each time; a production one is said to run with production's secrets and be billed there. Its name is the project's one: `409 name_taken` when another environment holds it. When two environments hold the same name (made before names were the project's), `-E` — or the environment chosen for the directory, when it holds one — says which; with neither, the CLI refuses (`ambiguous_name`) rather than act on production's. `-E` naming an environment other than the one a machine is bound to is refused too (`bound_elsewhere`): the command acts where it is bound, and a command naming none takes the only machine of the environment `-E` or the directory says, never one bound elsewhere.
 
+### Renaming a machine or database
+
+Use `POST /machines/{name}/rename` or `POST /databases/{name}/rename` with a JSON body such as `{"name":"orders"}`. The response gives the new name and address. A machine accepts the `If-Match` header from its last read. If another change intervened, read the machine again before retrying.
+
+The resource keeps its ID and environment. Database data, backups and passwords stay in place. Attached machines receive updated connection strings. A machine keeps its builds and rolls out with the new `PALBASE_MACHINE` value. Check `former_hosts` or `former_urls` for previous addresses. A rename can retain up to 64 addresses. A name or address held by another resource of the same kind in the project returns a conflict.
+
+Use the new name immediately for management calls, including task submissions. Drain outstanding work first if a worker uses its own machine name to queue more tasks. The previous public address still serves the backend during rollout. Close open machine previews before renaming their parent, and let any environment move finish first.
+
 ### Moving to another environment
 
 ```bash

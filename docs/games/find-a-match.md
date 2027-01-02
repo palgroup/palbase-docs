@@ -114,6 +114,61 @@ Two players up to 100 apart meet at once, and for each second they wait it may b
 
 **`play` begins a new match with those who are looking.** It does not fill up one that is being played, and a list of rooms does not show the matches it made: whoever comes later needs the `code` of the room. For a match that anybody may drop into at any time, let players make rooms with `create_room` and show [a list of the open ones](https://palbase.studio/docs/games/play-with-friends#a-list-of-open-rooms). `join` goes into a room while its match is being played, as long as there is a place.
 
+## Server-verified ratings
+
+Use `search.ratings` to score each player from their active PalPay entitlements. The game backend grants levels or divisions. A player can choose a class in `player.data`, but cannot set its score.
+
+```json
+{
+  "search": {
+    "range": 1,
+    "seconds": 20,
+    "then": "give_up",
+    "ratings": {
+      "field": "class",
+      "choices": {
+        "scout": { "base": 1, "grants": { "scout_silver": 2, "scout_gold": 3 } },
+        "healer": { "grants": { "healer_silver": 2 } }
+      }
+    }
+  }
+}
+```
+
+The server uses the highest eligible score for the chosen class and the strongest member's score for the party. A base score makes the class available to everyone. To use one table for all players, omit `field` and give the only choice the empty name `""`. Omit `ratings` to accept a device rating.
+
+An unknown selection or a missing grant without a base returns `rating_unavailable`. When the server cannot verify entitlements, the whole search fails with `ratings_unavailable`. Retry after verification recovers. Changing a table ends pending searches for that version and mode. Matches in progress continue. For local tests, use the same mode file with the entitlements passed to `games-dev --owns`.
+
+## Pick a scene for each new room
+
+Ship the scenes in the app and its server copy. In `games.json`, give the mode a list of choices under `config`. Create a string in Remote Config with the key `arena.release` and set its default to `classic` before deploying this mode.
+
+```json
+{
+  "coins": {
+    "scene": "res://coins.tscn",
+    "players": { "least": 2, "most": 4 },
+    "config": {
+      "key": "arena.release",
+      "scenes": {
+        "classic": "res://coins.tscn",
+        "spring": "res://coins_spring.tscn"
+      }
+    }
+  }
+}
+```
+
+Change the default to `spring` to open the new scene in subsequent matches. Direct edits take effect immediately when publishing is off. With publishing on, publish the draft first. The game server reads the live default once for a room or batch of matches. Conditions, experiments, personal overrides and player data have no effect on this choice.
+
+Players joining late or reconnecting get the original scene. Replays open the scene recorded at the start. Keep released scene paths and their resources available and unchanged in every compatible build. Use a new game version if older builds lack a scene.
+
+The list accepts 1 to 16 choices named like modes. A missing key, unavailable service, wrong value type or unknown choice stops room creation with `config_unavailable`. Searches can reach their time limit while the configuration is unavailable. Modes without `config` continue to open their usual scene without a lookup.
+
+The project's `games.match.ended` event and match history include a top-level `config` with `key`, `version`, `choice` and `scene`. The version identifies the selected definition. Keep using the match host and matchmaking information when deciding which results earn rewards.
+
+For a local match, save `{"sync_version":"1","values":{"arena.release":"classic"}}` in `.godot/games-dev/flags.json`. Change the value before the next room to test both scenes.
+
 ## Teams
 
 `"teams": 2` shares the places out: `player.team` is 1 or 2, and 0 in a mode without teams. A [party](https://palbase.studio/docs/games/play-with-friends#a-party) is never split: it plays in one team.
